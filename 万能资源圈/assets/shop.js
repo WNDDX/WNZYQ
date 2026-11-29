@@ -1317,11 +1317,21 @@ if (!k.classList || !k.classList.contains('product-card') || k.classList.contain
 var hh = k.getBoundingClientRect().height;
 if (hh > maxH) maxH = hh;
 }
-if (maxH > 0) grid.style.setProperty('--nc-h', maxH.toFixed(1) + 'px');
-else grid.style.removeProperty('--nc-h');
+if (maxH > 0) {
+
+if (maxH < 150) return;
+grid.style.setProperty('--nc-h', maxH.toFixed(1) + 'px');
+} else grid.style.removeProperty('--nc-h');
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 window.__syncNoCoverHeight = __syncNoCoverHeight;
+
+function __ncSyncLater(grid) {
+[0, 280, 650].forEach(function (d) {
+setTimeout(function () { __syncNoCoverHeight(grid); }, d);
+});
+}
+window.__ncSyncLater = __ncSyncLater;
 
 try {
 var __ncRO = null;
@@ -3647,7 +3657,7 @@ listBtn.classList.remove('active');
 var hasSkel = grid.querySelectorAll('.card-skeleton').length > 0;
 if (hasSkel) renderSkeleton();
 
-setTimeout(function () { __syncNoCoverHeight(grid); }, 0);
+__ncSyncLater(grid);
 }
 
 function flipSetShopView(view) {
@@ -3663,7 +3673,7 @@ currentView = v;
 var hasSkel = productGrid.querySelectorAll('.card-skeleton').length > 0;
 if (hasSkel) renderSkeleton();
 
-setTimeout(function () { __syncNoCoverHeight(productGrid); }, 0);
+__ncSyncLater(productGrid);
 }
 });
 }
