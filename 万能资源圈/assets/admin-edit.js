@@ -1262,7 +1262,18 @@ if (!tb) return;
 
 try {
 var willCollapse = !tb.classList.contains('rte-collapsed');
-window.__foldAnim(tb, !willCollapse, function () { tb.classList.toggle('rte-collapsed'); }, { dur: 220 });
+
+var _closedH = 0;
+try {
+if (!willCollapse) {
+_closedH = Math.round(tb.getBoundingClientRect().height);
+if (_closedH > 0) tb.dataset.foldClosedH = String(_closedH);
+} else {
+_closedH = Number(tb.dataset.foldClosedH || 0) || 0;
+}
+} catch (eCH) { _closedH = 0; }
+if (!(_closedH >= 20)) _closedH = 48;
+window.__foldAnim(tb, !willCollapse, function () { tb.classList.toggle('rte-collapsed'); }, { dur: 220, closedMaxHeight: _closedH });
 x.title = willCollapse ? '展开工具栏' : '收起工具栏';
 } catch (e0) { if (window.__silent) window.__silent(e0); try { tb.classList.toggle('rte-collapsed'); } catch (e0b) {} }
 setTimeout(function () {
