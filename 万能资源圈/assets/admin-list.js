@@ -533,6 +533,7 @@ img.decoding = 'async';
 img.alt = String(p.title || '资源封面').slice(0, 40);
 
 var _origImg = p.img || '';
+var _noCover = !String(_origImg).trim();
 img.style.opacity = '0';
 img.onload = function () { this.style.opacity = '1'; this.classList.add('img-in'); };
 img.onerror = function () {
@@ -541,7 +542,14 @@ if (_origImg && this.getAttribute('src') !== _origImg) { this.src = _origImg; re
 this.onerror = null; this.src = window.WN_MEDIA_FALLBACK; this.style.opacity = '1'; if (this && this.classList) this.classList.add('media-fail');
 };
 
+if (_noCover) {
+
+img.classList.add('no-cover');
+img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+img.style.opacity = '1';
+} else {
 img.src = (p && p.thumb) ? p.thumb : (_origImg || window.WN_MEDIA_FALLBACK);
+}
 
 var info = document.createElement('div');
 info.className = 'info';
@@ -559,6 +567,17 @@ s.className = 'p-sub';
 
 var _catTxt = String(catName[p.cid] || '').trim() || '未分类';
 var _descTxt = String(p.desc || '').trim();
+
+if (_noCover) {
+var _sn = document.createElement('span');
+_sn.className = 'p-nocover';
+_sn.textContent = '无封面';
+s.appendChild(_sn);
+var _snd = document.createElement('span');
+_snd.className = 'p-dot';
+_snd.textContent = '，';
+s.appendChild(_snd);
+}
 var _sc = document.createElement('span');
 _sc.textContent = _catTxt;
 var _sdot = document.createElement('span');
