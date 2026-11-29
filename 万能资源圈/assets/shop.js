@@ -1292,6 +1292,17 @@ i = hit + k.length;
 }
 return out + esc(s.slice(i));
 }
+
+function __noCoverColorIdx(p) {
+try {
+var cats = (DATA && DATA.categories) || [];
+var cid = Number(p && p.cid || 0);
+for (var i = 0; i < cats.length; i++) {
+if (Number(cats[i] && cats[i].id) === cid) return i % 5;
+}
+} catch (e) { if (window.__silent) window.__silent(e); }
+return 0;
+}
 function buildProductCard(p) {
 var card = document.createElement('div');
 card.className = 'product-card'; card.setAttribute('role', 'button'); card.tabIndex = 0;
@@ -1300,19 +1311,28 @@ card.className = 'product-card'; card.setAttribute('role', 'button'); card.tabIn
 card.setAttribute('aria-label', String(p.title || '').trim() + (Number(p.price || 0) > 0 ? '，' + Number(p.price) + ' 元' : ''));
 card.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openModal(p); } });
 card.setAttribute('data-pid', p.id || 0);
-var img = document.createElement('img');
+
+var __orig = p.img || '';
+var __noCover = !__orig;
+var img;
+if (__noCover) {
+img = document.createElement('div');
+img.className = 'card-img card-nocover nc-' + __noCoverColorIdx(p);
+img.setAttribute('aria-hidden', 'true');
+img.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.2"/></svg>';
+card.classList.add('no-cover');
+} else {
+img = document.createElement('img');
 img.className = 'card-img';
 img.decoding = 'async'; img.loading = 'lazy';
 img.alt = p.title || '';
+}
 
 
-var __orig = p.img || '';
 var __thumb = (typeof p.thumb === 'string' && p.thumb && p.thumb !== __orig) ? p.thumb : '';
 
-if (!__orig) {
-img.src = window.WN_MEDIA_FALLBACK;
-img.classList.add('media-fail');
-} else if (__thumb) {
+if (!__noCover) {
+if (__thumb) {
 loadImg(img, __thumb, __orig);
 } else {
 loadImg(img, __orig, '');
@@ -1320,6 +1340,7 @@ loadImg(img, __orig, '');
 
 
 if (__thumb && __orig && __thumb !== __orig && (window.devicePixelRatio || 1) > 1.2) { img.srcset = __thumb + ' 1x, ' + __orig + ' 2x'; img.sizes = '(max-width:600px) 50vw, (max-width:900px) 33vw, 20vw'; }
+}
 var body = document.createElement('div');
 body.className = 'card-body';
 var title = document.createElement('div');
@@ -1732,11 +1753,22 @@ var _mm = document.getElementById('modalMask');
 
 var _mdSkel = document.getElementById('modalSkeleton'); if (_mdSkel) _mdSkel.style.display = 'none';
 var _covArr = Array.isArray(p.coverImages) ? p.coverImages : (p.img ? [p.img] : []);
-renderCarousel(document.getElementById('modalCarousel'), document.getElementById('modalCcTrack'), document.getElementById('modalCcDots'), modalCover, _covArr);
+
+var _modalBoxEl = document.getElementById('modalBox');
+var _modalCarEl = document.getElementById('modalCarousel');
+if (!_covArr.length) {
+try { modalCover.style.display = 'none'; modalCover.removeAttribute('src'); modalCover.onclick = null; } catch (eCh) { if (window.__silent) window.__silent(eCh); }
+try { if (_modalCarEl) _modalCarEl.style.display = 'none'; } catch (eCc) { if (window.__silent) window.__silent(eCc); }
+try { if (_modalBoxEl) _modalBoxEl.classList.add('no-cover'); } catch (eMb) { if (window.__silent) window.__silent(eMb); }
+} else {
+try { modalCover.style.display = ''; } catch (eCd) { if (window.__silent) window.__silent(eCd); }
+try { if (_modalBoxEl) _modalBoxEl.classList.remove('no-cover'); } catch (eMr) { if (window.__silent) window.__silent(eMr); }
+renderCarousel(_modalCarEl, document.getElementById('modalCcTrack'), document.getElementById('modalCcDots'), modalCover, _covArr);
+}
 var _mainImg = _covArr[0] || p.img || '';
 
 try { modalCover.alt = (p.title ? p.title + ' 封面图' : '资源封面图'); } catch (eAlt) {}
-if (_covArr.length <= 1) {
+if (_covArr.length === 1) {
 loadImg(modalCover, _mainImg);
 modalCover.style.cursor = 'zoom-in';
 modalCover.classList.remove('cover-enter'); void modalCover.offsetWidth; modalCover.classList.add('cover-enter');
