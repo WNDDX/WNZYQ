@@ -1308,14 +1308,17 @@ function __syncNoCoverHeight(grid) {
 try {
 if (!grid) return;
 if (grid.classList.contains('list-view')) { grid.style.removeProperty('--nc-h'); return; }
-var cv = null;
+
+var maxH = 0;
 var kids = grid.children;
 for (var i = 0; i < kids.length; i++) {
-if (kids[i].classList && kids[i].classList.contains('product-card') && !kids[i].classList.contains('no-cover')) { cv = kids[i]; break; }
+var k = kids[i];
+if (!k.classList || !k.classList.contains('product-card') || k.classList.contains('no-cover')) continue;
+var hh = k.getBoundingClientRect().height;
+if (hh > maxH) maxH = hh;
 }
-if (!cv) { grid.style.removeProperty('--nc-h'); return; }
-var h = cv.getBoundingClientRect().height;
-if (h > 0) grid.style.setProperty('--nc-h', h.toFixed(1) + 'px');
+if (maxH > 0) grid.style.setProperty('--nc-h', maxH.toFixed(1) + 'px');
+else grid.style.removeProperty('--nc-h');
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 window.__syncNoCoverHeight = __syncNoCoverHeight;
@@ -1597,6 +1600,8 @@ frag.appendChild(card);
 productGrid.replaceChildren(frag);
 
 __syncNoCoverHeight(productGrid); window.__ncWatch(productGrid);
+
+setTimeout(function () { __syncNoCoverHeight(productGrid); }, 300);
 window.__shopPainted = true;
 
 clearTimeout(window.__idlePfT);
