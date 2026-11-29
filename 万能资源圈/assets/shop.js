@@ -1303,6 +1303,42 @@ if (Number(cats[i] && cats[i].id) === cid) return i % 5;
 } catch (e) { if (window.__silent) window.__silent(e); }
 return 0;
 }
+
+function __syncNoCoverHeight(grid) {
+try {
+if (!grid) return;
+if (grid.classList.contains('list-view')) { grid.style.removeProperty('--nc-h'); return; }
+var cv = null;
+var kids = grid.children;
+for (var i = 0; i < kids.length; i++) {
+if (kids[i].classList && kids[i].classList.contains('product-card') && !kids[i].classList.contains('no-cover')) { cv = kids[i]; break; }
+}
+if (!cv) { grid.style.removeProperty('--nc-h'); return; }
+var h = cv.getBoundingClientRect().height;
+if (h > 0) grid.style.setProperty('--nc-h', h.toFixed(1) + 'px');
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+window.__syncNoCoverHeight = __syncNoCoverHeight;
+
+try {
+var __ncRO = null;
+window.__ncWatch = function (grid) {
+try {
+if (__ncRO) { __ncRO.disconnect(); __ncRO = null; }
+if (!grid || typeof ResizeObserver !== 'function') return;
+var lastW = -1;
+__ncRO = new ResizeObserver(function (ents) {
+try {
+var w = grid.clientWidth;
+if (w === lastW) return;
+lastW = w;
+__syncNoCoverHeight(grid);
+} catch (e0) { if (window.__silent) window.__silent(e0); }
+});
+__ncRO.observe(grid);
+} catch (e) { if (window.__silent) window.__silent(e); }
+};
+} catch (e) { if (window.__silent) window.__silent(e); }
 function buildProductCard(p) {
 var card = document.createElement('div');
 card.className = 'product-card'; card.setAttribute('role', 'button'); card.tabIndex = 0;
@@ -1559,6 +1595,8 @@ card.style.animationDelay = Math.min(i * 20, 180) + 'ms';
 frag.appendChild(card);
 });
 productGrid.replaceChildren(frag);
+
+__syncNoCoverHeight(productGrid); window.__ncWatch(productGrid);
 window.__shopPainted = true;
 
 clearTimeout(window.__idlePfT);
@@ -3603,6 +3641,8 @@ listBtn.classList.remove('active');
 }
 var hasSkel = grid.querySelectorAll('.card-skeleton').length > 0;
 if (hasSkel) renderSkeleton();
+
+setTimeout(function () { __syncNoCoverHeight(grid); }, 0);
 }
 
 function flipSetShopView(view) {
@@ -3617,6 +3657,8 @@ onChange: function (v) {
 currentView = v;
 var hasSkel = productGrid.querySelectorAll('.card-skeleton').length > 0;
 if (hasSkel) renderSkeleton();
+
+setTimeout(function () { __syncNoCoverHeight(productGrid); }, 0);
 }
 });
 }
