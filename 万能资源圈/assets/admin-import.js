@@ -1463,9 +1463,16 @@ body.querySelectorAll('[data-tagfold]').forEach(function (b) {
 b.addEventListener('click', function (ev) {
 ev.stopPropagation();
 var box = this.parentNode;
-var clipped = box.classList.toggle('is-clipped');
+var tg = box ? box.querySelector('.u-tags') : null;
+var clipped = !(box && box.classList.contains('is-clipped'));
 this.classList.toggle('open', !clipped);
 this.setAttribute('aria-expanded', clipped ? 'false' : 'true');
+
+if (tg && window.__foldAnim) {
+window.__foldAnim(tg, !clipped, function () { if (box) box.classList.toggle('is-clipped', clipped); }, { dur: 240, closedMaxHeight: 22 });
+} else if (box) {
+box.classList.toggle('is-clipped', clipped);
+}
 });
 });
 

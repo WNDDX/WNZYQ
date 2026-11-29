@@ -1564,15 +1564,29 @@ if (cur) { if (annEditor) cur.content = window.__rteClean(annEditor); }
 
 function openAnnPreview() {
 flushAnnEdit();
+var list = (stateAnn && stateAnn.list) || [];
+
+var cur = null;
+for (var i = 0; i < list.length; i++) { if (list[i] && list[i].id === stateAnn.curId) { cur = list[i]; break; } }
+if (!cur) { for (var j = 0; j < list.length; j++) { if (list[j] && list[j].level === 1) { cur = list[j]; break; } } }
+if (!cur) cur = list[0] || null;
+if (!cur) { if (window.showToast) window.showToast('还没有公告可以预览', 'info'); else if (window.toast) window.toast('还没有公告可以预览', 'info'); return; }
 var old = document.getElementById('annPvMask'); if (old) old.remove();
 var mask = document.createElement('div');
 mask.className = 'modal-mask'; mask.id = 'annPvMask';
 mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="公告预览" style="max-width:var(--modal-w-md)">' +
 '<button type="button" class="modal-close-x" aria-label="关闭" data-x="1"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
 '<h2 class="modal-title">公告预览</h2>' +
-'<div class="pv-ann-tip">这就是访客看到的样子</div>' +
-'<iframe class="pv-ann-frame" id="annPvFrame" title="公告预览"></iframe>' +
+'<div class="pv-ann-tip">这就是访客点开这条公告看到的样子</div>' +
+'<div class="pv-ann-stage" id="annPvStage"></div>' +
 '<div class="modal-footer"><button type="button" class="modal-close" data-x="1">关闭</button></div></div>';
+
+var stage = mask.querySelector('#annPvStage');
+try {
+var blk = window.__renderAnnBlock ? window.__renderAnnBlock(cur) : null;
+if (blk) stage.appendChild(blk);
+else stage.textContent = String(cur.content || '').replace(/<[^>]*>/g, '');
+} catch (ePrev) { if (window.__silent) window.__silent(ePrev); }
 document.body.appendChild(mask);
 requestAnimationFrame(function () { mask.classList.add('open'); });
 if (window.syncBodyLock) window.syncBodyLock();
@@ -1581,21 +1595,6 @@ mask.classList.remove('open');
 setTimeout(function () { mask.remove(); if (window.syncBodyLock) window.syncBodyLock(); }, 180);
 };
 mask.addEventListener('click', function (e) { if (e.target === mask || (e.target.closest && e.target.closest('[data-x]'))) close(); });
-var fr = mask.querySelector('#annPvFrame');
-var send = function () {
-var list = (stateAnn.list || []).map(function (a) {
-return { id: a.id, title: a.title || '', content: a.content || '', hidden: a.hidden || 0, sort: a.sort || 0, level: a.level || 2 };
-});
-try { fr.contentWindow.postMessage({ type: 'wnzyq-ann-preview', list: list }, location.origin); } catch (e) {}
-};
-fr.addEventListener('load', function () { setTimeout(send, 200); });
-fr.src = '/shop?preview=ann';
-var onReady = function (ev) {
-if (!ev.data || ev.data.type !== 'wnzyq-ann-ready') return;
-window.removeEventListener('message', onReady);
-send();
-};
-window.addEventListener('message', onReady);
 }
 
 function renderAnnList() {
@@ -1682,10 +1681,14 @@ fold.type = 'button'; fold.className = 'cat-fold'; fold.title = '展开/收起�
 fold.innerHTML = '<svg class="toggle-arrow" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>';
 fold.addEventListener('click', function (e) {
 e.stopPropagation();
-var _op = item.classList.toggle('cat-open');
+var _op = !item.classList.contains('cat-open');
+try { fold.setAttribute('aria-expanded', _op ? 'true' : 'false'); } catch (eA) {}
 
 var _ag = item.querySelector('.ann-act-group');
-if (_ag) _ag.style.maxHeight = _op ? ((window.__foldHeight ? window.__foldHeight(_ag) : _ag.scrollHeight) + 'px') : '0px';
+if (_ag) {
+if (window.__foldAnim) window.__foldAnim(_ag, _op, function () { item.classList.toggle('cat-open', _op); }, { dur: 240, closedMaxHeight: 0 });
+else { item.classList.toggle('cat-open', _op); _ag.style.maxHeight = _op ? ((window.__foldHeight ? window.__foldHeight(_ag) : _ag.scrollHeight) + 'px') : '0px'; }
+} else { item.classList.toggle('cat-open', _op); }
 });
 item.appendChild(fold);
 annListEl.appendChild(item);

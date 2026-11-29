@@ -1213,11 +1213,18 @@ if (!btn) return;
 e.preventDefault();
 var box = btn.closest('.extc-pfnote');
 if (!box) return;
-var on = box.classList.toggle('open');
+var on = !box.classList.contains('open');
 btn.setAttribute('aria-expanded', on ? 'true' : 'false');
 btn.setAttribute('aria-label', on ? '收起平台说明' : '展开平台说明');
 var body = box.querySelector('.extc-pfnote-b');
-if (body) body.style.maxHeight = on ? (body.scrollHeight + 8 + 'px') : '0px';
+if (!body) return;
+
+if (window.__foldAnim) {
+window.__foldAnim(body, on, function () { box.classList.toggle('open', on); }, { dur: 240, closedMaxHeight: 0, extra: 8 });
+} else {
+box.classList.toggle('open', on);
+body.style.maxHeight = on ? (body.scrollHeight + 8 + 'px') : '0px';
+}
 });
 
 
