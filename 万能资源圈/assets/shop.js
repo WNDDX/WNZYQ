@@ -1389,7 +1389,8 @@ if (String(nodes[i].getAttribute('data-fav-id')) === String(id)) __favPaint(node
 }
 window.__favHas = function (id) { var m = __favReadCached(); return !!(m && m[String(Number(id) || 0)]); };
 window.__favAll = function () {
-var m = __favReadCached();
+
+var m = __favRead();
 var a = Object.keys(m).map(function (k) { return m[k]; });
 a.sort(function (x, y) { return (y.at || 0) - (x.at || 0); });
 return a;
@@ -1420,6 +1421,8 @@ __FAV_CACHE = null;
 var m = __favRead();
 var nodes = document.querySelectorAll('[data-fav-id]');
 for (var i = 0; i < nodes.length; i++) __favPaint(nodes[i], !!m[String(nodes[i].getAttribute('data-fav-id'))]);
+
+__favUpdateEntry();
 });
 } catch (e) { if (window.__silent) window.__silent(e); }
 
@@ -1514,7 +1517,7 @@ __ncRO.observe(grid);
 } catch (e) { if (window.__silent) window.__silent(e); }
 };
 } catch (e) { if (window.__silent) window.__silent(e); }
-function buildProductCard(p) {
+function buildProductCard(p, __isOffline) {
 var card = document.createElement('div');
 card.className = 'product-card'; card.setAttribute('role', 'button'); card.tabIndex = 0;
 
@@ -1592,7 +1595,7 @@ prow.appendChild(pEl);
 body.appendChild(prow);
 card.appendChild(img);
 card.appendChild(body);
-card.addEventListener('click', function () { if (Date.now() - (window.__ctxShownAt || 0) < 300) return; openModal(p); });
+if (!__isOffline) card.addEventListener('click', function () { if (Date.now() - (window.__ctxShownAt || 0) < 300) return; openModal(p); });
 
 var shell = document.createElement('div');
 shell.className = 'card-shell';
@@ -1610,6 +1613,7 @@ ev.preventDefault(); ev.stopPropagation();
 var on = window.__favToggle(p.id, p);
 if (on === null) return;
 if (window.showToast) window.showToast(on ? '已收藏' : '已取消收藏', on ? 'success' : 'info');
+if (window.__favAfterToggle) window.__favAfterToggle();
 });
 
 shell.appendChild(favBtn);
@@ -1875,10 +1879,13 @@ var ob = oldWrap.querySelector('.recent-bar');
 wasExpanded = !!(ob && ob.classList.contains('expanded'));
 if (oldWrap.parentNode) oldWrap.parentNode.removeChild(oldWrap);
 }
-if (!items.length) return;
+
 var wrap = document.createElement('div'); wrap.id = 'recentBarWrap'; wrap.className = 'recent-bar-wrap';
 var bar = document.createElement('div'); bar.id = 'recentBar'; bar.className = 'recent-bar';
+bar.appendChild(__buildFavEntry());
+if (items.length) {
 var t = document.createElement('span'); t.className = 'recent-title'; t.textContent = '最近浏览'; bar.appendChild(t);
+}
 items.forEach(function (p) {
 var b = document.createElement('button'); b.type = 'button'; b.className = 'recent-chip';
 
@@ -1923,6 +1930,136 @@ else { bar.classList.toggle('expanded', open); bar.style.maxHeight = open ? 'non
 
 var __modalReturnFocus = null;
 
+
+var FAV_STAR_PATH = 'M12 3.6l2.6 5.3 5.9.85-4.3 4.15 1 5.85L12 16.9l-5.2 2.75 1-5.85L3.5 9.75l5.9-.85z';
+
+function __buildFavEntry() {
+var b = document.createElement('button');
+b.type = 'button';
+b.className = 'fav-entry';
+b.id = 'favEntry';
+b.setAttribute('aria-label', '我的收藏');
+b.innerHTML = '<svg class="fav-entry-star" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + FAV_STAR_PATH + '"/></svg>'
++ '<span class="fav-entry-label">收藏</span><span class="fav-entry-num" id="favEntryNum">0</span>';
+b.addEventListener('click', function (ev) { ev.preventDefault(); openFavModal(); });
+__favUpdateEntry(b);
+return b;
+}
+
+function __favUpdateEntry(el) {
+try {
+var node = el || document.getElementById('favEntry');
+if (!node) return;
+var n = window.__favAll().length;
+var num = node.querySelector('.fav-entry-num') || document.getElementById('favEntryNum');
+if (num) num.textContent = String(n);
+node.classList.toggle('is-empty', n === 0);
+node.setAttribute('aria-label', '我的收藏，共 ' + n + ' 条');
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+window.__favUpdateEntry = __favUpdateEntry;
+
+var __favModalBuilt = false;
+function __ensureFavModal() {
+if (__favModalBuilt && document.getElementById('favModal')) return document.getElementById('favModal');
+var mask = document.createElement('div');
+mask.className = 'modal-mask';
+mask.id = 'favModal';
+mask.setAttribute('role', 'dialog');
+mask.setAttribute('aria-modal', 'true');
+mask.setAttribute('aria-labelledby', 'favTitle');
+mask.innerHTML = '<div class="modal-box fav-box">'
++ '<button class="modal-close-x" id="favCloseX" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>'
++ '<div class="modal-content fav-content">'
++ '<div class="modal-title-row"><div class="modal-title" id="favTitle">我的收藏</div></div>'
++ '<div class="fav-grid" id="favGrid"></div>'
++ '<div class="fav-empty" id="favEmpty" hidden>'
++ '<svg class="fav-empty-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + FAV_STAR_PATH + '"/></svg>'
++ '<div class="fav-empty-t">还没有收藏</div>'
++ '<div class="fav-empty-d">看到喜欢的资源，点右上角的星标就能收藏</div>'
++ '</div>'
++ '<div class="fav-foot">收藏保存在本机浏览器，换设备或清缓存会丢失</div>'
++ '</div></div>';
+document.body.appendChild(mask);
+mask.addEventListener('click', function (ev) { if (ev.target === mask) closeFavModal(); });
+var cx = mask.querySelector('#favCloseX');
+if (cx) cx.addEventListener('click', function (ev) { ev.preventDefault(); closeFavModal(); });
+document.addEventListener('keydown', function (ev) {
+if (ev.key === 'Escape' && mask.classList.contains('open')) { ev.preventDefault(); closeFavModal(); }
+});
+__favModalBuilt = true;
+return mask;
+}
+function openFavModal() {
+try {
+var mask = __ensureFavModal();
+__renderFavModal();
+mask.classList.add('open');
+document.body.classList.add('fav-modal-open');
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+function closeFavModal() {
+try {
+var mask = document.getElementById('favModal');
+if (mask) mask.classList.remove('open');
+document.body.classList.remove('fav-modal-open');
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+window.openFavModal = openFavModal;
+window.closeFavModal = closeFavModal;
+
+
+function __renderFavModal() {
+try {
+var mask = document.getElementById('favModal');
+if (!mask) return;
+var all = window.__favAll();
+var title = mask.querySelector('#favTitle');
+if (title) title.textContent = '我的收藏（' + all.length + '）';
+var grid = mask.querySelector('#favGrid');
+var empty = mask.querySelector('#favEmpty');
+if (!grid) return;
+grid.textContent = '';
+if (!all.length) {
+grid.hidden = true;
+if (empty) empty.hidden = false;
+return;
+}
+grid.hidden = false;
+if (empty) empty.hidden = true;
+all.forEach(function (fav) {
+var live = null;
+try {
+var pool = (DATA && DATA.products) || [];
+for (var i = 0; i < pool.length; i++) { if (pool[i] && Number(pool[i].id) === Number(fav.id)) { live = pool[i]; break; } }
+} catch (eL) { if (window.__silent) window.__silent(eL); }
+var data = live || { id: fav.id, title: fav.title, price: fav.price, cid: fav.cid, img: fav.img, desc: '' };
+var shell = buildProductCard(data, !live);
+shell.classList.add('fav-slot');
+if (!live) {
+shell.classList.add('is-offline');
+var tag = document.createElement('div');
+tag.className = 'fav-offline-tag';
+tag.textContent = '该资源已下架';
+shell.appendChild(tag);
+shell.addEventListener('click', function () {
+if (window.showToast) window.showToast('该资源已下架，点星标可移除收藏', 'info');
+});
+}
+grid.appendChild(shell);
+});
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+
+window.__favAfterToggle = function () {
+try {
+__favUpdateEntry();
+var mask = document.getElementById('favModal');
+if (mask && mask.classList.contains('open')) __renderFavModal();
+} catch (e) { if (window.__silent) window.__silent(e); }
+};
+
+
 function __ensureModalFavBtn() {
 try {
 var box = document.getElementById('modalBox');
@@ -1939,6 +2076,7 @@ if (!p || !p.id) return;
 var on = window.__favToggle(p.id, p);
 if (on === null) return;
 if (window.showToast) window.showToast(on ? '已收藏，可在资源页顶部「收藏」里查看' : '已取消收藏', on ? 'success' : 'info');
+if (window.__favAfterToggle) window.__favAfterToggle();
 });
 box.appendChild(b);
 return b;
