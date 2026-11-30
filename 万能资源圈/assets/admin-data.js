@@ -648,18 +648,20 @@ var d = document.createElement('div');
 d.className = 'stat-card';
 var n = document.createElement('div');
 n.className = 'num';
-n.textContent = '0';
-(function (__t, __n) {
-if (!__t || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) { __n.textContent = window.__fmtNum ? window.__fmtNum(__t) : String(__t); return; }
+
+var __roll = Number(c.num) >= 10 && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+n.textContent = __roll ? '0' : (window.__fmtNum ? window.__fmtNum(c.num) : String(c.num));
+(function (__t, __n, __roll) {
+if (!__roll) return;
 var __t0 = null;
 requestAnimationFrame(function __step(ts) {
-if (__t0 === null) __t0 = ts;
+if (__t0 === null) { __t0 = ts; requestAnimationFrame(__step); return; }
 var __p = Math.min(1, (ts - __t0) / 600);
 var _v = Math.round(__t * (1 - Math.pow(1 - __p, 3)));
 __n.textContent = window.__fmtNum ? window.__fmtNum(_v) : String(_v);
 if (__p < 1) requestAnimationFrame(__step);
 });
-})(c.num, n);
+})(c.num, n, __roll);
 var l = document.createElement('div');
 l.className = 'label';
 l.textContent = c.label;

@@ -3303,7 +3303,7 @@ window.__TYPE_LABEL = {
 view: '浏览',
 contact: '咨询客服',
 resource_unlock: '资源码解锁',
-favorite: '收藏',
+favorite: '新增收藏',
 ann_read: '公告阅读',
 bind: '资源解锁',
 login: '设备登录',

@@ -122,6 +122,9 @@ export async function onRequestGet(context) {
               COALESCE(SUM(CASE WHEN s.type='view' THEN 1 ELSE 0 END),0) AS views,
               COALESCE(SUM(CASE WHEN s.type='contact' THEN 1 ELSE 0 END),0) AS contacts,
               COALESCE(SUM(CASE WHEN s.type='resource_unlock' THEN 1 ELSE 0 END),0) AS resource_unlocks,
+              /* v736（线上实测：导出的「按资源统计」收藏列全 0，而同一次导出的「资源」表末列是对的
+                 —— 那份 favorites 在 products 查询里，这里漏了）——补同一口径：累计上报次数，非人数 */
+              COALESCE(SUM(CASE WHEN s.type='favorite' THEN 1 ELSE 0 END),0) AS favorites,
               COALESCE((SELECT COUNT(*) FROM resource_bindings rb WHERE rb.product_id = p.id),0) AS bindings
        FROM products p
        LEFT JOIN stats s ON s.product_id = p.id
@@ -145,8 +148,15 @@ export async function onRequestGet(context) {
   if (trendRows.length) {
     const byDay = {};
     trendRows.forEach((r) => {
-      if (!byDay[r.day]) byDay[r.day] = { views: 0, contacts: 0, resource_unlocks: 0 };
-      const key = r.type === 'view' ? 'views' : r.type === 'contact' ? 'contacts' : 'resource_unlocks';
+      /* v736（线上实测：导出的「每日趋势」收藏列 28 天全 0）——原来这里只有三档三元，
+         `favorite` 落进最后的 else 分支被当成 `resource_unlocks`（而且是赋值覆盖，不是累加），
+         于是收藏既不出数、又会把当天「解锁」数盖掉。这里补上 favorites 档。
+         只加档、不改 else 的兜底行为（其它 type 归解锁是既有口径，改了会让历史数字突变）。 */
+      if (!byDay[r.day]) byDay[r.day] = { views: 0, contacts: 0, resource_unlocks: 0, favorites: 0 };
+      const key = r.type === 'view' ? 'views'
+        : r.type === 'contact' ? 'contacts'
+        : r.type === 'favorite' ? 'favorites'
+        : 'resource_unlocks';
       byDay[r.day][key] = r.cnt;
     });
     const days = Object.keys(byDay).sort();
@@ -154,8 +164,8 @@ export async function onRequestGet(context) {
     const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
     for (; d.toISOString().slice(0, 10) <= today; d.setDate(d.getDate() + 1)) {
       const day = d.toISOString().slice(0, 10);
-      const row = byDay[day] || { views: 0, contacts: 0, resource_unlocks: 0 };
-      trend.push({ day, views: row.views, contacts: row.contacts, resource_unlocks: row.resource_unlocks });
+      const row = byDay[day] || { views: 0, contacts: 0, resource_unlocks: 0, favorites: 0 };
+      trend.push({ day, views: row.views, contacts: row.contacts, resource_unlocks: row.resource_unlocks, favorites: row.favorites });
       if (day === today) break;
     }
   }
@@ -182,7 +192,13 @@ export async function onRequestGet(context) {
     };
   });
 
-  const TYPE_TEXT = { view: '浏览', contact: '咨询客服', resource_unlock: '资源码解锁' };
+  /* v736：补齐与前端 `window.__TYPE_LABEL`（ui-common.js）同一份口径。
+     原来只有三项，`favorite` 等落进 `|| r.type` 兜底 ⇒ 导出里会出现英文 `favorite`。
+     现在前端走 __typeLabel 拿中文，这张表只作 type_text 兜底，但两边口径必须一致。 */
+  const TYPE_TEXT = {
+    view: '浏览', contact: '咨询客服', resource_unlock: '资源码解锁', favorite: '收藏',
+    ann_read: '公告阅读', bind: '资源解锁', login: '设备登录', audit: '系统操作',
+  };
 
   /* v633：把平台设置一起导出去。
      原来 8 个工作表全是"数据"，平台自身的配置（平台名、客服链接、群链接、
@@ -282,6 +298,7 @@ export async function onRequestGet(context) {
       views: p.views,
       contacts: p.contacts,
       resource_unlocks: p.resource_unlocks,
+      favorites: p.favorites || 0, /* v736：与 SQL 的 favorites 汇总配对，缺这行前端读 p.favorites 永远是 0 */
       bindings: p.bindings,
     })),
     recent: (recentRes || []).map((r) => {
@@ -293,6 +310,13 @@ export async function onRequestGet(context) {
       }
       return {
         created_at: r.created_at,
+        /* v736（线上实测：「访问类型」440 行全是「未知」）——这里原来只下发 type_text，没有 type。
+           而前端 `admin-data.js:676` 是 `__typeLabel(r.type)`（前端唯一映射表），读到的 r.type 是 undefined
+           → `__typeLabel(undefined)` → '' → '未知'，440 行全中。前端那个 `r.type_text || r.type` 兜底
+           永远走不到，因为它的判断条件是「__typeLabel 存不存在」而不是「有没有 type」。
+           现在把 type 原样下发，前端映射表（含 favorite/ann_read/bind/login/audit）即可命中；
+           type_text 保留，给不走前端映射的消费者（如 CSV 直读）当兜底。 */
+        type: r.type || '',
         type_text: TYPE_TEXT[r.type] || r.type,
         product_title: r.product_title || '（已删除）',
         ip,

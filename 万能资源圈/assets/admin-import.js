@@ -1841,7 +1841,7 @@ return '<div class="rc-row">' +
 '<input type="checkbox" class="rc-ck" data-kind="' + it.kind + '" data-id="' + esc(String(it.id)) + '" aria-label="选中" style="width:16px;height:16px;flex:0 0 16px;margin:0;accent-color:var(--blue1);cursor:pointer">' +
 '<span class="rc-name">' + esc(it.name) + '<span class="rc-meta">' + fmtDelTime(it.t) + ' 删除' +
 (left <= 7 ? '<i class="rc-warn">还剩 ' + left + ' 天</i>' : '') +
-(it.kind === 'product' ? '<i class="rc-fav">累计收藏 ' + (it.fav || 0) + '</i>' : '') + +
+(it.kind === 'product' ? '<i class="rc-fav">累计收藏 ' + (it.fav || 0) + '</i>' : '') +
 '</span></span>' +
 '<button type="button" class="row-btn" data-rc="restore" data-kind="' + it.kind + '" data-id="' + esc(String(it.id)) + '">恢复</button>' +
 '<button type="button" class="row-btn danger" data-rc="purge" data-kind="' + it.kind + '" data-id="' + esc(String(it.id)) + '">删除</button></div>';
@@ -1866,7 +1866,7 @@ var notice = soonN
 : '';
 if (!list.length) {
 bodyEl.innerHTML = lead + notice + (window.__adminEmpty
-? window.__adminEmpty('没找到相关内容', q ? '换个关键词试试' : '换个筛选条件试试')
+? window.__adminEmpty('没找到相关内容', '换个筛选条件试试')
 : '<div class="extc-loading">' + (q ? '该搜索暂无内容，换个词试试' : '该条件暂无内容') + '</div>');
 var _sb0 = bodyEl.querySelector('#rcSoonBtn');
 if (_sb0) _sb0.addEventListener('click', function () { RC.onlyExpiring = !RC.onlyExpiring; RC.page = 1; RC.render(); });

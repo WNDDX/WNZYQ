@@ -583,7 +583,7 @@ var _pHeat = Number(p && p.heat) || 0;
 var _h = document.createElement('span');
 _h.className = 'p-edit-by p-heat';
 _h.textContent = '累计收藏 ' + _pHeat;
-_h.title = '累计收藏：收藏上报累计次数（非人数）';
+_h.title = '被收藏 ' + _pHeat + ' 次（累计上报，非人数）';
 s.appendChild(_h);
 var _hd = document.createElement('span');
 _hd.className = 'p-dot';

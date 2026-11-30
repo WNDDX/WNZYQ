@@ -167,7 +167,11 @@ export async function onRequestGet(context) {
   const overview = {
     products: oProducts,
     online: oOnline,
-    hidden: oHidden,
+    /* v735 条8 补充52（lead 定 A）：字段名 hidden → invisible。
+       为什么改名而不是只加注释：注释只有写代码的人看，字段名会出现在接口响应、日志、以后新人眼前。
+       口径是「不可见总数 = 已下架 + 已隐藏」（is_online=0 OR is_hidden=1），不是「只数 is_hidden」。
+       改名前已确认**前端无任何消费方**（grep ov.hidden / overview.hidden 为空），零影响。 */
+    invisible: oHidden,
     views: oViews,
     contacts: oContacts,
     resource_unlocks: oUnlocks,

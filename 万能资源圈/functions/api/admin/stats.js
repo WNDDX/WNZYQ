@@ -196,7 +196,9 @@ export async function onRequestGet(context) {
   const overview = {
     products: oProducts,
     online: oOnline,
-    hidden: oHidden,
+    /* v735 条8 补充52：与 dashboard 同口径同改名 —— hidden → invisible（不可见 = 下架 + 隐藏）。
+       两个接口保持同一个词，避免「同一个字段两处含义不同」再被当 bug 报一次。 */
+    invisible: oHidden,
     views: oViews,
     contacts: oContacts,
     resource_unlocks: oUnlocks,
