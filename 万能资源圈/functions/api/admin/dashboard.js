@@ -127,7 +127,15 @@ export async function onRequestGet(context) {
     env.DB.prepare('SELECT key, value FROM settings').all(),
     count(env.DB, 'SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL'),
     count(env.DB, 'SELECT COUNT(*) AS n FROM products WHERE is_online = 1 AND is_hidden = 0 AND deleted_at IS NULL'),
-    count(env.DB, 'SELECT COUNT(*) AS n FROM products WHERE is_online = 0 OR is_hidden = 1 AND deleted_at IS NULL'),
+    /* v734（QA 首屏「隐藏 52 → 2」闪一下）：这里原来是
+         `WHERE is_online = 0 OR is_hidden = 1 AND deleted_at IS NULL`
+       SQL 的 AND 优先级高于 OR ⇒ 实际等价于
+         `is_online = 0 OR (is_hidden = 1 AND deleted_at IS NULL)`
+       前半句没有 deleted_at 过滤，于是「已软删且已下架」的历史行全被算成隐藏（线上 52）。
+       而 admin/stats 的口径是 `deleted_at IS NULL AND (is_online = 0 OR is_hidden = 1)`（= 2）。
+       两个接口口径不一致 → 前端先按 52 渲染、再被 stats 纠正，首屏闪一下。
+       修法：括号补齐，与 admin/stats 完全同一口径。 */
+    count(env.DB, 'SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND (is_online = 0 OR is_hidden = 1)'),
     count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'view' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?`, [todayBJ, todayBJ]),
     count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'contact' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?`, [todayBJ, todayBJ]),
     count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'resource_unlock' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?`, [todayBJ, todayBJ]),

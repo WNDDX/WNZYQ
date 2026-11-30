@@ -1444,6 +1444,7 @@ if (!grid) return;
 if (grid.classList.contains('list-view')) { grid.style.removeProperty('--nc-h'); return; }
 
 var maxH = 0;
+var __ncPx = function (v, dv) { var n = parseFloat(v); return isFinite(n) && n > 0 ? n : (dv || 0); };
 var kids = grid.querySelectorAll('.product-card');
 for (var i = 0; i < kids.length; i++) {
 var k = kids[i];
@@ -1453,11 +1454,11 @@ var bodyEl = k.querySelector('.card-body');
 var hh = 0;
 if (imgEl && bodyEl) {
 
-var iw = imgEl.getBoundingClientRect().width;
-var kw = k.getBoundingClientRect().width;
-if (iw > 0 && kw > 0 && iw >= kw * 0.9) hh = imgEl.getBoundingClientRect().height + bodyEl.scrollHeight;
+var iw = __ncPx(getComputedStyle(imgEl).width, imgEl.offsetWidth);
+var kw = __ncPx(getComputedStyle(k).width, k.offsetWidth);
+if (iw > 0 && kw > 0 && iw >= kw * 0.9) hh = __ncPx(getComputedStyle(imgEl).height, imgEl.offsetHeight) + bodyEl.scrollHeight;
 }
-if (!(hh > 0)) hh = k.getBoundingClientRect().height;
+if (!(hh > 0)) hh = k.offsetHeight;
 if (hh > maxH) maxH = hh;
 }
 if (maxH > 0) {
@@ -1917,12 +1918,22 @@ tg.classList.toggle('open', open);
 try { tg.setAttribute('aria-expanded', open ? 'true' : 'false'); } catch (eA) {}
 
 (function () {
+
 var _line = 0;
 try {
-var _chip = bar.querySelector('.recent-chip, .recent-title');
-if (_chip) { var _cr = _chip.getBoundingClientRect(), _br = bar.getBoundingClientRect(); _line = Math.ceil(_cr.bottom - _br.top + 4); }
+var _cs = getComputedStyle(bar);
+var _pt = parseFloat(_cs.paddingTop) || 0;
+var _mh = 0;
+for (var _i = 0; _i < bar.children.length; _i++) {
+var _k = bar.children[_i];
+var _ks = getComputedStyle(_k);
+if (_ks.position === 'absolute' || _ks.position === 'fixed' || _ks.display === 'none') continue;
+var _kh = _k.getBoundingClientRect().height;
+if (_kh > _mh) _mh = _kh;
+}
+if (_mh > 0) _line = Math.ceil(_pt + _mh);
 } catch (e0) { if (window.__silent) window.__silent(e0); }
-if (!_line) _line = 36;
+if (!_line) _line = 30;
 if (window.__foldAnim) window.__foldAnim(bar, open, function () { bar.classList.toggle('expanded', open); }, { closedMaxHeight: _line, dur: 220 });
 else { bar.classList.toggle('expanded', open); bar.style.maxHeight = open ? 'none' : _line + 'px'; }
 })();
@@ -4293,12 +4304,22 @@ var open = !tabs.classList.contains('is-open');
 fold.classList.toggle('open', open);
 fold.setAttribute('aria-expanded', open ? 'true' : 'false');
 
+
 var _closed = 0;
 try {
-var _p0 = tabs.children[0];
-if (_p0) { var _pr = _p0.getBoundingClientRect(); _closed = Math.ceil(_pr.height + 20); }
+var _tcs = getComputedStyle(tabs);
+var _tp = (parseFloat(_tcs.paddingTop) || 0) + (parseFloat(_tcs.paddingBottom) || 0);
+var _tmh = 0;
+for (var _ti = 0; _ti < tabs.children.length; _ti++) {
+var _tk = tabs.children[_ti];
+var _tks = getComputedStyle(_tk);
+if (_tks.position === 'absolute' || _tks.position === 'fixed' || _tks.display === 'none') continue;
+var _tkh = _tk.getBoundingClientRect().height;
+if (_tkh > _tmh) _tmh = _tkh;
+}
+if (_tmh > 0) _closed = Math.ceil(_tp + _tmh);
 } catch (eF0) { if (window.__silent) window.__silent(eF0); }
-if (!_closed) _closed = 56;
+if (!_closed) _closed = 50;
 if (window.__foldAnim) {
 window.__foldAnim(tabs, open, function () { tabs.classList.toggle('is-open', open); tabs.classList.toggle('is-clipped', !open); }, { closedMaxHeight: _closed, dur: 220 });
 } else {
