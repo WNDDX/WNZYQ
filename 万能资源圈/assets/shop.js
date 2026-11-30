@@ -1883,12 +1883,10 @@ wasExpanded = !!(ob && ob.classList.contains('expanded'));
 if (oldWrap.parentNode) oldWrap.parentNode.removeChild(oldWrap);
 }
 
+
 var wrap = document.createElement('div'); wrap.id = 'recentBarWrap'; wrap.className = 'recent-bar-wrap';
 var bar = document.createElement('div'); bar.id = 'recentBar'; bar.className = 'recent-bar';
 bar.appendChild(__buildFavEntry());
-if (items.length) {
-var t = document.createElement('span'); t.className = 'recent-title'; t.textContent = '最近浏览'; bar.appendChild(t);
-}
 items.forEach(function (p) {
 var b = document.createElement('button'); b.type = 'button'; b.className = 'recent-chip';
 
@@ -1905,11 +1903,25 @@ b.addEventListener('click', function () { openModal(p); });
 bar.appendChild(b);
 });
 var tg = document.createElement('button'); tg.type = 'button'; tg.className = 'recent-toggle'; tg.id = 'recentToggle';
-tg.title = '展开/收起'; tg.setAttribute('aria-label', '展开或收起最近浏览');
+tg.title = '展开/收起'; tg.setAttribute('aria-label', '展开或收起资源快捷入口');
 tg.innerHTML = '<svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>';
 wrap.appendChild(bar); wrap.appendChild(tg);
 grid.parentNode.insertBefore(wrap, grid);
 var overflow = bar.scrollWidth > bar.clientWidth + 5;
+
+try {
+if (bar.clientWidth && bar.clientWidth < 560) bar.classList.add('is-tight');
+if (!window.__favTightBound) {
+window.__favTightBound = true;
+window.addEventListener('resize', function () {
+try {
+var b2 = document.getElementById('recentBar');
+if (!b2) return;
+b2.classList.toggle('is-tight', !!(b2.clientWidth && b2.clientWidth < 560));
+} catch (eR) { if (window.__silent) window.__silent(eR); }
+});
+}
+} catch (eT) { if (window.__silent) window.__silent(eT); }
 if (wasExpanded) { bar.classList.add('expanded'); tg.classList.add('open'); }
 if (!overflow) tg.style.display = 'none';
 tg.addEventListener('click', function () {
