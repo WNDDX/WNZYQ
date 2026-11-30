@@ -638,7 +638,7 @@ var cards = [
 { label: '咨询', num: ov.contacts || 0, prev: ovp ? (ovp.contacts || 0) : null },
 { label: '解锁', num: ov.resource_unlocks || 0, prev: ovp ? (ovp.resource_unlocks || 0) : null },
 
-{ label: '收藏热度', num: __favHeatOf(ov), note: '累计次数，非人数' },
+{ label: '收藏热度', num: __favHeatOf(ov), note: '近 60 天累计 · 非人数' },
 ];
 var cbox = document.getElementById('statCards');
 cbox.innerHTML = '';
