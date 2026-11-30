@@ -578,6 +578,17 @@ _snd.className = 'p-dot';
 _snd.textContent = '，';
 s.appendChild(_snd);
 }
+
+var _pHeat = Number(p && p.heat) || 0;
+var _h = document.createElement('span');
+_h.className = 'p-edit-by p-heat';
+_h.textContent = '热度 ' + _pHeat;
+_h.title = '收藏热度：收藏上报累计次数（非人数）';
+s.appendChild(_h);
+var _hd = document.createElement('span');
+_hd.className = 'p-dot';
+_hd.textContent = '，';
+s.appendChild(_hd);
 var _sc = document.createElement('span');
 _sc.textContent = _catTxt;
 var _sdot = document.createElement('span');

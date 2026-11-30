@@ -35,6 +35,26 @@ async function attachVariants(env, list) {
   return list;
 }
 
+/* v732「收藏热度」：一次批量统计本页所有资源的收藏上报次数。
+   硬性要求：不能 N+1 —— 20 行只发这一条 SQL（IN + GROUP BY），缺数据的资源按 0 兜底。
+   口径：stats.type='favorite' 的记录数 ≈ 热度（同 IP+同资源 1 小时去重、取消不扣），不是人数。 */
+async function attachHeat(env, list) {
+  if (!list || !list.length) return list;
+  const ids = list.map((p) => p.id);
+  const placeholders = ids.map(() => '?').join(',');
+  const heatMap = {};
+  try {
+    const { results: hrows } = await env.DB.prepare(
+      `SELECT product_id, COUNT(*) AS n FROM stats
+       WHERE type = 'favorite' AND product_id IN (${placeholders})
+       GROUP BY product_id`
+    ).bind(...ids).all();
+    (hrows || []).forEach((r) => { heatMap[r.product_id] = r.n || 0; });
+  } catch (e) { console.error('v732 收藏热度批量统计失败（按0兜底）:', e && e.message); }
+  list.forEach((p) => { p.heat = heatMap[p.id] || 0; });
+  return list;
+}
+
 export async function onRequestGet(context) {
   try { /* v440 自诊断壳 */
   const { env, request } = context;
@@ -92,7 +112,7 @@ export async function onRequestGet(context) {
     const { results } = await env.DB.prepare(
       'SELECT * FROM products WHERE deleted_at IS NULL ' + where + ' ORDER BY sort ASC, id DESC'
     ).bind(...params).all();
-    const list = maskList(auth, await attachVariants(env, results.map(cleanProduct)));
+    const list = maskList(auth, await attachHeat(env, await attachVariants(env, results.map(cleanProduct))));
     return json({ ok: true, list: list, total: list.length });
   }
 
@@ -106,7 +126,7 @@ export async function onRequestGet(context) {
 
   return json({
     ok: true,
-    list: maskList(auth, await attachVariants(env, results.map(cleanProduct))),
+    list: maskList(auth, await attachHeat(env, await attachVariants(env, results.map(cleanProduct)))),
     total: total,
     page: page,
     page_size: pageSize,

@@ -363,7 +363,7 @@ method: 'POST',
 credentials: 'include',
 headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify({ product_id: pid, type: type })
-});
+}).catch(function () { });
 } catch (e) { }
 }
 
@@ -1612,6 +1612,8 @@ favBtn.addEventListener('click', function (ev) {
 ev.preventDefault(); ev.stopPropagation();
 var on = window.__favToggle(p.id, p);
 if (on === null) return;
+
+if (on === true) track(p.id, 'favorite');
 if (window.showToast) window.showToast(on ? '已收藏' : '已取消收藏', on ? 'success' : 'info');
 if (window.__favAfterToggle) window.__favAfterToggle();
 });
@@ -2075,6 +2077,8 @@ var p = currentProduct;
 if (!p || !p.id) return;
 var on = window.__favToggle(p.id, p);
 if (on === null) return;
+
+if (on === true) track(p.id, 'favorite');
 if (window.showToast) window.showToast(on ? '已收藏，可在资源页顶部「收藏」里查看' : '已取消收藏', on ? 'success' : 'info');
 if (window.__favAfterToggle) window.__favAfterToggle();
 });

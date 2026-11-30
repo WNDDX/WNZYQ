@@ -50,6 +50,26 @@ async function attachVariants(env, list) {
   return list;
 }
 
+/* v732「收藏热度」：首屏那一页资源也要带 heat（后台资源列表首页就是这批数据，
+   不带的话第一页永远显示「热度 0」，翻页才对——必须在这里同样批量补齐）。
+   20 行只发这一条 SQL（IN + GROUP BY），不做 N+1。 */
+async function attachHeat(env, list) {
+  if (!list || !list.length) return list;
+  const ids = list.map((p) => p.id);
+  const placeholders = ids.map(() => '?').join(',');
+  const heatMap = {};
+  try {
+    const { results: hrows } = await env.DB.prepare(
+      `SELECT product_id, COUNT(*) AS n FROM stats
+       WHERE type = 'favorite' AND product_id IN (${placeholders})
+       GROUP BY product_id`
+    ).bind(...ids).all();
+    (hrows || []).forEach((r) => { heatMap[r.product_id] = r.n || 0; });
+  } catch (e) { console.error('v732 收藏热度批量统计失败（按0兜底）:', e && e.message); }
+  list.forEach((p) => { p.heat = heatMap[p.id] || 0; });
+  return list;
+}
+
 // 计算数据版本（Beijing 时间口径）
 async function computeVersion(env) {
   const [pRow, cRow, sRow, setRow] = await Promise.all([
@@ -95,7 +115,7 @@ export async function onRequestGet(context) {
   // v313：全部子查询并行——只保留首屏真正需要的轻量数据
   // stats 仅保留 overview COUNT（六卡数字），去掉 byProduct/trend/recent/hourly 等重查询
   const [countRes, { results: prodRows }, { results: catRows }, { results: setRows },
-    oProducts, oOnline, oHidden, oViews, oContacts, oUnlocks, oBindings] = await Promise.all([
+    oProducts, oOnline, oHidden, oViews, oContacts, oUnlocks, oBindings, oFavorites] = await Promise.all([
     env.DB.prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').first(),
     env.DB.prepare('SELECT * FROM products WHERE deleted_at IS NULL ORDER BY sort ASC, id DESC LIMIT ? OFFSET ?').bind(ADMIN_PAGE_SIZE, 0).all(), // v317：首屏只拿第一页
     env.DB.prepare(
@@ -112,10 +132,13 @@ export async function onRequestGet(context) {
     count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'contact' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?`, [todayBJ, todayBJ]),
     count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'resource_unlock' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?`, [todayBJ, todayBJ]),
     count(env.DB, 'SELECT COUNT(*) AS n FROM resource_bindings'),
+    /* v732：收藏热度总数——累计口径（不受上面「今日」时间条件影响），
+       因为收藏上报只是热度代理值，按天切没有意义（老板要的就是总热度）。 */
+    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'favorite'`),
   ]);
 
   const total = countRes ? countRes.n : 0;
-  const products = await attachVariants(env, prodRows.map(cleanProduct));
+  const products = await attachHeat(env, await attachVariants(env, prodRows.map(cleanProduct)));
 
   let totalProducts = 0;
   try {
@@ -138,6 +161,8 @@ export async function onRequestGet(context) {
     contacts: oContacts,
     resource_unlocks: oUnlocks,
     bindings: oBindings,
+    /* v732：收藏热度（累计次数，≈热度不是人数）。前端卡片小字标注口径。 */
+    favorites: oFavorites,
   };
 
   const __dashPayload = {

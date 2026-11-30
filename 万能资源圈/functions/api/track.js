@@ -15,7 +15,11 @@
 import { json, readJSON, getCookie, getAuthAdmin, rateLimit } from '../_utils.js';
 
 // 允许的埋点类型白名单：不认识的类型一律按 'view' 记录
-const VALID_TRACK_TYPES = ['view', 'contact', 'resource_unlock', 'ann_read']; /* v439 #118：公告阅读 */
+/* v732（老板已批准「收藏热度」）：新增 favorite——访客点星「新增收藏成功」时上报一条匿名记录。
+   口径说明（写代码/写文案都不能忘）：收藏本身存在访客各自的 localStorage，服务端看不到；
+   这里累计的是「上报次数」，≈ 热度，不是精确人数。沿用既有去重口径
+   （同 IP + 同资源 + 同类型 1 小时去重；取消收藏不扣）。 */
+const VALID_TRACK_TYPES = ['view', 'contact', 'resource_unlock', 'ann_read', 'favorite']; /* v439 #118：公告阅读；v732：收藏热度 */
 /* v633：每日清理任务的进程内节流时间戳（见下方 __cleanupJob） */
 let __cleanupTryAt = 0;
 

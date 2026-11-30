@@ -509,13 +509,15 @@ try {
 var L = window.__utcToLocal || function (t) { return t; };
 var sheets = [];
 
-var pRows = [['资源标题', '所属分类', '资源简介', '资源详情', '资源价格', '封面图片链接', '排序', '显示状态', '定时显示时间', '定时隐藏时间', '专属客服链接', '专属客服二维码', 'ID', '浏览量', '咨询客服', '资源码解锁', '绑定设备数', '创建时间']];
+var pRows = [['资源标题', '所属分类', '资源简介', '资源详情', '资源价格', '封面图片链接', '排序', '显示状态', '定时显示时间', '定时隐藏时间', '专属客服链接', '专属客服二维码', 'ID', '浏览量', '咨询客服', '资源码解锁', '绑定设备数', '创建时间', '收藏热度']];
 (res.products || []).forEach(function (p) {
 pRows.push([
 __xl(p.title), __xl(p.cat), __xl(p.desc), __xl(p.detail || ''), Number(p.price) || 0,
 __xl(p.cover || p.img || ''), p.sort || 0, (p.is_online && !p.is_hidden) ? '显示' : '隐藏',
 __xl(p.schedule_on || ''), __xl(p.schedule_off || ''), __xl(p.contact_url || ''), __xl(p.contact_qr || ''),
-p.id, p.views || 0, p.contacts || 0, p.resource_unlocks || 0, p.bindings || 0, L(p.created_at)
+p.id, p.views || 0, p.contacts || 0, p.resource_unlocks || 0, p.bindings || 0, L(p.created_at),
+
+p.favorites || 0
 ]);
 });
 
@@ -619,6 +621,13 @@ box.innerHTML = '<b>昨天 ' + yest.slice(5) + '</b>'
 }
 window.__renderDaySum = renderDaySum;
 
+
+var __favHeatTotal = null;
+function __favHeatOf(ov) {
+if (ov && ov.favorites !== undefined && ov.favorites !== null) { __favHeatTotal = Number(ov.favorites) || 0; return __favHeatTotal; }
+return __favHeatTotal === null ? 0 : __favHeatTotal;
+}
+
 function renderStatCards(ov, ovp) {
 var cards = [
 { label: '资源总数', num: ov.products || 0 },
@@ -628,6 +637,8 @@ var cards = [
 { label: '总浏览', num: ov.views || 0, prev: ovp ? (ovp.views || 0) : null },
 { label: '咨询', num: ov.contacts || 0, prev: ovp ? (ovp.contacts || 0) : null },
 { label: '解锁', num: ov.resource_unlocks || 0, prev: ovp ? (ovp.resource_unlocks || 0) : null },
+
+{ label: '收藏热度', num: __favHeatOf(ov), note: '累计次数，非人数' },
 ];
 var cbox = document.getElementById('statCards');
 cbox.innerHTML = '';
@@ -653,6 +664,14 @@ l.className = 'label';
 l.textContent = c.label;
 d.appendChild(n);
 d.appendChild(l);
+
+if (c.note) {
+var nt = document.createElement('div');
+nt.className = 'stat-note';
+nt.style.cssText = 'font-size:11px;line-height:1.2;margin-top:2px;opacity:0.82;';
+nt.textContent = c.note;
+d.appendChild(nt);
+}
 if (state.statsCmpPrev && c.prev !== null && c.prev !== undefined) {
 var delta = fmtStatDelta(c.num, c.prev);
 var dl = document.createElement('div');

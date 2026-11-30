@@ -72,6 +72,8 @@ export async function onRequestGet(context) {
               COALESCE((SELECT COUNT(*) FROM stats s WHERE s.product_id = p.id AND s.type='view'),0) AS views,
               COALESCE((SELECT COUNT(*) FROM stats s WHERE s.product_id = p.id AND s.type='contact'),0) AS contacts,
               COALESCE((SELECT COUNT(*) FROM stats s WHERE s.product_id = p.id AND s.type='resource_unlock'),0) AS resource_unlocks,
+              /* v732：收藏热度（累计上报次数，≈热度不是人数）；规范 17.15 → 导出只能是末列，前端表头加在最后一列 */
+              COALESCE((SELECT COUNT(*) FROM stats s WHERE s.product_id = p.id AND s.type='favorite'),0) AS favorites,
               COALESCE((SELECT COUNT(*) FROM resource_bindings rb WHERE rb.product_id = p.id),0) AS bindings
        FROM products p WHERE p.deleted_at IS NULL${_pIn}
        ORDER BY p.sort ASC, p.id DESC`
@@ -236,6 +238,8 @@ export async function onRequestGet(context) {
       contact_url: p.contact_url || '',
       sort: p.sort || 0,
       created_at: p.created_at,
+      /* v732：收藏热度（累计上报次数）——前端「资源」表末列输出 */
+      favorites: p.favorites || 0,
     })),
     variants: (variantsRes.results || []).map((v) => ({
       product_title: v.product_title || '（已删除）',
