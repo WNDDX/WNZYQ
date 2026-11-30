@@ -954,7 +954,13 @@ return sign * tb.localeCompare(ta);
 } else if (mode === 'hot' || mode === 'hot_asc') {
 var val = function (p) {
 var h = __hotMap && __hotMap[String(p && p.id)];
-return h ? (Number(h.hot) || 0) : 0;
+if (!h) return 0;
+if (h.hot !== undefined && h.hot !== null) return Number(h.hot) || 0;
+
+return (Number(h.views) || 0) * __HOT_W.view
++ (Number(h.contacts) || 0) * __HOT_W.contact
++ (Number(h.unlocks) || 0) * __HOT_W.unlock
++ (Number(h.favorites) || 0) * __HOT_W.favorite;
 };
 arr.sort(function (a, b) {
 return mode === 'hot' ? (val(b) - val(a)) : (val(a) - val(b));
@@ -1070,6 +1076,7 @@ el.setAttribute('aria-selected', on ? 'true' : 'false');
 var __sortCloseFn = null;
 
 
+var __HOT_W = { view: 1, contact: 5, unlock: 8, favorite: 10 };
 var __hotMap = null;
 var __hotPromise = null;
 function __hotFetch() {

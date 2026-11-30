@@ -99,7 +99,7 @@ export async function onRequestGet(context) {
   await ensureBindingsTable(env);
 
   const byProductDateFilter = statsDateFilter.replace(/stats\.created_at/g, 's.created_at');
-  const [oProducts, oOnline, oHidden, oViews, oContacts, oUnlocks, oBindings, byProductRes, trendRowsRes, byCategoryRes, recentRes, hourlyRowsRes, prevTotalRes, prevTrendRes, prevHourlyRes] = await Promise.all([
+  const [oProducts, oOnline, oHidden, oViews, oContacts, oUnlocks, oFavorites, oBindings, byProductRes, trendRowsRes, byCategoryRes, recentRes, hourlyRowsRes, prevTotalRes, prevTrendRes, prevHourlyRes] = await Promise.all([
     count(env.DB, `SELECT COUNT(*) AS n FROM products p WHERE p.deleted_at IS NULL${pScope}`, SP),
     // 两态口径：显示 = is_online=1 且未隐藏；隐藏 = 其余全部（历史遗留数据统一归入隐藏）
     count(env.DB, `SELECT COUNT(*) AS n FROM products p WHERE p.deleted_at IS NULL AND p.is_online = 1 AND p.is_hidden = 0${pScope}`, SP),
@@ -107,6 +107,9 @@ export async function onRequestGet(context) {
     count(env.DB, `SELECT COUNT(*) AS n FROM stats${scopeJoin} WHERE stats.type = 'view'${statsDateFilter}`, [...SP, ...statsDateParams]),
     count(env.DB, `SELECT COUNT(*) AS n FROM stats${scopeJoin} WHERE stats.type = 'contact'${statsDateFilter}`, [...SP, ...statsDateParams]),
     count(env.DB, `SELECT COUNT(*) AS n FROM stats${scopeJoin} WHERE stats.type = 'resource_unlock'${statsDateFilter}`, [...SP, ...statsDateParams]),
+    /* v735 条8 D6（老板：「时间是根据哪里统计的啊，并不是一直都是默认60天啊，参考其他模块啊，要一模一样」）：
+       收藏与上面三项**用同一个 statsDateFilter / scopeJoin** ⇒ 1天/7天/30天/自定义全部跟着走。 */
+    count(env.DB, `SELECT COUNT(*) AS n FROM stats${scopeJoin} WHERE stats.type = 'favorite'${statsDateFilter}`, [...SP, ...statsDateParams]),
     // R92：绑定设备总数（存量，与 30 天窗口无关——绑定数是"当前多少设备持有通行证"的概念）
     count(env.DB, `SELECT COUNT(*) AS n FROM resource_bindings rb JOIN products p ON p.id = rb.product_id WHERE p.deleted_at IS NULL${pScope}`, SP),
     env.DB.prepare(
@@ -114,6 +117,7 @@ export async function onRequestGet(context) {
               COALESCE(SUM(CASE WHEN s.type='view' THEN 1 ELSE 0 END),0) AS views,
               COALESCE(SUM(CASE WHEN s.type='contact' THEN 1 ELSE 0 END),0) AS contacts,
               COALESCE(SUM(CASE WHEN s.type='resource_unlock' THEN 1 ELSE 0 END),0) AS resource_unlocks,
+              COALESCE(SUM(CASE WHEN s.type='favorite' THEN 1 ELSE 0 END),0) AS favorites, /* v735 条8 D8：按资源统计加「收藏」列 */
               COALESCE((SELECT COUNT(*) FROM resource_bindings rb WHERE rb.product_id = p.id),0) AS bindings
        FROM products p
        LEFT JOIN stats s ON s.product_id = p.id${byProductDateFilter}
@@ -164,11 +168,11 @@ export async function onRequestGet(context) {
            GROUP BY hour, stats.type ORDER BY hour ASC`
         ).bind(...SP, effectiveStart).all()
       : Promise.resolve(null),
-    // R57：上期总量（三项流量指标一次聚合）
+    // R57：上期总量（四项流量指标一次聚合；v735：加 favorite，否则「对比上期」对收藏永远没有对比值）
     env.DB.prepare(
       `SELECT stats.type, COUNT(*) AS cnt
        FROM stats${scopeJoin}
-       WHERE stats.type IN ('view','contact','resource_unlock')${prevDateFilter}
+       WHERE stats.type IN ('view','contact','resource_unlock','favorite')${prevDateFilter}
        GROUP BY stats.type`
     ).bind(...SP, ...prevDateParams).all(),
     // R57：上期按日趋势（与当前 trend 同形状，按索引对齐）
@@ -196,6 +200,7 @@ export async function onRequestGet(context) {
     views: oViews,
     contacts: oContacts,
     resource_unlocks: oUnlocks,
+    favorites: oFavorites, /* v735 条8 D6：区间口径的收藏数（跟着 1天/7天/30天/自定义） */
     bindings: oBindings, // R92：已绑定设备总数（存量口径，不参与环比——环比体系仅流量三卡）
   };
   // R57：上期总量（供概览卡「较上期 ±x%」小字）
@@ -204,6 +209,7 @@ export async function onRequestGet(context) {
     views: prevTotals.find((r) => r.type === 'view')?.cnt || 0,
     contacts: prevTotals.find((r) => r.type === 'contact')?.cnt || 0,
     resource_unlocks: prevTotals.find((r) => r.type === 'resource_unlock')?.cnt || 0,
+    favorites: prevTotals.find((r) => r.type === 'favorite')?.cnt || 0, /* v735 条8 D6：收藏的上期值（对比上期要用） */
   };
   const byProduct = byProductRes.results || [];
   const trendRows = trendRowsRes.results || [];
@@ -221,6 +227,7 @@ export async function onRequestGet(context) {
       views: dayRows.find((r) => r.type === 'view')?.cnt || 0,
       contacts: dayRows.find((r) => r.type === 'contact')?.cnt || 0,
       resource_unlocks: dayRows.find((r) => r.type === 'resource_unlock')?.cnt || 0,
+      favorites: dayRows.find((r) => r.type === 'favorite')?.cnt || 0, /* v735 条8 D7：趋势加「收藏」 */
     });
   }
 
@@ -236,6 +243,7 @@ export async function onRequestGet(context) {
       views: dayRows.find((r) => r.type === 'view')?.cnt || 0,
       contacts: dayRows.find((r) => r.type === 'contact')?.cnt || 0,
       resource_unlocks: dayRows.find((r) => r.type === 'resource_unlock')?.cnt || 0,
+      favorites: dayRows.find((r) => r.type === 'favorite')?.cnt || 0, /* v735 条8 D7：趋势加「收藏」 */
     });
   }
 
@@ -256,6 +264,7 @@ export async function onRequestGet(context) {
         views: rows.find((r) => r.type === 'view')?.cnt || 0,
         contacts: rows.find((r) => r.type === 'contact')?.cnt || 0,
         resource_unlocks: rows.find((r) => r.type === 'resource_unlock')?.cnt || 0,
+        favorites: rows.find((r) => r.type === 'favorite')?.cnt || 0, /* v735 条8 D7：24 小时序列加「收藏」 */
       });
     }
   }
@@ -273,6 +282,7 @@ export async function onRequestGet(context) {
         views: rows.find((r) => r.type === 'view')?.cnt || 0,
         contacts: rows.find((r) => r.type === 'contact')?.cnt || 0,
         resource_unlocks: rows.find((r) => r.type === 'resource_unlock')?.cnt || 0,
+        favorites: rows.find((r) => r.type === 'favorite')?.cnt || 0, /* v735 条8 D7：24 小时序列加「收藏」 */
       });
     }
   }
@@ -287,6 +297,7 @@ export async function onRequestGet(context) {
     byProduct: hasDetail ? byProduct.map((r) => ({
       id: r.id, title: r.title, is_online: r.is_online, is_hidden: r.is_hidden,
       views: r.views, contacts: r.contacts, resource_unlocks: r.resource_unlocks,
+      favorites: r.favorites, /* v735 条8 D8：按资源统计的「收藏」列 */
       bindings: r.bindings, // R92：该资源已绑定设备数（存量）
     })) : [],
     trend,

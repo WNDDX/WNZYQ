@@ -235,13 +235,15 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <span class="lg-group">
  <span class="lg-view-cur"><i></i>浏览</span>
  <span class="lg-contact-cur"><i></i>咨询</span>
- <span class="lg-resource-cur"><i></i>解锁</span>
- </span>
- <span class="lg-group lg-group-prev">
- <span class="lg-view-prev"><i></i>浏览 上期</span>
- <span class="lg-contact-prev"><i></i>咨询 上期</span>
- <span class="lg-resource-prev"><i></i>解锁 上期</span>
- </span>
+  <span class="lg-resource-cur"><i></i>解锁</span>
+  <span class="lg-fav-cur"><i></i>收藏</span>
+  </span>
+  <span class="lg-group lg-group-prev">
+  <span class="lg-view-prev"><i></i>浏览 上期</span>
+  <span class="lg-contact-prev"><i></i>咨询 上期</span>
+  <span class="lg-resource-prev"><i></i>解锁 上期</span>
+  <span class="lg-fav-prev"><i></i>收藏 上期</span>
+  </span>
  </div>
  </div>
 
@@ -255,7 +257,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="stat-wrap-body" id="statBodyProduct">
  <div class="stat-body-inner">
  <table class="stat-table">
- <thead><tr><th scope="col">资源</th><th scope="col">状态</th><th scope="col">浏览</th><th scope="col">咨询客服</th><th scope="col">资源码解锁</th><th scope="col">绑定设备</th></tr></thead>
+ <thead><tr><th scope="col">资源</th><th scope="col">状态</th><th scope="col">浏览</th><th scope="col">咨询客服</th><th scope="col">资源码解锁</th><th scope="col">收藏</th><th scope="col">绑定设备</th></tr></thead>
  <tbody id="statRows">
  <tr class="skel admin-skel" aria-hidden="true"><td><span class="sk-line w70"></span></td><td><span class="sk-line w95"></span></td><td><span class="sk-line w95"></span></td><td><span class="sk-line w95"></span></td><td><span class="sk-line w95"></span></td><td><span class="sk-line w95"></span></td></tr>
  <tr class="skel admin-skel" aria-hidden="true"><td><span class="sk-line w70"></span></td><td><span class="sk-line w95"></span></td><td><span class="sk-line w95"></span></td><td><span class="sk-line w95"></span></td><td><span class="sk-line w95"></span></td><td><span class="sk-line w95"></span></td></tr>
@@ -648,8 +650,10 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="ct-cells">
  <div class="ct-cell"><b id="ctDBind">0</b><span>新增绑定</span></div>
  <div class="ct-cell"><b id="ctDContact">0</b><span>咨询点击</span></div>
- <div class="ct-cell"><b id="ctDUnlock">0</b><span>内容查看</span></div>
- <div class="ct-cell"><b id="ctDView">0</b><span>资源访问</span></div>
+  <div class="ct-cell"><b id="ctDUnlock">0</b><span>内容查看</span></div>
+  <div class="ct-cell"><b id="ctDView">0</b><span>资源访问</span></div>
+  <!-- v735 条8 A1：第 5 格「新增收藏」——与另四格同源同口径（今日 0 点起） -->
+  <div class="ct-cell"><b id="ctDFav">0</b><span>新增收藏</span></div>
  </div>
  <div class="ct-since" id="ctSince"></div>
  </div>

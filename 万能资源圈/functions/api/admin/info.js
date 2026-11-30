@@ -46,16 +46,19 @@ export async function onRequestGet(context) {
 
   const whoFilter = (url.searchParams.get('who') || '').slice(0, 20); /* #116：按人筛选留痕 */
   const isSub = auth.role !== 'super';
-  const [dView, dContact, dUnlock, dBind, dLogin, dAudit, tView, tContact, tUnlock, tBind, recent] = await Promise.all([ /* v439：+登录增量+#116 下级动作增量 */
+  const [dView, dContact, dUnlock, dFav, dBind, dLogin, dAudit, tView, tContact, tUnlock, tFav, tBind, recent] = await Promise.all([ /* v439：+登录增量+#116 下级动作增量；v735 条8 A1/A2：+收藏 */
     env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='view' AND created_at > ?1").bind(todayStartUTC).first(),
     env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='contact' AND created_at > ?1").bind(todayStartUTC).first(),
     env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='resource_unlock' AND created_at > ?1").bind(todayStartUTC).first(),
+    /* v735 条8 A1：第 5 格「新增收藏」——与另外四项完全同口径（今日 0 点起，北京时间）。 */
+    env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='favorite' AND created_at > ?1").bind(todayStartUTC).first(),
     env.DB.prepare('SELECT COUNT(*) AS n FROM resource_bindings WHERE created_at > ?1').bind(todayStartUTC).first(),
     env.DB.prepare('SELECT COUNT(*) AS n FROM admin_logins WHERE created_at > ?1').bind(last).first().catch(() => ({ n: 0 })),
     env.DB.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE created_at > ?1 AND admin != 'admin'").bind(last).first().catch(() => ({ n: 0 })), /* #116：下级动作增量（排除超级管理员自己的 admin 记录） */
     env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='view' AND created_at > ?1").bind(todayStartUTC).first(),
     env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='contact' AND created_at > ?1").bind(todayStartUTC).first(),
     env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='resource_unlock' AND created_at > ?1").bind(todayStartUTC).first(),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='favorite' AND created_at > ?1").bind(todayStartUTC).first(), /* v735 条8 A2：「今日概览」里的收藏 */
     env.DB.prepare('SELECT COUNT(*) AS n FROM resource_bindings WHERE created_at > ?1').bind(todayStartUTC).first(),
     // 明细：stats 事件（含资源名）+ 绑定事件 + 管理登录 + 审计，按时间倒序取 100 条（v439 #63/#64）
     env.DB.prepare(
@@ -104,8 +107,8 @@ export async function onRequestGet(context) {
   return json({
     ok: true,
     lastSeen: last,
-    delta: { view: (dView && dView.n) || 0, contact: (dContact && dContact.n) || 0, unlock: (dUnlock && dUnlock.n) || 0, bind: (dBind && dBind.n) || 0, login: (dLogin && dLogin.n) || 0, audit: (dAudit && dAudit.n) || 0 },
-    today: { view: (tView && tView.n) || 0, contact: (tContact && tContact.n) || 0, unlock: (tUnlock && tUnlock.n) || 0, bind: (tBind && tBind.n) || 0 },
+    delta: { view: (dView && dView.n) || 0, contact: (dContact && dContact.n) || 0, unlock: (dUnlock && dUnlock.n) || 0, favorite: (dFav && dFav.n) || 0, bind: (dBind && dBind.n) || 0, login: (dLogin && dLogin.n) || 0, audit: (dAudit && dAudit.n) || 0 },
+    today: { view: (tView && tView.n) || 0, contact: (tContact && tContact.n) || 0, unlock: (tUnlock && tUnlock.n) || 0, favorite: (tFav && tFav.n) || 0, bind: (tBind && tBind.n) || 0 },
     recent: rows,
     serverNow: new Date().toISOString()
   });

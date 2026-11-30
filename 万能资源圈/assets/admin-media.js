@@ -2593,7 +2593,7 @@ return m.length === 4 ? m[0] + '.' + m[1] + '.*.*' : s;
 
 var REGION_CN = { Beijing: '北京', Tianjin: '天津', Hebei: '河北', Shanxi: '山西', 'Inner Mongolia': '内蒙古', Liaoning: '辽宁', Jilin: '吉林', Heilongjiang: '黑龙江', Shanghai: '上海', Jiangsu: '江苏', Zhejiang: '浙江', Anhui: '安徽', Fujian: '福建', Jiangxi: '江西', Shandong: '山东', Henan: '河南', Hubei: '湖北', Hunan: '湖南', Guangdong: '广东', Guangxi: '广西', Hainan: '海南', Chongqing: '重庆', Sichuan: '四川', Guizhou: '贵州', Yunnan: '云南', Tibet: '西藏', Shaanxi: '陕西', Gansu: '甘肃', Qinghai: '青海', Ningxia: '宁夏', Xinjiang: '新疆', 'Hong Kong': '中国香港', Macau: '中国澳门', Taiwan: '中国台湾' };
 var regionLabel = function (r) { return REGION_CN[r] || ''; };
-var WHAT = { view: '浏览资源', contact: '咨询客服', resource_unlock: '查看内容', bind: '资源解锁', login: '设备登录', audit: '系统操作', ann_read: '公告阅读' };
+var WHAT = window.__TYPE_LABEL || { view: '浏览', contact: '咨询客服', resource_unlock: '资源码解锁', favorite: '收藏', bind: '资源解锁', login: '设备登录', audit: '系统操作', ann_read: '公告阅读' };
 
 function sysAlertEntry() {
 try {
@@ -2634,12 +2634,13 @@ setDelta('ctDBind', d.delta.bind);
 setDelta('ctDContact', d.delta.contact);
 setDelta('ctDUnlock', d.delta.unlock);
 setDelta('ctDView', d.delta.view);
+setDelta('ctDFav', d.delta.favorite);
 
 var _now = new Date();
 var _hhmm = ('0' + _now.getHours()).slice(-2) + ':' + ('0' + _now.getMinutes()).slice(-2);
 
-document.getElementById('ctSince').textContent = '数据截至 ' + _hhmm + '，上方四格与下方明细 = 今日 0 点起，带蓝点的是上次查看后新增';
-document.getElementById('ctToday').textContent = '今日概览：访问 ' + d.today.view + '，咨询 ' + d.today.contact + '，查看内容 ' + d.today.unlock + '，绑定 ' + d.today.bind;
+document.getElementById('ctSince').textContent = '数据截至 ' + _hhmm + '，上方五格与下方明细 = 今日 0 点起，带蓝点的是上次查看后新增';
+document.getElementById('ctToday').textContent = '今日概览：访问 ' + d.today.view + '，咨询 ' + d.today.contact + '，查看内容 ' + d.today.unlock + '，收藏 ' + (d.today.favorite || 0) + '，绑定 ' + d.today.bind;
 var list = document.getElementById('ctList');
 var _alert = sysAlertEntry();
 
@@ -2655,7 +2656,7 @@ filterBar.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;ma
 filterBar.__adjustCols = function () { var whoEmpty = !(window.__ctWhoOpts && Object.keys(window.__ctWhoOpts).length > 1); this.style.gridTemplateColumns = whoEmpty ? '1fr' : '1fr 1fr'; var w = this.querySelector('#ctWhoSel'); if (w) w.closest('div').style.display = whoEmpty ? 'none' : ''; };
 filterBar.innerHTML = '<div style="min-width:0"><select id="ctWhoSel" style="width:100%;box-sizing:border-box;font-size:12px;padding:4px 6px;border:1px solid #dfe7ef;border-radius:6px"></select></div><div style="min-width:0"><select id="ctTypeSel" style="width:100%;box-sizing:border-box;font-size:12px;padding:4px 6px;border:1px solid #dfe7ef;border-radius:6px"></select></div>';
 list.parentNode.insertBefore(filterBar, list);
-var TYPE_OPTS = [['', '全部类型'], ['view', '浏览资源'], ['contact', '咨询客服'], ['resource_unlock', '查看内容'], ['bind', '资源解锁'], ['login', '设备登录'], ['audit', '系统操作']];
+var TYPE_OPTS = [['', '全部类型'], ['view', '浏览资源'], ['contact', '咨询客服'], ['resource_unlock', '查看内容'], ['favorite', '新增收藏'], ['ann_read', '公告阅读'], ['bind', '资源解锁'], ['login', '设备登录'], ['audit', '系统操作']];
 var tSel0 = filterBar.querySelector('#ctTypeSel');
 tSel0.innerHTML = TYPE_OPTS.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('');
 tSel0.value = window.__ctType || '';
@@ -2692,7 +2693,7 @@ d.recent = window.__ctType ? _recentAll.filter(function (r) { return r.type === 
 window.__lastInfo = d;
 if (!(d.recent || []).length) {
 
-var _allZero = !(d.delta && (d.delta.view || d.delta.contact || d.delta.unlock || d.delta.bind));
+var _allZero = !(d.delta && (d.delta.view || d.delta.contact || d.delta.unlock || d.delta.bind || d.delta.favorite));
 list.innerHTML = _alert + window.__adminEmpty('今日 0 点起暂无动态',
 _allZero ? '自己的浏览不计入统计' : '');
 bindSysAlertGo();

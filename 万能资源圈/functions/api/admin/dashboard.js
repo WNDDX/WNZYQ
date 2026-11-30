@@ -140,9 +140,12 @@ export async function onRequestGet(context) {
     count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'contact' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?`, [todayBJ, todayBJ]),
     count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'resource_unlock' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?`, [todayBJ, todayBJ]),
     count(env.DB, 'SELECT COUNT(*) AS n FROM resource_bindings'),
-    /* v732：收藏热度总数——累计口径（不受上面「今日」时间条件影响），
-       因为收藏上报只是热度代理值，按天切没有意义（老板要的就是总热度）。 */
-    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'favorite'`),
+    /* v735 条8 D6：收藏热度改成与上面三项**完全同一个机制**——北京时间"今天"。
+       （v732 时这里是全表累计 `COUNT(*) WHERE type='favorite'`，不受时间条件影响，
+        所以老板看到"时间是根据哪里统计的啊，并不是一直都是默认60天"——确实是固定口径。
+        dashboard 是首屏聚合，没有 range 参数，和浏览/咨询/解锁一样先给"今日"；
+        切到数据统计页时由 admin/stats 按 1天/7天/30天/自定义 覆盖成区间值。） */
+    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'favorite' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?`, [todayBJ, todayBJ]),
   ]);
 
   const total = countRes ? countRes.n : 0;

@@ -289,7 +289,8 @@ var lines = [{ text: fmtPointLabel(d.day), color: '#555', center: true }];
 [
 { name: '浏览', key: 'views', color: '#1976D2' },
 { name: '咨询', key: 'contacts', color: '#ff9900' },
-{ name: '解锁', key: 'resource_unlocks', color: '#4CAF50' }
+{ name: '解锁', key: 'resource_unlocks', color: '#4CAF50' },
+{ name: '收藏', key: 'favorites', color: '#9C27B0' }
 ].forEach(function (s) {
 var txt = s.name + ': ' + (d[s.key] || 0);
 var prevTxt = (lineHover.hasPrev && p && p[i]) ? '（上期 ' + (p[i][s.key] || 0) + '）' : '';
@@ -359,8 +360,8 @@ try { svg.dataset.padT = padT; } catch (e0) { if (window.__silent) window.__sile
 var chartW = W - padL - padR, chartH = H - padT - padB;
 var hasPrev = !!(prev && prev.length === trend.length);
 var maxVal = 1;
-trend.forEach(function (d) { maxVal = Math.max(maxVal, d.views, d.contacts, d.resource_unlocks || 0); });
-if (hasPrev) prev.forEach(function (d) { maxVal = Math.max(maxVal, d.views, d.contacts, d.resource_unlocks || 0); });
+trend.forEach(function (d) { maxVal = Math.max(maxVal, d.views, d.contacts, d.resource_unlocks || 0, d.favorites || 0); });
+if (hasPrev) prev.forEach(function (d) { maxVal = Math.max(maxVal, d.views, d.contacts, d.resource_unlocks || 0, d.favorites || 0); });
 maxVal = Math.ceil(maxVal / 5) * 5 || 5;
 var stepX = trend.length > 1 ? chartW / (trend.length - 1) : 0;
 
@@ -386,7 +387,8 @@ if (hasPrev) {
 var seriesPrev = [
 { key: 'views', color: '#1976D2', name: '浏览' },
 { key: 'contacts', color: '#ff9900', name: '咨询' },
-{ key: 'resource_unlocks', color: '#4CAF50', name: '解锁' }
+{ key: 'resource_unlocks', color: '#4CAF50', name: '解锁' },
+{ key: 'favorites', color: '#9C27B0', name: '收藏' }
 ];
 seriesPrev.forEach(function (s) {
 var pPrev = '';
@@ -403,13 +405,18 @@ html += '<path d="' + pathC + '" fill="none" stroke="#ff9900" stroke-width="2.5"
 var pathR = '';
 trend.forEach(function (d, i) { var p = pt(i, d.resource_unlocks || 0); pathR += (i === 0 ? 'M' : 'L') + p.x + ',' + p.y + ' '; });
 html += '<path d="' + pathR + '" fill="none" stroke="#4CAF50" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+var pathF = '';
+trend.forEach(function (d, i) { var p = pt(i, d.favorites || 0); pathF += (i === 0 ? 'M' : 'L') + p.x + ',' + p.y + ' '; });
+html += '<path d="' + pathF + '" fill="none" stroke="#9C27B0" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
 trend.forEach(function (d, i) {
 var pv = pt(i, d.views);
 var pc = pt(i, d.contacts);
 var pr = pt(i, d.resource_unlocks || 0);
+var pf = pt(i, d.favorites || 0);
 html += '<circle cx="' + pv.x + '" cy="' + pv.y + '" r="3.5" fill="#fff" stroke="#1976D2" stroke-width="2"><title>浏览：' + d.views + '</title></circle>';
 html += '<circle cx="' + pc.x + '" cy="' + pc.y + '" r="3.5" fill="#fff" stroke="#ff9900" stroke-width="2"><title>咨询客服：' + d.contacts + '</title></circle>';
 html += '<circle cx="' + pr.x + '" cy="' + pr.y + '" r="3.5" fill="#fff" stroke="#4CAF50" stroke-width="2"><title>资源码解锁：' + (d.resource_unlocks || 0) + '</title></circle>';
+html += '<circle cx="' + pf.x + '" cy="' + pf.y + '" r="3.5" fill="#fff" stroke="#9C27B0" stroke-width="2"><title>收藏：' + (d.favorites || 0) + '</title></circle>';
 });
 svg.innerHTML = html;
 lineHover.data = trend;
@@ -509,7 +516,7 @@ try {
 var L = window.__utcToLocal || function (t) { return t; };
 var sheets = [];
 
-var pRows = [['资源标题', '所属分类', '资源简介', '资源详情', '资源价格', '封面图片链接', '排序', '显示状态', '定时显示时间', '定时隐藏时间', '专属客服链接', '专属客服二维码', 'ID', '浏览量', '咨询客服', '资源码解锁', '绑定设备数', '创建时间', '收藏热度']];
+var pRows = [['资源标题', '所属分类', '资源简介', '资源详情', '资源价格', '封面图片链接', '排序', '显示状态', '定时显示时间', '定时隐藏时间', '专属客服链接', '专属客服二维码', 'ID', '浏览量', '咨询客服', '资源码解锁', '绑定设备数', '创建时间', '累计收藏']];
 (res.products || []).forEach(function (p) {
 pRows.push([
 __xl(p.title), __xl(p.cat), __xl(p.desc), __xl(p.detail || ''), Number(p.price) || 0,
@@ -554,14 +561,15 @@ var iRows = [['所属资源', '类型', '资源码', '发放时间', '状态', '
 iRows.push([__xl(it.product_title), __xl(it.variant_name), __xl(it.code), L(it.issued_at), __xl(it.status), it.remaining_days || 0, it.bound_at ? L(it.bound_at) : '']);
 });
 sheets.push({ name: '发码记录', rows: iRows });
-var tRows = [['日期', '浏览量', '咨询', '解锁']];
-(res.trend || []).forEach(function (d) { tRows.push([__xl(d.day), d.views || 0, d.contacts || 0, d.resource_unlocks || 0]); });
+var tRows = [['日期', '浏览量', '咨询', '解锁', '收藏']];
+(res.trend || []).forEach(function (d) { tRows.push([__xl(d.day), d.views || 0, d.contacts || 0, d.resource_unlocks || 0, d.favorites || 0]); });
 sheets.push({ name: '每日趋势', rows: tRows });
-var sRows = [['资源名称', '浏览量', '咨询', '解锁', '绑定设备']];
-(res.byProduct || []).forEach(function (p) { sRows.push([__xl(p.title), p.views || 0, p.contacts || 0, p.resource_unlocks || 0, p.bindings || 0]); });
+var sRows = [['资源名称', '浏览量', '咨询', '解锁', '收藏', '绑定设备']];
+(res.byProduct || []).forEach(function (p) { sRows.push([__xl(p.title), p.views || 0, p.contacts || 0, p.resource_unlocks || 0, p.favorites || 0, p.bindings || 0]); });
 sheets.push({ name: '按资源统计', rows: sRows });
 var rRows = [['时间', '访问类型', '资源', 'IP']];
-(res.recent || []).forEach(function (r) { rRows.push([L(r.created_at), __xl(r.type_text), __xl(r.product_title), __xl(r.ip)]); });
+
+(res.recent || []).forEach(function (r) { rRows.push([L(r.created_at), __xl(window.__typeLabel ? window.__typeLabel(r.type) : (r.type_text || r.type)), __xl(r.product_title), __xl(r.ip)]); });
 sheets.push({ name: '访问记录', rows: rRows });
 
 var stRows = [['配置项', '值']];
@@ -622,23 +630,16 @@ box.innerHTML = '<b>昨天 ' + yest.slice(5) + '</b>'
 window.__renderDaySum = renderDaySum;
 
 
-var __favHeatTotal = null;
-function __favHeatOf(ov) {
-if (ov && ov.favorites !== undefined && ov.favorites !== null) { __favHeatTotal = Number(ov.favorites) || 0; return __favHeatTotal; }
-return __favHeatTotal === null ? 0 : __favHeatTotal;
-}
 
 function renderStatCards(ov, ovp) {
+
 var cards = [
 { label: '资源总数', num: ov.products || 0 },
 { label: '显示资源', num: ov.online || 0 },
-{ label: '隐藏资源', num: ov.hidden || 0 },
-
 { label: '总浏览', num: ov.views || 0, prev: ovp ? (ovp.views || 0) : null },
+{ label: '收藏', num: ov.favorites || 0, prev: ovp ? (ovp.favorites || 0) : null },
 { label: '咨询', num: ov.contacts || 0, prev: ovp ? (ovp.contacts || 0) : null },
 { label: '解锁', num: ov.resource_unlocks || 0, prev: ovp ? (ovp.resource_unlocks || 0) : null },
-
-{ label: '收藏热度', num: __favHeatOf(ov), note: '近 60 天累计 · 非人数' },
 ];
 var cbox = document.getElementById('statCards');
 cbox.innerHTML = '';
@@ -665,13 +666,6 @@ l.textContent = c.label;
 d.appendChild(n);
 d.appendChild(l);
 
-if (c.note) {
-var nt = document.createElement('div');
-nt.className = 'stat-note';
-nt.style.cssText = 'font-size:11px;line-height:1.2;margin-top:2px;opacity:0.82;';
-nt.textContent = c.note;
-d.appendChild(nt);
-}
 if (state.statsCmpPrev && c.prev !== null && c.prev !== undefined) {
 var delta = fmtStatDelta(c.num, c.prev);
 var dl = document.createElement('div');
@@ -978,7 +972,7 @@ list: state.statByProduct || [],
 row: function (r) {
 var tr = document.createElement('tr');
 var status = (r.is_online && !r.is_hidden) ? '显示' : '隐藏';
-tr.innerHTML = '<td>' + __escCell(r.title || '（无标题）') + '</td><td>' + status + '</td><td>' + F2(r.views) + '</td><td>' + F2(r.contacts) + '</td><td>' + F2(r.resource_unlocks) + '</td><td>' + F2(r.bindings) + '</td>';
+tr.innerHTML = '<td>' + __escCell(r.title || '（无标题）') + '</td><td>' + status + '</td><td>' + F2(r.views) + '</td><td>' + F2(r.contacts) + '</td><td>' + F2(r.resource_unlocks) + '</td><td>' + F2(r.favorites) + '</td><td>' + F2(r.bindings) + '</td>';
 return tr;
 }
 },
@@ -996,7 +990,7 @@ key: 'recent', tbodyId: 'statRecentRows', pagerId: 'statPagerRecent', wrapId: 's
 list: state.statRecent || [],
 row: function (r) {
 var tr = document.createElement('tr');
-var typeText = r.type === 'view' ? '浏览' : (r.type === 'contact' ? '咨询客服' : (r.type === 'resource_unlock' ? '资源码解锁' : r.type));
+var typeText = window.__typeLabel ? window.__typeLabel(r.type) : (r.type === 'view' ? '浏览' : (r.type === 'contact' ? '咨询客服' : (r.type === 'resource_unlock' ? '资源码解锁' : r.type)));
 tr.innerHTML = '<td>' + __escCell(window.__utcToLocal(r.created_at)) + '</td><td>' + __escCell(typeText) + '</td><td>' + __escCell(r.title || '') + '</td>';
 return tr;
 }

@@ -642,7 +642,7 @@ if (!host) return;
 var a = impHistRead();
 var h = '<div class="imp-hist-h">导入历史，本机最近 10 次</div>';
 if (!a.length) {
-h += '<div class="imp-hist-empty">暂无记录，导入后显示结果</div>';
+h += (window.__adminEmpty ? window.__adminEmpty('暂无导入记录', '导入一次之后，这里会记下最近 10 次的结果') : '<div class="imp-hist-empty">暂无记录，导入后显示结果</div>');
 } else {
 h += a.map(function (r) {
 var bad = Number(r.bad) || 0;
@@ -964,7 +964,13 @@ Promise.resolve().then(function () {
 try { localStorage.setItem('__probe', '1'); localStorage.removeItem('__probe');
 return { name: '本地存储', ok: true, detail: 'localStorage / sessionStorage 可用' };
 } catch (e) { return { name: '本地存储', ok: false, detail: '被禁用（无痕模式可能影响登录保持）' }; }
-})
+}),
+
+fetch('/api/admin/stats?days=2', { cache: 'no-store', credentials: 'include' }).then(function (r) { return r.json(); }).then(function (j) {
+var n = (j && j.overview) ? j.overview.favorites : undefined;
+if (n === undefined || n === null) return { name: '收藏埋点', ok: false, detail: '接口未返回 favorites 字段（埋点链路可能未生效）' };
+return { name: '收藏埋点', ok: true, detail: '通道正常 · 近 2 天上报 ' + Number(n) + ' 条' };
+}).catch(function () { return { name: '收藏埋点', ok: false, detail: '统计接口不通' }; })
 ];
 Promise.all(envJobs).then(function (env) {
 var R0 = { totalImgs: imgs.length, testList: testList, broken: broken, dups: dups, links: links, oversize: oversize, env: env };
@@ -1114,7 +1120,7 @@ return '<div class="chk-sec"><div class="chk-sec-h ' + tone + '"><span>' + title
 (count != null ? '<span class="chk-n">' + count + '</span>' : '') + '</div>' +
 '<div class="chk-sec-b" data-chk="' + key + '"></div></div>';
 };
-var body = sec('环境检查', badEnv.length ? 'is-bad' : 'is-ok', 'env', envRows, '后端 / 离线缓存 / 静态缓存 / 本地存储',
+var body = sec('环境检查', badEnv.length ? 'is-bad' : 'is-ok', 'env', envRows, '后端 / 离线缓存 / 静态缓存 / 本地存储 / 收藏埋点',
 ((R0.env || []).length - badEnv.length) + '/' + (R0.env || []).length + ' 正常') +
 sec('失效图片', 'is-bad', 'broken', brokenRows, '点「去处理」直接打开对应资源编辑', R0.broken.length + ' 张') +
 sec('重复图片引用', 'is-warn', 'dups', dupRows, '同图多处使用，确认是否故意', R0.dups.length + ' 组') +
@@ -1819,7 +1825,7 @@ if (isNaN(d.getTime())) return 99;
 return Math.max(0, Math.ceil(60 - (Date.now() - d.getTime()) / 86400000));
 };
 RC.items = [];
-(x.products || []).forEach(function (p) { RC.items.push({ kind: 'product', id: p.id, name: p.title || ('资源#' + p.id), t: p.deleted_at }); });
+(x.products || []).forEach(function (p) { RC.items.push({ kind: 'product', id: p.id, name: p.title || ('资源#' + p.id), t: p.deleted_at, fav: Number(p.favorites) || 0 }); });
 (x.categories || []).forEach(function (c) { RC.items.push({ kind: 'category', id: c.id, name: c.name || ('分类#' + c.id), t: c.deleted_at }); });
 (x.announcements || []).forEach(function (a) { RC.items.push({ kind: 'ann', id: a.id, name: a.title || '公告', t: a.deleted_at }); });
 
@@ -1834,7 +1840,9 @@ var left = _daysLeft(it.t);
 return '<div class="rc-row">' +
 '<input type="checkbox" class="rc-ck" data-kind="' + it.kind + '" data-id="' + esc(String(it.id)) + '" aria-label="选中" style="width:16px;height:16px;flex:0 0 16px;margin:0;accent-color:var(--blue1);cursor:pointer">' +
 '<span class="rc-name">' + esc(it.name) + '<span class="rc-meta">' + fmtDelTime(it.t) + ' 删除' +
-(left <= 7 ? '<i class="rc-warn">还剩 ' + left + ' 天</i>' : '') + '</span></span>' +
+(left <= 7 ? '<i class="rc-warn">还剩 ' + left + ' 天</i>' : '') +
+(it.kind === 'product' ? '<i class="rc-fav">累计收藏 ' + (it.fav || 0) + '</i>' : '') + +
+'</span></span>' +
 '<button type="button" class="row-btn" data-rc="restore" data-kind="' + it.kind + '" data-id="' + esc(String(it.id)) + '">恢复</button>' +
 '<button type="button" class="row-btn danger" data-rc="purge" data-kind="' + it.kind + '" data-id="' + esc(String(it.id)) + '">删除</button></div>';
 };
@@ -1857,7 +1865,9 @@ var notice = soonN
 '<button type="button" class="row-btn" id="rcSoonBtn">' + (RC.onlyExpiring ? '看全部' : '只看这些') + '</button></div>'
 : '';
 if (!list.length) {
-bodyEl.innerHTML = lead + notice + '<div class="extc-loading">' + (q ? '该搜索暂无内容，换个词试试' : '该条件暂无内容') + '</div>';
+bodyEl.innerHTML = lead + notice + (window.__adminEmpty
+? window.__adminEmpty('没找到相关内容', q ? '换个关键词试试' : '换个筛选条件试试')
+: '<div class="extc-loading">' + (q ? '该搜索暂无内容，换个词试试' : '该条件暂无内容') + '</div>');
 var _sb0 = bodyEl.querySelector('#rcSoonBtn');
 if (_sb0) _sb0.addEventListener('click', function () { RC.onlyExpiring = !RC.onlyExpiring; RC.page = 1; RC.render(); });
 return;
@@ -2106,7 +2116,8 @@ return '<div style="flex:1 1 132px;background:var(--bg-light,#f5f7fa);border-rad
 
 function paint(d) {
 if (!d || !d.total) {
-body.innerHTML = '<div class="logs-d-empty">还没有访客数据，过两天再看</div>';
+
+body.innerHTML = (window.__adminEmpty ? window.__adminEmpty('还没有访客数据', '有一定访问量之后，这里会显示真实访客的首屏速度') : '<div class="logs-d-empty">还没有访客数据，过两天再看</div>');
 return;
 }
 var o = d.overall || {}, g = d.grade || {}, good = d.good || {};
@@ -2178,7 +2189,7 @@ var mask = document.createElement('div');
 mask.className = 'modal-mask'; mask.id = 'errMask';
 mask.innerHTML = '<div class="modal-box modal-wide" role="dialog" aria-modal="true" aria-label="前端报错">' +
 (window.__frag ? window.__frag.modalHead('前端报错') : '<button type="button" class="modal-close-x" aria-label="关闭" data-x="1"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button><div class="modal-title">前端报错</div>') +
-'<p class="imp-lead">暂无报错，说明线上运行正常</p>' +
+
 '<div class="logs-range" id="errRange">' +
 '<span class="logs-range-t">时间范围</span>' +
 '<button type="button" class="logs-rbtn on" data-days="1">1天</button>' +
@@ -2240,7 +2251,7 @@ function paint(d) {
 var body = mask.querySelector('#errBody');
 var list = d.list || [];
 if (!list.length) {
-body.innerHTML = '<div class="logs-d-empty">没有记录</div>';
+body.innerHTML = (window.__adminEmpty ? window.__adminEmpty('暂无报错', '线上运行正常。访客那边一旦出错，会自动记在这里') : '<div class="logs-d-empty">暂无报错，说明线上运行正常</div>');
 mask.querySelector('#errPager').innerHTML = '';
 return;
 }
@@ -2454,7 +2465,13 @@ function paint(d) {
 var body = mask.querySelector('#logsBody');
 var list = (d && d.list) || [];
 if (!list.length) {
-body.innerHTML = '<div class="extc-loading">' + (q ? '该搜索暂无记录，换个词试试'
+
+body.innerHTML = window.__adminEmpty
+? window.__adminEmpty(
+q ? '没找到相关记录' : (who ? '这个账号在这段时间没有操作' : '暂无操作记录'),
+q ? '换个词或换个时间范围试试' : (who ? '换个时间范围，或看全部账号' : '改一次设置、删一个资源，这里就会出现记录')
+)
+: '<div class="extc-loading">' + (q ? '该搜索暂无记录，换个词试试'
 : (who ? '该账号在这段时间没有操作记录' : '该列表暂无操作记录。改一次设置或删一个资源，这里就会出现。')) + '</div>';
 } else {
 

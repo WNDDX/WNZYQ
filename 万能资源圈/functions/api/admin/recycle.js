@@ -98,9 +98,9 @@ export async function onRequestGet(context) {
 
   let prows;
   if (scope) {
-    prows = (await env.DB.prepare("SELECT id, title, img, deleted_at FROM products WHERE deleted_at IS NOT NULL AND " + scope.clause + " ORDER BY deleted_at DESC").bind(...scope.ids).all()).results || [];
+    prows = (await env.DB.prepare("SELECT id, title, img, deleted_at, (SELECT COUNT(*) FROM stats s WHERE s.product_id = products.id AND s.type='favorite') AS favorites FROM products WHERE deleted_at IS NOT NULL AND " + scope.clause + " ORDER BY deleted_at DESC").bind(...scope.ids).all()).results || [];
   } else {
-    prows = (await env.DB.prepare("SELECT id, title, img, deleted_at FROM products WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC").all()).results || [];
+    prows = (await env.DB.prepare("SELECT id, title, img, deleted_at, (SELECT COUNT(*) FROM stats s WHERE s.product_id = products.id AND s.type='favorite') AS favorites FROM products WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC").all()).results || [];
   }
   const { results: crows } = await env.DB.prepare("SELECT id, name, deleted_at FROM categories WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC").all();
 
