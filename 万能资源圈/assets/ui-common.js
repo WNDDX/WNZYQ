@@ -4344,6 +4344,15 @@ e.stopPropagation();
 try { if (window.__modalKit) window.__modalKit.close(_kfm, 'stash'); else _kfm.classList.remove('open'); } catch (eKf) {}
 return;
 }
+
+var _shm = document.querySelector('.share-mask.open');
+if (_shm) {
+e.__escPre = true;
+e.preventDefault();
+e.stopPropagation();
+try { if (window.__modalKit) window.__modalKit.close(_shm, 'stash'); else _shm.classList.remove('open'); } catch (eSh) { if (window.__silent) window.__silent(eSh); }
+return;
+}
 var open = document.querySelectorAll('.modal-mask.open');
 if (!open.length) return;
 e.__escPre = true;
