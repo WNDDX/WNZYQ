@@ -241,14 +241,29 @@ chev.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 
 chev.addEventListener('click', function (ev) {
 ev.stopPropagation();
 var childBox = row.nextElementSibling;
+
+var __willExpand = !childBox.classList.contains('show');
+
+var __panelWant = null;
+try {
+var __panelEl = pickerEl.querySelector('.cat-picker-panel');
+if (!__panelEl && pickerEl.dataset.pickerId) __panelEl = document.querySelector('.cat-picker-panel[data-picker-id="' + pickerEl.dataset.pickerId + '"]');
+if (__panelEl) {
+var __from = 0, __to = 0;
+try { __from = childBox.getBoundingClientRect().height || 0; } catch (eF0) {}
+if (__willExpand) { try { __to = (window.__foldHeight ? window.__foldHeight(childBox) : childBox.scrollHeight) || 0; } catch (eF1) {} }
+__panelWant = Math.max(0, (__panelEl.scrollHeight || 0) - __from + __to);
+}
+} catch (ePW) { __panelWant = null; }
 var expanded = childBox.classList.toggle('show');
 row.classList.toggle('cp-expanded', expanded);
+if (__panelWant) { try { if (pickerEl.classList.contains('open')) positionCatPanel(pickerEl, __panelWant); } catch (ePW2) { if (window.__silent) window.__silent(ePW2); } }
 
 
 
 if (window.__foldAnim) {
 window.__foldAnim(childBox, expanded, function () { childBox.classList.toggle('show', expanded); }, {
-dur: 240, closedMaxHeight: 0,
+dur: 220, closedMaxHeight: 0,
 onDone: function () { try { if (pickerEl.classList.contains('open')) positionCatPanel(pickerEl); } catch (ePC0) { if (window.__silent) window.__silent(ePC0); } }
 });
 } else if (expanded) {
@@ -361,7 +376,8 @@ if (pp) { if (pp.parentNode !== p) p.appendChild(pp); pp.classList.remove('open'
 });
 }
 });
-function positionCatPanel(picker) {
+
+function positionCatPanel(picker, wantOverride) {
 var panel = picker.querySelector('.cat-picker-panel');
 if (!panel && picker.dataset.pickerId) {
 panel = document.querySelector('.cat-picker-panel[data-picker-id="' + picker.dataset.pickerId + '"]');
@@ -374,7 +390,7 @@ var mb = picker.closest ? picker.closest('.modal-box') : null;
 var mbr = mb ? mb.getBoundingClientRect() : null;
 var limTop = mbr ? Math.max(8, mbr.top + 8) : 8;
 var limBot = mbr ? Math.min((window.innerHeight || 900) - 8, mbr.bottom - 8) : (window.innerHeight || 900) - 8;
-var want = panel.scrollHeight || 240;
+var want = (typeof wantOverride === 'number' && wantOverride > 0) ? wantOverride : (panel.scrollHeight || 240);
 var spaceBelow = limBot - (r.bottom + 4);
 var spaceAbove = (r.top - 4) - limTop;
 var top, maxH;

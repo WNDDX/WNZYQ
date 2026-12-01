@@ -1220,7 +1220,7 @@ var body = box.querySelector('.extc-pfnote-b');
 if (!body) return;
 
 if (window.__foldAnim) {
-window.__foldAnim(body, on, function () { box.classList.toggle('open', on); }, { dur: 240, closedMaxHeight: 0, extra: 8 });
+window.__foldAnim(body, on, function () { box.classList.toggle('open', on); }, { dur: 220, closedMaxHeight: 0, extra: 8 });
 } else {
 box.classList.toggle('open', on);
 body.style.maxHeight = on ? (body.scrollHeight + 8 + 'px') : '0px';

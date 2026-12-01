@@ -1686,7 +1686,7 @@ try { fold.setAttribute('aria-expanded', _op ? 'true' : 'false'); } catch (eA) {
 
 var _ag = item.querySelector('.ann-act-group');
 if (_ag) {
-if (window.__foldAnim) window.__foldAnim(_ag, _op, function () { item.classList.toggle('cat-open', _op); }, { dur: 240, closedMaxHeight: 0 });
+if (window.__foldAnim) window.__foldAnim(_ag, _op, function () { item.classList.toggle('cat-open', _op); }, { dur: 220, closedMaxHeight: 0 });
 else { item.classList.toggle('cat-open', _op); _ag.style.maxHeight = _op ? ((window.__foldHeight ? window.__foldHeight(_ag) : _ag.scrollHeight) + 'px') : '0px'; }
 } else { item.classList.toggle('cat-open', _op); }
 });
@@ -2630,17 +2630,18 @@ if (!el) return;
 if (_m && n <= 999) _m.countUp(el, n, { dur: 700 });
 else el.textContent = fmtNum(n);
 }
-setDelta('ctDBind', d.delta.bind);
-setDelta('ctDContact', d.delta.contact);
-setDelta('ctDUnlock', d.delta.unlock);
-setDelta('ctDView', d.delta.view);
-setDelta('ctDFav', d.delta.favorite);
+
+setDelta('ctDView', (d.delta && d.delta.view) || 0);
+setDelta('ctDFav', (d.delta && d.delta.favorite) || 0);
+setDelta('ctDContact', (d.delta && d.delta.contact) || 0);
+setDelta('ctDUnlock', (d.delta && d.delta.unlock) || 0);
 
 var _now = new Date();
 var _hhmm = ('0' + _now.getHours()).slice(-2) + ':' + ('0' + _now.getMinutes()).slice(-2);
 
-document.getElementById('ctSince').textContent = '数据截至 ' + _hhmm + '，上方五格与下方明细 = 今日 0 点起，带蓝点的是上次查看后新增';
-document.getElementById('ctToday').textContent = '今日概览：访问 ' + d.today.view + '，咨询 ' + d.today.contact + '，查看内容 ' + d.today.unlock + '，收藏 ' + (d.today.favorite || 0) + '，绑定 ' + d.today.bind;
+document.getElementById('ctSince').textContent = '数据截至 ' + _hhmm + '，上方四格与下方明细 = 今日 0 点起，带蓝点的是上次查看后新增';
+
+document.getElementById('ctToday').textContent = '今日概览：访问 ' + d.today.view + '，咨询 ' + d.today.contact + '，解锁 ' + d.today.unlock + '，收藏 ' + (d.today.favorite || 0) + '，绑定 ' + d.today.bind;
 var list = document.getElementById('ctList');
 var _alert = sysAlertEntry();
 
@@ -2656,7 +2657,7 @@ filterBar.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:8px;ma
 filterBar.__adjustCols = function () { var whoEmpty = !(window.__ctWhoOpts && Object.keys(window.__ctWhoOpts).length > 1); this.style.gridTemplateColumns = whoEmpty ? '1fr' : '1fr 1fr'; var w = this.querySelector('#ctWhoSel'); if (w) w.closest('div').style.display = whoEmpty ? 'none' : ''; };
 filterBar.innerHTML = '<div style="min-width:0"><select id="ctWhoSel" style="width:100%;box-sizing:border-box;font-size:12px;padding:4px 6px;border:1px solid #dfe7ef;border-radius:6px"></select></div><div style="min-width:0"><select id="ctTypeSel" style="width:100%;box-sizing:border-box;font-size:12px;padding:4px 6px;border:1px solid #dfe7ef;border-radius:6px"></select></div>';
 list.parentNode.insertBefore(filterBar, list);
-var TYPE_OPTS = [['', '全部类型'], ['view', '浏览资源'], ['contact', '咨询客服'], ['resource_unlock', '查看内容'], ['favorite', '新增收藏'], ['ann_read', '公告阅读'], ['bind', '资源解锁'], ['login', '设备登录'], ['audit', '系统操作']];
+var TYPE_OPTS = [['', '全部类型'], ['view', '浏览资源'], ['contact', '咨询客服'], ['resource_unlock', '解锁'], ['favorite', '收藏'], ['ann_read', '公告阅读'], ['bind', '资源解锁'], ['login', '设备登录'], ['audit', '系统操作']];
 var tSel0 = filterBar.querySelector('#ctTypeSel');
 tSel0.innerHTML = TYPE_OPTS.map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('');
 tSel0.value = window.__ctType || '';

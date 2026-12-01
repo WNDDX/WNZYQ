@@ -288,9 +288,9 @@ g.appendChild(ln);
 var lines = [{ text: fmtPointLabel(d.day), color: '#555', center: true }];
 [
 { name: '浏览', key: 'views', color: '#1976D2' },
+{ name: '收藏', key: 'favorites', color: '#9C27B0' },
 { name: '咨询', key: 'contacts', color: '#ff9900' },
-{ name: '解锁', key: 'resource_unlocks', color: '#4CAF50' },
-{ name: '收藏', key: 'favorites', color: '#9C27B0' }
+{ name: '解锁', key: 'resource_unlocks', color: '#4CAF50' }
 ].forEach(function (s) {
 var txt = s.name + ': ' + (d[s.key] || 0);
 var prevTxt = (lineHover.hasPrev && p && p[i]) ? '（上期 ' + (p[i][s.key] || 0) + '）' : '';
@@ -516,7 +516,7 @@ try {
 var L = window.__utcToLocal || function (t) { return t; };
 var sheets = [];
 
-var pRows = [['资源标题', '所属分类', '资源简介', '资源详情', '资源价格', '封面图片链接', '排序', '显示状态', '定时显示时间', '定时隐藏时间', '专属客服链接', '专属客服二维码', 'ID', '浏览量', '咨询客服', '资源码解锁', '绑定设备数', '创建时间', '累计收藏']];
+var pRows = [['资源标题', '所属分类', '资源简介', '资源详情', '资源价格', '封面图片链接', '排序', '显示状态', '定时显示时间', '定时隐藏时间', '专属客服链接', '专属客服二维码', 'ID', '浏览量', '咨询', '解锁', '绑定', '创建时间', '收藏']];
 (res.products || []).forEach(function (p) {
 pRows.push([
 __xl(p.title), __xl(p.cat), __xl(p.desc), __xl(p.detail || ''), Number(p.price) || 0,
@@ -564,7 +564,7 @@ sheets.push({ name: '发码记录', rows: iRows });
 var tRows = [['日期', '浏览量', '咨询', '解锁', '收藏']];
 (res.trend || []).forEach(function (d) { tRows.push([__xl(d.day), d.views || 0, d.contacts || 0, d.resource_unlocks || 0, d.favorites || 0]); });
 sheets.push({ name: '每日趋势', rows: tRows });
-var sRows = [['资源名称', '浏览量', '咨询', '解锁', '收藏', '绑定设备']];
+var sRows = [['资源名称', '浏览量', '咨询', '解锁', '收藏', '绑定']];
 (res.byProduct || []).forEach(function (p) { sRows.push([__xl(p.title), p.views || 0, p.contacts || 0, p.resource_unlocks || 0, p.favorites || 0, p.bindings || 0]); });
 sheets.push({ name: '按资源统计', rows: sRows });
 var rRows = [['时间', '访问类型', '资源', 'IP']];
@@ -624,7 +624,7 @@ box.hidden = false;
 box.innerHTML = '<b>昨天 ' + yest.slice(5) + '</b>'
 + '<span>访问 <i>' + F(num(y.views)) + '</i>' + d(y.views, pv && pv.views) + '</span>'
 + '<span>咨询 <i>' + F(num(y.contacts)) + '</i>' + d(y.contacts, pv && pv.contacts) + '</span>'
-+ '<span>内容查看 <i>' + F(num(y.resource_unlocks)) + '</i>' + d(y.resource_unlocks, pv && pv.resource_unlocks) + '</span>';
++ '<span>解锁 <i>' + F(num(y.resource_unlocks)) + '</i>' + d(y.resource_unlocks, pv && pv.resource_unlocks) + '</span>';
 } catch (e) { box.hidden = true; }
 }
 window.__renderDaySum = renderDaySum;
@@ -748,11 +748,17 @@ return api(url).then(function (res) { if (silent) __silentApplyStats(res); else 
 }
 
 function __applyStatsRes(res) {
+
 var _sec = document.getElementById('panel-stats');
 if (_sec) {
-var _ws = _sec.querySelectorAll('.stat-table-wrap');
-if (_ws.length >= 3 && _ws[0].querySelector('h3') && _ws[0].querySelector('h3').textContent.indexOf('分类') !== -1) {
-_sec.insertBefore(_ws[1], _ws[0]);
+var _p = document.getElementById('statWrapProduct'), _r = document.getElementById('statWrapRecent'), _c = document.getElementById('statWrapCat');
+if (_p && _r && _c && _p.parentNode && _p.parentNode === _r.parentNode && _p.parentNode === _c.parentNode) {
+var _par = _p.parentNode, _ref = _p;
+
+[_r, _c].forEach(function (n) {
+if (n !== _ref && n.previousElementSibling !== _ref) { _par.insertBefore(n, _ref.nextSibling); }
+_ref = n;
+});
 }
 }
 if (!res.ok) {
@@ -1491,7 +1497,7 @@ fold.setAttribute('aria-expanded', _open ? 'true' : 'false');
 
 var _cm = row.querySelector('.c-meta');
 if (_cm && getComputedStyle(_cm).display !== 'contents') {
-if (window.__foldAnim) window.__foldAnim(_cm, _open, function () { row.classList.toggle('cat-open', _open); }, { dur: 240, closedMaxHeight: 0 });
+if (window.__foldAnim) window.__foldAnim(_cm, _open, function () { row.classList.toggle('cat-open', _open); }, { dur: 220, closedMaxHeight: 0 });
 else { row.classList.toggle('cat-open', _open); _cm.style.maxHeight = _open ? ((window.__foldHeight ? window.__foldHeight(_cm) : _cm.scrollHeight) + 'px') : '0px'; }
 } else { row.classList.toggle('cat-open', _open); }
 });

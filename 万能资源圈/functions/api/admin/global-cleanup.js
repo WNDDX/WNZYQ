@@ -32,6 +32,33 @@ const DRY_RUN_MIN_MS = 5000;
 let __dryRunAt = 0;        /* 上一次预扫开始的时间戳（0 = 本 isolate 还没预扫过） */
 let __dryRunCache = null;  /* 上一次预扫的完整返回体；5 秒内重复调用直接复用它（带上 throttled:true） */
 
+/* v736（老板 13 条 第 7 条「点了永久删除，再扫描还能扫出来」）：逐个 key 核对「到底还在不在」。
+   为什么必须有这一步：`bucket.list()` 是**最终一致**的——KV 的 list 结果在边缘有缓存，
+   刚删掉的 key 在接下来一小段时间里仍会出现在列表里（R2 是强一致，KV 不是）。
+   于是出现死循环观感：真删成功 → 立刻再扫 → 列表里还有它 → 又被当成候选 → 点了还是「已清理」。
+   这里在「列为候选」之前和「删完之后」各核一次存在性，判据按存储类型取最强的那一个：
+     · R2   → head(key)：一次元数据请求，不下载字节；
+     · KV   → get(key)：返回 null＝确实没有（不取 stream，省流量）。
+   代价：候选最多核 CONFIRM_MAX 个（单次真删上限 100，留一倍余量）。超出部分按列表原样处理并标注，
+   不假装核过。 */
+const CONFIRM_MAX = 200;
+async function keyExists(bucket, key, isKV) {
+  try {
+    if (!isKV && typeof bucket.head === 'function') { const o = await bucket.head(key); return !!o; }
+    /* KV 没有 head，只能 get；但**必须按 stream 取并立刻取消**——
+       视频/附件单个几十 MB，按默认类型 get 会把整个文件读进内存，100 个候选就是一次内存风暴。 */
+    if (typeof bucket.get === 'function') {
+      const v = await bucket.get(key, 'stream');
+      if (!v) return false;
+      try { if (typeof v.cancel === 'function') v.cancel(); } catch (eC) {}
+      return true;
+    }
+    return true;
+  } catch (e) {
+    return true; /* 核对本身出错 → 当作还在（宁可多留，绝不误删） */
+  }
+}
+
 export async function onRequestPost(context) {
   const { env, request } = context; await (await import('../../_utils.js')).ensureAdminUsers(env);
   const auth = await requirePerm(env, request, 'system.file');
@@ -151,9 +178,26 @@ export async function onRequestPost(context) {
 
   if (dryRun) {
     let bytes = 0;
-    for (const k of toDelete) { const b = sizeOf[k]; if (typeof b === 'number') bytes += b; }
+    /* v736：预扫也核一遍存在性（见 keyExists 的说明）——把「列表缓存里已经删掉的 key」剔掉，
+       否则用户刚删完再扫，看到的还是同一批（这就是老板说的「多次删除依然无效」）。
+       只核前 CONFIRM_MAX 个：候选通常是个位数，这个上限只用于兜住极端情况。 */
+    let confirmed = toDelete;
+    if (toDelete.length) {
+      const probe = toDelete.slice(0, CONFIRM_MAX);
+      const alive = [];
+      for (const k of probe) { if (await keyExists(bucket, k, isKV)) alive.push(k); }
+      confirmed = alive.concat(toDelete.slice(CONFIRM_MAX));
+      if (alive.length !== probe.length) {
+        /* 列表里已经不存在的 key 顺手从台账里清掉：它已经不在桶里了，留着只是脏数据 */
+        try {
+          for (const k of probe) { if (alive.indexOf(k) === -1) await env.DB.prepare('DELETE FROM uploads WHERE key = ?').bind(k).run(); }
+        } catch (e) {}
+      }
+    }
+    bytes = 0;
+    for (const k of confirmed) { const b = sizeOf[k]; if (typeof b === 'number') bytes += b; }
     /* v687：契约统一 —— 预扫也带 `remain`（= 候选总数，因为一个都没删），前端不用再来回分辨分支语义 */
-    const payload = { ok: true, dryRun: true, scanned: cand.length, count: toDelete.length, remain: toDelete.length, bytes: bytes, sample: toDelete.slice(0, 5) };
+    const payload = { ok: true, dryRun: true, scanned: cand.length, count: confirmed.length, remain: confirmed.length, bytes: bytes, sample: confirmed.slice(0, 5), stale: (toDelete.length - confirmed.length) };
     __dryRunCache = payload; /* 给 5 秒进程内节流复用（见文件头 __dryRunAt） */
     return json(payload);
   }
@@ -162,11 +206,26 @@ export async function onRequestPost(context) {
   const batch = toDelete.slice(0, DELETE_MAX);
   let deleted = 0;
   try {
-    if (!isKV && batch.length) { await bucket.delete(batch); deleted = batch.length; }
-    else { for (const k of batch) { try { await bucket.delete(k); deleted++; } catch (e) {} } }
+    if (!isKV && batch.length) { await bucket.delete(batch); }
+    else { for (const k of batch) { try { await bucket.delete(k); } catch (e) {} } }
   } catch (e) {}
+  /* v736（老板 13 条 第 7 条）：删完必须**核对**，不能把「发了 delete 请求」当成「删掉了」。
+     老代码不管是批量删（R2）还是逐个删（KV），都直接把 batch.length 记成成功数 ——
+     存储侧静默失败（权限/配额/临时故障，KV 的 delete 对不存在的 key 也不报错）时，
+     前端照样显示「已清理 N 个」，用户再扫还是那几个，就成了「多次删除依然无效」。
+     现在逐个核一遍存在性：真的没了才算 deleted，还在的进 failed。 */
+  const failed = [];
+  let verified = 0;
+  for (const k of batch) {
+    if (await keyExists(bucket, k, isKV)) failed.push(k);
+    else { deleted++; verified++; }
+  }
 
-  try { for (const k of batch) await env.DB.prepare('DELETE FROM uploads WHERE key = ?').bind(k).run(); } catch (e) {}
+  /* 台账只清「确认删掉」的那些：失败的留着（下次还在 24h 保护/候选里，便于重试） */
+  try { for (const k of batch) { if (failed.indexOf(k) === -1) await env.DB.prepare('DELETE FROM uploads WHERE key = ?').bind(k).run(); } } catch (e) {}
+  /* v736：真删过了，就作废预扫缓存——否则 5 秒内再点「扫描」拿到的是删除前那份结果，
+     用户看到「还是这 N 个」会以为没删掉（这也是「删完再扫又出来」的一半原因）。 */
+  if (deleted > 0) { __dryRunCache = null; __dryRunAt = 0; }
   /* v684b：时间戳挪到「删完之后」写，而且**只在真的删到东西时**才占用节流窗口。
      两层理由：① 预扫 / 引用核对失败 / 中途被打断都不该消耗配额；
                ② deleted === 0（一个都没删到，比如候选都被引用或全部删除失败）时如果也写，
@@ -177,15 +236,24 @@ export async function onRequestPost(context) {
     } catch (e) {}
   }
   /* v684：去掉密码后必须留痕——谁在什么时候删了多少个文件，事后要查得到 */
-  try { await audit(env, request, '清理无用文件', '扫描 ' + cand.length + ' 个，删除 ' + deleted + ' 个'); } catch (e) {}
-  /* v687：`remain` = 本次扫出的候选总数 − 本次实际删除数。
-     有了它前端不用再猜「还有更多」：
-       · 恰好只剩 100 个、一次清完 → remain = 0 → 不再误报「还有更多」（这就是规范里那条「已知不精确」）；
-       · 有 120 个、这次删 100 个 → remain = 20 → 如实说「还有 20 个，可再点一次继续清理」；
-       · 有 100 个但删失败了 3 个 → remain = 3 → 也说得出口。
-     ⚠ 要成立的前提是 `toDelete` 收集的是**全部**候选（所以上面取消了 100 个处的 break），否则 remain 恒 0，这句话等于死代码。 */
+  try { await audit(env, request, '清理无用文件', '扫描 ' + cand.length + ' 个，删除 ' + deleted + ' 个' + (failed.length ? '，失败 ' + failed.length + ' 个' : '')); } catch (e) {}
+  /* v736（老板 13 条 第 7 条：「删除失败必须明确报错，不能静默」）：
+     三种返回口径，前端据此必须给出不同的话：
+       · 全成功 → ok:true, failed:0
+       · 部分失败 → ok:true + failed:N + failedSample（前端必须把「N 个没删掉」说出来，不能只报成功数）
+       · 一个都没删掉（batch 非空却 0 成功）→ **ok:false + msg**，走错误通道（红字 + error toast），
+         绝不返回 ok:true 让界面显示「已清理 0 个」蒙混过去 */
   const remain = Math.max(0, toDelete.length - deleted);
-  return json({ ok: true, scanned: cand.length, deleted: deleted, remain: remain });
+  if (batch.length && deleted === 0) {
+    return json({
+      ok: false,
+      msg: '一个都没删掉：存储侧拒绝了删除请求（' + batch.length + ' 个文件仍在）。请稍后重试；反复失败请检查图仓绑定与配额',
+      scanned: cand.length, deleted: 0, failed: batch.length, remain: remain,
+      failedSample: failed.slice(0, 3)
+    }, 500);
+  }
+  /* v687：`remain` = 本次扫出的候选总数 − 本次实际删除数。 */
+  return json({ ok: true, scanned: cand.length, deleted: deleted, remain: remain, failed: failed.length, failedSample: failed.slice(0, 3), verified: verified });
 }
 
 export async function onRequestOptions() {

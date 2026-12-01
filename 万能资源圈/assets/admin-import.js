@@ -1306,6 +1306,48 @@ if (e.target === mask || e.target.closest('[data-x]')) { mask.classList.remove('
 });
 renderUsersList();
 }
+
+var PERM_GROUPS = ['products', 'cats', 'ann', 'batch', 'data', 'info', 'external', 'account', 'settings', 'system', 'danger'];
+var PERM_SCOPE_KEYS = { users: 1, catsScope: 1, codeScope: 1, annScope: 1 };
+
+function permSummary(raw) {
+var p = {};
+try { p = typeof raw === 'string' ? (JSON.parse(raw || '{}') || {}) : (raw || {}); } catch (e) { p = {}; }
+if (!p || typeof p !== 'object' || Array.isArray(p)) p = {};
+var LABEL = window.__permLabel || {};
+var items = [], seen = {};
+var pushGroup = function (g) {
+var v = p[g];
+
+if (!v || typeof v !== 'object' || Array.isArray(v)) return;
+seen[g] = 1;
+Object.keys(v).forEach(function (k) {
+if (!v[k]) return;
+var key = g + '.' + k;
+items.push({ key: key, name: LABEL[key] || key });
+});
+};
+PERM_GROUPS.forEach(pushGroup);
+
+Object.keys(p).forEach(function (g) {
+if (seen[g] || PERM_SCOPE_KEYS[g]) return;
+pushGroup(g);
+});
+if (p.users) items.push({ key: 'users', name: LABEL.users || '账号管理' });
+
+var scopes = [];
+if (items.length) {
+if (p.catsScope !== 'all') {
+var cn = Array.isArray(p.catsScope) ? p.catsScope.length : 0;
+scopes.push('— 分类范围：' + (cn ? ('仅 ' + cn + ' 个分类') : '无（当前看不到任何分类）'));
+}
+if (Array.isArray(p.annScope)) scopes.push('— 公告范围：仅 ' + p.annScope.length + ' 条公告');
+if (p.codeScope === 'all' || p.codeScope === 'scoped') {
+scopes.push('— 资源码：' + (p.codeScope === 'all' ? '全部可见' : '授权范围内可见'));
+}
+}
+return { n: items.length, items: items, scopes: scopes };
+}
 function renderUsersList() {
 var body = document.getElementById('usBody'); if (!body) return;
 fetch('/api/admin/users', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (x) {
@@ -1361,21 +1403,46 @@ var ops = canManage && !isMe ? '<button type="button" class="row-btn" data-perm=
 + '<button type="button" class="row-btn" data-perm="account.status" data-ua="status" data-id="' + u.id + '" data-st="' + (u.status ? 0 : 1) + '">' + (u.status ? '冻结' : '解冻') + '</button>'
 + '<button type="button" class="row-btn danger" data-perm="account.del" data-ua="del" data-id="' + u.id + '" data-n="' + (u.childrenCount || 0) + '" data-nsub="' + (u.subtreeCount || 0) + '">删除</button>' : '';
 
-var __acctOnly = (function () {
-try {
-var __pp = typeof u.perms === 'string' ? JSON.parse(u.perms || '{}') : (u.perms || {});
-var __a = __pp.account || {};
-return !!__pp.users && !(__a.view || __a.add || __a.edit || __a.pwd || __a.status || __a.sub || __a.del);
-} catch (e) { return false; }
-})();
+var __pm = permSummary(u.perms);
+
+var __roleText, __roleTitle;
+if (u.role === 'super') {
+__roleText = '超级管理员';
+__roleTitle = '主账号，拥有全部权限';
+} else if (Number(u.parentId || 0)) {
+__roleText = '子账号';
+__roleTitle = '挂在上一个账号名下的子账号 · ' + (__pm.n ? (__pm.n + ' 项权限') : '无任何权限')
++ (__pm.n ? ('\n' + __pm.items.map(function (it) { return it.name; }).join('\n')) : '')
++ (__pm.scopes.length ? ('\n' + __pm.scopes.join('\n')) : '');
+} else if (__pm.n > 0) {
+__roleText = __pm.n + ' 项权限';
+
+__roleTitle = __pm.items.map(function (it) { return it.name; }).join('\n')
++ (__pm.scopes.length ? ('\n' + __pm.scopes.join('\n')) : '');
+} else {
+__roleText = '无权限';
+__roleTitle = '这个账号没有任何权限\n登录后看不到任何功能\n请联系管理员开通';
+}
+
+var __acctTag = '', __acctWhy = '';
+if (__pm.n === 0) {
+if (Number(u.parentId || 0)) { __acctTag = '无权限，看不到功能'; __acctWhy = '这个账号一个权限都没勾，登录进去看不到任何功能，请联系管理员开通'; }
+} else {
+var __hasUsers = false;
+__pm.items.forEach(function (it) { if (it.key === 'users') __hasUsers = true; });
+if (__hasUsers && !__pm.items.some(function (it) { return it.key.indexOf('account.') === 0; })) {
+__acctTag = '仅能进入，无操作权限';
+__acctWhy = '能打开「账号管理」面板，但里面的新增/编辑/改密/冻结/删除一项都没开';
+}
+}
 var foldHtml = '<button type="button" class="u-fold' + (hasKids ? '' : ' is-leaf') + (collapsed ? ' collapsed' : '') + '" data-fold="' + u.id + '" aria-label="展开或收起下级" aria-expanded="' + (hasKids ? (collapsed ? 'false' : 'true') : 'false') + '"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>';
 return '<div class="u-row" data-uid="' + u.id + '" data-pid="' + Number(u.parentId || 0) + '" data-depth="' + it.depth + '">'
 + '<span class="u-name" style="margin-left:' + (it.depth * 18) + 'px"><b>' + esc(u.username) + '</b>' + (isMe ? ' <span style="color:var(--blue1);font-size: 12px">（我）</span>' : '')
 + '<span class="u-tags-box is-clipped" data-tagbox="' + u.id + '">'
 + '<span class="u-tags">'
-+ '<span class="u-tag u-tag-role">' + (u.role === 'super' ? '超级管理员' : (Number(u.parentId || 0) ? '子账号' : '管理员')) + '</span>'
++ '<span class="u-tag u-tag-role" title="' + esc(__roleTitle) + '">' + esc(__roleText) + '</span>'
 + '<span class="u-tag">' + (u.status ? '启用' : '已停用') + '</span>'
-+ (__acctOnly ? '<span class="u-tag" style="color:var(--text-faint)">仅能进入，无操作权限</span>' : '')
++ (__acctTag ? '<span class="u-tag" style="color:var(--text-faint)" title="' + esc(__acctWhy) + '">' + esc(__acctTag) + '</span>' : '')
 + '<span class="u-tag">' + (hasKids ? '下级 ' + (u.subtreeCount || 0) + ' 个' : '无下级') + '</span>'
 + '<span class="u-tag">最近活跃 ' + esc(String(u.lastSeen || '—').slice(0, 16)) + '</span>'
 + (u.note ? '<span class="u-tag u-tag-note">' + esc(u.note) + '</span>' : '')
@@ -1475,7 +1542,7 @@ this.classList.toggle('open', !clipped);
 this.setAttribute('aria-expanded', clipped ? 'false' : 'true');
 
 if (tg && window.__foldAnim) {
-window.__foldAnim(tg, !clipped, function () { if (box) box.classList.toggle('is-clipped', clipped); }, { dur: 240, closedMaxHeight: 22 });
+window.__foldAnim(tg, !clipped, function () { if (box) box.classList.toggle('is-clipped', clipped); }, { dur: 220, closedMaxHeight: 22 });
 } else if (box) {
 box.classList.toggle('is-clipped', clipped);
 }
@@ -1702,6 +1769,33 @@ __syncAllLabels();
 });
 
 
+function __scopeLock(radioName, chipsId) {
+var chips = mask.querySelector('#' + chipsId);
+if (!chips) return;
+var r = mask.querySelector('input[name="' + radioName + '"]:checked');
+var isAll = !r || r.value === 'all';
+chips.classList.toggle('is-off', isAll);
+
+Array.prototype.forEach.call(chips.querySelectorAll('.pm-chip, .pm-catrow'), function (lab) {
+lab.classList.toggle('is-off', isAll);
+});
+chips.setAttribute('aria-disabled', isAll ? 'true' : 'false');
+if (isAll) chips.setAttribute('title', '当前选的是「全部」，下面这些勾选框不生效');
+else chips.removeAttribute('title');
+Array.prototype.forEach.call(chips.querySelectorAll('input[type="checkbox"]'), function (c) {
+c.disabled = isAll;
+});
+}
+mask.addEventListener('change', function (e) {
+var t = e.target;
+if (!t || !t.name) return;
+if (t.name === 'ufAnn') __scopeLock('ufAnn', 'ufAnnChips');
+else if (t.name === 'ufScope') __scopeLock('ufScope', 'ufCatChips');
+});
+__scopeLock('ufAnn', 'ufAnnChips');
+__scopeLock('ufScope', 'ufCatChips');
+
+
 fetch('/api/admin/settings', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (x) {
 var st = (x && x.settings) || {};
 var arr = [];
@@ -1719,12 +1813,29 @@ var id = String(a.id || ('a' + i));
 var on = annScope !== 'all' && Array.isArray(annScope) && annScope.indexOf(id) !== -1;
 return '<label class="pm-chip"><input type="checkbox" data-ann="' + esc(id) + '"' + (on ? ' checked' : '') + '><span>' + esc(String(a.title || '未命名公告').slice(0, 14)) + '</span></label>';
 }).join('');
+__scopeLock('ufAnn', 'ufAnnChips');
 }).catch(function () {
 var box = mask.querySelector('#ufAnnChips'); if (box) box.innerHTML = '<span class="pm-hint">公告读取失败</span>';
 });
 
 mask.querySelector('#ufSave').addEventListener('click', function () {
 var pv = {};
+
+var __pickEmpty = function (radioName, chipsId, what) {
+var r = mask.querySelector('input[name="' + radioName + '"]:checked');
+if (!r || r.value === 'all') return false;
+var chips = mask.querySelector('#' + chipsId);
+if (!chips) return false;
+var n = 0;
+Array.prototype.forEach.call(chips.querySelectorAll('input[type="checkbox"]'), function (c) { if (c.checked) n++; });
+if (n) return false;
+var sec = chips.closest ? chips.closest('.pm-sec') : null;
+try { if (sec) sec.scrollIntoView({ block: 'center' }); } catch (eSC) {}
+if (window.showToast) window.showToast('选了「只能改下面勾选的' + what + '」，但一个都没勾——请至少勾一个，否则这个账号什么都改不了', 'error');
+return true;
+};
+if (__pickEmpty('ufAnn', 'ufAnnChips', '公告')) return;
+if (__pickEmpty('ufScope', 'ufCatChips', '分类')) return;
 mask.querySelectorAll('[data-pa]').forEach(function (c) {
 var g = c.getAttribute('data-pa'), k = c.getAttribute('data-pk');
 if (!c.checked) return;
@@ -1841,7 +1952,7 @@ return '<div class="rc-row">' +
 '<input type="checkbox" class="rc-ck" data-kind="' + it.kind + '" data-id="' + esc(String(it.id)) + '" aria-label="选中" style="width:16px;height:16px;flex:0 0 16px;margin:0;accent-color:var(--blue1);cursor:pointer">' +
 '<span class="rc-name">' + esc(it.name) + '<span class="rc-meta">' + fmtDelTime(it.t) + ' 删除' +
 (left <= 7 ? '<i class="rc-warn">还剩 ' + left + ' 天</i>' : '') +
-(it.kind === 'product' ? '<i class="rc-fav">累计收藏 ' + (it.fav || 0) + '</i>' : '') +
+(it.kind === 'product' ? '<i class="rc-fav">收藏 ' + (it.fav || 0) + '</i>' : '') +
 '</span></span>' +
 '<button type="button" class="row-btn" data-rc="restore" data-kind="' + it.kind + '" data-id="' + esc(String(it.id)) + '">恢复</button>' +
 '<button type="button" class="row-btn danger" data-rc="purge" data-kind="' + it.kind + '" data-id="' + esc(String(it.id)) + '">删除</button></div>';
@@ -2586,10 +2697,11 @@ mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-la
 '<button type="button" class="export-btn" id="rsClean">清理无用文件</button></div>' +
 '<p class="imp-lead" id="rsCleanMsg" style="min-height:20px;margin:2px 0 0"></p>' +
 
-'<div class="imp-lead" id="rsCleanList" style="display:none;max-height:132px;overflow:auto;font-size:12px;line-height:1.7;margin:0 0 4px"></div>' +
+'<div class="imp-log imp-log-live" id="rsCleanList" hidden></div>' +
 '<label for="rsConfirm">输入当前超级管理员密码以确认</label>' +
 '<input class="input" id="rsConfirm" type="password" autocomplete="current-password" placeholder="当前密码" aria-label="输入当前超级管理员密码以确认">' +
-'<p class="imp-lead" id="rsErr" style="color:var(--danger,#d33);min-height:20px;margin:4px 0 0"></p>' +
+
+'<p class="imp-err" id="rsErr" style="min-height:20px;margin:4px 0 0;padding:0"></p>' +
 '<div class="modal-footer"><button type="button" class="modal-inner-btn" id="rsGo" disabled>确认清空</button>' +
 '<button type="button" class="modal-close" data-x="1">关闭</button></div>' +
 '</div>';
@@ -2621,32 +2733,34 @@ if (!cb) return;
 var pending = 0;
 
 var esc = function (s) { return (window.escapeHtml ? window.escapeHtml(s) : String(s)); };
-var setDanger = function (on) {
-try {
-if (on) {
-cb.style.background = 'var(--danger, #d33)';
-cb.style.borderColor = 'var(--danger, #d33)';
-cb.style.color = '#fff';
-} else {
-cb.style.background = '';
-cb.style.borderColor = '';
-cb.style.color = '';
-}
-} catch (e) { if (window.__silent) window.__silent(e); }
+
+var setMsg = function (txt, isErr) {
+if (!cmsg) return;
+cmsg.textContent = txt || '';
+cmsg.className = isErr ? 'imp-err' : 'imp-lead';
+if (isErr && window.showToast) window.showToast(String(txt || '清理失败'), 'error');
 };
 var renderList = function (sample, total) {
 if (!clist) return;
 var keys = Array.isArray(sample) ? sample : [];
-if (!keys.length) { clist.style.display = 'none'; clist.innerHTML = ''; return; }
+if (!keys.length) { clist.hidden = true; clist.innerHTML = ''; return; }
 var html = keys.map(function (k) {
 var name = String(k || '').split('/').pop();
 var isThumb = /_t\.webp$/i.test(String(k || ''));
 var tag = isThumb ? '缩略图（跟随原图）' : '未被任何内容引用';
-return '<div>· ' + esc(name) + ' <span style="color:#8a94a0">— ' + tag + '</span></div>';
+return '<div>· ' + esc(name) + ' <span class="pm-hint" style="display:inline">— ' + tag + '</span></div>';
 }).join('');
-if (typeof total === 'number' && total > keys.length) html += '<div style="color:#8a94a0">另有 ' + (total - keys.length) + ' 个（本次只列前 ' + keys.length + ' 个）</div>';
+if (typeof total === 'number' && total > keys.length) html += '<div class="pm-hint">另有 ' + (total - keys.length) + ' 个（本次只列前 ' + keys.length + ' 个）</div>';
 clist.innerHTML = html;
-clist.style.display = 'block';
+clist.hidden = false;
+};
+
+var renderEmpty = function (title, hint) {
+if (!clist) return;
+clist.innerHTML = window.__adminEmpty
+? window.__adminEmpty(title, hint)
+: '<div class="logs-d-empty">' + esc(title) + '</div>';
+clist.hidden = false;
 };
 var fmt = function (b) {
 if (!b) return '0 B';
@@ -2658,13 +2772,14 @@ var IDLE_LABEL = '清理无用文件（仅统计，不删除）';
 var reset = function () {
 pending = 0;
 cb.textContent = IDLE_LABEL;
-setDanger(false);
-if (clist) { clist.style.display = 'none'; clist.innerHTML = ''; }
+cb.setAttribute('aria-pressed', 'false');
+if (clist) { clist.hidden = true; clist.innerHTML = ''; }
 
 if (window.__btnIdle) window.__btnIdle(cb);
 cb.disabled = false;
 };
 cb.textContent = IDLE_LABEL;
+cb.setAttribute('aria-pressed', 'false');
 cb.addEventListener('click', function () {
 if (pending > 0) {
 
@@ -2677,59 +2792,71 @@ cb.__delGo = 1;
 try { cb.click(); } catch (e0) { if (window.__silent) window.__silent(e0); }
 cb.__delGo = 0;
 },
-function () { if (cmsg) cmsg.textContent = '已取消，什么都没有删除'; });
+function () { setMsg('已取消，什么都没有删除'); });
 return;
 }
 cb.__delGo = 0;
 
 cb.disabled = true; if (window.__btnBusy) window.__btnBusy(cb, '正在清理');
-if (cmsg) cmsg.textContent = '正在删除 ' + pending + ' 个文件';
+setMsg('正在删除 ' + pending + ' 个文件');
 fetch('/api/admin/global-cleanup', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
 .then(function (r) { return r.json(); }).then(function (d) {
-if (!d || !d.ok) { if (cmsg) cmsg.textContent = (d && d.msg) || '清理失败'; reset(); return; }
+
+if (!d || !d.ok) { setMsg((d && d.msg) || '清理失败：服务端没有返回结果，请重试', true); reset(); return; }
 
 if (d.skipped) {
-if (cmsg) cmsg.textContent = d.msg || '刚清理过（60 秒内），这次没有重复执行';
+setMsg(d.msg || '刚清理过（60 秒内），这次没有重复执行');
 if (window.showToast) window.showToast('刚清理过，稍后再试', 'info');
 reset(); return;
 }
 
-
 var moreClean = (typeof d.remain === 'number') ? d.remain : 0;
-if (cmsg) cmsg.textContent = (moreClean > 0)
+var failedN = (typeof d.failed === 'number') ? d.failed : 0;
+
+if (failedN > 0) {
+var names = (d.failedSample || []).map(function (k) { return String(k || '').split('/').pop(); }).join('、');
+setMsg('已清理 ' + (d.deleted || 0) + ' 个，但还有 ' + failedN + ' 个没删掉'
++ (names ? '（' + names + (failedN > (d.failedSample || []).length ? ' 等' : '') + '）' : '')
++ '。这几个文件仍在存储里，可再点一次重试', true);
+reset(); return;
+}
+if (cmsg) cmsg.className = 'imp-lead';
+setMsg((moreClean > 0)
 ? '已清理 ' + (d.deleted || 0) + ' 个文件（单次上限 100 个，还有 ' + moreClean + ' 个，可再点一次继续清理）'
-: '已清理 ' + (d.deleted || 0) + ' 个文件';
+: '已清理 ' + (d.deleted || 0) + ' 个文件');
 if (window.showToast) window.showToast('已清理 ' + (d.deleted || 0) + ' 个无用文件', 'success');
 reset();
-}).catch(function () { if (cmsg) cmsg.textContent = '网络没连上，没清成'; reset(); });
+}).catch(function () { setMsg('网络没连上，没清成', true); reset(); });
 return;
 }
 
 cb.disabled = true; if (window.__btnBusy) window.__btnBusy(cb, '正在扫描');
-if (cmsg) cmsg.textContent = '';
+setMsg('');
 fetch('/api/admin/global-cleanup', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dryRun: true }) })
 .then(function (r) { return r.json(); }).then(function (d) {
 if (window.__btnIdle) window.__btnIdle(cb);
 cb.disabled = false;
 
 if (d && d.ok && d.throttled) { cb.disabled = false; return; }
-if (!d || !d.ok) { if (cmsg) cmsg.textContent = (d && d.msg) || '扫描失败'; cb.disabled = false; return; }
+if (!d || !d.ok) { setMsg((d && d.msg) || '扫描失败：服务端没有返回结果，请重试', true); cb.disabled = false; return; }
 pending = d.count || 0;
 if (!pending) {
-cb.textContent = IDLE_LABEL; cb.disabled = false; setDanger(false);
-if (clist) { clist.style.display = 'none'; clist.innerHTML = ''; }
-if (cmsg) cmsg.textContent = '没有可清理的无用文件（被引用的文件和 24 小时内新上传的都不会动）';
+cb.textContent = IDLE_LABEL; cb.disabled = false; cb.setAttribute('aria-pressed', 'false');
+if (cmsg) cmsg.className = 'imp-lead';
+setMsg('没有可清理的无用文件');
+renderEmpty('没有可清理的无用文件', '被任何内容引用的文件、以及 24 小时内新上传的文件都不会动');
 return;
 }
 cb.disabled = false;
 
 cb.textContent = '永久删除 ' + pending + ' 个（不可恢复）';
-setDanger(true);
+cb.setAttribute('aria-pressed', 'true');
+if (cmsg) cmsg.className = 'imp-lead';
 
-if (cmsg) cmsg.textContent = '仅统计完成：扫描到 ' + pending + ' 个没人引用的文件' + (d.bytes ? '，约 ' + fmt(d.bytes) : '') + '。点这颗红键会永久删除、不可恢复，还会再确认一次。';
+setMsg('仅统计完成：扫描到 ' + pending + ' 个没人引用的文件' + (d.bytes ? '，约 ' + fmt(d.bytes) : '') + '。点这颗键会永久删除、不可恢复，还会再确认一次。');
 
 renderList(d.sample, pending);
-}).catch(function () { if (window.__btnIdle) window.__btnIdle(cb); cb.disabled = false; if (cmsg) cmsg.textContent = '网络没连上，没扫成'; });
+}).catch(function () { if (window.__btnIdle) window.__btnIdle(cb); cb.disabled = false; setMsg('网络没连上，没扫成', true); });
 });
 })();
 

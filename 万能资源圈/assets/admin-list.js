@@ -566,53 +566,15 @@ var s = document.createElement('div');
 s.className = 'p-sub';
 
 var _catTxt = String(catName[p.cid] || '').trim() || '未分类';
-var _descTxt = String(p.desc || '').trim();
 
-if (_noCover) {
-var _sn = document.createElement('span');
-_sn.className = 'p-nocover';
-_sn.textContent = '无封面';
-s.appendChild(_sn);
-var _snd = document.createElement('span');
-_snd.className = 'p-dot';
-_snd.textContent = '，';
-s.appendChild(_snd);
-}
-
+var _segs = [];
+if (_noCover) _segs.push({ cls: 'p-nocover', text: '无封面' });
 var _pHeat = Number(p && p.heat) || 0;
-var _h = document.createElement('span');
-_h.className = 'p-edit-by p-heat';
-_h.textContent = '累计收藏 ' + _pHeat;
-_h.title = '被收藏 ' + _pHeat + ' 次（累计上报，非人数）';
-s.appendChild(_h);
-var _hd = document.createElement('span');
-_hd.className = 'p-dot';
-_hd.textContent = '，';
-s.appendChild(_hd);
-var _sc = document.createElement('span');
-_sc.textContent = _catTxt;
-var _sdot = document.createElement('span');
-_sdot.className = 'p-dot';
-_sdot.textContent = '，';
-var _sd = document.createElement('span');
-_sd.className = 'p-desc';
-_sd.textContent = _descTxt;
-s.appendChild(_sc);
-if (_descTxt) { s.appendChild(_sdot); s.appendChild(_sd); }
+_segs.push({ cls: 'p-edit-by p-heat', text: '收藏 ' + _pHeat, title: '被收藏 ' + _pHeat + ' 次（累计上报，非人数）' });
+_segs.push({ cls: '', text: _catTxt });
 var _pPriceText = formatPrice(p.price);
-if (_pPriceText) {
-var _pdot = document.createElement('span');
-_pdot.className = 'p-dot';
-_pdot.textContent = '，';
-var _pp = document.createElement('span');
-_pp.className = 'p-price';
-_pp.setAttribute('data-contrast-skip', 'brand-orange');
-_pp.textContent = _pPriceText;
-s.appendChild(_pdot);
-s.appendChild(_pp);
-}
+if (_pPriceText) _segs.push({ cls: 'p-price', text: _pPriceText, brand: true });
 
-if (p.updated_by || p.updated_at) {
 var _ub = String(p.updatedBy || p.updated_by || '').trim();
 var _ua = String(p.updated_at || '').trim();
 var _ut = '';
@@ -622,21 +584,22 @@ var _d = new Date(_ua.replace(' ', 'T') + 'Z');
 if (!isNaN(_d.getTime())) { _d = new Date(_d.getTime() + 8 * 3600e3); _ut = _d.toISOString().slice(5, 16).replace('T', ' '); }
 } catch (eT) { if (window.__silent) window.__silent(eT); }
 }
-var _ebTxt = (_ub ? _ub + ' ' : '') + _ut;
-if (_ebTxt.trim()) {
-if (s.childNodes.length) {
-var _ebDot = document.createElement('span');
-_ebDot.className = 'p-dot';
-_ebDot.textContent = '，';
-s.appendChild(_ebDot);
+if (_ub) _segs.push({ cls: 'p-edit-by', text: _ub, title: '最后一次修改的账号：' + _ub });
+if (_ut) _segs.push({ cls: 'p-edit-by', text: _ut, title: '最后一次修改时间：' + _ut });
+_segs.forEach(function (sg, si) {
+if (si) {
+var _dot = document.createElement('span');
+_dot.className = 'p-dot';
+_dot.textContent = '·';
+s.appendChild(_dot);
 }
-var _eb = document.createElement('span');
-_eb.className = 'p-edit-by';
-_eb.textContent = _ebTxt.trim();
-_eb.title = '最后一次修改：' + (_ub || '未知账号') + ' ' + _ut;
-s.appendChild(_eb);
-}
-}
+var _el = document.createElement('span');
+if (sg.cls) _el.className = sg.cls;
+if (sg.title) _el.title = sg.title;
+if (sg.brand) _el.setAttribute('data-contrast-skip', 'brand-orange');
+_el.textContent = sg.text;
+s.appendChild(_el);
+});
 info.appendChild(t);
 info.appendChild(s);
 

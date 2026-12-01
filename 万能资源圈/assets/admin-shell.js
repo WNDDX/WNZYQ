@@ -1131,7 +1131,18 @@ window.__permLabel = {
 'data.stats': '看统计', 'data.detail': '看明细', 'data.ip': '看访客 IP', 'data.export': '导出数据',
 'info.view': '看联系方式', 'users': '账号管理',
 'external.view': '看外部台账', 'external.add': '登记台账', 'external.edit': '改台账',
-'external.del': '删台账', 'external.fetch': '采集', 'external.export': '导出台账'
+'external.del': '删台账', 'external.fetch': '采集', 'external.export': '导出台账',
+
+'account.view': '看下级账号', 'account.add': '新增下级账号', 'account.edit': '改下级权限',
+'account.pwd': '改下级密码', 'account.status': '冻结/解冻下级', 'account.sub': '下级再建下级',
+'account.del': '删除下级账号',
+'settings.ann': '公告设置', 'settings.contact': '客服码设置', 'settings.mode': '模式设置',
+'settings.bindlimit': '绑定上限设置', 'settings.write': '店铺信息与风格',
+'system.logs': '操作日志', 'system.err': '前端报错', 'system.vitals': '性能实测',
+'system.cache': '清缓存', 'system.file': '无用文件清理',
+'danger.recycle': '回收站点', 'danger.clear': '清空数据', 'danger.backup': '备份', 'danger.restore': '还原',
+'products.copy': '复制资源', 'ann.preview': '预览公告', 'ann.hide': '隐藏公告',
+'external.auto': '自动采集', 'external.autohide': '采集后自动隐藏'
 };
 window.__permWhy = function (action) {
 var name = window.__permLabel[action] || String(action || '');
