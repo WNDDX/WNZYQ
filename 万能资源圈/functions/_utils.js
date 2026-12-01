@@ -610,6 +610,14 @@ export async function clearPublicCache(request) {
       '/api/products',
       '/api/products?page=1&page_size=20',
       '/api/products?page_size=0',
+      /* v738（线上实测：后台改完商品，前台最长 20 秒才变——因为清的不是前台真正读的那几个键）
+         前台 shop.js 实际请求：
+           :3116  /api/products?page=1&page_size=20&brief=1   ← 主列表
+           :4300  /api/products?page_size=0&brief=1           ← 命令面板（不带 page）
+         原来这里只删不带 `brief` 的两条键，等于没删到，用户会以为"没保存"。
+         注意：带 cid= / kw= 的过滤视图仍然是"最多 20 秒后才新"（键空间不可枚举，靠 max-age 兜）。 */
+      '/api/products?page=1&page_size=20&brief=1',
+      '/api/products?page_size=0&brief=1',
       '/api/categories',
       '/api/settings',
       '/api/shop/home',
@@ -862,14 +870,32 @@ var __sdDone = false;
 export async function ensureSoftDelete(env) {
   if (__sdDone) return;
   __sdDone = true;
-  try { await env.DB.prepare('ALTER TABLE products ADD COLUMN deleted_at TEXT').run(); } catch (e) {}
-  try { await env.DB.prepare('ALTER TABLE categories ADD COLUMN deleted_at TEXT').run(); } catch (e) {}
-  try { await env.DB.prepare("ALTER TABLE categories ADD COLUMN created_by TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
- /* v441b：#116 创建者列兜底（线上已验证有，此处幂等保险） */
- /* v631U（有备无患）：老库也要把这两个索引补上——install.js 只对新库生效。
-    每台 isolate 开机各跑一次 IF NOT EXISTS（已存在时是纯 schema 查表，很便宜）。 */
-  try { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_products_deleted ON products(deleted_at)').run(); } catch (e) {}
-  try { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_products_online_list ON products(is_online, is_hidden, deleted_at, sort)').run(); } catch (e) {}
+  /* v738（冷启动优化）：原来是"先 ALTER 再看会不会报错"——列已存在时每条 ALTER 都必失败，
+     但失败也要付一次 D1 往返；线上实测冷启动首次请求比热请求多约 1.0s，这里面就有它。
+     现在先 PRAGMA 查一次，**只在列真的不存在时才 ALTER**（新库照样能建出来，不会因为"看起来有"就跳过）。 */
+  try {
+    const pcols = ((await env.DB.prepare('PRAGMA table_info(products)').all()).results || []).map((c) => c.name);
+    if (!pcols.includes('deleted_at')) {
+      try { await env.DB.prepare('ALTER TABLE products ADD COLUMN deleted_at TEXT').run(); } catch (e) {}
+    }
+    const ccols = ((await env.DB.prepare('PRAGMA table_info(categories)').all()).results || []).map((c) => c.name);
+    if (!ccols.includes('deleted_at')) {
+      try { await env.DB.prepare('ALTER TABLE categories ADD COLUMN deleted_at TEXT').run(); } catch (e) {}
+    }
+    /* v441b：#116 创建者列兜底（线上已验证有，此处幂等保险） */
+    if (!ccols.includes('created_by')) {
+      try { await env.DB.prepare("ALTER TABLE categories ADD COLUMN created_by TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
+    }
+    /* v631U（有备无患）：老库也要把这两个索引补上——install.js 只对新库生效。
+       v738：先查 sqlite_master 一次看两个索引在不在，缺哪个建哪个（原来无条件两条 CREATE INDEX）。 */
+    const idx = ((await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name IN ('idx_products_deleted','idx_products_online_list')").all()).results || []).map((r) => r.name);
+    if (!idx.includes('idx_products_deleted')) {
+      try { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_products_deleted ON products(deleted_at)').run(); } catch (e) {}
+    }
+    if (!idx.includes('idx_products_online_list')) {
+      try { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_products_online_list ON products(is_online, is_hidden, deleted_at, sort)').run(); } catch (e) {}
+    }
+  } catch (e) { /* 迁移失败不影响读：读侧对这些列已有兜底 */ }
 }
 
 /* v545 修：资源「最后修改人」列必须单独迁移。

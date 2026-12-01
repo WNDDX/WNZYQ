@@ -134,15 +134,21 @@ export async function onRequestGet(context) {
   let results, total;
   const offset = (page - 1) * pageSize;
   let countP, listP;
+  /* v738：列表列白名单。`brief=1` 的那条路径最后会把 detail / detailImages / detailVideos
+     从响应里删掉，但原来用的是 `SELECT *`，D1 仍然把这三列（详情 HTML / 多图 / 多视频 JSON）
+     整行读出来再丢掉——白花 I/O。brief 时只取列表真正用到的列。
+     非 brief（详情用途）保持 SELECT *，行为不变。 */
+  const BRIEF_COLS = 'id, cid, title, desc, img, thumb_ok, cover_images, contact_url, contact_qr, updated_by, price, is_online, is_hidden, schedule_on, schedule_off, sort, created_by, updated_at';
+  const selectCols = brief ? BRIEF_COLS : '*';
   if (pageSize === 0) {
     // 不分页：兼容旧口径
     countP = Promise.resolve(null);
     /* v631W：排序档会走 page_size=0 拉全量来做前端排序。资源多了这里就是几 MB 一次。
        加 1000 条硬上限当安全阀（现在 21 条，行为完全不变），超过时前端仍能排序，只是不再无限拉。 */
-    listP = env.DB.prepare('SELECT * FROM products ' + where + ' ORDER BY sort ASC, id DESC LIMIT 1000').bind(...params).all();
+    listP = env.DB.prepare('SELECT ' + selectCols + ' FROM products ' + where + ' ORDER BY sort ASC, id DESC LIMIT 1000').bind(...params).all();
   } else {
     countP = env.DB.prepare('SELECT COUNT(*) AS n FROM products ' + where).bind(...params).first();
-    listP = env.DB.prepare('SELECT * FROM products ' + where + ' ORDER BY sort ASC, id DESC LIMIT ? OFFSET ?').bind(...params, pageSize, offset).all();
+    listP = env.DB.prepare('SELECT ' + selectCols + ' FROM products ' + where + ' ORDER BY sort ASC, id DESC LIMIT ? OFFSET ?').bind(...params, pageSize, offset).all();
   }
   const [countRes2, listRes] = await Promise.all([countP, listP]);
   total = pageSize === 0 ? (listRes.results || []).length : (countRes2 ? countRes2.n : 0);
