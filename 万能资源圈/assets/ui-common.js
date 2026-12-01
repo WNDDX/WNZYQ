@@ -641,7 +641,7 @@ window.showShareLinkModal = function (title, url, tip) {
 try { __shareCopy(url || ''); __shareToast(window.T('copied')); } catch (e0) { if (window.__silent) window.__silent(e0); }
 try {
 var mask = document.createElement('div');
-mask.className = 'share-mask';
+mask.className = 'share-mask open';
 mask.setAttribute('role', 'dialog');
 mask.style.cssText = 'position:fixed;inset:0;background:var(--overlay-modal, rgba(0,0,0,0.76));z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
 mask.innerHTML =
