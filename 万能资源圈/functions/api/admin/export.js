@@ -147,17 +147,21 @@ export async function onRequestGet(context) {
   const trend = [];
   if (trendRows.length) {
     const byDay = {};
+    /* 每日趋势的 type → 列名**白名单**（v737）。
+       原来这里用三元 + 末尾 `else 'resource_unlocks'` 兜底，于是任何没列出的 type
+       （ann_read / login / audit / bind…）都被当成"解锁"；再叠上赋值 `= r.cnt`（不是累加），
+       两个 type 撞同一个 key 时后者直接覆盖前者 —— 线上表现就是「解锁」列合计 66，
+       恰好等于「公告阅读」66，而库里 resource_unlock 一条都没有。 */
+    const TREND_KEY = { view: 'views', contact: 'contacts', favorite: 'favorites', resource_unlock: 'resource_unlocks' };
     trendRows.forEach((r) => {
-      /* v736（线上实测：导出的「每日趋势」收藏列 28 天全 0）——原来这里只有三档三元，
-         `favorite` 落进最后的 else 分支被当成 `resource_unlocks`（而且是赋值覆盖，不是累加），
-         于是收藏既不出数、又会把当天「解锁」数盖掉。这里补上 favorites 档。
-         只加档、不改 else 的兜底行为（其它 type 归解锁是既有口径，改了会让历史数字突变）。 */
+      /* v736（线上实测：导出的「每日趋势」收藏列 28 天全 0）——原来只有三档三元，
+         `favorite` 落进最后的 else 分支被当成 `resource_unlocks`，于是收藏既不出数、
+         又会把当天「解锁」数盖掉。v737 起改为上面的白名单，收藏有独立档位。 */
       if (!byDay[r.day]) byDay[r.day] = { views: 0, contacts: 0, resource_unlocks: 0, favorites: 0 };
-      const key = r.type === 'view' ? 'views'
-        : r.type === 'contact' ? 'contacts'
-        : r.type === 'favorite' ? 'favorites'
-        : 'resource_unlocks';
-      byDay[r.day][key] = r.cnt;
+      const key = TREND_KEY[r.type];
+      if (!key) return; /* 未知类型不进任何列（forEach 回调里用 return 跳过，等价 continue） */
+      /* 累加而不是赋值：同一天两个 type 落到同一个 key 时不会互相覆盖（v737） */
+      byDay[r.day][key] += Number(r.cnt) || 0;
     });
     const days = Object.keys(byDay).sort();
     const d = new Date(days[0] + 'T00:00:00Z');
@@ -196,7 +200,9 @@ export async function onRequestGet(context) {
      原来只有三项，`favorite` 等落进 `|| r.type` 兜底 ⇒ 导出里会出现英文 `favorite`。
      现在前端走 __typeLabel 拿中文，这张表只作 type_text 兜底，但两边口径必须一致。 */
   const TYPE_TEXT = {
-    view: '浏览', contact: '咨询客服', resource_unlock: '资源码解锁', favorite: '收藏',
+    view: '浏览', contact: '咨询客服', resource_unlock: '资源码解锁', favorite: '新增收藏',
+    /* v736：favorite 的中文从「收藏」改成「新增收藏」—— 前端 __TYPE_LABEL 已同步（老板口径：
+       五格 / 筛选下拉 / 明细类型 / 导出的类型列，同一件事只能有一个叫法）。 */
     ann_read: '公告阅读', bind: '资源解锁', login: '设备登录', audit: '系统操作',
   };
 
