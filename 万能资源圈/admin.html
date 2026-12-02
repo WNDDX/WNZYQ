@@ -234,7 +234,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  R109：图例按组换行——本期一组/上期一组各自整组一行，组内不拆行（编辑器组模式同思路） -->
  <!-- v736 条2b（老板 12-02「只保留成且顺序为 浏览、收藏、咨询、解锁」）：
       图例顺序与信息面板四格统一为 **浏览 / 收藏 / 咨询 / 解锁**（原来收藏在最后）。
-      只换 DOM 顺序、不动类名：图例颜色是按类名绑的（.lg-view-cur i / .lg-fav-cur i …，
+      只换 DOM 顺序、不动类名：图例颜色是按类名绑的（.lg-view-cur i / .lg-fav-cur i 等，
       admin.css 里逐条写死，没有 nth-child），所以收藏挪到第二格后颜色仍跟着「收藏」走，
       不会错位。上期组同理一起换，两组顺序保持一致。 -->
  <span class="lg-group">
@@ -658,7 +658,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
       · 「新增绑定」（bind）整格删除：老板明确不要，数据字段与后端统计不动，只是不再占一格；
       · 「内容查看」这个叫法一并去掉 —— 它就是「解锁」（resource_unlock）那格，**数据保留、改名叫「解锁」**；
       · 「资源访问」→「浏览」、「咨询点击」→「咨询」、「新增收藏」→「收藏」，统一两字（与条4 表头口径一致）。
-      · 格数是 4，CSS `.ct-cells` 本来就是 repeat(4,…)，原来 5 格会掉第二行留个孤格，现在正好一行满。 -->
+      格数是 4，CSS `.ct-cells` 本来就是 4 列，原来 5 格会掉第二行留个孤格，现在正好一行满。 -->
  <div class="ct-cell"><b id="ctDView">0</b><span>浏览</span></div>
  <div class="ct-cell"><b id="ctDFav">0</b><span>收藏</span></div>
  <div class="ct-cell"><b id="ctDContact">0</b><span>咨询</span></div>

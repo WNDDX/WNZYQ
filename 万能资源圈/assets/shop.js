@@ -2261,7 +2261,7 @@ var tag = document.createElement('div');
 tag.className = 'fav-offline-tag';
 tag.textContent = '该资源已下架';
 shell.appendChild(tag);
-shell.addEventListener('click', function () { if (window.showToast) window.showToast('该资源已下架，点星标可移除收藏', 'info'); });
+shell.addEventListener('click', function () { if (window.showToast) window.showToast('已下架，点星标可移除', 'info'); });
 }
 if (source === 'sub' && newSet[String(fav.id)]) {
 var nb = document.createElement('span');
@@ -2302,14 +2302,14 @@ var j = res && res.body;
 if (j && j.ok && j.code) { cb && cb(j.code); }
 else { if (window.showToast) window.showToast((j && j.msg) || '生成分享码失败', 'error'); cb && cb(null); }
 })
-.catch(function () { if (window.showToast) window.showToast('生成分享码失败，请检查网络', 'error'); cb && cb(null); });
+.catch(function () { if (window.showToast) window.showToast('分享码生成失败', 'error'); cb && cb(null); });
 } catch (e) { if (window.__silent) window.__silent(e); cb && cb(null); }
 }
 function __favShareCurrent() {
 try {
 var box = window.__favCurrentBox();
 if (!box) return;
-if (!(box.items || []).length) { if (window.showToast) window.showToast('这个夹还空着，先收藏几条再分享', 'info'); return; }
+if (!(box.items || []).length) { if (window.showToast) window.showToast('夹子还空着，先收藏', 'info'); return; }
 __favPostShare(box, function (code) {
 if (!code) return;
 window.__favSetBoxShareCode(box.id, code);
@@ -2330,7 +2330,7 @@ m.innerHTML = '<div class="modal-box fav-box fav-qr-box">'
 + '<button class="modal-close-x" id="favQrCloseX" type="button" aria-label="关闭">' + __FAV_X_SVG + '</button>'
 + '<div class="modal-content fav-content">'
 + '<div class="modal-title-row"><div class="modal-title" id="favQrTitle">收藏二维码</div></div>'
-+ '<div class="fav-qr-wrap" id="favQrWrap"><div class="fav-qr-loading">二维码生成中…</div></div>'
++ '<div class="fav-qr-wrap" id="favQrWrap"><div class="fav-qr-loading">二维码生成中</div></div>'
 + '<div class="fav-qr-tip">用手机扫码，打开后可订阅这个收藏夹</div>'
 + '</div></div>';
 document.body.appendChild(m);
@@ -2344,7 +2344,7 @@ function __favQrShow(link) {
 try {
 var m = __ensureFavQrModal();
 var wrap = m.querySelector('#favQrWrap');
-if (wrap) wrap.innerHTML = '<div class="fav-qr-loading">二维码生成中…</div>';
+if (wrap) wrap.innerHTML = '<div class="fav-qr-loading">二维码生成中</div>';
 m.classList.add('open');
 if (!window.__genQrPng) { if (wrap) wrap.innerHTML = '<div class="fav-qr-loading">二维码生成失败</div>'; return; }
 var size = Math.min(300, Math.max(180, Math.round(Math.min(window.innerWidth, window.innerHeight) * 0.5)));
@@ -2358,7 +2358,7 @@ function __favQrCurrent() {
 try {
 var box = window.__favCurrentBox();
 if (!box) return;
-if (!(box.items || []).length) { if (window.showToast) window.showToast('这个夹还空着，先收藏几条', 'info'); return; }
+if (!(box.items || []).length) { if (window.showToast) window.showToast('夹子还空着', 'info'); return; }
 if (box.shareCode) { __favQrShow(__favShareLink(box.shareCode)); return; }
 __favPostShare(box, function (code) { if (!code) return; window.__favSetBoxShareCode(box.id, code); __favQrShow(__favShareLink(code)); });
 } catch (e) { if (window.__silent) window.__silent(e); }
@@ -2431,9 +2431,9 @@ try {
 var box = window.__favCurrentBox();
 var m = document.getElementById('favCodeModal'); if (!m) return;
 var val = m.querySelector('#favCodeValue'); var tip = m.querySelector('#favCodeTip');
-if (!box || !(box.items || []).length) { if (val) val.textContent = '------'; if (tip) tip.textContent = '这个夹还空着，先收藏几条再生成收藏码'; return; }
+if (!box || !(box.items || []).length) { if (val) val.textContent = '------'; if (tip) tip.textContent = '夹子还空着，先收藏几条'; return; }
 if (box.shareCode && !reShare) { if (val) val.textContent = box.shareCode; if (tip) tip.textContent = '把这个码发给朋友，对方可订阅；改了夹要「重新分享」'; return; }
-if (tip) tip.textContent = '正在生成…';
+if (tip) tip.textContent = '正在生成';
 __favPostShare(box, function (code) {
 if (!code) { if (tip) tip.textContent = '生成失败，请重试'; return; }
 window.__favSetBoxShareCode(box.id, code);
@@ -2457,7 +2457,7 @@ var m = document.getElementById('favCodeModal'); if (!m) return;
 var input = m.querySelector('#favCodeInInput'); var tip = m.querySelector('#favCodeInTip'); var go = m.querySelector('#favCodeInGo');
 var code = String(input ? input.value : '').trim().toUpperCase();
 if (!/^[A-Z0-9]{6}$/.test(code)) { if (tip) { tip.textContent = '请输入 6 位收藏码（字母或数字）'; tip.classList.add('is-error'); } return; }
-if (tip) { tip.textContent = '正在查询…'; tip.classList.remove('is-error'); }
+if (tip) { tip.textContent = '正在查询'; tip.classList.remove('is-error'); }
 if (go) { go.disabled = true; if (window.__btnBusy) window.__btnBusy(go, '查询中'); }
 __dedupFetch('/api/fav/share?code=' + encodeURIComponent(code), { cache: 'no-cache', credentials: 'include' })
 .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
@@ -2623,7 +2623,7 @@ function __favSubscribeByCode(code, name, ids) {
 if (!code || !ids || !ids.length) return;
 var btn = document.getElementById('favShareSubBtn');
 __favShareSubPending = true;
-if (btn) { if (btn.classList) btn.classList.add('is-busy'); btn.setAttribute('aria-busy', 'true'); btn.textContent = '订阅中…'; }
+if (btn) { if (btn.classList) btn.classList.add('is-busy'); btn.setAttribute('aria-busy', 'true'); btn.textContent = '订阅中'; }
 __favFetchSnapshots(ids, function (snaps) {
 __favShareSubPending = false;
 var nm = String(name || '订阅').slice(0, 12);
@@ -3498,7 +3498,7 @@ modalShareX.addEventListener('click', function (e) {
 e.stopPropagation();
 if (!currentProduct || !currentProduct.id) { showToast('该资源暂不能分享', 'info'); return; }
 if (window.__pvMode && Number(currentProduct.id) >= 900000001) {
-showToast('预览里分享不了：这条资源还没保存，保存后才有可分享的链接', 'info');
+showToast('资源没保存，不能分享', 'info');
 return;
 }
 var url = window.location.origin + window.location.pathname + '?pid=' + currentProduct.id;
