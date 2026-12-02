@@ -2700,7 +2700,7 @@ _allZero ? '自己的浏览不计入统计' : '');
 bindSysAlertGo();
 
 var _pgE = document.getElementById('ctPager');
-if (_pgE) { _pgE.innerHTML = ''; _pgE.style.height = ''; _pgE.style.display = 'none'; }
+if (_pgE) { _pgE.className = 'uni-pager'; _pgE.innerHTML = ''; _pgE.style.height = ''; _pgE.style.display = 'none'; }
 window.__ctPageRows = 0; window.__ctPagerH = 0;
 try { if (item && item.classList.contains('open')) { var _pE = document.getElementById('ctDetailPanel'); if (_pE) { _pE.style.height = ''; _pE.style.height = _pE.scrollHeight + 'px'; } } } catch (eE) { if (window.__silent) window.__silent(eE); }
 return;
@@ -2735,13 +2735,14 @@ _ctPager.className = 'uni-pager';
 if (list.parentNode) list.parentNode.insertBefore(_ctPager, list.nextSibling);
 }
 if (window.buildUniPager && _tPages > 1) {
+_ctPager.className = 'uni-pager';
 _ctPager.style.display = '';
 _ctPager.style.height = '';
 window.buildUniPager(_ctPager, {
 page: window.__ctPage, totalPages: _tPages, total: _allRows.length, unit: '条',
 onPage: function (p) { window.__ctPage = p; if (window.__lastInfo) render(window.__lastInfo); }
 });
-} else if (_ctPager) { _ctPager.innerHTML = ''; _ctPager.style.height = ''; _ctPager.style.display = 'none'; }
+} else if (_ctPager) { _ctPager.className = 'uni-pager'; _ctPager.innerHTML = ''; _ctPager.style.height = ''; _ctPager.style.display = 'none'; }
 
 try {
 if (_pageRows.length > 0) window.__ctPageRows = _pageRows.length;
@@ -2798,7 +2799,7 @@ var rh = window.__ctRowH || 0;
 var attr = rh ? ' style="height:' + rh + 'px"' : '';
 var out = '';
 for (var i = 0; i < n; i++) {
-out += '<div class="ct-row ct-skel" aria-hidden="true"' + attr + '>' +
+out += '<div class="ct-row ct-skel skel" aria-hidden="true"' + attr + '>' +
 '<span class="ct-time"><span class="sk-line"></span><span class="sk-line"></span></span>' +
 '<span class="ct-who"><span class="sk-line"></span></span>' +
 '<span class="ct-what"><span class="sk-line"></span></span>' +
@@ -2810,9 +2811,18 @@ return out;
 function ctSkelPager() {
 var pg = document.getElementById('ctPager');
 if (!pg) return;
+if (window.__ctPagerH > 0) {
+
+pg.className = 'uni-pager skel';
+pg.innerHTML = '<span class="sk-line" style="width:58%;height:1em;margin:0;border-radius:999px"></span>';
+pg.style.display = '';
+pg.style.height = window.__ctPagerH + 'px';
+} else {
+pg.className = 'uni-pager';
 pg.innerHTML = '';
-if (window.__ctPagerH > 0) { pg.style.display = ''; pg.style.height = window.__ctPagerH + 'px'; }
-else { pg.style.height = ''; pg.style.display = 'none'; }
+pg.style.height = '';
+pg.style.display = 'none';
+}
 }
 
 function ctSyncPanel() {

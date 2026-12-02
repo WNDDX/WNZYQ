@@ -2175,7 +2175,7 @@ function __logsSkelHTML() {
 var need = Math.max(6, Math.min(16, Math.round((window.innerHeight * 0.46) / 34)));
 var rows = '';
 for (var i = 0; i < need; i++) {
-rows += '<div class="log-row log-skel" aria-hidden="true"><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span></div>';
+rows += '<div class="log-row log-skel skel" aria-hidden="true"><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span></div>';
 }
 return rows;
 }
