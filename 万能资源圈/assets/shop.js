@@ -2172,7 +2172,6 @@ mask.innerHTML = '<div class="modal-box fav-box">'
 + '<svg class="fav-empty-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + FAV_STAR_PATH + '"/></svg>'
 + '<div class="fav-empty-t">这个夹子还空着</div>'
 + '<div class="fav-empty-d">在资源上点星就能收藏到这里</div>'
-+ '<button type="button" class="btn-ghost" id="favEmptyGo" style="margin-top:12px">去看低价卡</button>'
 + '</div>'
 + '<div class="fav-foot">收藏保存在本机浏览器，换设备或清缓存会丢失</div>'
 + '</div></div>';
@@ -2180,8 +2179,6 @@ document.body.appendChild(mask);
 mask.addEventListener('click', function (ev) { if (ev.target === mask) closeFavModal(); });
 var __mn = mask.querySelector('#favNewBoxMini');
 if (__mn) __mn.addEventListener('click', function (ev) { ev.preventDefault(); __favPrompt('新建收藏夹', '夹名（最多 12 字）', '', function (name) { var id = window.__favAddBox(name); if (id) { __favView = { mode: 'box' }; __renderFavModal(); } }); });
-var __eg = mask.querySelector('#favEmptyGo');
-if (__eg) __eg.addEventListener('click', function () { closeFavModal(); try { if (window.__setSortDir) window.__setSortDir('asc'); } catch (eG) {} });
 var cx = mask.querySelector('#favCloseX');
 if (cx) cx.addEventListener('click', function (ev) { ev.preventDefault(); closeFavModal(); });
 var ks = mask.querySelector('#favKeyShare'); if (ks) ks.addEventListener('click', function (ev) { ev.preventDefault(); __favShareAll(); });
@@ -2281,8 +2278,7 @@ mask.innerHTML = '<div class="modal-box" style="max-width:var(--modal-w-sm,480px
 + '<button class="modal-close-x" type="button" aria-label="关闭">' + __FAV_X_SVG + '</button>'
 + '<div class="modal-content"><div class="modal-title-row"><div class="modal-title">分享「' + __favEsc(box.name) + '」</div></div>'
 + '<div class="fav-share-sec"><div class="fav-share-lab">链接</div>'
-+ '<div class="fav-share-row"><input type="text" class="fav-share-link" id="favShareLinkVal" readonly value="正在生成">'
-+ '<button type="button" class="btn-ghost" id="favShareCopyLink">复制</button></div></div>'
++ '<div class="share-link" id="favShareLinkVal" role="button" tabindex="0" aria-label="点击复制链接">正在生成</div></div>'
 + '<div class="fav-share-sec"><div class="fav-share-lab">收藏码</div>'
 + '<div class="fav-share-code" id="favShareCodeVal">--------</div>'
 + '<div class="fav-share-note">对方在「订阅朋友的收藏夹」里输入这串就能看到</div>'
@@ -2319,17 +2315,31 @@ window.__favSetBoxShareCode(box.id, code);
 paint(code);
 });
 }
-var cl = mask.querySelector('#favShareCopyLink');
-if (cl) cl.addEventListener('click', function () {
-try { if (linkVal) { linkVal.select(); document.execCommand('copy'); } if (window.showToast) window.showToast('链接已复制', 'success'); }
-catch (e) { if (window.showToast) window.showToast('复制失败，请手动选中', 'info'); }
-});
+function __copyText(txt, okMsg) {
+txt = String(txt || '');
+if (!txt) return;
+function fallback() {
+try {
+var ta = document.createElement('textarea');
+ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+document.body.appendChild(ta); ta.focus(); ta.select();
+var ok = document.execCommand('copy');
+document.body.removeChild(ta);
+if (window.showToast) window.showToast(ok ? okMsg : '复制失败，请手动选中', ok ? 'success' : 'info');
+} catch (e) { if (window.showToast) window.showToast('复制失败，请手动选中', 'info'); }
+}
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(txt).then(function () {
+if (window.showToast) window.showToast(okMsg, 'success');
+}).catch(fallback);
+} else { fallback(); }
+}
+if (linkVal) {
+linkVal.addEventListener('click', function () { __copyText(linkVal.textContent, '链接已复制'); });
+linkVal.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); __copyText(linkVal.textContent, '链接已复制'); } });
+}
 var cc = mask.querySelector('#favShareCopyCode');
-if (cc) cc.addEventListener('click', function () {
-var t = codeVal ? codeVal.textContent : '';
-try { var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); if (window.showToast) window.showToast('收藏码已复制', 'success'); }
-catch (e) { if (window.showToast) window.showToast('复制失败，请手动输入', 'info'); }
-});
+if (cc) cc.addEventListener('click', function () { __copyText(codeVal ? codeVal.textContent : '', '收藏码已复制'); });
 document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && mask.classList.contains('open')) { ev.preventDefault(); close(); } });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
@@ -2640,9 +2650,8 @@ mask.setAttribute('role', 'dialog'); mask.setAttribute('aria-modal', 'true');
 mask.innerHTML = '<div class="modal-box" style="max-width:var(--modal-w-sm,480px)">'
 + '<button class="modal-close-x" type="button" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>'
 + '<div class="modal-content"><div class="modal-title-row"><div class="modal-title">订阅朋友的收藏夹</div></div>'
-+ '<input type="text" class="fav-code-in-input" id="favSubInput" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="输入朋友给你的 8 位收藏码" aria-label="收藏码，8 位字母或数字">'
++ '<div class="resource-code-input-row"><input type="text" class="resource-code-input" id="favSubInput" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="例如 A7K2M9QC" aria-label="收藏码，8 位字母或数字"><button type="button" class="resource-code-btn" id="favSubGo">查看</button></div>'
 + '<div class="fav-code-in-tip" id="favSubTip">订阅后能看到朋友这个夹里的卡</div>'
-+ '<div class="fav-code-actions"><button type="button" class="btn-ghost fav-mini-btn" id="favSubGo">查看</button></div>'
 + '</div></div>';
 document.body.appendChild(mask);
 mask.classList.add('open');
