@@ -2178,7 +2178,7 @@ document.body.appendChild(mask);
 mask.addEventListener('click', function (ev) { if (ev.target === mask) closeFavModal(); });
 var cx = mask.querySelector('#favCloseX');
 if (cx) cx.addEventListener('click', function (ev) { ev.preventDefault(); closeFavModal(); });
-var ks = mask.querySelector('#favKeyShare'); if (ks) ks.addEventListener('click', function (ev) { ev.preventDefault(); __favShareMenu(); });
+var ks = mask.querySelector('#favKeyShare'); if (ks) ks.addEventListener('click', function (ev) { ev.preventDefault(); __favShareAll(); });
 var chips = mask.querySelector('#favChips'); if (chips) chips.addEventListener('click', __favChipsClick);
 var chipsSub = mask.querySelector('#favChipsSub'); if (chipsSub) chipsSub.addEventListener('click', __favChipsClick);
 __favRowArrowInit();
@@ -2253,27 +2253,70 @@ if (window.syncBodyLock) window.syncBodyLock(); else if (window.lockBodyScroll) 
 }
 window.openFavModal = openFavModal;
 window.closeFavModal = closeFavModal;
-function __favShareMenu() {
+function __favShareAll() {
 try {
+var box = window.__favCurrentBox();
+if (!box) return;
+if (!(box.items || []).length) { if (window.showToast) window.showToast('夹子还空着，先收藏', 'info'); return; }
+var old = document.getElementById('favShareModal');
+if (old && old.parentNode) old.parentNode.removeChild(old);
 var mask = document.createElement('div');
-mask.className = 'modal-mask fav-menu-modal';
+mask.className = 'modal-mask fav-share-modal';
+mask.id = 'favShareModal';
 mask.setAttribute('role', 'dialog'); mask.setAttribute('aria-modal', 'true');
 mask.innerHTML = '<div class="modal-box" style="max-width:var(--modal-w-sm,480px)">'
-+ '<button class="modal-close-x" type="button" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>'
-+ '<div class="modal-content"><div class="modal-title-row"><div class="modal-title">分享这个收藏夹</div></div>'
-+ '<div class="fav-menu-actions" style="flex-direction:column;gap:8px">'
-+ '<button type="button" class="btn-ghost fav-mini-btn" id="favShareLink">复制链接发给朋友</button>'
-+ '<button type="button" class="btn-ghost fav-mini-btn" id="favShareQr">生成二维码给他扫</button>'
-+ '<button type="button" class="btn-ghost fav-mini-btn" id="favShareCode">生成 8 位收藏码</button>'
-+ '</div></div></div>';
++ '<button class="modal-close-x" type="button" aria-label="关闭">' + __FAV_X_SVG + '</button>'
++ '<div class="modal-content"><div class="modal-title-row"><div class="modal-title">分享「' + __favEsc(box.name) + '」</div></div>'
++ '<div class="fav-share-sec"><div class="fav-share-lab">链接</div>'
++ '<div class="fav-share-row"><input type="text" class="fav-code-in-input" id="favShareLinkVal" readonly value="正在生成">'
++ '<button type="button" class="btn-ghost" id="favShareCopyLink">复制</button></div></div>'
++ '<div class="fav-share-sec"><div class="fav-share-lab">二维码</div>'
++ '<div class="fav-qr-wrap" id="favShareQrWrap"><div class="fav-qr-loading">生成中</div></div></div>'
++ '<div class="fav-share-sec"><div class="fav-share-lab">收藏码</div>'
++ '<div class="fav-share-row"><div class="fav-code-value" id="favShareCodeVal">--------</div>'
++ '<button type="button" class="btn-ghost" id="favShareCopyCode">复制</button></div>'
++ '<div class="fav-code-in-tip">对方在「订阅朋友的收藏夹」里输入这串就能看到</div></div>'
++ '</div></div>';
 document.body.appendChild(mask);
 mask.classList.add('open');
 if (window.lockBodyScroll) window.lockBodyScroll(true);
 function close() { try { document.body.removeChild(mask); } catch (e) {} if (window.syncBodyLock) window.syncBodyLock(); else if (window.lockBodyScroll) window.lockBodyScroll(false); }
+mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
 var x = mask.querySelector('.modal-close-x'); if (x) x.addEventListener('click', close);
-var lk = mask.querySelector('#favShareLink'); if (lk) lk.addEventListener('click', function () { close(); __favShareCurrent(); });
-var qr = mask.querySelector('#favShareQr'); if (qr) qr.addEventListener('click', function () { close(); __favQrCurrent(); });
-var cd = mask.querySelector('#favShareCode'); if (cd) cd.addEventListener('click', function () { close(); __favCodeModal('gen'); });
+var linkVal = mask.querySelector('#favShareLinkVal');
+var codeVal = mask.querySelector('#favShareCodeVal');
+var qrWrap = mask.querySelector('#favShareQrWrap');
+function paint(code) {
+var link = __favShareLink(code);
+if (linkVal) linkVal.value = link;
+if (codeVal) codeVal.textContent = code;
+if (qrWrap) {
+if (!window.__genQrPng) { qrWrap.innerHTML = '<div class="fav-qr-loading">二维码生成失败</div>'; return; }
+window.__genQrPng(link, 180, function (dataUrl) {
+qrWrap.innerHTML = dataUrl ? '<img class="fav-qr-img" alt="收藏二维码" src="' + dataUrl + '">' : '<div class="fav-qr-loading">二维码生成失败</div>';
+});
+}
+}
+if (box.shareCode) { paint(box.shareCode); }
+else {
+__favPostShare(box, function (code) {
+if (!code) { if (linkVal) linkVal.value = '生成失败，请重试'; if (qrWrap) qrWrap.innerHTML = '<div class="fav-qr-loading">生成失败</div>'; return; }
+window.__favSetBoxShareCode(box.id, code);
+paint(code);
+});
+}
+var cl = mask.querySelector('#favShareCopyLink');
+if (cl) cl.addEventListener('click', function () {
+try { if (linkVal) { linkVal.select(); document.execCommand('copy'); } if (window.showToast) window.showToast('链接已复制', 'success'); }
+catch (e) { if (window.showToast) window.showToast('复制失败，请手动选中', 'info'); }
+});
+var cc = mask.querySelector('#favShareCopyCode');
+if (cc) cc.addEventListener('click', function () {
+var t = codeVal ? codeVal.textContent : '';
+try { var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); if (window.showToast) window.showToast('收藏码已复制', 'success'); }
+catch (e) { if (window.showToast) window.showToast('复制失败，请手动输入', 'info'); }
+});
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && mask.classList.contains('open')) { ev.preventDefault(); close(); } });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 function __favBoxMenu(box) {
