@@ -1713,6 +1713,9 @@ window.__shopSkelPage = currentPage;
 if (DATA._backendPaged && !__sorted && !__sharing) {
 window.__shopTotal = Number(DATA.total) || 0;
 window.__shopTotalCtx = window.__shopSkelCtx;
+if (currentPage === 1 && window.__shopTotal > 0) {
+try { localStorage.setItem('wnzyq_skel_hint', JSON.stringify({ k: window.__shopSkelCtx, t: window.__shopTotal, at: Date.now() })); } catch (eH0) { if (window.__silent) window.__silent(eH0); }
+}
 } else { window.__shopTotal = 0; window.__shopTotalCtx = ''; }
 } catch (eSk2) { if (window.__silent) window.__silent(eSk2); }
 var existingCards = productGrid.querySelectorAll('.product-card[data-pid]');
@@ -4038,6 +4041,13 @@ if (window.__shopSkelCtx === ctx && Number(window.__shopSkelPage) === pg && Numb
 return Math.min(ps, Number(window.__shopSkelRows));
 }
 } catch (e3) { if (window.__silent) window.__silent(e3); }
+try {
+var hint = JSON.parse(localStorage.getItem('wnzyq_skel_hint') || 'null');
+if (hint && hint.k === ctx && Number(hint.t) > 0 && (Date.now() - (Number(hint.at) || 0)) < 604800000) {
+var n4 = exact(hint.t);
+if (n4) return n4;
+}
+} catch (e4) { if (window.__silent) window.__silent(e4); }
 return ps;
 }
 function renderSkeleton() {
@@ -4102,8 +4112,7 @@ if (window.location.protocol === 'file:') {
 loadFallback();
 } else {
 window.__skelPhase = true;
-var hasSkel = productGrid.querySelectorAll('.card-skeleton').length > 0;
-if (!hasSkel) renderSkeleton();
+renderSkeleton();
 }
 }
 try { __favShareInit(); } catch (eSh) { if (window.__silent) window.__silent(eSh); }
