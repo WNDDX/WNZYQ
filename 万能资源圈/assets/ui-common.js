@@ -2367,11 +2367,12 @@ btns.sort(function (a, b) { return (Number(a.dataset.pri) || 99) - (Number(b.dat
 var __dropIcoTitle = function (bj) {
 if (!bj.classList.contains('ico-only')) return;
 bj.classList.remove('ico-only');
-if (bj.__icoTitle) { bj.__icoTitle = 0; try { bj.removeAttribute('title'); } catch (eD) {} return; }
+
+if (bj.__icoTitle) { bj.__icoTitle = 0; try { bj.removeAttribute('title'); bj.removeAttribute('data-tip'); } catch (eD) {} return; }
 
 try {
-var t0 = bj.getAttribute('title');
-if (t0 && t0.trim() === (bj.textContent || '').replace(/\s+/g, ' ').trim()) bj.removeAttribute('title');
+var t0 = bj.getAttribute('title') || bj.getAttribute('data-tip');
+if (t0 && t0.trim() === (bj.textContent || '').replace(/\s+/g, ' ').trim()) { bj.removeAttribute('title'); bj.removeAttribute('data-tip'); }
 } catch (eD2) {}
 };
 for (var i = 0; i < btns.length; i++) __dropIcoTitle(btns[i]);
@@ -4404,7 +4405,7 @@ var cs;
 try { cs = getComputedStyle(el); } catch (e) { return; }
 var txt = (el.textContent || '').trim();
 if (!txt) return;
-var t = el.getAttribute('title');
+var t = el.getAttribute('title') || el.getAttribute('data-tip');
 var isMirror = t != null && t.trim() === txt;
 
 var cut = window.__cutX(el);
@@ -4412,10 +4413,10 @@ if (cut) {
 var canTip = cs.textOverflow === 'ellipsis' || cs.overflow === 'hidden' || cs.whiteSpace === 'nowrap';
 
 if (!canTip && String(cs.display).indexOf('inline') === 0) canTip = true;
-if (!t && canTip) el.setAttribute('title', txt);
+if (!t && canTip) el.setAttribute('data-tip', txt);
 } else if (isMirror) {
 
-el.removeAttribute('title');
+el.removeAttribute('title'); el.removeAttribute('data-tip');
 }
 }
 
@@ -4426,17 +4427,17 @@ try { return !!(el.closest && el.closest('.ico-only')); } catch (e) { return fal
 function dropMirror(el) {
 if (!el || el.nodeType !== 1) return;
 if (inIcoOnly(el)) return;
-var t = el.getAttribute('title');
+var t = el.getAttribute('title') || el.getAttribute('data-tip');
 if (t == null) return;
 var txt = (el.textContent || '').trim();
 if (!txt || t.trim() !== txt) return;
 
 if (window.__cutX(el)) return;
-el.removeAttribute('title');
+el.removeAttribute('title'); el.removeAttribute('data-tip');
 }
 function sweep(root) {
 var scope = root && root.querySelectorAll ? root : document;
-var titled = scope.querySelectorAll('[title]');
+var titled = scope.querySelectorAll('[title],[data-tip]');
 for (var k = 0; k < titled.length; k++) dropMirror(titled[k]);
 var list = scope.querySelectorAll(SEL);
 for (var i = 0; i < list.length; i++) mirror(list[i]);
@@ -4521,4 +4522,370 @@ im.src = u;
 
 if (window.requestIdleCallback) requestIdleCallback(__warm, { timeout: 900 }); else setTimeout(__warm, 600);
 } catch (e) { if (window.__silent) window.__silent(e); }
+})();
+
+
+(function () {
+'use strict';
+if (window.__tip && window.__tip.__v === 748) return;
+
+var SHOW_DELAY = 500;
+var HOLD_DELAY = 500;
+var GAP = 8;
+var EDGE = 8;
+var MOVE_TOL = 8;
+
+var box = null;
+var inner = null;
+var owner = null;
+var showT = 0;
+var holdT = 0;
+var holdEl = null;
+var holdX = 0, holdY = 0;
+var prevDesc = null;
+var pointerDown = false;
+var obs = null;
+
+
+function isEl(n) { return !!n && n.nodeType === 1; }
+
+function isLive(el) {
+if (!el) return false;
+if (typeof el.isConnected === 'boolean') return el.isConnected;
+return document.documentElement.contains(el);
+}
+
+function clean(t) {
+var s = String(t == null ? '' : t);
+s = s.replace(/\r\n?/g, '\n');
+return s.replace(/^[\s\u3000]+|[\s\u3000]+$/g, '');
+}
+
+function closestTip(node) {
+var n = node;
+if (!isEl(n)) {
+n = n && n.parentNode;
+if (!isEl(n)) return null;
+}
+try { return n.closest ? n.closest('[data-tip]') : null; } catch (e) { return null; }
+}
+
+
+function ensureBox() {
+if (box && box.parentNode) return true;
+var host = document.body || document.documentElement;
+if (!host) return false;
+box = document.createElement('div');
+box.className = 'wn-tip';
+box.id = 'wn-tip';
+box.setAttribute('role', 'tooltip');
+inner = document.createElement('span');
+inner.className = 'wn-tip-in';
+box.appendChild(inner);
+host.appendChild(box);
+return true;
+}
+
+
+function place() {
+if (!box || !owner) return;
+var r = owner.getBoundingClientRect();
+var vw = window.innerWidth || document.documentElement.clientWidth || 0;
+var vh = window.innerHeight || document.documentElement.clientHeight || 0;
+var bw = box.offsetWidth, bh = box.offsetHeight;
+
+var fitsBelow = (r.bottom + GAP + bh) <= (vh - EDGE);
+var fitsAbove = (r.top - GAP - bh) >= EDGE;
+var side;
+if (fitsBelow) side = 'bottom';
+else if (fitsAbove) side = 'top';
+else side = (r.top >= (vh - r.bottom)) ? 'top' : 'bottom';
+
+var top = side === 'bottom' ? (r.bottom + GAP) : (r.top - GAP - bh);
+if (top < EDGE) top = EDGE;
+if (top + bh > vh - EDGE) top = Math.max(EDGE, vh - EDGE - bh);
+
+var cx = r.left + r.width / 2;
+var left = cx - bw / 2;
+var maxLeft = vw - EDGE - bw;
+if (maxLeft < EDGE) maxLeft = EDGE;
+if (left < EDGE) left = EDGE;
+if (left > maxLeft) left = maxLeft;
+
+box.style.left = Math.round(left) + 'px';
+box.style.top = Math.round(top) + 'px';
+box.setAttribute('data-side', side);
+
+var ax = Math.round(cx - left);
+if (ax < 10) ax = 10;
+if (ax > bw - 10) ax = bw - 10;
+box.style.setProperty('--tip-ax', ax + 'px');
+}
+
+
+function bindDesc() {
+if (!owner || !box) return;
+try {
+prevDesc = owner.getAttribute('aria-describedby');
+
+owner.setAttribute('aria-describedby', box.id);
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+
+function unbindDesc() {
+if (!owner) return;
+try {
+if (prevDesc === null || prevDesc === '') owner.removeAttribute('aria-describedby');
+else owner.setAttribute('aria-describedby', prevDesc);
+} catch (e) { if (window.__silent) window.__silent(e); }
+prevDesc = null;
+}
+
+function show(target, text) {
+clearTimeout(showT); showT = 0;
+if (!isEl(target) || !isLive(target)) return;
+var t = clean(text != null ? text : target.getAttribute('data-tip'));
+if (!t) return;
+
+if (_isStalePermTip(target, t)) {
+try { target.removeAttribute('data-tip'); } catch (e0) {}
+return;
+}
+if (!ensureBox()) return;
+if (owner === target && inner && inner.textContent === t && box.classList.contains('on')) {
+place();
+return;
+}
+unbindDesc();
+owner = target;
+inner.textContent = t;
+
+box.style.left = '-9999px';
+box.style.top = '0px';
+box.classList.add('on');
+place();
+bindDesc();
+}
+
+function _isStalePermTip(el, t) {
+if (t.indexOf('权限') < 0) return false;
+if (!/^需要「.+」权限/.test(t)) return false;
+try {
+if (el.classList.contains('is-perm-off')) return false;
+if (el.getAttribute('aria-disabled') === 'true') return false;
+if (el.disabled) return false;
+} catch (e) { return false; }
+return true;
+}
+
+function hide() {
+clearTimeout(showT); showT = 0;
+clearTimeout(holdT); holdT = 0;
+releaseHold();
+unbindDesc();
+owner = null;
+if (box) { box.classList.remove('on'); box.removeAttribute('data-side'); }
+}
+
+
+var A11Y_SEL = 'button,[role="button"],a[href],summary';
+
+function take(el) {
+if (!isEl(el) || !el.hasAttribute || !el.hasAttribute('title')) return;
+var raw = el.getAttribute('title');
+try { el.removeAttribute('title'); el.removeAttribute('data-tip'); } catch (e0) {}
+var txt = clean(raw);
+if (!txt) return;
+
+try {
+if (el.matches && el.matches(A11Y_SEL) && !el.getAttribute('aria-label')) el.setAttribute('aria-label', txt);
+} catch (e1) { if (window.__silent) window.__silent(e1); }
+try { el.setAttribute('data-tip', txt); } catch (e2) { if (window.__silent) window.__silent(e2); }
+}
+
+function adopt(root) {
+
+var scope = root || document.body;
+if (!scope) return;
+if (!isEl(scope) && scope.nodeType !== 9 && scope.nodeType !== 11) return;
+
+if (isEl(scope) && /^(link|meta|style|script|title|base|head)$/i.test(scope.tagName || '')) return;
+if (isEl(scope)) take(scope);
+if (!scope.querySelectorAll) return;
+var list;
+try { list = scope.querySelectorAll('[title]'); } catch (e) { return; }
+for (var i = 0; i < list.length; i++) take(list[i]);
+}
+
+
+var queue = [], rafT = 0;
+
+function flush() {
+rafT = 0;
+var batch = queue;
+queue = [];
+if (batch.length > 400) { adopt(document.body); return; }
+for (var i = 0; i < batch.length; i++) {
+var n = batch[i];
+if (isEl(n) && isLive(n)) adopt(n);
+}
+}
+
+function onMutation(list) {
+var need = false;
+for (var i = 0; i < list.length; i++) {
+var m = list[i];
+if (m.type === 'attributes') {
+
+if (isEl(m.target) && m.target.hasAttribute && m.target.hasAttribute('title')) { queue.push(m.target); need = true; }
+continue;
+}
+var an = m.addedNodes;
+if (!an) continue;
+for (var j = 0; j < an.length; j++) {
+if (isEl(an[j])) { queue.push(an[j]); need = true; }
+}
+}
+
+if (owner && !isLive(owner)) hide();
+if (need && !rafT) rafT = (window.requestAnimationFrame ? requestAnimationFrame(flush) : setTimeout(flush, 16));
+}
+
+function startObserver() {
+if (obs || !window.MutationObserver) return;
+var host = document.body || document.documentElement;
+if (!host) return;
+obs = new MutationObserver(onMutation);
+try {
+obs.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['title'] });
+} catch (e) { if (window.__silent) window.__silent(e); obs = null; }
+}
+
+
+function onOver(e) {
+var hit = closestTip(e.target);
+if (!hit) return;
+if (owner === hit) return;
+if (owner && owner.contains(hit)) return;
+hide();
+showT = setTimeout(function () { showT = 0; show(hit); }, SHOW_DELAY);
+}
+
+function onOut(e) {
+var rt = e.relatedTarget;
+if (owner) {
+if (isEl(rt) && (rt === owner || owner.contains(rt))) return;
+hide();
+return;
+}
+if (showT) { clearTimeout(showT); showT = 0; }
+}
+
+
+function onFocusIn(e) {
+if (pointerDown) return;
+var hit = closestTip(e.target);
+if (!hit) return;
+clearTimeout(showT); showT = 0;
+show(hit);
+}
+
+function onFocusOut() {
+if (owner) hide();
+}
+
+
+function releaseHold() {
+if (holdEl) {
+try { holdEl.classList.remove('wn-tip-hold'); } catch (e) { if (window.__silent) window.__silent(e); }
+holdEl = null;
+}
+}
+
+function onTouchStart(e) {
+var hit = closestTip(e.target);
+if (!hit || e.touches && e.touches.length > 1) return;
+releaseHold();
+clearTimeout(holdT);
+holdEl = hit;
+var p = e.touches && e.touches[0];
+holdX = p ? p.clientX : 0;
+holdY = p ? p.clientY : 0;
+
+try { hit.classList.add('wn-tip-hold'); } catch (e1) {}
+holdT = setTimeout(function () { holdT = 0; show(hit); }, HOLD_DELAY);
+}
+
+function onTouchMove(e) {
+if (!holdT && !owner) return;
+var p = e.touches && e.touches[0];
+if (!p) return;
+if (Math.abs(p.clientX - holdX) > MOVE_TOL || Math.abs(p.clientY - holdY) > MOVE_TOL) {
+clearTimeout(holdT); holdT = 0;
+releaseHold();
+if (owner) hide();
+}
+}
+
+function onTouchEnd() {
+clearTimeout(holdT); holdT = 0;
+releaseHold();
+if (owner) hide();
+}
+
+
+function onScroll() {
+if (owner || showT || holdT) hide();
+}
+
+function onKeyDown(e) {
+if (e.key === 'Escape' || e.key === 'Esc' || e.keyCode === 27) { if (owner) hide(); }
+}
+
+function init() {
+document.addEventListener('mouseover', onOver, true);
+document.addEventListener('mouseout', onOut, true);
+document.addEventListener('mousedown', function () { pointerDown = true; }, true);
+document.addEventListener('mouseup', function () { pointerDown = false; }, true);
+document.addEventListener('click', function () { pointerDown = false; if (owner) hide(); }, true);
+document.addEventListener('focusin', onFocusIn, true);
+document.addEventListener('focusout', onFocusOut, true);
+document.addEventListener('keydown', onKeyDown, true);
+document.addEventListener('touchstart', onTouchStart, { passive: true, capture: true });
+document.addEventListener('touchmove', onTouchMove, { passive: true, capture: true });
+document.addEventListener('touchend', onTouchEnd, { passive: true, capture: true });
+document.addEventListener('touchcancel', onTouchEnd, { passive: true, capture: true });
+
+window.addEventListener('scroll', onScroll, true);
+window.addEventListener('resize', onScroll, true);
+window.addEventListener('blur', function () { if (owner) hide(); });
+}
+
+function boot() {
+adopt(document.body);
+startObserver();
+}
+
+window.__tip = {
+__v: 748,
+show: function (el, text) { show(el, text); },
+hide: hide,
+adopt: adopt,
+place: place,
+state: function () {
+return {
+shown: !!(box && box.classList.contains('on')),
+text: inner ? inner.textContent : '',
+owner: owner || null,
+side: box ? (box.getAttribute('data-side') || '') : ''
+};
+}
+};
+
+init();
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+window.addEventListener('load', function () { adopt(document.body); });
+
+setTimeout(function () { try { adopt(document.body); } catch (e) { if (window.__silent) window.__silent(e); } }, 1500);
 })();
