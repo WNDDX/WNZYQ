@@ -2152,6 +2152,7 @@ mask.innerHTML = '<div class="modal-box fav-box">'
 + '<div class="modal-title-row fav-title-row">'
 + '<div class="modal-title" id="favTitle">我的收藏</div>'
 + '<div class="fav-topkeys">'
++ '<button type="button" class="modal-share-x" id="favNewBoxMini" aria-label="新建收藏夹" hidden><span style="font-size:20px;line-height:1;font-weight:400">+</span></button>'
 + '<button type="button" class="modal-share-x" id="favKeyShare" aria-label="分享这个收藏夹" aria-haspopup="menu">' + __favIcon('share') + '</button>'
 + '<button type="button" class="modal-close-x" id="favCloseX" aria-label="关闭">' + __FAV_X_SVG + '</button>'
 + '</div>'
@@ -2171,11 +2172,16 @@ mask.innerHTML = '<div class="modal-box fav-box">'
 + '<svg class="fav-empty-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + FAV_STAR_PATH + '"/></svg>'
 + '<div class="fav-empty-t">这个夹子还空着</div>'
 + '<div class="fav-empty-d">在资源上点星就能收藏到这里</div>'
++ '<button type="button" class="btn-ghost" id="favEmptyGo" style="margin-top:12px">去看低价卡</button>'
 + '</div>'
 + '<div class="fav-foot">收藏保存在本机浏览器，换设备或清缓存会丢失</div>'
 + '</div></div>';
 document.body.appendChild(mask);
 mask.addEventListener('click', function (ev) { if (ev.target === mask) closeFavModal(); });
+var __mn = mask.querySelector('#favNewBoxMini');
+if (__mn) __mn.addEventListener('click', function (ev) { ev.preventDefault(); __favPrompt('新建收藏夹', '夹名（最多 12 字）', '', function (name) { var id = window.__favAddBox(name); if (id) { __favView = { mode: 'box' }; __renderFavModal(); } }); });
+var __eg = mask.querySelector('#favEmptyGo');
+if (__eg) __eg.addEventListener('click', function () { closeFavModal(); try { if (window.__setSortDir) window.__setSortDir('asc'); } catch (eG) {} });
 var cx = mask.querySelector('#favCloseX');
 if (cx) cx.addEventListener('click', function (ev) { ev.preventDefault(); closeFavModal(); });
 var ks = mask.querySelector('#favKeyShare'); if (ks) ks.addEventListener('click', function (ev) { ev.preventDefault(); __favShareAll(); });
@@ -2211,6 +2217,13 @@ if (act === 'addsub') { __favSubModal(); return; }
 var boxId = t.getAttribute('data-box');
 if (boxId) {
 var curId = window.__favCurrentBoxId();
+try {
+var _rowBoxEl = document.getElementById('favRowBox');
+var _miniNew = document.getElementById('favNewBoxMini');
+var _onlyOne = window.__favBoxes().length <= 1;
+if (_rowBoxEl) _rowBoxEl.hidden = _onlyOne;
+if (_miniNew) _miniNew.hidden = !_onlyOne;
+} catch (eR) {}
 if (boxId === curId && t.classList.contains('is-active')) { var b = window.__favBoxById(boxId); if (b) __favBoxMenu(b); }
 else { window.__favSetCurrentBoxId(boxId); __favView = { mode: 'box' }; __renderFavModal(); }
 return;
@@ -2268,14 +2281,15 @@ mask.innerHTML = '<div class="modal-box" style="max-width:var(--modal-w-sm,480px
 + '<button class="modal-close-x" type="button" aria-label="关闭">' + __FAV_X_SVG + '</button>'
 + '<div class="modal-content"><div class="modal-title-row"><div class="modal-title">分享「' + __favEsc(box.name) + '」</div></div>'
 + '<div class="fav-share-sec"><div class="fav-share-lab">链接</div>'
-+ '<div class="fav-share-row"><input type="text" class="fav-code-in-input" id="favShareLinkVal" readonly value="正在生成">'
++ '<div class="fav-share-row"><input type="text" class="fav-share-link" id="favShareLinkVal" readonly value="正在生成">'
 + '<button type="button" class="btn-ghost" id="favShareCopyLink">复制</button></div></div>'
-+ '<div class="fav-share-sec"><div class="fav-share-lab">二维码</div>'
-+ '<div class="fav-qr-wrap" id="favShareQrWrap"><div class="fav-qr-loading">生成中</div></div></div>'
 + '<div class="fav-share-sec"><div class="fav-share-lab">收藏码</div>'
-+ '<div class="fav-share-row"><div class="fav-code-value" id="favShareCodeVal">--------</div>'
-+ '<button type="button" class="btn-ghost" id="favShareCopyCode">复制</button></div>'
-+ '<div class="fav-code-in-tip">对方在「订阅朋友的收藏夹」里输入这串就能看到</div></div>'
++ '<div class="fav-share-code" id="favShareCodeVal">--------</div>'
++ '<div class="fav-share-note">对方在「订阅朋友的收藏夹」里输入这串就能看到</div>'
++ '<div class="fav-share-btns"><button type="button" class="btn-ghost" id="favShareCopyCode">复制收藏码</button></div></div>'
++ '<div class="fav-share-sec"><div class="fav-share-lab">二维码</div>'
++ '<div class="fav-qr-wrap" id="favShareQrWrap"><div class="fav-qr-loading">生成中</div></div>'
++ '<div class="fav-share-note">手机扫一扫，直接打开</div></div>'
 + '</div></div>';
 document.body.appendChild(mask);
 mask.classList.add('open');
