@@ -31,6 +31,8 @@ export async function onRequestGet(context) {
     return json({ ok: true, ready });
   } catch (e) {
     console.error('health check error:', e);
-    return json({ ok: true, ready: false, msg: '检查失败' });
+    /* v755：把真实错误带出来（截断 120 字，不含任何密钥），否则"检查失败"四个字根本没法诊断
+       —— 到底是额度用尽、绑定失效、还是 D1 自己挂了，必须让错误原文说话 */
+    return json({ ok: true, ready: false, msg: '检查失败', err: String((e && (e.message || e)) || '').slice(0, 120) });
   }
 }
