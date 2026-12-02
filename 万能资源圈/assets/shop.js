@@ -2159,7 +2159,7 @@ mask.innerHTML = '<div class="modal-box fav-box">'
 + '</div>'
 + '</div>'
 + '<div class="fav-row" id="favRowBox">'
-+ '<span class="fav-row-label">收藏</span>'
++ '<span class="fav-row-label" id="favBoxLabel">收藏 0</span>'
 + '<div class="fav-chips" id="favChips"></div>'
 + '<button type="button" class="fav-row-toggle" id="favToggleBox" title="展开/收起收藏" aria-label="展开或收起收藏夹列表" aria-expanded="true" aria-controls="favChips" hidden></button>'
 + '</div>'
@@ -2310,6 +2310,8 @@ el.appendChild(chip);
 var add = document.createElement('button');
 add.type = 'button'; add.className = 'recent-chip fav-chip fav-chip-add'; add.setAttribute('data-act', 'addbox'); add.textContent = '+ 新建';
 el.appendChild(add);
+var labBox = document.getElementById('favBoxLabel');
+if (labBox) labBox.textContent = '收藏 ' + window.__favBoxes().length;
 }
 if (elSub) {
 elSub.textContent = '';
@@ -2511,12 +2513,12 @@ m.innerHTML = '<div class="modal-box fav-box fav-code-box">'
 + '<div class="fav-panel" id="favPanelGen">'
 + '<div class="fav-code-value" id="favCodeValue">--------</div>'
 + '<div class="fav-code-tip" id="favCodeTip">生成后把收藏码发给朋友，对方可订阅这个夹</div>'
-+ '<div class="fav-code-actions"><button type="button" class="fav-mini-btn" id="favCodeGen">生成 / 重新分享</button><button type="button" class="fav-mini-btn" id="favCodeCopyLink">复制链接</button></div>'
++ '<div class="fav-code-actions"><button type="button" class="btn-ghost fav-mini-btn" id="favCodeGen">生成 / 重新分享</button><button type="button" class="btn-ghost fav-mini-btn" id="favCodeCopyLink">复制链接</button></div>'
 + '</div>'
 + '<div class="fav-panel" id="favPanelIn" hidden>'
 + '<input type="text" class="fav-code-in-input" id="favCodeInInput" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="例如 A7K2M9QC" aria-label="收藏码，8 位字母或数字">'
 + '<div class="fav-code-in-tip" id="favCodeInTip">' + __favCodeInputHint() + '</div>'
-+ '<div class="fav-code-actions"><button type="button" class="fav-mini-btn" id="favCodeInGo">查看</button></div>'
++ '<div class="fav-code-actions"><button type="button" class="btn-ghost fav-mini-btn" id="favCodeInGo">查看</button></div>'
 + '</div>'
 + '</div></div>';
 document.body.appendChild(m);
@@ -2537,6 +2539,10 @@ return m;
 function __closeFavCodeModal() { var m = document.getElementById('favCodeModal'); if (m) m.classList.remove('open'); }
 function __favCodeTab(tab) {
 var m = document.getElementById('favCodeModal'); if (!m) return;
+var titleEl = m.querySelector('#favCodeTitle');
+if (titleEl) titleEl.textContent = (tab === 'in') ? '订阅朋友的收藏夹' : '分享我的收藏夹';
+var tabsEl = m.querySelector('.fav-tabs');
+if (tabsEl) tabsEl.hidden = true;
 m.querySelectorAll('.fav-tab').forEach(function (tb) { tb.classList.toggle('is-active', tb.getAttribute('data-tab') === tab); });
 var gen = m.querySelector('#favPanelGen'); if (gen) gen.hidden = (tab !== 'gen');
 var inp = m.querySelector('#favPanelIn'); if (inp) inp.hidden = (tab !== 'in');
