@@ -4760,12 +4760,18 @@ cm.bind(productGrid, '.product-card:not(.card-skeleton)', function (card) {
 var pid = Number(card.getAttribute('data-pid') || 0);
 var p = (DATA.products || []).find(function (x) { return Number(x.id) === pid; });
 if (!p) return [];
-return [
-{ label: '复制标题', fn: function () { __cp(p.title || '', '标题已复制'); } },
-{ label: '复制简介', fn: function () { __cp(p.desc || '', '简介已复制'); } },
-{ label: '分享资源', fn: __shareProdFn(p) },
-{ label: '存二维码', fn: __saveQrFn(p) }
-];
+var items = [];
+items.push({ label: '打开详情', fn: function () { card.click(); } });
+items.push({ label: '收藏此卡', fn: function () {
+try { var has = window.__favHas ? window.__favHas(p.id) : false; window.__favToggle(p.id); if (showToast) showToast(has ? '已取消收藏' : '已收藏', 'success'); } catch (e) {}
+} });
+items.push({ label: '复制标题', fn: function () { __cp(p.title || '', '标题已复制'); } });
+items.push({ label: '复制简介', fn: function () { __cp(p.desc || '', '简介已复制'); } });
+items.push({ label: '复制链接', fn: function () { __cp(location.origin + '/shop?pid=' + p.id, '链接已复制'); } });
+items.push({ label: '复制价格', fn: function () { __cp(String(p.price || 0), '价格已复制'); } });
+items.push({ label: '分享资源', fn: __shareProdFn(p) });
+items.push({ label: '存二维码', fn: __saveQrFn(p) });
+return items;
 });
 cm.bind(productGrid, 'img.card-img', function (img) {
 var _card = img.closest ? img.closest('.product-card') : null;
