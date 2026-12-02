@@ -1678,6 +1678,10 @@ if (s) { s.classList.remove('lift', 'pressed', 'wn-ctx-src'); }
 }
 function show(x, y, items) {
 if (!items || !items.length) return;
+
+var _now = Date.now();
+if (_now - (window.__ctxShownAt || 0) < 80) return;
+window.__ctxShownAt = _now;
 var m = ensure();
 m.innerHTML = '';
 items.forEach(function (it) {
@@ -1748,6 +1752,90 @@ show(e.clientX, e.clientY, getItems(hit, e));
 });
 }
 return { show: show, hide: hide, bind: bind };
+})();
+(function () {
+window.__ctxFallbackReady = 1;
+if (!window.__ctxMenu) return;
+function txtOf(el) { return String((el && (el.innerText || el.textContent)) || '').replace(/\s+/g, ' ').trim(); }
+function copy(txt, msg) {
+txt = String(txt || '');
+if (!txt) return;
+function fb() {
+try {
+var ta = document.createElement('textarea');
+ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+document.body.appendChild(ta); ta.focus(); ta.select();
+document.execCommand('copy'); document.body.removeChild(ta);
+if (window.showToast) window.showToast(msg, 'success');
+} catch (e) {}
+}
+try {
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(txt).then(function () { if (window.showToast) window.showToast(msg, 'success'); }).catch(fb);
+} else { fb(); }
+} catch (e) { fb(); }
+}
+function pathOf(el) {
+if (!el || el.nodeType !== 1) return '';
+var parts = [];
+while (el && el.nodeType === 1 && parts.length < 5) {
+var s = el.tagName.toLowerCase();
+if (el.id) { s += '#' + el.id; parts.unshift(s); break; }
+if (el.className && typeof el.className === 'string') {
+var c = el.className.trim().split(/\s+/).slice(0, 2).join('.');
+if (c) s += '.' + c;
+}
+var p = el.parentElement;
+if (p) s += ':nth-child(' + (Array.prototype.indexOf.call(p.children, el) + 1) + ')';
+parts.unshift(s);
+el = p;
+}
+return parts.join(' > ');
+}
+window.__ctxMenu.bind(document, '*', function (el) {
+if (!el || el.nodeType !== 1) return [];
+var tag = el.tagName;
+if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return [];
+if (el.isContentEditable) return [];
+var items = [];
+if (tag === 'IMG') {
+var src = el.currentSrc || el.src || '';
+if (el.classList && el.classList.contains('fav-qr-img')) {
+items.push({ label: '保存图片', fn: function () { var a = document.createElement('a'); a.href = src; a.download = 'qrcode.png'; a.click(); } });
+items.push({ label: '放大查看', fn: function () { if (window.__openLightbox) window.__openLightbox(src); else window.open(src, '_blank'); } });
+items.push({ label: '复制地址', fn: function () { copy(src, '二维码地址已复制'); } });
+return items;
+}
+items.push({ label: '查看大图', fn: function () { if (window.__openLightbox) window.__openLightbox(src); else window.open(src, '_blank'); } });
+items.push({ label: '复制地址', fn: function () { copy(src, '图片地址已复制'); } });
+items.push({ label: '新窗口开', fn: function () { window.open(src, '_blank'); } });
+items.push({ label: '复制图片', fn: function () {
+try {
+fetch(src).then(function (r) { return r.blob(); }).then(function (b) {
+if (navigator.clipboard && window.ClipboardItem) {
+var o = {}; o[b.type] = b;
+navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.showToast) window.showToast('图片已复制', 'success'); });
+}
+}).catch(function () {});
+} catch (e) {}
+} });
+return items;
+}
+if (tag === 'VIDEO') {
+var vsrc = el.currentSrc || el.src || '';
+items.push({ label: el.paused ? '开始播放' : '暂停播放', fn: function () { if (el.paused) el.play(); else el.pause(); } });
+items.push({ label: '复制地址', fn: function () { copy(vsrc, '视频地址已复制'); } });
+items.push({ label: '全屏播放', fn: function () { try { el.requestFullscreen && el.requestFullscreen(); } catch (e) {} } });
+items.push({ label: '新窗口开', fn: function () { window.open(vsrc, '_blank'); } });
+return items;
+}
+var t1 = txtOf(el);
+if (t1 && t1.length <= 300) items.push({ label: '复制文字', fn: function () { copy(t1, '已复制'); } });
+if (t1 && t1.length > 12) items.push({ label: '复制全文', fn: function () { copy(txtOf(el), '已复制全文'); } });
+items.push({ label: '复制元素', fn: function () { copy(el.outerHTML, '元素代码已复制'); } });
+items.push({ label: '复制路径', fn: function () { copy(pathOf(el), '选择器已复制'); } });
+return items;
+});
 })();
 
 
