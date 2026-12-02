@@ -346,10 +346,14 @@ box.appendChild(frag);
 }
 function renderCatSkeleton(n) {
 var box = document.getElementById('catList'); if (!box) return;
-if (box.querySelectorAll('.admin-skel').length > 0) return;
+
+var want = n || window.__wnLastCat || 20;
+var have = box.querySelectorAll('.admin-skel').length;
+if (have > 0 && have === want) return;
+if (have > 0) __clearAdminSkel(box);
 box.style.minHeight = ''; box.innerHTML = '';
 var frag = document.createDocumentFragment();
-for (var i = 0; i < (n || 20); i++) {
+for (var i = 0; i < want; i++) {
 var row = document.createElement('div');
 row.className = 'cat-row skel admin-skel';
 row.setAttribute('aria-hidden', 'true');

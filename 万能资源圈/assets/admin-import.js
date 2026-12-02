@@ -2171,6 +2171,14 @@ else go();
 });
 load();
 }
+function __logsSkelHTML() {
+var need = Math.max(6, Math.min(16, Math.round((window.innerHeight * 0.46) / 34)));
+var rows = '';
+for (var i = 0; i < need; i++) {
+rows += '<div class="log-row log-skel" aria-hidden="true"><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span></div>';
+}
+return rows;
+}
 function openLogs() {
 var old = document.getElementById('logsMask'); if (old) old.remove();
 var mask = document.createElement('div');
@@ -2197,6 +2205,10 @@ mask.innerHTML = '<div class="modal-box modal-wide" role="dialog" aria-modal="tr
 document.body.appendChild(mask);
 requestAnimationFrame(function () { mask.classList.add('open'); });
 if (window.syncBodyLock) window.syncBodyLock();
+try {
+var _lb0 = mask.querySelector('#logsBody');
+if (_lb0) { _lb0.setAttribute('aria-busy', 'true'); _lb0.innerHTML = __logsSkelHTML(); }
+} catch (eSk) { if (window.__silent) window.__silent(eSk); }
 var close = function () {
 mask.classList.remove('open');
 setTimeout(function () { mask.remove(); if (window.syncBodyLock) window.syncBodyLock(); }, 180);
@@ -2292,6 +2304,7 @@ box.innerHTML =
 (people.length ? '<div class="logs-d-people">' + ph + '</div>' : '') +
 (acts.length ? '<div class="logs-d-line"><span class="ldl-t">做什么</span>' + ah + '</div>' : '') +
 (byDay.length ? '<div class="logs-d-line"><span class="ldl-t">按天</span>' + dh + '</div>' : '');
+try { if (box.offsetHeight > 0) window.__logsDailyH = box.offsetHeight; } catch (eDH) { if (window.__silent) window.__silent(eDH); }
 }
 function paint(d) {
 var body = mask.querySelector('#logsBody');
@@ -2316,6 +2329,7 @@ return '<div class="log-row" data-who="' + esc(r.who || 'admin') + '" role="butt
 }
 var pager = mask.querySelector('#logsPager');
 if (pager && window.buildUniPager) {
+pager.style.minHeight = '';
 window.buildUniPager(pager, {
 page: (d && d.page) || 1,
 totalPages: Math.max(1, Math.ceil(((d && d.total) || 0) / ((d && d.size) || 20))),
@@ -2325,6 +2339,7 @@ onPage: function (p2) { page = p2; load(); }
 }
 paintSum(d && d.summary);
 applyRowFilter();
+try { window.__logsPagerH = pager ? pager.offsetHeight : 0; } catch (ePH) { if (window.__silent) window.__silent(ePH); }
 }
 var _daily = mask.querySelector('#logsDaily');
 if (_daily) _daily.addEventListener('click', function (e) {
@@ -2335,7 +2350,13 @@ if (a2) { var v2 = a2.getAttribute('data-dayf'); dayF = (dayF === v2) ? '' : v2;
 });
 function load() {
 var body = mask.querySelector('#logsBody');
-body.innerHTML = '<div class="extc-loading">正在读取</div>';
+body.innerHTML = __logsSkelHTML();
+try {
+var _d0 = mask.querySelector('#logsDaily');
+if (_d0 && window.__logsDailyH > 0) _d0.style.minHeight = window.__logsDailyH + 'px';
+var _p0 = mask.querySelector('#logsPager');
+if (_p0 && window.__logsPagerH > 0) _p0.style.minHeight = window.__logsPagerH + 'px';
+} catch (eRS) { if (window.__silent) window.__silent(eRS); }
 fetch('/api/admin/logs?page=' + page + '&size=20&days=' + days
 + '&q=' + encodeURIComponent(q) + '&who=' + encodeURIComponent(who),
 { credentials: 'same-origin', cache: 'no-cache' })

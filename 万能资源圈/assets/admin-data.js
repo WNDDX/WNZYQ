@@ -1375,6 +1375,7 @@ row.appendChild(fold);
 });
 }
 } catch (e) { if (window.__silent) window.__silent(e); }
+try { window.__wnLastCat = box.querySelectorAll('.cat-row').length; } catch (eC0) { if (window.__silent) window.__silent(eC0); }
 if (__catPager) {
 var __pb = document.createElement('div');
 __pb.className = 'uni-pager';
