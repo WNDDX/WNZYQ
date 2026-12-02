@@ -5109,4 +5109,104 @@ if (body && window.MutationObserver) {
 try { new MutationObserver(syncCenter).observe(body, { childList: true }); } catch (e) {}
 }
 syncCenter();
+(function () {
+window.__bizCtxReady = 1;
+var cm = window.__ctxMenu; if (!cm) return;
+function cp(t, m) {
+t = String(t || ''); if (!t) return;
+function fb() {
+try {
+var ta = document.createElement('textarea');
+ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+document.body.removeChild(ta);
+if (window.showToast) window.showToast(m, 'success');
+} catch (e) {}
+}
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(t).then(function () { if (window.showToast) window.showToast(m, 'success'); }).catch(fb);
+} else fb();
+}
+cm.bind(document, '.fav-slot', function (slot) {
+var card = slot.querySelector('[data-id]') || slot;
+var id = Number(card.getAttribute('data-id') || slot.getAttribute('data-id') || 0);
+var titleEl = slot.querySelector('.card-title');
+var title = titleEl ? titleEl.textContent.trim() : '';
+var priceEl = slot.querySelector('.card-price');
+var price = priceEl ? priceEl.textContent.trim() : '';
+var items = [];
+items.push({ label: '打开详情', fn: function () { var c = slot.querySelector('.product-card') || slot; c.click(); } });
+items.push({ label: '移出收藏', fn: function () {
+try {
+var box = window.__favCurrentBox();
+if (box && window.__favRemoveItem) { window.__favRemoveItem(box.id, id); }
+else if (window.__favToggle) { window.__favToggle(id); }
+if (window.showToast) window.showToast('已移出收藏', 'success');
+if (window.__renderFavModal) window.__renderFavModal();
+} catch (e) { if (window.__silent) window.__silent(e); }
+} });
+if (title) items.push({ label: '复制标题', fn: function () { cp(title, '标题已复制'); } });
+if (price) items.push({ label: '复制价格', fn: function () { cp(price, '价格已复制'); } });
+items.push({ label: '复制编号', fn: function () { cp(String(id), '编号已复制'); } });
+return items;
+});
+cm.bind(document, '.fav-chip', function (chip) {
+var boxId = chip.getAttribute('data-box');
+var subCode = chip.getAttribute('data-sub');
+var nameEl = chip.querySelector('.fav-chip-name');
+var name = nameEl ? nameEl.textContent.trim() : chip.textContent.trim();
+if (boxId) {
+return [
+{ label: '切换到它', fn: function () { chip.click(); } },
+{ label: '重命名夹', fn: function () {
+chip.click();
+setTimeout(function () {
+var b = window.__favBoxById ? window.__favBoxById(boxId) : null;
+if (b && window.__favPrompt) window.__favPrompt('改名', '新夹名（最多 12 字）', b.name, function (n) { if (window.__favRenameBox) window.__favRenameBox(boxId, n); if (window.__renderFavModal) window.__renderFavModal(); });
+}, 120);
+} },
+{ label: '复制名称', fn: function () { cp(name, '名称已复制'); } },
+{ label: '删除此夹', fn: function () {
+if (window.__favConfirm) window.__favConfirm('确定删除「' + name + '」？里面的收藏会一起没。', function () {
+if (window.__favDeleteBox) window.__favDeleteBox(boxId);
+if (window.__renderFavModal) window.__renderFavModal();
+});
+} }
+];
+}
+if (subCode) {
+return [
+{ label: '查看订阅', fn: function () { chip.click(); } },
+{ label: '复制名称', fn: function () { cp(name, '名称已复制'); } },
+{ label: '取消订阅', fn: function () {
+if (window.__favSubRemove) { window.__favSubRemove(subCode); if (window.showToast) window.showToast('已取消订阅', 'success'); if (window.__renderFavModal) window.__renderFavModal(); }
+} }
+];
+}
+return [];
+});
+cm.bind(document, '.category-tag', function (tag) {
+var name = tag.textContent.trim();
+return [
+{ label: '只看此类', fn: function () { tag.click(); } },
+{ label: '复制名称', fn: function () { cp(name, '名称已复制'); } },
+{ label: '回到全部', fn: function () { var a = document.querySelector('.category-tag'); if (a) a.click(); } }
+];
+});
+cm.bind(document, '.ann-item, .ann-title', function (el) {
+var t = el.textContent.trim().slice(0, 40);
+return [
+{ label: '展开全文', fn: function () { el.click(); } },
+{ label: '复制标题', fn: function () { cp(t, '标题已复制'); } },
+{ label: '复制内容', fn: function () { cp(el.textContent.trim(), '内容已复制'); } }
+];
+});
+cm.bind(document, '.recent-chip:not(.fav-chip)', function (chip) {
+var name = chip.textContent.trim();
+return [
+{ label: '打开详情', fn: function () { chip.click(); } },
+{ label: '复制名称', fn: function () { cp(name, '名称已复制'); } }
+];
+});
+})();
 })();

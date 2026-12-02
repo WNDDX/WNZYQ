@@ -1832,6 +1832,31 @@ return items;
 var t1 = txtOf(el);
 if (t1 && t1.length <= 300) items.push({ label: '复制文字', fn: function () { copy(t1, '已复制'); } });
 if (t1 && t1.length > 12) items.push({ label: '复制全文', fn: function () { copy(txtOf(el), '已复制全文'); } });
+if (t1 && t1.length >= 2 && t1.length <= 24) {
+items.push({ label: '搜索这词', fn: function () {
+try {
+document.querySelectorAll('.modal-mask.open').forEach(function (m) { m.classList.remove('open'); });
+var si = document.getElementById('searchInput') || document.querySelector('.search-input');
+var sc = document.getElementById('searchClear') || document.querySelector('.search-clear');
+if (si) {
+si.value = t1;
+si.dispatchEvent(new Event('input', { bubbles: true }));
+si.dispatchEvent(new Event('keydown', { bubbles: true, key: 'Enter', keyCode: 13 }));
+if (sc) sc.classList.add('show');
+window.scrollTo({ top: 0, behavior: 'smooth' });
+if (window.showToast) window.showToast('已搜索「' + t1 + '」', 'success');
+} else if (window.showToast) { window.showToast('这个页面没有搜索框', 'info'); }
+} catch (e) {}
+} });
+}
+items.push({ label: '复制样式', fn: function () {
+try {
+var cs = getComputedStyle(el);
+var keys = ['fontSize','fontWeight','lineHeight','color','background','padding','margin','borderRadius','display','width','height'];
+var out = keys.map(function (k) { return k + ': ' + cs[k]; }).join('; ');
+copy(out, '样式已复制');
+} catch (e) {}
+} });
 items.push({ label: '复制元素', fn: function () { copy(el.outerHTML, '元素代码已复制'); } });
 items.push({ label: '复制路径', fn: function () { copy(pathOf(el), '选择器已复制'); } });
 return items;
