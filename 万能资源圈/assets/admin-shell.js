@@ -1325,3 +1325,183 @@ if (dup && window.showToast) window.showToast('已有同名资源', 'info');
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 });
 })();
+(function () {
+window.__adminCtxReady = 1;
+var cm = window.__ctxMenu; if (!cm) return;
+function cp(t, m) {
+t = String(t || ''); if (!t) return;
+function fb() {
+try {
+var ta = document.createElement('textarea');
+ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+document.body.removeChild(ta);
+if (window.showToast) window.showToast(m, 'success');
+} catch (e) {}
+}
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(t).then(function () { if (window.showToast) window.showToast(m, 'success'); }).catch(fb);
+} else fb();
+}
+function clickBy(root, words) {
+var els = root.querySelectorAll('button, [role="button"], a, span[tabindex], i[role="button"]');
+for (var i = 0; i < els.length; i++) {
+var e = els[i];
+var t = ((e.textContent || '') + ' ' + (e.getAttribute('title') || '') + ' ' + (e.getAttribute('aria-label') || '')).trim();
+for (var j = 0; j < words.length; j++) {
+if (t.indexOf(words[j]) >= 0) { e.click(); return true; }
+}
+}
+return false;
+}
+cm.bind(document, '#productList .product-row:not(.skel)', function (row) {
+var id = Number(row.getAttribute('data-id') || 0);
+var title = '';
+var tEl = row.querySelector('.p-title, .row-title, [data-f=title]');
+if (tEl) title = tEl.textContent.trim();
+var items = [];
+items.push({ label: '编辑资源', fn: function () { if (!clickBy(row, ['编辑'])) { var r = row.querySelector('[data-act=edit]'); if (r) r.click(); } } });
+items.push({ label: '复制标题', fn: function () { cp(title || String(id), '标题已复制'); } });
+items.push({ label: '复制编号', fn: function () { cp(String(id), '编号已复制'); } });
+items.push({ label: '上架资源', fn: function () { clickBy(row, ['上架', '显示']); } });
+items.push({ label: '下架资源', fn: function () { clickBy(row, ['下架', '隐藏']); } });
+items.push({ label: '复制整行', fn: function () { cp(row.innerText, '整行已复制'); } });
+items.push({ label: '删除资源', fn: function () { clickBy(row, ['删除']); } });
+return items;
+});
+cm.bind(document, '.cat-row', function (row) {
+var name = row.textContent.trim().slice(0, 20);
+return [
+{ label: '编辑分类', fn: function () { clickBy(row, ['编辑']); } },
+{ label: '添加子类', fn: function () { clickBy(row, ['添加', '子类', '+']); } },
+{ label: '复制名称', fn: function () { cp(name, '名称已复制'); } },
+{ label: '隐藏分类', fn: function () { clickBy(row, ['隐藏']); } },
+{ label: '删除分类', fn: function () { clickBy(row, ['删除']); } }
+];
+});
+cm.bind(document, '.ann-item, .ann-row', function (row) {
+var t = row.textContent.trim().slice(0, 40);
+return [
+{ label: '编辑公告', fn: function () { clickBy(row, ['编辑']); } },
+{ label: '复制标题', fn: function () { cp(t, '标题已复制'); } },
+{ label: '复制内容', fn: function () { cp(row.textContent.trim(), '内容已复制'); } },
+{ label: '置顶公告', fn: function () { clickBy(row, ['置顶']); } },
+{ label: '删除公告', fn: function () { clickBy(row, ['删除']); } }
+];
+});
+cm.bind(document, '.u-row', function (row) {
+var name = row.textContent.trim().slice(0, 16);
+return [
+{ label: '编辑账号', fn: function () { clickBy(row, ['编辑']); } },
+{ label: '重置密码', fn: function () { clickBy(row, ['密码', '重置']); } },
+{ label: '复制账号', fn: function () { cp(name, '账号已复制'); } },
+{ label: '停用账号', fn: function () { clickBy(row, ['停用', '禁用']); } },
+{ label: '删除账号', fn: function () { clickBy(row, ['删除']); } }
+];
+});
+cm.bind(document, '.log-row:not(.log-skel)', function (row) {
+return [
+{ label: '展开全文', fn: function () { row.click(); } },
+{ label: '复制内容', fn: function () { cp(row.innerText, '日志已复制'); } },
+{ label: '复制时间', fn: function () {
+var t = row.querySelector('.t, .time, [data-f=at]');
+cp(t ? t.textContent.trim() : row.innerText.slice(0, 19), '时间已复制');
+} }
+];
+});
+cm.bind(document, '.err-row', function (row) {
+return [
+{ label: '展开详情', fn: function () { row.click(); } },
+{ label: '复制内容', fn: function () { cp(row.innerText, '报错已复制'); } },
+{ label: '复制堆栈', fn: function () {
+var s = row.querySelector('.stack, pre, code');
+cp(s ? s.textContent : row.innerText, '堆栈已复制');
+} },
+{ label: '删除记录', fn: function () { clickBy(row, ['删除']); } }
+];
+});
+cm.bind(document, '.file-card-wrap', function (card) {
+var fid = card.getAttribute('data-file-id') || '';
+var name = card.querySelector('.file-card-name');
+return [
+{ label: '插入正文', fn: function () { card.click(); } },
+{ label: '复制地址', fn: function () {
+var img = card.querySelector('img');
+cp(img ? img.src : fid, '地址已复制');
+} },
+{ label: '复制名称', fn: function () { cp(name ? name.textContent.trim() : fid, '名称已复制'); } },
+{ label: '删除文件', fn: function () { clickBy(card, ['删除']); } }
+];
+});
+cm.bind(document, '.imp-hist-row', function (row) {
+return [
+{ label: '查看详情', fn: function () { row.click(); } },
+{ label: '复制内容', fn: function () { cp(row.innerText, '已复制'); } },
+{ label: '重新导入', fn: function () { clickBy(row, ['重新', '导入']); } }
+];
+});
+cm.bind(document, '.rc-row', function (row) {
+return [
+{ label: '采到资源', fn: function () { clickBy(row, ['采用', '导入', '确定']); } },
+{ label: '复制链接', fn: function () {
+var a = row.querySelector('a[href]');
+cp(a ? a.href : '', '链接已复制');
+} },
+{ label: '忽略此条', fn: function () { clickBy(row, ['忽略', '跳过']); } }
+];
+});
+cm.bind(document, '#recycleMask .product-row, .rc-list-row, .rb-row', function (row) {
+var title = '';
+var tEl = row.querySelector('.p-title, .row-title');
+if (tEl) title = tEl.textContent.trim();
+return [
+{ label: '恢复资源', fn: function () { clickBy(row, ['恢复']); } },
+{ label: '彻底删除', fn: function () { clickBy(row, ['彻底', '永久']); } },
+{ label: '复制标题', fn: function () { cp(title || row.innerText.slice(0, 20), '标题已复制'); } },
+{ label: '复制时间', fn: function () {
+var t = row.querySelector('.t, .time');
+cp(t ? t.textContent.trim() : '', '时间已复制');
+} }
+];
+});
+cm.bind(document, '.stat-card', function (card) {
+var num = card.querySelector('.stat-num, .n, b, strong');
+return [
+{ label: '复制数字', fn: function () { cp(num ? num.textContent.trim() : card.innerText, '数字已复制'); } },
+{ label: '复制整卡', fn: function () { cp(card.innerText, '已复制'); } },
+{ label: '查看明细', fn: function () { card.click(); } }
+];
+});
+cm.bind(document, '.set-row, .setting-row, .st-row', function (row) {
+var v = row.querySelector('.set-val, .value, .v');
+return [
+{ label: '复制值', fn: function () { cp(v ? v.textContent.trim() : row.innerText, '值已复制'); } },
+{ label: '恢复默认', fn: function () { clickBy(row, ['默认', '重置', '恢复']); } },
+{ label: '复制名称', fn: function () {
+var n = row.querySelector('.set-name, .label, .k');
+cp(n ? n.textContent.trim() : row.innerText.slice(0, 20), '名称已复制');
+} }
+];
+});
+cm.bind(document, '.chk-row', function (row) {
+var name = row.textContent.trim().slice(0, 16);
+return [
+{ label: '单独勾选', fn: function () { var c = row.querySelector('input[type=checkbox]'); if (c) c.click(); } },
+{ label: '复制名称', fn: function () { cp(name, '名称已复制'); } }
+];
+});
+cm.bind(document, '.variant-row, .v-row, .type-row', function (row) {
+var name = row.textContent.trim().slice(0, 16);
+return [
+{ label: '编辑类型', fn: function () { clickBy(row, ['编辑']); } },
+{ label: '复制名称', fn: function () { cp(name, '名称已复制'); } },
+{ label: '删除类型', fn: function () { clickBy(row, ['删除']); } }
+];
+});
+cm.bind(document, '.bind-row, .bd-row', function (row) {
+return [
+{ label: '复制资源', fn: function () { cp(row.innerText, '已复制'); } },
+{ label: '解绑资源', fn: function () { clickBy(row, ['解绑', '删除', '移除']); } }
+];
+});
+})();
