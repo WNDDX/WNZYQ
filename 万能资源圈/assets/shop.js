@@ -1704,6 +1704,17 @@ var totalPages = (DATA._backendPaged && !__sorted && !__sharing) ? (DATA.totalPa
 if (currentPage > totalPages) currentPage = totalPages || 1;
 var start = (currentPage - 1) * PAGE_SIZE;
 var pageList = (DATA._backendPaged && !__sorted && !__sharing) ? list : list.slice(start, start + PAGE_SIZE);
+try {
+var _skw = '';
+try { _skw = (searchInput.value || '').trim(); } catch (eKw2) { _skw = ''; }
+window.__shopSkelCtx = (Number(currentCat) || 0) + ':' + (Number(currentSubCat) || 0) + ':' + _skw;
+window.__shopSkelRows = pageList.length;
+window.__shopSkelPage = currentPage;
+if (DATA._backendPaged && !__sorted && !__sharing) {
+window.__shopTotal = Number(DATA.total) || 0;
+window.__shopTotalCtx = window.__shopSkelCtx;
+} else { window.__shopTotal = 0; window.__shopTotalCtx = ''; }
+} catch (eSk2) { if (window.__silent) window.__silent(eSk2); }
 var existingCards = productGrid.querySelectorAll('.product-card[data-pid]');
 var canDiff = !window.__skelPhase && DATA._backendPaged && !__sorted && !__sharing && existingCards.length > 0 &&
 productGrid.querySelectorAll('.card-skeleton').length === 0 && pageList.length > 0;
@@ -4003,12 +4014,39 @@ renderAnnouncement();
 renderCategories();
 renderProducts();
 }
+function __skelCount() {
+var ps = PAGE_SIZE;
+var pg = Math.max(1, Number(currentPage) || 1);
+var cid = Number(currentCat) || 0;
+var sub = Number(currentSubCat) || 0;
+var kw = '';
+try { kw = (searchInput.value || '').trim(); } catch (eKw) { kw = ''; }
+var ctx = cid + ':' + sub + ':' + kw;
+var exact = function (total) {
+var n = Math.min(ps, Math.max(0, Number(total) - (pg - 1) * ps));
+return n > 0 ? n : 0;
+};
+try {
+var c = __pageCache[__cacheKey(pg, cid, sub, kw)];
+if (c && Number(c.total) > 0) { var n1 = exact(c.total); if (n1) return n1; }
+} catch (e1) { if (window.__silent) window.__silent(e1); }
+try {
+if (window.__shopTotalCtx === ctx && Number(window.__shopTotal) > 0) { var n2 = exact(window.__shopTotal); if (n2) return n2; }
+} catch (e2) { if (window.__silent) window.__silent(e2); }
+try {
+if (window.__shopSkelCtx === ctx && Number(window.__shopSkelPage) === pg && Number(window.__shopSkelRows) > 0) {
+return Math.min(ps, Number(window.__shopSkelRows));
+}
+} catch (e3) { if (window.__silent) window.__silent(e3); }
+return ps;
+}
 function renderSkeleton() {
 productGrid.innerHTML = '';
 emptyTip.classList.remove('show');
 productGrid.classList.toggle('list-view', currentView === 'list');
+var _need = __skelCount();
 var frag = document.createDocumentFragment();
-for (var i = 0; i < PAGE_SIZE; i++) {
+for (var i = 0; i < _need; i++) {
 var sk = document.createElement('div');
 sk.className = 'product-card card-skeleton';
 sk.setAttribute('aria-hidden', 'true');

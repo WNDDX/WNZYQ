@@ -660,7 +660,7 @@ if (pEl) __renderShareTip(pEl, tip);
 if (uEl) uEl.textContent = url || '';
 if (uEl) {
 uEl.style.cursor = 'pointer';
-uEl.title = '点击复制链接';
+uEl.setAttribute('data-tip', '点击复制链接');
 uEl.addEventListener('click', function () {
 try { __shareCopy(uEl.textContent || ''); } catch (e) { if (window.__silent) window.__silent(e); }
 if (uEl.classList) { uEl.classList.add('copy-ok-text'); setTimeout(function () { try { uEl.classList.remove('copy-ok-text'); } catch (e) { if (window.__silent) window.__silent(e); } }, 1500); }
@@ -1479,7 +1479,7 @@ btn.textContent = '复制';
 var foldBtn = document.createElement('button');
 foldBtn.type = 'button';
 foldBtn.className = 'quote-fold-btn';
-foldBtn.title = '展开/收起引用全文';
+foldBtn.setAttribute('data-tip', '展开/收起引用全文');
 foldBtn.setAttribute('aria-label', '展开或收起引用全文');
 foldBtn.setAttribute('aria-expanded', 'false');
 foldBtn.innerHTML = '<svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>';
@@ -2415,9 +2415,9 @@ var tx = (lb ? lb.textContent : bj.textContent || '').replace(/\s+/g, ' ').trim(
 if (tx) bj.setAttribute('aria-label', tx);
 }
 
-if (!bj.title) {
+if (!bj.title && !bj.getAttribute('data-tip')) {
 var nm = (bj.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
-if (nm) { try { bj.title = nm; bj.__icoTitle = 1; } catch (eT) {} }
+if (nm) { try { bj.setAttribute('data-tip', nm); bj.__icoTitle = 1; } catch (eT) {} }
 }
 bj.classList.add('ico-only');
 };
