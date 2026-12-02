@@ -15,6 +15,16 @@ export async function onRequestGet(context) {
     // 检查核心表是否已创建（以 products 表是否存在为标志）
     const tables = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='products'").first();
     const ready = !!tables;
+    /* v755：sqlite_master 是系统表，查它不消耗"行读取"额度 —— 所以额度用尽时它照样能过，
+       表现为 health 说 ready:true、业务接口全 503，互相矛盾。这里补一次真实业务表查询，
+       让它能反映"到底能不能读业务数据"。失败时把错误原文带出去。 */
+    let bizOk = false, bizErr = '';
+    try {
+      const c = await env.DB.prepare('SELECT COUNT(*) AS n FROM products').first();
+      bizOk = !!(c && typeof c.n === 'number');
+    } catch (e2) {
+      bizErr = String((e2 && (e2.message || e2)) || '').slice(0, 120);
+    }
     /* v631U：?schema=1 才额外返回索引清单——用来确认"有备无患"加的索引真的建上了。
        平时监控探活不带这个参数，保持一条轻查询。
        v633：范围从 products 扩到全部业务表（stats/categories/variants 等），
