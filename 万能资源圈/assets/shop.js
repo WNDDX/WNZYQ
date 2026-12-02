@@ -2152,9 +2152,7 @@ mask.innerHTML = '<div class="modal-box fav-box">'
 + '<div class="modal-title-row fav-title-row">'
 + '<div class="modal-title" id="favTitle">我的收藏</div>'
 + '<div class="fav-topkeys">'
-+ '<button type="button" class="modal-share-x" id="favKeyShare" aria-label="分享这个夹" title="分享">' + __favIcon('share') + '</button>'
-+ '<button type="button" class="modal-share-x" id="favKeyQr" aria-label="二维码" title="二维码">' + __favIcon('qr') + '</button>'
-+ '<button type="button" class="modal-share-x" id="favKeyCode" aria-label="收藏码" title="收藏码">' + __favIcon('code') + '</button>'
++ '<button type="button" class="modal-share-x" id="favKeyShare" aria-label="分享这个收藏夹" aria-haspopup="menu">' + __favIcon('share') + '</button>'
 + '<button type="button" class="modal-close-x" id="favCloseX" aria-label="关闭">' + __FAV_X_SVG + '</button>'
 + '</div>'
 + '</div>'
@@ -2180,9 +2178,7 @@ document.body.appendChild(mask);
 mask.addEventListener('click', function (ev) { if (ev.target === mask) closeFavModal(); });
 var cx = mask.querySelector('#favCloseX');
 if (cx) cx.addEventListener('click', function (ev) { ev.preventDefault(); closeFavModal(); });
-var ks = mask.querySelector('#favKeyShare'); if (ks) ks.addEventListener('click', function (ev) { ev.preventDefault(); __favShareCurrent(); });
-var kq = mask.querySelector('#favKeyQr'); if (kq) kq.addEventListener('click', function (ev) { ev.preventDefault(); __favQrCurrent(); });
-var kc = mask.querySelector('#favKeyCode'); if (kc) kc.addEventListener('click', function (ev) { ev.preventDefault(); __favCodeModal('gen'); });
+var ks = mask.querySelector('#favKeyShare'); if (ks) ks.addEventListener('click', function (ev) { ev.preventDefault(); __favShareMenu(); });
 var chips = mask.querySelector('#favChips'); if (chips) chips.addEventListener('click', __favChipsClick);
 var chipsSub = mask.querySelector('#favChipsSub'); if (chipsSub) chipsSub.addEventListener('click', __favChipsClick);
 __favRowArrowInit();
@@ -2211,7 +2207,7 @@ return;
 }
 if (act === 'backbox') { __favView = { mode: 'box' }; __renderFavModal(); return; }
 if (act === 'addbox') { __favPrompt('新建收藏夹', '夹名（最多 12 字）', '', function (name) { var id = window.__favAddBox(name); if (id) { __favView = { mode: 'box' }; __renderFavModal(); } }); return; }
-if (act === 'addsub') { __favCodeModal('in'); return; }
+if (act === 'addsub') { __favSubModal(); return; }
 var boxId = t.getAttribute('data-box');
 if (boxId) {
 var curId = window.__favCurrentBoxId();
@@ -2257,6 +2253,29 @@ if (window.syncBodyLock) window.syncBodyLock(); else if (window.lockBodyScroll) 
 }
 window.openFavModal = openFavModal;
 window.closeFavModal = closeFavModal;
+function __favShareMenu() {
+try {
+var mask = document.createElement('div');
+mask.className = 'modal-mask fav-menu-modal';
+mask.setAttribute('role', 'dialog'); mask.setAttribute('aria-modal', 'true');
+mask.innerHTML = '<div class="modal-box" style="max-width:var(--modal-w-sm,480px)">'
++ '<button class="modal-close-x" type="button" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>'
++ '<div class="modal-content"><div class="modal-title-row"><div class="modal-title">分享这个收藏夹</div></div>'
++ '<div class="fav-menu-actions" style="flex-direction:column;gap:8px">'
++ '<button type="button" class="btn-ghost fav-mini-btn" id="favShareLink">复制链接发给朋友</button>'
++ '<button type="button" class="btn-ghost fav-mini-btn" id="favShareQr">生成二维码给他扫</button>'
++ '<button type="button" class="btn-ghost fav-mini-btn" id="favShareCode">生成 8 位收藏码</button>'
++ '</div></div></div>';
+document.body.appendChild(mask);
+mask.classList.add('open');
+if (window.lockBodyScroll) window.lockBodyScroll(true);
+function close() { try { document.body.removeChild(mask); } catch (e) {} if (window.syncBodyLock) window.syncBodyLock(); else if (window.lockBodyScroll) window.lockBodyScroll(false); }
+var x = mask.querySelector('.modal-close-x'); if (x) x.addEventListener('click', close);
+var lk = mask.querySelector('#favShareLink'); if (lk) lk.addEventListener('click', function () { close(); __favShareCurrent(); });
+var qr = mask.querySelector('#favShareQr'); if (qr) qr.addEventListener('click', function () { close(); __favQrCurrent(); });
+var cd = mask.querySelector('#favShareCode'); if (cd) cd.addEventListener('click', function () { close(); __favCodeModal('gen'); });
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
 function __favBoxMenu(box) {
 try {
 var mask = document.createElement('div');
@@ -2553,6 +2572,39 @@ var tip = m.querySelector('#favCodeInTip'); if (tip) { tip.textContent = __favCo
 var ii = m.querySelector('#favCodeInInput'); if (ii) { ii.value = ''; setTimeout(function () { try { ii.focus({ preventScroll: true }); } catch (e) { try { ii.focus(); } catch (e2) {} } }, 60); }
 }
 }
+function __favSubModal() {
+try {
+var old = document.getElementById('favSubModal');
+if (old && old.parentNode) old.parentNode.removeChild(old);
+var mask = document.createElement('div');
+mask.className = 'modal-mask fav-sub-modal';
+mask.id = 'favSubModal';
+mask.setAttribute('role', 'dialog'); mask.setAttribute('aria-modal', 'true');
+mask.innerHTML = '<div class="modal-box" style="max-width:var(--modal-w-sm,480px)">'
++ '<button class="modal-close-x" type="button" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>'
++ '<div class="modal-content"><div class="modal-title-row"><div class="modal-title">订阅朋友的收藏夹</div></div>'
++ '<input type="text" class="fav-code-in-input" id="favSubInput" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="输入朋友给你的 8 位收藏码" aria-label="收藏码，8 位字母或数字">'
++ '<div class="fav-code-in-tip" id="favSubTip">订阅后能看到朋友这个夹里的卡</div>'
++ '<div class="fav-code-actions"><button type="button" class="btn-ghost fav-mini-btn" id="favSubGo">查看</button></div>'
++ '</div></div>';
+document.body.appendChild(mask);
+mask.classList.add('open');
+if (window.lockBodyScroll) window.lockBodyScroll(true);
+function close() { try { document.body.removeChild(mask); } catch (e) {} if (window.syncBodyLock) window.syncBodyLock(); else if (window.lockBodyScroll) window.lockBodyScroll(false); }
+mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
+var x = mask.querySelector('.modal-close-x'); if (x) x.addEventListener('click', close);
+var input = mask.querySelector('#favSubInput');
+var tip = mask.querySelector('#favSubTip');
+var go = mask.querySelector('#favSubGo');
+if (input) {
+input.addEventListener('input', function () { var v = String(input.value || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, __FAV_CODE_LEN); if (input.value !== v) input.value = v; });
+input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (__favPendingSub) __favSubscribePending(); else __favCodeLookup(input, tip, go); } });
+setTimeout(function () { try { input.focus({ preventScroll: true }); } catch (e) { try { input.focus(); } catch (e2) {} } }, 80);
+}
+if (go) go.addEventListener('click', function () { if (__favPendingSub) __favSubscribePending(); else __favCodeLookup(input, tip, go); });
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && mask.classList.contains('open')) { ev.preventDefault(); close(); } });
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
 function __favCodeModal(tab) {
 try {
 var m = __ensureFavCodeModal();
@@ -2587,11 +2639,14 @@ if (window.__shareCopyText) { try { window.__shareCopyText(link); } catch (e) { 
 if (window.showToast) window.showToast('链接已复制', 'success');
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
-function __favCodeLookup() {
+function __favCodeLookup(inputEl, tipEl, goEl) {
 try {
-var m = document.getElementById('favCodeModal'); if (!m) return;
-var input = m.querySelector('#favCodeInInput'); var tip = m.querySelector('#favCodeInTip'); var go = m.querySelector('#favCodeInGo');
-var code = String(input ? input.value : '').trim().toUpperCase();
+var m = document.getElementById('favCodeModal');
+var input = inputEl || (m && m.querySelector('#favCodeInInput'));
+var tip = tipEl || (m && m.querySelector('#favCodeInTip'));
+var go = goEl || (m && m.querySelector('#favCodeInGo'));
+if (!input) return;
+var code = String(input.value || '').trim().toUpperCase();
 if (!__favCodeValid(code)) {
 var _badChar = /[^A-Z0-9]/.test(code);
 if (tip) { tip.textContent = _badChar ? '收藏码只能字母或数字' : ('请输入 ' + __FAV_CODE_LEN + ' 位收藏码'); tip.classList.add('is-error'); }
@@ -2629,6 +2684,7 @@ if (r.ok) {
 if (window.showToast) window.showToast('已订阅「' + pending.name + '」', 'success');
 __favPendingSub = null;
 __closeFavCodeModal();
+try { var _sm = document.getElementById('favSubModal'); if (_sm && _sm.parentNode) { _sm.parentNode.removeChild(_sm); if (window.syncBodyLock) window.syncBodyLock(); } } catch (eC) {}
 __favView = { mode: 'subs', code: pending.code };
 __renderFavModal();
 } else {
