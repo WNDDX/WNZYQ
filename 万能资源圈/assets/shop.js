@@ -1427,6 +1427,7 @@ var set = __favIds();
 var nodes = document.querySelectorAll('[data-fav-id]');
 for (var i = 0; i < nodes.length; i++) __favPaint(nodes[i], !!set[String(nodes[i].getAttribute('data-fav-id'))]);
 __favUpdateEntry();
+if (window.__favShareSyncSubBtn) window.__favShareSyncSubBtn();
 });
 } catch (e) { if (window.__silent) window.__silent(e); }
 function __noCoverColorIdx(p) {
@@ -2579,14 +2580,56 @@ if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(bar, anchor);
 else document.body.insertBefore(bar, document.body.firstChild);
 var bk = bar.querySelector('#favShareBackBtn'); if (bk) bk.addEventListener('click', function (ev) { ev.preventDefault(); __favShareExit(); });
 var sb = bar.querySelector('#favShareSubBtn');
-if (sb) sb.addEventListener('click', function (ev) { ev.preventDefault(); __favSubscribeByCode(window.__favShareCode, window.__favShareName, window.__favShareIds); });
+if (sb) sb.addEventListener('click', function (ev) {
+ev.preventDefault();
+var code = String(window.__favShareCode || '').toUpperCase();
+if (!code) return;
+if (window.__favSubGet(code)) { __favShareUnsubscribe(code); return; }
+if (__favShareSubPending) return;
+__favSubscribeByCode(code, window.__favShareName, window.__favShareIds);
+});
+__favShareSyncSubBtn();
 } catch (e) { if (window.__silent) window.__silent(e); }
+}
+var __favShareSubPending = false;
+function __favShareSyncSubBtn() {
+try {
+var btn = document.getElementById('favShareSubBtn');
+if (!btn) return;
+var code = String(window.__favShareCode || '').toUpperCase();
+if (!code) { btn.hidden = true; return; }
+var on = !!window.__favSubGet(code);
+btn.hidden = false;
+if (btn.classList) { btn.classList.toggle('is-on', on); btn.classList.remove('is-busy'); }
+btn.removeAttribute('aria-busy');
+btn.innerHTML = on ? '已订阅<span class="fav-share-sub-tick" aria-hidden="true">✓</span>' : '订阅这个夹';
+btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+btn.setAttribute('aria-label', on ? '已订阅，点一下取消订阅' : '订阅这个收藏夹');
+btn.title = on ? '点一下取消订阅' : '';
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+window.__favShareSyncSubBtn = __favShareSyncSubBtn;
+function __favShareUnsubscribe(code) {
+var c = String(code || '').toUpperCase();
+if (!c) return;
+var sub = window.__favSubGet(c);
+var nm = (sub && sub.name) ? sub.name : String(window.__favShareName || '订阅').slice(0, 12);
+var ok = window.__favSubRemove(c);
+__favShareSyncSubBtn();
+try { if (document.getElementById('favChips')) __renderFavChips(); } catch (eC) { if (window.__silent) window.__silent(eC); }
+if (window.showToast) window.showToast(ok ? ('已取消订阅「' + nm + '」') : '取消订阅失败', ok ? 'info' : 'error');
 }
 function __favSubscribeByCode(code, name, ids) {
 if (!code || !ids || !ids.length) return;
+var btn = document.getElementById('favShareSubBtn');
+__favShareSubPending = true;
+if (btn) { if (btn.classList) btn.classList.add('is-busy'); btn.setAttribute('aria-busy', 'true'); btn.textContent = '订阅中…'; }
 __favFetchSnapshots(ids, function (snaps) {
+__favShareSubPending = false;
 var nm = String(name || '订阅').slice(0, 12);
 var r = window.__favSubAdd({ code: code, name: nm, items: snaps });
+__favShareSyncSubBtn();
+try { if (document.getElementById('favChips')) __renderFavChips(); } catch (eC) { if (window.__silent) window.__silent(eC); }
 if (r.ok) { if (window.showToast) window.showToast('已订阅「' + nm + '」', 'success'); }
 else { if (window.showToast) window.showToast(r.msg || '订阅失败', r.dup ? 'info' : 'error'); }
 });
