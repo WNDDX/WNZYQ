@@ -2227,7 +2227,7 @@ var productList = document.getElementById('productList');
 var editMask = document.getElementById('editMask');
 var previewMask = document.getElementById('previewMask');
 if (productList) {
-cm.bind(productList, '.product-row', function (row) {
+cm.bind(document, '#productList .product-row', function (row) {
 var pid = Number(row.getAttribute('data-id') || 0);
 var p = (state.products || []).find(function (x) { return Number(x.id) === pid; });
 if (!p) return [];

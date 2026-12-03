@@ -4759,7 +4759,7 @@ items.push({ label: '存二维码', fn: __saveQrFn(p) });
 }
 return items;
 }
-cm.bind(productGrid, '.product-card:not(.card-skeleton)', function (card) {
+cm.bind(document, '#productGrid .product-card:not(.card-skeleton)', function (card) {
 var pid = Number(card.getAttribute('data-pid') || 0);
 var p = (DATA.products || []).find(function (x) { return Number(x.id) === pid; });
 if (!p) return [];
