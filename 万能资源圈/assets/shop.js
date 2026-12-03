@@ -4735,8 +4735,20 @@ function imgItems(img, p) {
 var src = img.currentSrc || img.src || '';
 if (!src) return [];
 var items = [
-{ label: '保存图片', fn: function () { window.__saveImage(src); } },
-{ label: '预览大图', fn: function () { window.openLightbox(src); } }
+{ label: '查看大图', fn: function () { window.openLightbox(src); } },
+{ label: '复制地址', fn: function () { __cp(src, '图片地址已复制'); } },
+{ label: '新窗口开', fn: function () { window.open(src, '_blank'); } },
+{ label: '复制图片', fn: function () {
+try {
+fetch(src).then(function (r) { return r.blob(); }).then(function (bl) {
+if (navigator.clipboard && window.ClipboardItem) {
+var o = {}; o[bl.type] = bl;
+navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.showToast) window.showToast('图片已复制', 'success'); }).catch(function () {});
+}
+}).catch(function () {});
+} catch (e) {}
+} },
+{ label: '保存图片', fn: function () { window.__saveImage(src); } }
 ];
 if (p) {
 items.push({ label: '分享资源', fn: __shareProdFn(p) });
