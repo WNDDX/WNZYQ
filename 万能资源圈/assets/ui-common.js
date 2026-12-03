@@ -1680,8 +1680,10 @@ function show(x, y, items) {
 if (!items || !items.length) return;
 
 var _now = Date.now();
-if (_now - (window.__ctxShownAt || 0) < 80) return;
+var _prio = (arguments.length > 3 && typeof arguments[3] === 'number') ? arguments[3] : 5;
+if (_now - (window.__ctxShownAt || 0) < 80 && (window.__ctxShownPrio || 0) >= _prio) return;
 window.__ctxShownAt = _now;
+window.__ctxShownPrio = _prio;
 var m = ensure();
 m.innerHTML = '';
 items.forEach(function (it) {
@@ -1715,7 +1717,7 @@ setTimeout(function () { s.classList.remove('pressed'); s.classList.add('lift');
 }
 } catch (e1) { if (window.__silent) window.__silent(e1); }
 }
-function bind(root, selector, getItems) {
+function bind(root, selector, getItems, priority) {
 if (!root) return;
 var timer = null, sx = 0, sy = 0, lastHit = null;
 root.addEventListener('touchstart', function (e) {
@@ -1729,7 +1731,7 @@ if (timer) clearTimeout(timer);
 timer = setTimeout(function () {
 timer = null;
 window.__ctxMenuLastHit = hit;
-show(cx, cy, getItems(hit, e));
+show(cx, cy, getItems(hit, e), priority);
 }, 500);
 }, { passive: true });
 root.addEventListener('touchmove', function (e) {
@@ -1748,7 +1750,7 @@ var hit = e.target.closest ? e.target.closest(selector) : null;
 if (!hit) return;
 e.preventDefault();
 window.__ctxMenuLastHit = hit;
-show(e.clientX, e.clientY, getItems(hit, e));
+show(e.clientX, e.clientY, getItems(hit, e), priority);
 });
 }
 return { show: show, hide: hide, bind: bind };
@@ -1860,7 +1862,7 @@ copy(out, '样式已复制');
 items.push({ label: '复制元素', fn: function () { copy(el.outerHTML, '元素代码已复制'); } });
 items.push({ label: '复制路径', fn: function () { copy(pathOf(el), '选择器已复制'); } });
 return items;
-});
+}, 0);
 })();
 
 
