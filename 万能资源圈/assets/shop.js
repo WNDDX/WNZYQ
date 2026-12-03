@@ -2397,7 +2397,10 @@ var add = document.createElement('button');
 add.type = 'button'; add.className = 'recent-chip fav-chip fav-chip-add'; add.setAttribute('data-act', 'addbox'); add.textContent = '+ 新建';
 el.appendChild(add);
 var labBox = document.getElementById('favBoxLabel');
-if (labBox) labBox.textContent = '收藏 ' + window.__favBoxes().length;
+if (labBox) {
+var _curBox = window.__favCurrentBox();
+labBox.textContent = '收藏 ' + ((_curBox && _curBox.items) ? _curBox.items.length : 0);
+}
 }
 if (elSub) {
 elSub.textContent = '';
