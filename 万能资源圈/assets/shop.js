@@ -2298,7 +2298,7 @@ var codeVal = mask.querySelector('#favShareCodeVal');
 var qrWrap = mask.querySelector('#favShareQrWrap');
 function paint(code) {
 var link = __favShareLink(code);
-if (linkVal) linkVal.value = link;
+if (linkVal) linkVal.textContent = link;
 if (codeVal) codeVal.textContent = code;
 if (qrWrap) {
 if (!window.__genQrPng) { qrWrap.innerHTML = '<div class="fav-qr-loading">二维码生成失败</div>'; return; }
@@ -2310,7 +2310,7 @@ qrWrap.innerHTML = dataUrl ? '<img class="fav-qr-img" alt="收藏二维码" src=
 if (box.shareCode) { paint(box.shareCode); }
 else {
 __favPostShare(box, function (code) {
-if (!code) { if (linkVal) linkVal.value = '生成失败，请重试'; if (qrWrap) qrWrap.innerHTML = '<div class="fav-qr-loading">生成失败</div>'; return; }
+if (!code) { if (linkVal) linkVal.textContent = '生成失败，请重试'; if (qrWrap) qrWrap.innerHTML = '<div class="fav-qr-loading">生成失败</div>'; return; }
 window.__favSetBoxShareCode(box.id, code);
 paint(code);
 });
