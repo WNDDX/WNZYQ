@@ -1354,21 +1354,6 @@ if (t.indexOf(words[j]) >= 0) { e.click(); return true; }
 }
 return false;
 }
-cm.bind(document, '#productList .product-row:not(.skel)', function (row) {
-var id = Number(row.getAttribute('data-id') || 0);
-var title = '';
-var tEl = row.querySelector('.p-title, .row-title, [data-f=title]');
-if (tEl) title = tEl.textContent.trim();
-var items = [];
-items.push({ label: '编辑资源', fn: function () { if (!clickBy(row, ['编辑'])) { var r = row.querySelector('[data-act=edit]'); if (r) r.click(); } } });
-items.push({ label: '复制标题', fn: function () { cp(title || String(id), '标题已复制'); } });
-items.push({ label: '复制编号', fn: function () { cp(String(id), '编号已复制'); } });
-items.push({ label: '上架资源', fn: function () { clickBy(row, ['上架', '显示']); } });
-items.push({ label: '下架资源', fn: function () { clickBy(row, ['下架', '隐藏']); } });
-items.push({ label: '复制整行', fn: function () { cp(row.innerText, '整行已复制'); } });
-items.push({ label: '删除资源', fn: function () { clickBy(row, ['删除']); } });
-return items;
-});
 cm.bind(document, '.cat-row', function (row) {
 var name = row.textContent.trim().slice(0, 20);
 return [
