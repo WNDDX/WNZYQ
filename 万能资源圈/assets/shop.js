@@ -2662,7 +2662,7 @@ mask.innerHTML = '<div class="modal-box" style="max-width:var(--modal-w-sm,480px
 + '<button class="modal-close-x" type="button" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>'
 + '<div class="modal-content"><div class="modal-title-row"><div class="modal-title">订阅朋友的收藏夹</div></div>'
 + '<div class="resource-code-input-row"><input type="text" class="resource-code-input" id="favSubInput" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="例如 A7K2M9QC" aria-label="收藏码，8 位字母或数字"><button type="button" class="resource-code-btn" id="favSubGo">查看</button></div>'
-+ '<div class="fav-code-in-tip" id="favSubTip">订阅后能看到朋友这个夹里的卡</div>'
++ '<div class="fav-code-in-tip" id="favSubTip">订阅后能看到朋友这个夹里的资源</div>'
 + '</div></div>';
 document.body.appendChild(mask);
 mask.classList.add('open');
@@ -4756,7 +4756,18 @@ navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.
 }).catch(function () {});
 } catch (e) {}
 } },
-{ label: '保存图片', fn: function () { window.__saveImage(src); } }
+{ label: '保存图片', fn: function () { window.__saveImage(src); } },
+{ label: '复制二维码', fn: function () {
+try {
+fetch(src).then(function (r) { return r.blob(); }).then(function (bl) {
+if (navigator.clipboard && window.ClipboardItem) {
+var o = {}; o[bl.type] = bl;
+navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.showToast) window.showToast('二维码已复制', 'success'); })
+.catch(function () { if (window.showToast) window.showToast('不支持复制图片，请长按保存', 'info'); });
+} else if (window.showToast) { window.showToast('不支持复制图片，请长按保存', 'info'); }
+}).catch(function () {});
+} catch (e) {}
+} }
 ];
 if (p) {
 items.push({ label: '分享资源', fn: __shareProdFn(p) });
@@ -4785,13 +4796,14 @@ var p = (DATA.products || []).find(function (x) { return Number(x.id) === pid; }
 if (!p) return [];
 var items = [];
 items.push({ label: '打开详情', fn: function () { card.click(); } });
-items.push({ label: '收藏此卡', fn: function () {
+items.push({ label: window.__favHas && window.__favHas(p.id) ? '取消收藏' : '收藏资源', fn: function () {
 try { var has = window.__favHas ? window.__favHas(p.id) : false; window.__favToggle(p.id); if (showToast) showToast(has ? '已取消收藏' : '已收藏', 'success'); } catch (e) {}
 } });
+if (window.__favHas && window.__favHas(p.id)) {
+items.push({ label: '移动收藏', fn: function () { window.__favMoveMenu(p.id); } });
+}
 items.push({ label: '复制标题', fn: function () { __cp(p.title || '', '标题已复制'); } });
-items.push({ label: '复制简介', fn: function () { __cp(p.desc || '', '简介已复制'); } });
 items.push({ label: '复制链接', fn: function () { __cp(location.origin + '/shop?pid=' + p.id, '链接已复制'); } });
-items.push({ label: '复制价格', fn: function () { __cp(String(p.price || 0), '价格已复制'); } });
 items.push({ label: '分享资源', fn: __shareProdFn(p) });
 items.push({ label: '存二维码', fn: __saveQrFn(p) });
 return items;
@@ -5168,15 +5180,54 @@ items.push({ label: '打开详情', fn: function () { var c = slot.querySelector
 items.push({ label: '移出收藏', fn: function () {
 try {
 var box = window.__favCurrentBox();
+window.__favMoveItem = function (itemId, toBoxId) {
+try {
+var key = 'wnzyq_fav';
+var raw = JSON.parse(localStorage.getItem(key) || '{}');
+var boxes = raw.boxes || [];
+var item = null;
+boxes.forEach(function (b) {
+var arr = b.items || [];
+for (var i = 0; i < arr.length; i++) {
+if (Number(arr[i].id) === Number(itemId)) { item = arr[i]; arr.splice(i, 1); break; }
+}
+});
+if (!item) return false;
+var to = null;
+for (var j = 0; j < boxes.length; j++) { if (boxes[j].id === toBoxId) { to = boxes[j]; break; } }
+if (!to) return false;
+to.items = to.items || [];
+for (var k = 0; k < to.items.length; k++) { if (Number(to.items[k].id) === Number(itemId)) return true; }
+to.items.unshift(item);
+localStorage.setItem(key, JSON.stringify(raw));
+return true;
+} catch (e) { if (window.__silent) window.__silent(e); return false; }
+};
+window.__favMoveMenu = function (itemId, x, y) {
+try {
+var boxes = window.__favBoxes ? window.__favBoxes() : [];
+var cur = window.__favCurrentBoxId ? window.__favCurrentBoxId() : '';
+var items = [];
+boxes.forEach(function (b) {
+if (b.id === cur) return;
+items.push({ label: b.name.slice(0, 6), fn: function () {
+var ok = window.__favMoveItem(itemId, b.id);
+if (window.showToast) window.showToast(ok ? ('已移到「' + b.name + '」') : '移动失败', ok ? 'success' : 'info');
+if (window.__renderFavModal) window.__renderFavModal();
+} });
+});
+if (!items.length) { if (window.showToast) window.showToast('只有一个收藏夹，先新建一个', 'info'); return; }
+window.__ctxMenu.show(x || 200, y || 200, items);
+} catch (e) { if (window.__silent) window.__silent(e); }
+};
 if (box && window.__favRemoveItem) { window.__favRemoveItem(box.id, id); }
 else if (window.__favToggle) { window.__favToggle(id); }
 if (window.showToast) window.showToast('已移出收藏', 'success');
 if (window.__renderFavModal) window.__renderFavModal();
 } catch (e) { if (window.__silent) window.__silent(e); }
 } });
+items.push({ label: '移到别夹', fn: function () { window.__favMoveMenu(id); } });
 if (title) items.push({ label: '复制标题', fn: function () { cp(title, '标题已复制'); } });
-if (price) items.push({ label: '复制价格', fn: function () { cp(price, '价格已复制'); } });
-items.push({ label: '复制编号', fn: function () { cp(String(id), '编号已复制'); } });
 return items;
 });
 cm.bind(document, '.fav-chip', function (chip) {
