@@ -4996,7 +4996,7 @@ if (window.__renderFavModal) window.__renderFavModal();
 });
 items.push({
 label: '移动收藏',
-children: _mvKids.length ? _mvKids : [{ label: '还没有别的夹', disabled: true }]
+children: _mvKids.length ? _mvKids : [{ label: '暂无别夹', disabled: true }]
 });
 }
 items.push({ label: '复制标题', fn: function () { __cp(p.title || '', '标题已复制'); } });
@@ -5191,7 +5191,7 @@ if (typeof batchExit === 'function') batchExit();
 });
 var r = btn ? btn.getBoundingClientRect() : { left: 200, top: 200, bottom: 240 };
 window.__ctxMenu.show(Math.round(r.left), Math.round(r.bottom + 4), [
-{ label: '批量移到', children: kids.length ? kids : [{ label: '还没有别的夹', disabled: true }] }
+{ label: '批量移到', children: kids.length ? kids : [{ label: '暂无别夹', disabled: true }] }
 ]);
 }
 function batchFav() {
@@ -5857,7 +5857,7 @@ if (window.__renderFavModal) window.__renderFavModal();
 }
 });
 });
-items.push({ label: '移到别夹', children: _fk.length ? _fk : [{ label: '还没有别的夹', disabled: true }] });
+items.push({ label: '移到别夹', children: _fk.length ? _fk : [{ label: '暂无别夹', disabled: true }] });
 if (title) items.push({ label: '复制标题', fn: function () { cp(title, '标题已复制'); } });
 return items;
 });

@@ -2268,7 +2268,7 @@ try { p.cid = Number(c.id); if (window.renderProducts) window.renderProducts(); 
 }
 };
 });
-items.push({ label: '移动分类', children: _kids.length ? _kids : [{ label: '还没有分类', disabled: true }] });
+items.push({ label: '移动分类', children: _kids.length ? _kids : [{ label: '暂无分类', disabled: true }] });
 })();
 items.push({ label: '上架资源', fn: function () { hit(['上架', '显示']); } });
 items.push({ label: '下架资源', fn: function () { hit(['下架', '隐藏']); } });
