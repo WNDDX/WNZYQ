@@ -420,7 +420,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <!-- R106：资源码绑定设备上限已挪到「编辑资源的类型表单」里（每个类型可单独设置），设置面板不再保留全局入口 -->
  <div class="setting-row is-inline" data-perm="settings.ann">
- <label>公告（显示在资源页顶部）</label>
+ <label>公告</label>
  <button type="button" class="row-btn" id="openAnnBtn" data-perm="ann.edit">设置公告</button>
  <div class="rte-toolbar rte-collapsed" id="announcementRteToolbar" data-editor="setAnnouncement"><span class="rte-group">
  <select class="rte-select" data-cmd="fontName" data-target="setAnnouncement" title="字体">
@@ -513,15 +513,15 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button aria-label="关闭" class="modal-close-x" data-close="annMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <h2 class="modal-title">设置公告</h2>
  <div class="form">
- <label>公告显示频率（作用于整个公告弹窗）</label>
+ <label>公告显示频率</label>
  <select class="input" id="annMode">
  <option value="always">每次进入资源页都弹出</option>
- <option value="daily">每天只弹出一次（当天不重复）</option>
- <option value="session">每次打开资源页只弹一次（刷新不重复）</option>
+ <option value="daily">每天只弹出一次</option>
+ <option value="session">每次打开资源页只弹一次</option>
  <option value="off">不弹出公告</option>
  </select>
  <p class="imp-lead ann-mode-hint" id="annModeHint"></p>
- <label>公告项（拖拽 ⋮⋮ 调整顺序；点击某项即可编辑；隐藏的项不在资源页显示）</label>
+ <label>公告项</label>
  <button type="button" class="btn-blue" id="addAnnBtn" data-perm="ann.add" style="width:auto;padding:0 20px;margin:2px 0 10px;">新增公告</button>
  <div id="annList" class="ann-list">
  <div class="ann-skel-item" aria-hidden="true"><span class="ann-skel-line w60"></span><span class="ann-skel-line w30"></span></div>
@@ -545,8 +545,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="ann-skel-item" aria-hidden="true"><span class="ann-skel-line w60"></span><span class="ann-skel-line w30"></span></div>
  <div class="ann-skel-item" aria-hidden="true"><span class="ann-skel-line w60"></span><span class="ann-skel-line w30"></span></div>
  </div>
- <input class="input" id="annTitleInput" title="公告标题（资源页小项按键显示的文字）" style="display:none;" />
- <label>公告内容（支持文字、图片、视频、超链接）</label>
+ <input class="input" id="annTitleInput" title="公告标题" style="display:none;" />
+ <label>公告内容</label>
  <div id="annEditorSlot"></div>
  </div>
  <div class="modal-footer">
@@ -696,7 +696,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <input id="fImg" class="cover-url-input" maxlength="500" />
  <button type="button" class="btn-blue cover-upload" id="fImgUpload" title="从电脑选图，自动上传到自有图仓并填入链接">上传本地图片</button>
  </div>
- <div class="form-note">新格式体积更小，加载更快；<b>不填封面也能发布</b>——不填时资源页不显示图片区（列表不渲染、网格显示分类色条）</div>
+ <div class="form-note">新格式体积更小，加载更快；<b>不填封面也能发布</b>不填则资源页不显示图片</div>
  <img class="img-preview" id="fImgPreview" alt="预览" decoding="async" style="display:none;" />
  <label for="fDesc">简介 </label><input id="fDesc" maxlength="200" />
  <label>详细描述 </label>
@@ -761,7 +761,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <!-- 资源类型管理（紧跟详细描述，与资源页展示顺序一致） -->
  <div class="variant-section">
  <h4>
- <span>资源类型 / 套餐（点击切换查看，可不设置）</span>
+ <span>资源类型</span>
  <button class="variant-add" id="addVariantBtn">新增类型</button>
  </h4>
  <div id="variantList"></div>
@@ -796,7 +796,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <input type="hidden" id="fContactQr" />
  <label for="fSort">排序 </label><input id="fSort" type="number" step="any" value="0" inputmode="numeric" />
- <label class="checkbox-row"><input type="checkbox" id="fOnline" checked /> 显示（勾选后资源页可见，取消则隐藏）</label>
+ <label class="checkbox-row"><input type="checkbox" id="fOnline" checked /> 显示</label>
  <div class="sch-row">
  <div class="sch-col">
  <label for="fScheduleOn">定时显示 </label>
@@ -836,7 +836,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="cat-picker" id="catParentPicker" style="margin-bottom:8px;"><input type="hidden" id="catParentValue" value="0" /><div class="cat-picker-display" id="catParentDisplay"><span class="cpd-text">请选择所属一级分类</span><span class="cpd-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="catParentPanel"></div></div>
  </div>
  <label>排序 </label><input id="catSort" class="input" type="number" step="any" value="0" inputmode="numeric" />
- <label class="checkbox-row"><input type="checkbox" id="catHidden" /> 隐藏（资源页不显示，仅管理页可见）</label>
+ <label class="checkbox-row"><input type="checkbox" id="catHidden" /> 隐藏</label>
  </div>
  <div class="modal-footer">
  <button class="modal-inner-btn" id="catOk">确定</button>
@@ -969,7 +969,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="rte-editor" id="vDescEditor" contenteditable="true" style="min-height:60px;max-height:120px;border-radius:0 0 8px 8px;"></div>
  <div class="rte-count" data-for="vDescEditor">已输入 0 字</div>
- <label class="checkbox-row"><input type="checkbox" id="vHidden" /> 隐藏该类型（资源页不显示，仅管理页可见）</label>
+ <label class="checkbox-row"><input type="checkbox" id="vHidden" /> 隐藏该类型</label>
  <label>专属客服链接 </label><input id="vContactUrl" />
  <label>类型价格 </label>
  <input id="vPrice" type="number" step="0.01" min="0" inputmode="decimal" />
@@ -978,7 +978,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <input id="vResourceCode" maxlength="8" />
  <label>绑定设备上限 </label>
  <input id="vBindLimit" type="number" min="1" step="1" value="1" />
- <label>专属内容（支持文字/链接/图片/视频）</label>
+ <label>专属内容</label>
  <div class="rte-toolbar rte-collapsed" id="vContentRteToolbar" data-editor="vContentEditor" style="border-radius:8px 8px 0 0;"><span class="rte-group">
  <select class="rte-select" data-cmd="fontName" data-target="vContentEditor" title="字体">
  <option value="">字体</option>
