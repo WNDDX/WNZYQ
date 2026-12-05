@@ -203,6 +203,10 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <!-- ============ 资源网格 ============ -->
  <!-- R255：首屏骨架内嵌 HTML，页面一打开立即显示，JS 数据到达后逐条渐变成真卡 -->
  <main class="product-grid" id="productGrid">
+ <script>/* v758（老板：列表模式下骨架还是网格）：首屏静态骨架也要跟随上次的视图模式。
+   这一行必须在骨架渲染之前执行，否则用户会先看到网格骨架、JS 到位后才跳成列表。 */
+ try{if((localStorage.getItem("wnzyq_shop_view")||"list")==="list")document.getElementById("productGrid").classList.add("list-view");}catch(e){}
+ </script>
  <div class="product-card card-skeleton" aria-hidden="true"><div class="sk-img"></div><div class="card-body"><div class="sk-line w70"></div><div class="sk-line w95"></div></div></div>
  <div class="product-card card-skeleton" aria-hidden="true"><div class="sk-img"></div><div class="card-body"><div class="sk-line w70"></div><div class="sk-line w95"></div></div></div>
  <div class="product-card card-skeleton" aria-hidden="true"><div class="sk-img"></div><div class="card-body"><div class="sk-line w70"></div><div class="sk-line w95"></div></div></div>
