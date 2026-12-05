@@ -1616,7 +1616,7 @@ return;
 b.addEventListener('click', function (e) { e.stopPropagation(); hide(); try { it.fn(); } catch (err) { if (window.__silent) window.__silent(err); } });
 m.appendChild(b);
 });
-m.style.maxHeight = Math.min(window.innerHeight - 24, 720) + 'px';
+m.style.maxHeight = Math.min(window.innerHeight - 24, 520) + 'px';
 m.style.overflowY = 'auto';
 m.style.display = 'block';
 m.style.left = '0px';
