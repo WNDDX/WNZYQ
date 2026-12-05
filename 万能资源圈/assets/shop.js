@@ -5510,6 +5510,12 @@ navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.
 } catch (e) {}
 } },
 { label: isQr ? '存二维码' : '保存图片', fn: function () { window.__saveImage(src); } },
+{ label: '搜索此图', fn: function () {
+try {
+if (!/^https?:/i.test(src)) { if (window.showToast) window.showToast('本地图片无法搜图', 'info'); return; }
+window.open('https://lens.google.com/uploadbyurl?url=' + encodeURIComponent(src), '_blank');
+} catch (e) { if (window.__silent) window.__silent(e); }
+} },
 
 { label: '复制码图', fn: function () { __copyQr(src); } }
 ];
