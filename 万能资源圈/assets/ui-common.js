@@ -1509,8 +1509,17 @@ menuEl = document.createElement('div');
 menuEl.className = 'ctx-menu';
 menuEl.setAttribute('role', 'menu');
 document.body.appendChild(menuEl);
-document.addEventListener('touchstart', function (e) { if (!menuEl.contains(e.target)) hide(); }, { passive: true, capture: true });
-document.addEventListener('mousedown', function (e) { if (!menuEl.contains(e.target)) hide(); }, true);
+document.addEventListener('touchstart', function (e) { if (!__inCtx(e)) hide(); }, { passive: true, capture: true });
+function __inCtx(e) {
+try {
+if (menuEl && menuEl.contains(e.target)) return true;
+var t = e.target;
+if (t && t.closest && t.closest('.ctx-submenu')) return true;
+if (t === menuEl) return true;
+} catch (er) {}
+return false;
+}
+document.addEventListener('mousedown', function (e) { if (!__inCtx(e)) hide(); }, true);
 window.addEventListener('scroll', hide, { passive: true });
 window.addEventListener('resize', hide, { passive: true });
 return menuEl;

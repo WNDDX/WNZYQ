@@ -5795,47 +5795,6 @@ items.push({ label: '看原资源', fn: function () { if (window.__ctxShowOrigin
 items.push({ label: '移出收藏', fn: function () {
 try {
 var box = window.__favCurrentBox();
-window.__favMoveItem = function (itemId, toBoxId) {
-try {
-var key = 'wnzyq_fav';
-var raw = JSON.parse(localStorage.getItem(key) || '{}');
-var boxes = raw.boxes || [];
-var item = null;
-boxes.forEach(function (b) {
-var arr = b.items || [];
-for (var i = 0; i < arr.length; i++) {
-if (Number(arr[i].id) === Number(itemId)) { item = arr[i]; arr.splice(i, 1); break; }
-}
-});
-if (!item) return false;
-var to = null;
-for (var j = 0; j < boxes.length; j++) { if (boxes[j].id === toBoxId) { to = boxes[j]; break; } }
-if (!to) return false;
-to.items = to.items || [];
-for (var k = 0; k < to.items.length; k++) { if (Number(to.items[k].id) === Number(itemId)) return true; }
-to.items.unshift(item);
-localStorage.setItem(key, JSON.stringify(raw));
-if (window.__favReload) window.__favReload();
-return true;
-} catch (e) { if (window.__silent) window.__silent(e); return false; }
-};
-window.__favMoveMenu = function (itemId, x, y) {
-try {
-var boxes = window.__favBoxes ? window.__favBoxes() : [];
-var cur = window.__favCurrentBoxId ? window.__favCurrentBoxId() : '';
-var items = [];
-boxes.forEach(function (b) {
-if (b.id === cur) return;
-items.push({ label: b.name.slice(0, 6), fn: function () {
-var ok = window.__favMoveItem(itemId, b.id);
-if (window.showToast) window.showToast(ok ? ('已移到「' + b.name + '」') : '移动失败', ok ? 'success' : 'info');
-if (window.__renderFavModal) window.__renderFavModal();
-} });
-});
-if (!items.length) { if (window.showToast) window.showToast('只有一个收藏夹，先新建一个', 'info'); return; }
-window.__ctxMenu.show(x || 200, y || 200, items);
-} catch (e) { if (window.__silent) window.__silent(e); }
-};
 if (box && window.__favRemoveItem) { window.__favRemoveItem(box.id, id); }
 else if (window.__favToggle) { window.__favToggle(id); }
 if (window.showToast) window.showToast('已移出收藏', 'success');
@@ -5966,3 +5925,43 @@ return [
 });
 })();
 })();
+window.__favMoveItem = function (itemId, toBoxId) {
+try {
+var key = 'wnzyq_fav';
+var raw = JSON.parse(localStorage.getItem(key) || '{}');
+var boxes = raw.boxes || [];
+var item = null;
+boxes.forEach(function (b) {
+var arr = b.items || [];
+for (var i = 0; i < arr.length; i++) {
+if (Number(arr[i].id) === Number(itemId)) { item = arr[i]; arr.splice(i, 1); break; }
+}
+});
+if (!item) return false;
+var to = null;
+for (var j = 0; j < boxes.length; j++) { if (boxes[j].id === toBoxId) { to = boxes[j]; break; } }
+if (!to) return false;
+to.items = to.items || [];
+for (var k = 0; k < to.items.length; k++) { if (Number(to.items[k].id) === Number(itemId)) return true; }
+to.items.unshift(item);
+localStorage.setItem(key, JSON.stringify(raw));
+return true;
+} catch (e) { if (window.__silent) window.__silent(e); return false; }
+};
+window.__favRemoveItem = function (boxId, itemId) {
+try {
+var key = 'wnzyq_fav';
+var raw = JSON.parse(localStorage.getItem(key) || '{}');
+var boxes = raw.boxes || [];
+var hit = false;
+boxes.forEach(function (b) {
+if (boxId && b.id !== boxId) return;
+var arr = b.items || [];
+for (var i = 0; i < arr.length; i++) {
+if (Number(arr[i].id) === Number(itemId)) { arr.splice(i, 1); hit = true; break; }
+}
+});
+if (hit) localStorage.setItem(key, JSON.stringify(raw));
+return hit;
+} catch (e) { if (window.__silent) window.__silent(e); return false; }
+};
