@@ -4761,7 +4761,7 @@ navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.
 }).catch(function () {});
 } catch (e) {}
 } },
-{ label: '保存图片', fn: function () { window.__saveImage(src); } },
+{ label: (img.classList && img.classList.contains('fav-qr-img')) ? '存二维码' : '保存图片', fn: function () { window.__saveImage(src); } },
 { label: '复制二维码', fn: function () {
 try {
 fetch(src).then(function (r) { return r.blob(); }).then(function (bl) {
