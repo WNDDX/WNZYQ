@@ -4850,7 +4850,7 @@ if (!src) return [];
 var isQr = __isQr(img);
 var items = [
 { label: '查看大图', fn: function () { window.openLightbox(src); } },
-{ label: '复制地址', fn: function () { __cp(src, '图片地址已复制'); } },
+{ label: '复制链接', fn: function () { __cp(src, '图片地址已复制'); } },
 { label: '新窗口开', fn: function () { window.open(src, '_blank'); } },
 { label: '复制图片', fn: function () {
 try {

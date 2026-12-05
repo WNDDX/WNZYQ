@@ -1560,12 +1560,6 @@ var body = annRawOf(row);
 if (!body) { tk('这条公告没有正文', 'info'); return; }
 cp(body, '内容已复制');
 } },
-
-{ label: '复制文本', fn: function () {
-var body = annBodyOf(row);
-if (!body) { tk('这条公告没有正文', 'info'); return; }
-cp(body, '正文已复制');
-} },
 { label: '置顶公告', fn: function () { clickBy(row, ['置顶']); } },
 { label: '删除公告', fn: function () { clickBy(row, ['删除']); } }
 ];
@@ -1606,7 +1600,7 @@ tk('这条日志没记对象', 'info');
 
 cm.bind(document, '.err-row', function (row) {
 return [
-{ label: '展开详情', fn: function () { row.click(); } },
+{ label: '展开全文', fn: function () { row.click(); } },
 { label: '复制内容', fn: function () { cp(row.innerText, '报错已复制'); } },
 { label: '复制堆栈', fn: function () {
 var s = row.querySelector('.stack, pre, code');
@@ -1638,7 +1632,7 @@ var fid = card.getAttribute('data-file-id') || '';
 var name = card.querySelector('.file-card-name');
 return [
 { label: '插入正文', fn: function () { card.click(); } },
-{ label: '复制地址', fn: function () {
+{ label: '复制链接', fn: function () {
 var img = card.querySelector('img');
 cp(img ? img.src : fid, '地址已复制');
 } },
@@ -1650,7 +1644,7 @@ cp(img ? img.src : fid, '地址已复制');
 
 cm.bind(document, '.imp-hist-row', function (row) {
 return [
-{ label: '查看详情', fn: function () { row.click(); } },
+{ label: '打开详情', fn: function () { row.click(); } },
 { label: '复制内容', fn: function () { cp(row.innerText, '已复制'); } },
 { label: '重新导入', fn: function () { clickBy(row, ['重新', '导入']); } }
 ];
@@ -1735,7 +1729,7 @@ return [
 
 cm.bind(document, '.bind-row, .bd-row', function (row) {
 return [
-{ label: '复制资源', fn: function () { cp(row.innerText, '已复制'); } },
+{ label: '复制绑定', fn: function () { cp(row.innerText, '已复制'); } },
 { label: '解绑资源', fn: function () { clickBy(row, ['解绑', '删除', '移除']); } }
 ];
 });

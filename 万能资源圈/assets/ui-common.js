@@ -1669,7 +1669,7 @@ items.push({ label: '放大查看', fn: function () { if (window.__openLightbox)
 return items;
 }
 items.push({ label: '查看大图', fn: function () { if (window.__openLightbox) window.__openLightbox(src); else window.open(src, '_blank'); } });
-items.push({ label: '复制地址', fn: function () { copy(src, '图片地址已复制'); } });
+items.push({ label: '复制链接', fn: function () { copy(src, '图片地址已复制'); } });
 items.push({ label: '新窗口开', fn: function () { window.open(src, '_blank'); } });
 items.push({ label: '复制图片', fn: function () {
 try {
@@ -1686,7 +1686,7 @@ return items;
 if (tag === 'VIDEO') {
 var vsrc = el.currentSrc || el.src || '';
 items.push({ label: el.paused ? '开始播放' : '暂停播放', fn: function () { if (el.paused) el.play(); else el.pause(); } });
-items.push({ label: '复制地址', fn: function () { copy(vsrc, '视频地址已复制'); } });
+items.push({ label: '复制链接', fn: function () { copy(vsrc, '视频地址已复制'); } });
 items.push({ label: '全屏播放', fn: function () { try { el.requestFullscreen && el.requestFullscreen(); } catch (e) {} } });
 items.push({ label: '新窗口开', fn: function () { window.open(vsrc, '_blank'); } });
 return items;
