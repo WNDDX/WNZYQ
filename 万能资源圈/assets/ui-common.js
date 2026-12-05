@@ -1616,7 +1616,7 @@ return;
 b.addEventListener('click', function (e) { e.stopPropagation(); hide(); try { it.fn(); } catch (err) { if (window.__silent) window.__silent(err); } });
 m.appendChild(b);
 });
-m.style.maxHeight = Math.min(window.innerHeight - 24, 520) + 'px';
+m.style.maxHeight = Math.min(window.innerHeight - 24, 720) + 'px';
 m.style.overflowY = 'auto';
 m.style.display = 'block';
 m.style.left = '0px';
@@ -1626,6 +1626,14 @@ var px = Math.min(Math.max(8, x), window.innerWidth - r.width - 8);
 var py = (y + r.height > window.innerHeight - 8) ? Math.max(8, window.innerHeight - r.height - 8) : y;
 m.style.left = px + 'px';
 m.style.top = py + 'px';
+requestAnimationFrame(function () {
+try {
+var r2 = m.getBoundingClientRect();
+if (!r2 || !r2.height) return;
+var py2 = (y + r2.height > window.innerHeight - 8) ? Math.max(8, window.innerHeight - r2.height - 8) : y;
+if (py2 !== py) m.style.top = Math.round(py2) + 'px';
+} catch (e2) { if (window.__silent) window.__silent(e2); }
+});
 try {
 m.style.setProperty('--ctx-origin', (x > window.innerWidth - r.width - 40 ? 'right top' : 'left top'));
 m.classList.remove('ctx-anim'); void m.offsetWidth; m.classList.add('ctx-anim');

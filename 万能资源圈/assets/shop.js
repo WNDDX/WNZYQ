@@ -3098,6 +3098,7 @@ if (box.shareCode) { __favQrShow(__favShareLink(box.shareCode)); return; }
 __favPostShare(box, function (code) { if (!code) return; window.__favSetBoxShareCode(box.id, code); __favQrShow(__favShareLink(code)); });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
+try { window.__favQrCurrent = __favQrCurrent; } catch (eW) { if (window.__silent) window.__silent(eW); }
 
 
 
@@ -6548,7 +6549,7 @@ return [
 { label: '查看码图', fn: function () {
 try {
 if (window.__favSetCurrentBoxId) window.__favSetCurrentBoxId(boxId);
-if (typeof __favQrCurrent === 'function') __favQrCurrent();
+if (typeof window.__favQrCurrent === 'function') window.__favQrCurrent();
 else if (window.showToast) window.showToast('码图暂时打不开', 'info');
 } catch (e) { if (window.__silent) window.__silent(e); }
 } },
@@ -7316,6 +7317,7 @@ to.items = to.items || [];
 for (var k = 0; k < to.items.length; k++) { if (Number(to.items[k].id) === Number(itemId)) return true; }
 to.items.unshift(item);
 localStorage.setItem(key, JSON.stringify(raw));
+if (window.__favReload) window.__favReload();
 return true;
 } catch (e) { if (window.__silent) window.__silent(e); return false; }
 };
@@ -7334,7 +7336,7 @@ for (var i = 0; i < arr.length; i++) {
 if (Number(arr[i].id) === Number(itemId)) { arr.splice(i, 1); hit = true; break; }
 }
 });
-if (hit) localStorage.setItem(key, JSON.stringify(raw));
+if (hit) { localStorage.setItem(key, JSON.stringify(raw)); if (window.__favReload) window.__favReload(); }
 return hit;
 } catch (e) { if (window.__silent) window.__silent(e); return false; }
 };
