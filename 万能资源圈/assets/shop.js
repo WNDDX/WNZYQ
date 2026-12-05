@@ -2128,7 +2128,9 @@ if (!e.chips || !e.tg) return;
 e.tg.hidden = true;
 var ovf = false;
 try { ovf = e.chips.scrollWidth > e.chips.clientWidth + 5; } catch (eM) { ovf = false; }
-e.tg.hidden = !ovf;
+var _nChip = 0;
+try { _nChip = e.chips.querySelectorAll('.fav-chip').length; } catch (eN) { _nChip = 0; }
+e.tg.hidden = !(ovf || _nChip > 1);
 e.chips.classList.toggle('is-clipped', ovf);
 }
 function __favRowFold(k, open) {
