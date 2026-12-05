@@ -1652,7 +1652,7 @@ if (el.isContentEditable) return [];
 var items = [];
 if (tag === 'IMG') {
 var src = el.currentSrc || el.src || '';
-if (el.classList && el.classList.contains('fav-qr-img')) {
+if (window.__isQrImg ? window.__isQrImg(el) : !!(el.classList && el.classList.contains('fav-qr-img'))) {
 items.push({ label: '存二维码', fn: function () { var a = document.createElement('a'); a.href = src; a.download = 'qrcode.png'; a.click(); } });
 items.push({ label: '复制二维码', fn: function () {
 try {
@@ -1711,16 +1711,6 @@ if (window.showToast) window.showToast('已搜索「' + t1 + '」', 'success');
 } catch (e) {}
 } });
 }
-items.push({ label: '复制样式', fn: function () {
-try {
-var cs = getComputedStyle(el);
-var keys = ['fontSize','fontWeight','lineHeight','color','background','padding','margin','borderRadius','display','width','height'];
-var out = keys.map(function (k) { return k + ': ' + cs[k]; }).join('; ');
-copy(out, '样式已复制');
-} catch (e) {}
-} });
-items.push({ label: '复制元素', fn: function () { copy(el.outerHTML, '元素代码已复制'); } });
-items.push({ label: '复制路径', fn: function () { copy(pathOf(el), '选择器已复制'); } });
 return items;
 }, 0);
 })();
@@ -3287,13 +3277,26 @@ cb && cb(canvas.toDataURL('image/png'));
 } catch (e) { cb && cb(null); }
 }
 window.__genQrPng = __genQrPng;
+function __isQrImg(img) {
+try {
+if (!img || img.tagName !== 'IMG') return false;
+var cls = (img.className && typeof img.className === 'string') ? img.className : '';
+if (/(^|[\s_-])qr/i.test(cls)) return true;
+var alt = String(img.getAttribute('alt') || '') + String(img.getAttribute('title') || '');
+if (/二维码/.test(alt)) return true;
+var w = img.naturalWidth || 0, h = img.naturalHeight || 0;
+var src = img.currentSrc || img.src || '';
+if (w > 0 && h > 0 && Math.abs(w - h) <= Math.max(4, Math.round(w * 0.02)) && /^data:image\/png/i.test(src)) return true;
+} catch (e) { if (window.__silent) window.__silent(e); }
+return false;
+}
+window.__isQrImg = __isQrImg;
 function __qrFileName(pid, name) {
 var base = (name || '').replace(/[\\\/:*?"<>|]/g, '-').trim();
 if (!base) base = '资源' + pid;
 return base + '-二维码.png';
 }
-window.__savePosterPng = function (pid, onDone, name, subText) {
-var url = __makeQrUrl(pid);
+function __savePosterByUrl(url, onDone, title, subText, pid, name) {
 __genQrPng(url, 300, function (qrUrl) {
 if (!qrUrl) { __toast('二维码生成失败', 'error'); onDone && onDone(null); return; }
 try {
@@ -3302,7 +3305,7 @@ var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
 var g = cv.getContext('2d');
 g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
 g.textAlign = 'center'; g.textBaseline = 'middle';
-var _t = String(name || '').trim() || ('资源' + pid);
+var _t = String(title || '').trim() || ('资源' + (pid || ''));
 if (_t.length > 16) _t = _t.slice(0, 16);
 g.fillStyle = '#222';
 g.font = '600 19px system-ui, "Microsoft YaHei", sans-serif';
@@ -3317,7 +3320,7 @@ g.font = '15px system-ui, "Microsoft YaHei", sans-serif';
 g.fillText(subText || '长按图片识别，查看资源', W / 2, 88 + qs + 44);
 var dataUrl = cv.toDataURL('image/png');
 var a = document.createElement('a');
-a.href = dataUrl; a.download = __qrFileName(pid, name);
+a.href = dataUrl; a.download = __qrFileName(pid, name || title);
 document.body.appendChild(a); a.click(); a.remove();
 __toast('二维码已保存', 'success');
 onDone && onDone(dataUrl);
@@ -3327,6 +3330,13 @@ img.onerror = function () { __toast('二维码生成失败', 'error'); onDone &&
 img.src = qrUrl;
 } catch (e) { __toast('二维码生成失败', 'error'); onDone && onDone(null); }
 });
+}
+window.__savePosterByUrl = __savePosterByUrl;
+window.__savePosterPng = function (pid, onDone, name, subText) {
+__savePosterByUrl(__makeQrUrl(pid), onDone, name, subText, pid, name);
+};
+window.__savePosterForFav = function (link, onDone, boxName) {
+__savePosterByUrl(link, onDone, boxName ? ('收藏「' + boxName + '」') : '收藏夹', '长按图片识别，查看收藏夹', 0, boxName || '收藏夹');
 };
 })();
 (function () {

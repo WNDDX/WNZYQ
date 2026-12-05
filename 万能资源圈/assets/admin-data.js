@@ -2190,20 +2190,24 @@ else __cp(url, window.T('copied'));
 }
 function __saveQrAdminFn(pid) {
 return function () {
-if (window.__savePosterPng) window.__savePosterPng(pid, null, __adminProdTitle(pid));
+if (window.__savePosterPng) window.__savePosterPng(pid, null, __adminProdTitle(pid), '长按图片识别，查看资源');
 };
+}
+function __isQrImgAdmin(img) {
+if (window.__isQrImg) return window.__isQrImg(img);
+try { return !!(img && img.classList && img.classList.contains('fav-qr-img')); } catch (e) { return false; }
 }
 function imgItemsAdmin(img) {
 var src = img.currentSrc || img.src || '';
 if (!src) return [];
 var pid = state && state.editingId ? state.editingId : null;
 var items = [
-{ label: '保存图片', fn: function () { window.__saveImage(src); } },
+{ label: __isQrImgAdmin(img) ? '存二维码' : '保存图片', fn: function () { window.__saveImage(src); } },
 { label: '预览大图', fn: function () { if (window.openLightbox) window.openLightbox(src); } }
 ];
 if (pid) {
 items.push({ label: '分享资源', fn: __shareAdminFn(pid) });
-items.push({ label: '存二维码', fn: __saveQrAdminFn(pid) });
+if (!__isQrImgAdmin(img)) items.push({ label: '存二维码', fn: __saveQrAdminFn(pid) });
 }
 return items;
 }
@@ -2267,6 +2271,10 @@ items.push({ label: '上架资源', fn: function () { hit(['上架', '显示']);
 items.push({ label: '下架资源', fn: function () { hit(['下架', '隐藏']); } });
 items.push({ label: '复制标题', fn: function () { __cp(p.title || '', '标题已复制'); } });
 items.push({ label: '复制链接', fn: function () { __cp(location.origin + '/shop?pid=' + p.id, '链接已复制'); } });
+items.push({ label: '复制分享', fn: function () {
+var _t = String(p.title || '').trim() || ('资源 #' + p.id);
+__cp('【' + _t + '】\n' + __makeAdminShareUrl(p.id), '分享文案已复制');
+} });
 items.push({ label: '存二维码', fn: __saveQrAdminFn(pid) });
 items.push({ label: '删除资源', fn: function () { hit(['删除']); } });
 return items;
