@@ -2197,6 +2197,260 @@ function __isQrImgAdmin(img) {
 if (window.__isQrImg) return window.__isQrImg(img);
 try { return !!(img && img.classList && img.classList.contains('fav-qr-img')); } catch (e) { return false; }
 }
+function __toast(m, k) {
+try {
+if (window.showToast) window.showToast(m, k || 'info');
+else if (typeof toast === 'function') toast(m, k || 'info');
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+function __esc(s) {
+if (window.escapeHtml) return window.escapeHtml(String(s == null ? '' : s));
+return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function __priceTxt(v) {
+var n = Number(v) || 0;
+if (n <= 0) return '免费';
+if (window.formatPrice) { var t = window.formatPrice(n); if (t) return t; }
+return '¥' + (n === Math.floor(n) ? n : n.toFixed(2));
+}
+function __catNameOf(cid) {
+try {
+var list = state.categories || [];
+for (var i = 0; i < list.length; i++) {
+if (Number(list[i].id) === Number(cid)) return String(list[i].name || '').trim() || '未分类';
+}
+} catch (e) { if (window.__silent) window.__silent(e); }
+return '未分类';
+}
+function __isOnline(p) { return !!(p && p.is_online && !p.is_hidden); }
+function __syncProdState(p, patch) {
+try {
+var list = (state && state.products) || [];
+for (var i = 0; i < list.length; i++) {
+if (Number(list[i].id) !== Number(p.id)) continue;
+for (var k in patch) { if (Object.prototype.hasOwnProperty.call(patch, k)) list[i][k] = patch[k]; }
+}
+} catch (e) { if (window.__silent) window.__silent(e); }
+for (var k2 in patch) { if (Object.prototype.hasOwnProperty.call(patch, k2)) p[k2] = patch[k2]; }
+}
+function __prodRow(id) {
+try { return document.querySelector('#productList .product-row[data-id="' + Number(id) + '"]'); }
+catch (e) { return null; }
+}
+function __paintPrice(p) {
+try {
+var row = __prodRow(p.id); if (!row) return;
+var el = row.querySelector('.p-sub .p-price');
+var txt = Number(p.price) > 0 ? __priceTxt(p.price) : '免费';
+if (el) { el.textContent = txt; return; }
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+function __paintStatus(p) {
+try {
+var row = __prodRow(p.id); if (!row) return;
+var b = row.querySelector('.status-btn'); if (!b) return;
+var on = __isOnline(p);
+var lab = b.querySelector('.btn-lab');
+if (lab) lab.textContent = on ? '显示' : '隐藏';
+else b.textContent = on ? '显示' : '隐藏';
+b.classList.toggle('status-online', on);
+b.classList.toggle('status-hidden', !on);
+b.title = '点击切换为' + (on ? '隐藏（资源页不显示）' : '显示');
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+function __bjTime(v) {
+var d = new Date(String(v || '').replace(' ', 'T') + 'Z');
+if (isNaN(d.getTime())) return String(v || '');
+return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+}
+function __copyAllFn(p) {
+var lines = [
+'【' + (String(p.title || '').trim() || ('资源 #' + p.id)) + '】',
+'价格：' + __priceTxt(p.price),
+'分类：' + __catNameOf(p.cid),
+'简介：' + (String(p.desc || '').trim() || '—'),
+'状态：' + (__isOnline(p) ? '上架' : '下架'),
+'链接：' + __makeAdminShareUrl(p.id)
+];
+__cp(lines.join('\n'), '全文已复制');
+}
+function __editPriceFn(p) {
+var old = Number(p.price) || 0;
+var submit = function (val, done) {
+var fin = function () { try { if (typeof done === 'function') done(); } catch (e0) { if (window.__silent) window.__silent(e0); } };
+if (val === null || val === undefined) { fin(); return; }
+var raw = String(val).trim().replace(/[¥￥\s]/g, '');
+if (raw === '') { fin(); __toast('价格没有变化', 'info'); return; }
+var n = Number(raw);
+if (!isFinite(n) || n < 0) { fin(); __toast('请输入 0 或正数', 'error'); return; }
+n = Math.round(n * 100) / 100;
+if (n === old) { fin(); __toast('价格没有变化', 'info'); return; }
+fetch('/api/admin/products/' + p.id, {
+method: 'PUT', credentials: 'include',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ price: n })
+}).then(function (r) { return r.json(); }).then(function (j) {
+fin();
+if (!j || !j.ok) { __toast((j && j.msg) || '改价失败', 'error'); return; }
+__syncProdState(p, { price: n });
+__paintPrice(p);
+__toast('价格已改为 ' + __priceTxt(n), 'success');
+}).catch(function () { fin(); __toast('改价失败，请检查网络', 'error'); });
+};
+if (typeof window.showInput === 'function') {
+window.showInput('修改价格', '当前 ' + __priceTxt(old) + '（0 表示免费）', '输入新价格，如 19.9', submit, String(old));
+return;
+}
+var v = window.prompt('修改价格（当前 ' + __priceTxt(old) + '，0 表示免费）', String(old));
+if (v !== null) submit(v, null);
+}
+function __toggleOnlineFn(p) {
+window.__wnToggling = window.__wnToggling || {};
+if (window.__wnToggling[p.id]) { __toast('正在切换，请稍候', 'info'); return; }
+var on = __isOnline(p);
+var next = on ? 0 : 1;
+window.__wnToggling[p.id] = 1;
+var release = function () { window.__wnToggling[p.id] = 0; };
+fetch('/api/admin/products/' + p.id, {
+method: 'PUT', credentials: 'include',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ is_online: next, is_hidden: 0 })
+}).then(function (r) { return r.json(); }).then(function (j) {
+release();
+if (!j || !j.ok) { __toast((j && j.msg) || '切换失败', 'error'); return; }
+__syncProdState(p, { is_online: next, is_hidden: 0 });
+__paintStatus(p);
+__toast(next ? '已上架' : '已下架', 'success');
+}).catch(function () { release(); __toast('切换失败，请检查网络', 'error'); });
+}
+function __batchBits() {
+var bar = document.getElementById('batchBar');
+if (!bar || document.getElementById('wnBatchExtra')) return;
+var wrap = document.createElement('div');
+wrap.className = 'batch-group';
+wrap.id = 'wnBatchExtra';
+wrap.style.cssText = 'display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;flex-wrap:nowrap;';
+function mk(label, fn, pri) {
+var b = document.createElement('button');
+b.type = 'button'; b.className = 'batch-btn'; b.textContent = label; b.title = label;
+b.setAttribute('data-pri', pri);
+b.setAttribute('data-noico', '1');
+b.style.cssText = 'flex:0 0 auto;white-space:nowrap;';
+b.addEventListener('click', fn);
+return b;
+}
+wrap.appendChild(mk('批量上架', function () { __batchRun('online'); }, '5'));
+wrap.appendChild(mk('批量下架', function () { __batchRun('offline'); }, '6'));
+wrap.appendChild(mk('完成', function () { __batchOff(); }, '1'));
+bar.appendChild(wrap);
+}
+function __batchOn() {
+window.__wnBatchMode = true;
+__batchBits();
+var cbs = document.querySelectorAll('#productList .row-check');
+for (var i = 0; i < cbs.length; i++) {
+cbs[i].style.display = 'inline-block';
+cbs[i].style.visibility = 'visible';
+cbs[i].style.opacity = '1';
+}
+var bar = document.getElementById('batchBar');
+var show = function () { if (bar && window.__setBatchBar) window.__setBatchBar(bar, true); };
+show();
+setTimeout(function () { if (window.__wnBatchMode) show(); }, 320);
+__toast('批量选择模式：勾选资源后可批量上架/下架', 'info');
+}
+function __batchOff() {
+window.__wnBatchMode = false;
+var bar = document.getElementById('batchBar');
+var clear = bar ? bar.querySelector('[data-action="clearSel"]') : null;
+if (clear) { try { clear.click(); } catch (e0) {} }
+else { try { state.prodSelected = {}; } catch (e1) {} document.querySelectorAll('#productList .row-check').forEach(function (cb) { cb.checked = false; }); }
+if (bar && window.__setBatchBar) window.__setBatchBar(bar, false);
+__toast('已退出批量选择', 'info');
+}
+function __batchRun(action) {
+var picked = [];
+document.querySelectorAll('#productList .row-check:checked').forEach(function (cb) {
+var n = Number(cb.getAttribute('data-id'));
+if (n) picked.push(n);
+});
+if (!picked.length) { __toast('先勾选资源', 'info'); return; }
+var bar = document.getElementById('batchBar');
+var dft = bar ? bar.querySelector('.batch-group [data-action="' + action + '"]') : null;
+if (dft && !dft.disabled && dft.offsetParent !== null) { try { dft.click(); return; } catch (e2) {} }
+fetch('/api/admin/batch', {
+method: 'POST', credentials: 'include',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ ids: picked, action: action })
+}).then(function (r) { return r.json(); }).then(function (j) {
+if (!j || !j.ok) { __toast((j && j.msg) || '批量操作失败', 'error'); return; }
+__toast((action === 'online' ? '已上架 ' : '已下架 ') + (j.count || picked.length) + ' 项', 'success');
+if (window.__reloadAdminProducts) window.__reloadAdminProducts();
+}).catch(function () { __toast('批量操作失败，请检查网络', 'error'); });
+}
+function __batchWatch() {
+if (window.__wnBatchWatch) return;
+window.__wnBatchWatch = 1;
+document.addEventListener('change', function (e) {
+if (!window.__wnBatchMode) return;
+var t = e.target;
+if (!t || !t.classList || !t.classList.contains('row-check')) return;
+var bar = document.getElementById('batchBar');
+if (bar && window.__setBatchBar) setTimeout(function () { window.__setBatchBar(bar, true); }, 0);
+}, true);
+}
+function __historyFn(p) {
+var old = document.getElementById('wnHisMask');
+if (old) old.remove();
+var kw = String(p.title || '').trim() || String(p.id);
+var mask = document.createElement('div');
+mask.className = 'modal-mask';
+mask.id = 'wnHisMask';
+mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="历史版本">' +
+(window.__frag ? window.__frag.modalHead('历史版本') : '<h2 class="modal-title">历史版本</h2>') +
+'<p class="imp-lead" id="wnHisLead">正在读取近 30 天的改动…</p>' +
+'<div class="imp-log imp-log-live" id="wnHisList" style="max-height:260px">' +
+'<div class="imp-log-sum">读取中</div>' +
+'</div>' +
+'<div class="modal-footer"><button type="button" class="modal-close" data-x="1">关闭</button></div>' +
+'</div>';
+document.body.appendChild(mask);
+requestAnimationFrame(function () { mask.classList.add('open'); });
+if (window.syncBodyLock) window.syncBodyLock();
+var close = function () {
+mask.classList.remove('open');
+setTimeout(function () { mask.remove(); if (window.syncBodyLock) window.syncBodyLock(); }, 180);
+};
+mask.addEventListener('click', function (e) {
+if (e.target === mask || (e.target.closest && e.target.closest('[data-x]'))) close();
+});
+var listEl = mask.querySelector('#wnHisList');
+var leadEl = mask.querySelector('#wnHisLead');
+fetch('/api/admin/logs?page=1&size=0&days=30&q=' + encodeURIComponent(kw), { credentials: 'same-origin', cache: 'no-cache' })
+.then(function (r) { return r.json(); })
+.then(function (d) {
+if (!d || !d.ok) throw new Error((d && d.msg) || '读取失败');
+var rows = d.list || [];
+if (!rows.length) {
+if (leadEl) leadEl.textContent = '这条资源近 30 天没有改动记录';
+listEl.innerHTML = '<div class="imp-log-sum">暂无记录</div>';
+return;
+}
+if (leadEl) leadEl.textContent = '近 30 天共 ' + rows.length + ' 条改动（按时间倒序）';
+var html = '';
+var MAX = 200;
+for (var i = 0; i < rows.length && i < MAX; i++) {
+var r0 = rows[i];
+html += '<div>' + __esc(__bjTime(r0.at)) + ' · ' + __esc(r0.action || '') + '</div>';
+}
+if (rows.length > MAX) html += '<div class="imp-log-sum">另有 ' + (rows.length - MAX) + ' 条，请到「操作日志」查看</div>';
+listEl.innerHTML = html;
+})
+.catch(function (e) {
+if (leadEl) leadEl.textContent = '读取失败';
+listEl.innerHTML = '<div class="imp-log-sum">' + __esc(e && e.message ? e.message : '请稍后重试') + '</div>';
+});
+}
 function imgItemsAdmin(img) {
 var src = img.currentSrc || img.src || '';
 if (!src) return [];
@@ -2301,6 +2555,7 @@ setTimeout(thenSearch, 150);
 };
 setTimeout(fill, 80);
 } });
+items.push({ label: '历史版本', fn: function () { __historyFn(p); } });
 items.push({ sep: true });
 (function () {
 var _cats = [];
@@ -2328,6 +2583,9 @@ items.push({ label: '移动分类', children: _kids.length ? _kids : [{ label: '
 })();
 items.push({ label: '上架资源', fn: function () { hit(['上架', '显示']); } });
 items.push({ label: '下架资源', fn: function () { hit(['下架', '隐藏']); } });
+items.push({ label: '修改价格', fn: function () { __editPriceFn(p); } });
+items.push({ label: '切换状态', fn: function () { __toggleOnlineFn(p); } });
+items.push({ sep: true });
 items.push({ label: '复制标题', fn: function () { __cp(p.title || '', '标题已复制'); } });
 items.push({ label: '复制链接', fn: function () { __cp(location.origin + '/shop?pid=' + p.id, '链接已复制'); } });
 items.push({ label: '复制分享', fn: function () {
@@ -2335,6 +2593,9 @@ var _t = String(p.title || '').trim() || ('资源 #' + p.id);
 __cp('【' + _t + '】\n' + __makeAdminShareUrl(p.id), '分享文案已复制');
 } });
 items.push({ label: '保存码图', fn: __saveQrAdminFn(pid) });
+items.push({ label: '复制全文', fn: function () { __copyAllFn(p); } });
+items.push({ sep: true });
+items.push({ label: '批量操作', fn: function () { __batchWatch(); __batchOn(); } });
 items.push({ sep: true });
 items.push({ label: '删除资源', fn: function () { hit(['删除']); } });
 return items;

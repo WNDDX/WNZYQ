@@ -225,6 +225,8 @@ inputMask.classList.add('open');
 setTimeout(function () { inputValue.focus(); }, 100);
 }
 
+window.showInput = window.showInput || showInput;
+
 inputUploadBtn.addEventListener('click', function () {
 var kind = inputUploadBtn.dataset.kind;
 if (kind === 'file') {
@@ -1369,6 +1371,149 @@ else if (window.toast) window.toast(m, k || 'info');
 }
 
 
+function csvDownload(filename, rows) {
+try {
+var out = (rows || []).map(function (r) {
+return (r || []).map(function (c) {
+var s = String(c == null ? '' : c);
+if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+return s;
+}).join(',');
+}).join('\r\n');
+var blob = new Blob(['\ufeff' + out], { type: 'text/csv;charset=utf-8;' });
+var url = URL.createObjectURL(blob);
+var a = document.createElement('a');
+a.href = url;
+a.download = filename;
+document.body.appendChild(a);
+a.click();
+document.body.removeChild(a);
+
+setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+return true;
+} catch (e) { if (window.__silent) window.__silent(e); return false; }
+}
+function stampNow() {
+try { if (typeof window.__exportStamp === 'function') return window.__exportStamp(); } catch (e) {}
+return String(Date.now());
+}
+
+function logBjTime(v) {
+var d = new Date(String(v || '').replace(' ', 'T') + 'Z');
+if (isNaN(d.getTime())) return String(v || '');
+return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+}
+
+function statsDaysNow() {
+try { return Number((window.state && window.state.statsDays) || 1) || 1; } catch (e) { return 1; }
+}
+function statsRangeText() {
+var d = statsDaysNow();
+return d === 1 ? '今天' : ('近' + d + '天');
+}
+function statsTrendRows() {
+var st = window.state || {};
+var t = st.statsTrend || [];
+if (!t.length && st.statsTrendAll && st.statsTrendAll.length) t = st.statsTrendAll.slice(-statsDaysNow());
+return t || [];
+}
+
+var STAT_FIELD = { '资源总数': 'products', '显示资源': 'online', '总浏览': 'views', '收藏': 'favorites', '咨询': 'contacts', '解锁': 'resource_unlocks' };
+var STAT_TREND_FIELD = { '总浏览': 'views', '收藏': 'favorites', '咨询': 'contacts', '解锁': 'resource_unlocks' };
+function cardLabelOf(card) {
+var l = card.querySelector('.label');
+return l ? String(l.textContent || '').replace(/\s+/g, '').trim() : '';
+}
+function statNum(key) {
+var ov = (window.state && window.state.statsOverview) || {};
+return Number(ov[key] || 0);
+}
+function statPrevNum(key) {
+var ov = (window.state && window.state.statsOverviewPrev) || null;
+if (!ov) return null;
+return Number(ov[key] || 0);
+}
+
+function sparkSvg(values) {
+var W = 120, H = 30, n = (values || []).length;
+if (!n) return '';
+var max = 1, i;
+for (i = 0; i < n; i++) { if (values[i] > max) max = values[i]; }
+var step = n > 1 ? (W - 4) / (n - 1) : 0;
+var pts = '', dots = '';
+for (i = 0; i < n; i++) {
+var x = 2 + i * step;
+var y = H - 3 - (Number(values[i] || 0) / max) * (H - 8);
+pts += (i === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1) + ' ';
+if (n <= 12 || i === 0 || i === n - 1) dots += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="1.8" fill="rgba(255,255,255,0.95)"/>';
+}
+return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="30" preserveAspectRatio="none" aria-hidden="true">' +
+'<path d="' + pts + '" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>' +
+dots + '</svg>';
+}
+
+function toggleCardTrend(card, label) {
+var f = STAT_TREND_FIELD[label];
+if (!f) { tk('这张卡没有趋势', 'info'); return; }
+var host = card.querySelector('.wn-card-trend');
+if (host) {
+var on = host.getAttribute('data-on') === '1';
+host.setAttribute('data-on', on ? '0' : '1');
+host.style.display = on ? 'none' : 'block';
+tk(on ? '已收起趋势' : '已展开趋势', 'info');
+return;
+}
+var data = statsTrendRows();
+if (!data.length) { tk('暂无趋势数据', 'info'); return; }
+host = document.createElement('div');
+host.className = 'wn-card-trend';
+host.setAttribute('data-on', '1');
+
+host.style.cssText = 'margin-top:6px;width:76%;line-height:0;opacity:.95';
+host.innerHTML = sparkSvg(data.map(function (d) { return Number(d[f] || 0); }));
+host.title = label + '（' + statsRangeText() + '按天）';
+card.appendChild(host);
+tk('已展开「' + label + '」趋势', 'info');
+}
+
+function conclusionOf(card) {
+var label = cardLabelOf(card);
+var key = STAT_FIELD[label];
+if (!key) return '';
+var cur = statNum(key);
+var prev = statPrevNum(key);
+var s = label + ' ' + cur;
+if (prev === null || prev === undefined) { s += '（本期无对比）'; return s; }
+if (prev === 0) { s += cur === 0 ? '，与上期持平' : '，上期 0'; return s; }
+var pct = Math.round((cur - prev) / prev * 100);
+if (pct === 0) { s += '，与上期持平'; return s; }
+s += '，较上期 ' + (pct > 0 ? '+' : '') + pct + '%';
+return s;
+}
+
+function exportStatsCsv() {
+var ov = (window.state && window.state.statsOverview) || {};
+var rows = [['指标', '数值'], ['统计区间', statsRangeText()]];
+rows.push(['资源总数', Number(ov.products || 0)]);
+rows.push(['显示资源', Number(ov.online || 0)]);
+rows.push(['总浏览', Number(ov.views || 0)]);
+rows.push(['收藏', Number(ov.favorites || 0)]);
+rows.push(['咨询', Number(ov.contacts || 0)]);
+rows.push(['解锁', Number(ov.resource_unlocks || 0)]);
+var trend = statsTrendRows();
+if (trend.length) {
+rows.push([]);
+rows.push(['日期', '浏览', '收藏', '咨询', '解锁']);
+trend.forEach(function (d) {
+rows.push([String(d.day || ''), Number(d.views || 0), Number(d.favorites || 0), Number(d.contacts || 0), Number(d.resource_unlocks || 0)]);
+});
+}
+var ok = csvDownload('数据统计-' + statsRangeText() + '-' + stampNow() + '.csv', rows);
+if (ok) tk('已导出' + statsRangeText() + '的数据', 'success');
+else tk('导出失败，请刷新后重试', 'error');
+}
+
+
 function rawTextOf(node) {
 var raw = '';
 try { raw = String(node && node.innerText != null ? node.innerText : ((node && node.textContent) || '')); }
@@ -1580,12 +1725,9 @@ return [
 
 cm.bind(document, '.log-row:not(.log-skel)', function (row) {
 return [
+
 { label: '展开全文', fn: function () { row.click(); } },
-{ label: '复制内容', fn: function () { cp(row.innerText, '日志已复制'); } },
-{ label: '复制时间', fn: function () {
-var t = row.querySelector('.t, .time, [data-f=at]');
-cp(t ? t.textContent.trim() : row.innerText.slice(0, 19), '时间已复制');
-} },
+{ sep: true },
 
 { label: '定位资源', fn: function () {
 var pid = resourceIdOf(row);
@@ -1593,6 +1735,104 @@ if (pid) { gotoResource(pid, ''); return; }
 var title = resourceTitleOf(row);
 if (title) { gotoResource(0, title); return; }
 tk('这条日志没记对象', 'info');
+} },
+{ sep: true },
+
+{ label: '复制内容', fn: function () { cp(row.innerText, '日志已复制'); } },
+{ label: '复制时间', fn: function () {
+var t = row.querySelector('.log-t-full') || row.querySelector('.log-t') || row.querySelector('.t, .time, [data-f=at]');
+cp(t ? t.textContent.trim() : row.innerText.slice(0, 19), '时间已复制');
+} },
+
+{ label: '导出日志', fn: function () {
+var days = 1, qv = '', whov = '';
+try {
+var onB = document.querySelector('#logsRange .logs-rbtn.on');
+days = Number(onB && onB.getAttribute('data-days')) || 1;
+var qi = document.getElementById('logsQ');
+qv = qi ? String(qi.value || '').trim() : '';
+var wc = document.querySelector('#logsDaily .log-who.on');
+whov = wc ? String(wc.getAttribute('data-who') || '') : '';
+} catch (eR) { if (window.__silent) window.__silent(eR); }
+fetch('/api/admin/logs?page=1&size=0&days=' + days + '&q=' + encodeURIComponent(qv) + '&who=' + encodeURIComponent(whov),
+{ credentials: 'same-origin', cache: 'no-cache' })
+.then(function (r) { return r.json(); })
+.then(function (d) {
+if (!d || !d.ok) throw new Error((d && d.msg) || '读取失败');
+var list = d.list || [];
+if (!list.length) { tk('这段时间没有日志', 'info'); return; }
+var out = [['时间', '操作人', '动作', '对象']];
+list.forEach(function (r0) {
+out.push([logBjTime(r0.at), r0.who || 'admin', r0.action || '', r0.target || '']);
+});
+if (!csvDownload('操作日志-' + (days === 1 ? '今天' : '近' + days + '天') + '-' + stampNow() + '.csv', out)) {
+tk('导出失败，请刷新后重试', 'error');
+return;
+}
+tk('已导出 ' + (out.length - 1) + ' 条日志', 'success');
+})
+.catch(function (e) { tk('导出失败：' + ((e && e.message) || '请重试'), 'error'); });
+} },
+{ sep: true },
+
+
+{ label: '按人筛选', fn: function () {
+var wEl = row.querySelector('.log-w');
+var who = wEl ? String(wEl.textContent || '').trim() : '';
+if (!who) who = String(row.getAttribute('data-who') || '').trim();
+if (!who) { tk('这条日志没有操作人', 'info'); return; }
+var chip = null;
+try {
+var chips = document.querySelectorAll('#logsDaily .log-who');
+for (var i = 0; i < chips.length; i++) {
+if (String(chips[i].getAttribute('data-who') || '') === who) { chip = chips[i]; break; }
+}
+} catch (eC) { chip = null; }
+if (chip) {
+if (chip.classList.contains('on')) { tk('已经是只看「' + who + '」', 'info'); return; }
+try { chip.click(); tk('只看「' + who + '」', 'success'); } catch (eC2) { tk('筛选失败，请手动点账号标签', 'error'); }
+return;
+}
+var q = document.getElementById('logsQ');
+var go = document.getElementById('logsGo');
+if (!q) { tk('先打开操作日志', 'info'); return; }
+q.value = who;
+try { q.dispatchEvent(new Event('input', { bubbles: true })); } catch (eI) {}
+if (go) go.click();
+tk('已按「' + who + '」筛选', 'success');
+} },
+
+{ label: '按天分组', fn: function () {
+var body = document.getElementById('logsBody');
+if (!body) { tk('先打开操作日志', 'info'); return; }
+var marks = body.querySelectorAll('.wn-day-sep');
+if (marks.length) {
+for (var m = 0; m < marks.length; m++) { if (marks[m].parentNode) marks[m].parentNode.removeChild(marks[m]); }
+tk('已取消按天分组', 'info');
+return;
+}
+var rows = body.querySelectorAll('.log-row');
+var groups = [];
+var lastDay = '';
+for (var i = 0; i < rows.length; i++) {
+var r = rows[i];
+if (r.classList.contains('log-skel')) continue;
+if (r.style.display === 'none') continue;
+var tEl = r.querySelector('.log-t-full') || r.querySelector('.log-t');
+var txt = tEl ? String(tEl.textContent || '').trim() : '';
+var day = txt.slice(0, 10);
+if (!day) continue;
+if (day !== lastDay) { groups.push({ day: day, row: r, n: 0 }); lastDay = day; }
+groups[groups.length - 1].n++;
+}
+if (!groups.length) { tk('没有可分组的数据', 'info'); return; }
+groups.forEach(function (g) {
+var h = document.createElement('div');
+h.className = 'ct-today wn-day-sep';
+h.textContent = g.day + '（' + g.n + ' 条）';
+if (g.row.parentNode) g.row.parentNode.insertBefore(h, g.row);
+});
+tk('已按天分 ' + groups.length + ' 组', 'success');
 } }
 ];
 });
@@ -1680,8 +1920,11 @@ cp(t ? t.textContent.trim() : '', '时间已复制');
 
 
 cm.bind(document, '.stat-card', function (card) {
-var num = card.querySelector('.stat-num, .n, b, strong');
 return [
+
+{ label: '查看趋势', fn: function () { toggleCardTrend(card, cardLabelOf(card)); } },
+{ label: '查看明细', fn: function () { card.click(); } },
+{ sep: true },
 
 { label: '对比上期', fn: function () {
 var btn = document.getElementById('cmpPrevBtn');
@@ -1695,7 +1938,14 @@ if (t === '对比上期' || t === '显示本期') { btn = all[i]; break; }
 if (btn) { btn.click(); return; }
 tk('暂不支持对比', 'info');
 } },
-{ label: '查看明细', fn: function () { card.click(); } }
+{ sep: true },
+
+{ label: '导出数据', fn: function () { exportStatsCsv(); } },
+{ label: '复制结论', fn: function () {
+var s = conclusionOf(card);
+if (!s) { tk('这张卡还没有数据', 'info'); return; }
+cp(s, '结论已复制');
+} }
 ];
 });
 

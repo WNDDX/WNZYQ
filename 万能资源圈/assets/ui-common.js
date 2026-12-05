@@ -1616,7 +1616,7 @@ return;
 b.addEventListener('click', function (e) { e.stopPropagation(); hide(); try { it.fn(); } catch (err) { if (window.__silent) window.__silent(err); } });
 m.appendChild(b);
 });
-m.style.maxHeight = Math.min(window.innerHeight - 24, 420) + 'px';
+m.style.maxHeight = Math.min(window.innerHeight - 24, 720) + 'px';
 m.style.overflowY = 'auto';
 m.style.display = 'block';
 m.style.left = '0px';
@@ -1752,6 +1752,12 @@ navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.
 }).catch(function () {});
 } catch (e) {}
 } });
+items.push({ label: '搜索此图', fn: function () {
+try {
+if (!/^https?:/i.test(src)) { if (window.showToast) window.showToast('本地图片无法搜图', 'info'); return; }
+window.open('https://lens.google.com/uploadbyurl?url=' + encodeURIComponent(src), '_blank');
+} catch (e) { if (window.__silent) window.__silent(e); }
+} });
 return items;
 }
 if (tag === 'VIDEO') {
@@ -1765,6 +1771,13 @@ return items;
 var t1 = txtOf(el);
 if (t1 && t1.length <= 300) items.push({ label: '复制文字', fn: function () { copy(t1, '已复制'); } });
 if (t1 && t1.length > 12) items.push({ label: '复制全文', fn: function () { copy(txtOf(el), '已复制全文'); } });
+if (t1 && t1.length >= 2 && t1.length <= 500) {
+items.push({ label: '翻译文字', fn: function () {
+try {
+window.open('https://translate.google.com/?sl=auto&tl=zh-CN&text=' + encodeURIComponent(t1) + '&op=translate', '_blank');
+} catch (e) { if (window.__silent) window.__silent(e); }
+} });
+}
 if (t1 && t1.length >= 2 && t1.length <= 24) {
 items.push({ label: '搜索这词', fn: function () {
 try {
