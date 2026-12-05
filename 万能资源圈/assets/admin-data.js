@@ -2207,7 +2207,7 @@ var items = [
 ];
 if (pid) {
 items.push({ label: '分享资源', fn: __shareAdminFn(pid) });
-if (!__isQrImgAdmin(img)) items.push({ label: '存二维码', fn: __saveQrAdminFn(pid) });
+if (!__isQrImgAdmin(img)) items.push({ label: '保存码图', fn: __saveQrAdminFn(pid) });
 }
 return items;
 }
@@ -2223,7 +2223,7 @@ else if (typeof toast === 'function') toast('先选中文字', 'info');
 if (full) items.push({ label: '复制全文', fn: function () { __cp(full, '内容已复制'); } });
 if (pid) {
 items.push({ label: '分享资源', fn: __shareAdminFn(pid) });
-items.push({ label: '存二维码', fn: __saveQrAdminFn(pid) });
+items.push({ label: '保存码图', fn: __saveQrAdminFn(pid) });
 }
 return items;
 }
@@ -2246,45 +2246,12 @@ return false;
 }
 var items = [];
 items.push({ label: '编辑资源', fn: function () { if (!hit(['编辑'])) row.click(); } });
-(function () {
-var _cats = [];
-try { _cats = (state.categories || []).filter(function (c) { return !c.parent_id || Number(c.parent_id) === 0; }); } catch (e0) { _cats = []; }
-var _kids = _cats.map(function (c) {
-return {
-label: String(c.name || '未命名').slice(0, 12),
-meta: Number(p.cid) === Number(c.id) ? '当前' : '',
-fn: function () {
-if (Number(p.cid) === Number(c.id)) { if (window.toast) window.toast('已经在这个分类里了', 'info'); return; }
-fetch('/api/admin/products/' + p.id, {
-method: 'PUT', credentials: 'include',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ cid: Number(c.id) })
-}).then(function (r) { return r.json(); }).then(function (j) {
-if (j && j.ok) {
-if (window.toast) window.toast('已移到「' + c.name + '」', 'success');
-try { p.cid = Number(c.id); if (window.renderProducts) window.renderProducts(); } catch (e2) {}
-} else if (window.toast) window.toast((j && j.msg) || '移动失败', 'info');
-}).catch(function () { if (window.toast) window.toast('移动失败，请检查网络', 'info'); });
-}
-};
-});
-items.push({ label: '移动分类', children: _kids.length ? _kids : [{ label: '暂无分类', disabled: true }] });
-})();
-items.push({ label: '上架资源', fn: function () { hit(['上架', '显示']); } });
-items.push({ label: '下架资源', fn: function () { hit(['下架', '隐藏']); } });
-items.push({ label: '复制标题', fn: function () { __cp(p.title || '', '标题已复制'); } });
-items.push({ label: '复制链接', fn: function () { __cp(location.origin + '/shop?pid=' + p.id, '链接已复制'); } });
 items.push({ label: '前台预览', fn: function () {
 var isOff = !(p.is_online && !p.is_hidden);
 if (isOff && window.toast) window.toast('这是下架资源，游客看不到', 'info');
 try { window.open(__makeAdminShareUrl(p.id), '_blank'); }
 catch (eO) { if (window.__silent) window.__silent(eO); }
 } });
-items.push({ label: '复制分享', fn: function () {
-var _t = String(p.title || '').trim() || ('资源 #' + p.id);
-__cp('【' + _t + '】\n' + __makeAdminShareUrl(p.id), '分享文案已复制');
-} });
-items.push({ label: '存二维码', fn: __saveQrAdminFn(pid) });
 items.push({ label: '查看日志', fn: function () {
 var entry = null;
 try {
@@ -2334,6 +2301,41 @@ setTimeout(thenSearch, 150);
 };
 setTimeout(fill, 80);
 } });
+items.push({ sep: true });
+(function () {
+var _cats = [];
+try { _cats = (state.categories || []).filter(function (c) { return !c.parent_id || Number(c.parent_id) === 0; }); } catch (e0) { _cats = []; }
+var _kids = _cats.map(function (c) {
+return {
+label: String(c.name || '未命名').slice(0, 12),
+meta: Number(p.cid) === Number(c.id) ? '当前' : '',
+fn: function () {
+if (Number(p.cid) === Number(c.id)) { if (window.toast) window.toast('已经在这个分类里了', 'info'); return; }
+fetch('/api/admin/products/' + p.id, {
+method: 'PUT', credentials: 'include',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ cid: Number(c.id) })
+}).then(function (r) { return r.json(); }).then(function (j) {
+if (j && j.ok) {
+if (window.toast) window.toast('已移到「' + c.name + '」', 'success');
+try { p.cid = Number(c.id); if (window.renderProducts) window.renderProducts(); } catch (e2) {}
+} else if (window.toast) window.toast((j && j.msg) || '移动失败', 'info');
+}).catch(function () { if (window.toast) window.toast('移动失败，请检查网络', 'info'); });
+}
+};
+});
+items.push({ label: '移动分类', children: _kids.length ? _kids : [{ label: '暂无分类', disabled: true }] });
+})();
+items.push({ label: '上架资源', fn: function () { hit(['上架', '显示']); } });
+items.push({ label: '下架资源', fn: function () { hit(['下架', '隐藏']); } });
+items.push({ label: '复制标题', fn: function () { __cp(p.title || '', '标题已复制'); } });
+items.push({ label: '复制链接', fn: function () { __cp(location.origin + '/shop?pid=' + p.id, '链接已复制'); } });
+items.push({ label: '复制分享', fn: function () {
+var _t = String(p.title || '').trim() || ('资源 #' + p.id);
+__cp('【' + _t + '】\n' + __makeAdminShareUrl(p.id), '分享文案已复制');
+} });
+items.push({ label: '保存码图', fn: __saveQrAdminFn(pid) });
+items.push({ sep: true });
 items.push({ label: '删除资源', fn: function () { hit(['删除']); } });
 return items;
 });
