@@ -1654,7 +1654,7 @@ if (tag === 'IMG') {
 var src = el.currentSrc || el.src || '';
 if (window.__isQrImg ? window.__isQrImg(el) : !!(el.classList && el.classList.contains('fav-qr-img'))) {
 items.push({ label: '存二维码', fn: function () { var a = document.createElement('a'); a.href = src; a.download = 'qrcode.png'; a.click(); } });
-items.push({ label: '复制二维码', fn: function () {
+items.push({ label: '复制码图', fn: function () {
 try {
 fetch(src).then(function (r) { return r.blob(); }).then(function (b) {
 if (navigator.clipboard && window.ClipboardItem) {

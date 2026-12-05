@@ -4863,7 +4863,7 @@ navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.
 } catch (e) {}
 } },
 { label: isQr ? '存二维码' : '保存图片', fn: function () { window.__saveImage(src); } },
-{ label: '复制二维码', fn: function () { __copyQr(src); } }
+{ label: '复制码图', fn: function () { __copyQr(src); } }
 ];
 if (p) {
 items.push({ label: '分享资源', fn: __shareProdFn(p) });
@@ -4927,7 +4927,7 @@ var box = null;
 try { box = window.__favCurrentBox ? window.__favCurrentBox() : null; } catch (e) { if (window.__silent) window.__silent(e); }
 window.__savePosterForFav(link, null, box ? box.name : '');
 } },
-{ label: '复制二维码', fn: function () { __copyQr(src); } },
+{ label: '复制码图', fn: function () { __copyQr(src); } },
 { label: '放大查看', fn: function () {
 if (window.openLightbox) window.openLightbox(src);
 else if (window.__openLightbox) window.__openLightbox(src);
