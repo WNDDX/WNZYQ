@@ -5896,6 +5896,13 @@ if (b && window.__favPrompt) window.__favPrompt('改名', '新夹名（最多 12
 }, 120);
 } },
 { label: '复制名称', fn: function () { cp(name, '名称已复制'); } },
+{ label: '二维码图', fn: function () {
+try {
+if (window.__favSetCurrentBoxId) window.__favSetCurrentBoxId(boxId);
+if (typeof __favQrCurrent === 'function') __favQrCurrent();
+else if (window.showToast) window.showToast('码图暂时打不开', 'info');
+} catch (e) { if (window.__silent) window.__silent(e); }
+} },
 { label: '导出清单', fn: function () { if (window.__favExportBox) window.__favExportBox(boxId); } },
 { label: '清空此夹', fn: function () {
 var box = window.__favBoxById ? window.__favBoxById(boxId) : null;

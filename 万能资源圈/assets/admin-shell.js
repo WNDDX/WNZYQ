@@ -1682,7 +1682,6 @@ cp(t ? t.textContent.trim() : '', '时间已复制');
 cm.bind(document, '.stat-card', function (card) {
 var num = card.querySelector('.stat-num, .n, b, strong');
 return [
-{ label: '复制数字', fn: function () { cp(num ? num.textContent.trim() : card.innerText, '数字已复制'); } },
 
 { label: '对比上期', fn: function () {
 var btn = document.getElementById('cmpPrevBtn');
