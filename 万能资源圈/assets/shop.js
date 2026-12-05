@@ -2113,7 +2113,10 @@ function __favFoldApply(k) {
 var st = __favFoldRead();
 var e = __favRowEls(k);
 var open = !!st[k];
-if (e.chips) e.chips.style.maxHeight = open ? 'none' : '0px';
+if (e.chips) {
+e.chips.classList.toggle('is-wrapped', open);
+e.chips.style.maxHeight = open ? 'none' : '22px';
+}
 if (e.tg) {
 e.tg.classList.toggle('open', open);
 try { e.tg.setAttribute('aria-expanded', open ? 'true' : 'false'); } catch (eA) {}
@@ -2136,7 +2139,7 @@ if (e.tg) {
 e.tg.classList.toggle('open', open);
 try { e.tg.setAttribute('aria-expanded', open ? 'true' : 'false'); } catch (eA) {}
 }
-if (window.__foldAnim) window.__foldAnim(e.chips, open, null, { dur: 220, closedMaxHeight: 0 });
+if (window.__foldAnim) window.__foldAnim(e.chips, open, function () { e.chips.classList.toggle('is-wrapped', open); }, { dur: 220, closedMaxHeight: 22 });
 else e.chips.style.maxHeight = open ? 'none' : '0px';
 }
 function __ensureFavModal() {
