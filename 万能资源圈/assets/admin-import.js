@@ -2607,15 +2607,15 @@ panel.appendChild(g);
 return g;
 };
 mkGroup('内容管理',
-row('资源采集（从别家平台抓资源，挑着发布）', btnHtml('openExtCollectBtn', '资源采集', ' data-perm="external.view"'))
-+ row('批量导入（Excel 一次导多条）', '<button type="button" class="export-btn" id="batchImportBtn" data-perm="batch.import">批量导入</button>')
-+ row('回收站点（删除的内容保留 60 天）', btnHtml('recycleBtn', '回收站点', ' data-perm="danger.recycle"'))
+row('资源采集', btnHtml('openExtCollectBtn', '资源采集', ' data-perm="external.view"'))
++ row('批量导入', '<button type="button" class="export-btn" id="batchImportBtn" data-perm="batch.import">批量导入</button>')
++ row('回收站点', btnHtml('recycleBtn', '回收站点', ' data-perm="danger.recycle"'))
 );
 mkGroup('系统维护',
-row('系统体检（图片/外链/环境检查）', btnHtml('imgCheckBtn', '系统体检', '', 1))
-+ row('前端报错（访客页面出错会自动记下来）', btnHtml('errLogBtn', '前端报错', ' data-perm="system.err"'))
-+ row('性能实测（真实访客的加载速度 p75）', btnHtml('vitalsBtn', '性能实测', ' data-perm="system.vitals"'))
-+ row('清空测试数据（重新开始测试时用）', btnHtml('resetBtn', '清空数据', ' data-perm="danger.clear"')));
+row('系统体检', btnHtml('imgCheckBtn', '系统体检', '', 1))
++ row('前端报错', btnHtml('errLogBtn', '前端报错', ' data-perm="system.err"'))
++ row('性能实测', btnHtml('vitalsBtn', '性能实测', ' data-perm="system.vitals"'))
++ row('清空测试数据', btnHtml('resetBtn', '清空数据', ' data-perm="danger.clear"')));
 var accGrp = mkGroup('账号安全', row('子账号权限与冻结', btnHtml('usersBtn', '账号管理', ' data-perm="users"', 1))
 + row('谁改了什么（保留 60 天）', btnHtml('logsBtn', '操作日志', ' data-perm="system.logs"')));
 var grp = accGrp;
