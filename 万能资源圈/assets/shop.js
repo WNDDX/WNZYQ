@@ -1385,6 +1385,82 @@ var st = __favLoad();
 for (var i = 0; i < st.boxes.length; i++) { if (st.boxes[i].id === id) { st.boxes[i].shareCode = String(code || ''); __favPersist(); return true; } }
 return false;
 };
+function __favFindBox(boxId) {
+var st = __favLoad(), id = String(boxId || '');
+for (var i = 0; i < st.boxes.length; i++) { if (String(st.boxes[i].id) === id) return st.boxes[i]; }
+return null;
+}
+function __favAfterItemsChange() {
+__FAV_IDS = null;
+var set = __favIds();
+try {
+var nodes = document.querySelectorAll('[data-fav-id]');
+for (var i = 0; i < nodes.length; i++) {
+var k = String(nodes[i].getAttribute('data-fav-id'));
+__favPaint(nodes[i], !!set[k]);
+}
+} catch (e) { if (window.__silent) window.__silent(e); }
+try { if (window.__favUpdateEntry) window.__favUpdateEntry(); } catch (e2) { if (window.__silent) window.__silent(e2); }
+}
+window.__favReload = function () { __favInvalidate(); };
+var __FAV_SORT_KEY = 'wnzyq_fav_sort';
+function __favSortModeAll() {
+try { var o = JSON.parse(localStorage.getItem(__FAV_SORT_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; }
+catch (e) { return {}; }
+}
+window.__favSortModeGet = function (boxId) {
+var m = __favSortModeAll()[String(boxId || '')];
+return m === 'name' ? 'name' : 'time';
+};
+function __favSortModeSet(boxId, mode) {
+try {
+var all = __favSortModeAll();
+all[String(boxId || '')] = (mode === 'name') ? 'name' : 'time';
+localStorage.setItem(__FAV_SORT_KEY, JSON.stringify(all));
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+function __favNameCmp(a, b) {
+var x = String((a && a.title) || ''), y = String((b && b.title) || '');
+var r = 0;
+try { r = x.localeCompare(y, 'zh-Hans-CN'); } catch (e) { r = x.localeCompare(y); }
+if (r !== 0) return r;
+return (Number(b && b.at) || 0) - (Number(a && a.at) || 0);
+}
+window.__favNameCmp = __favNameCmp;
+window.__favClearBox = function (boxId) {
+var box = __favFindBox(boxId);
+if (!box) return -1;
+var n = (box.items || []).length;
+if (!n) return 0;
+box.items = [];
+if (!__favPersist()) { __favInvalidate(); return -1; }
+__favAfterItemsChange();
+return n;
+};
+window.__favSortBoxByTime = function (boxId) {
+var box = __favFindBox(boxId);
+if (!box) return -1;
+__favSortModeSet(boxId, 'time');
+var items = box.items || [];
+if (items.length < 2) return items.length;
+items.sort(function (a, b) { return (Number(b.at) || 0) - (Number(a.at) || 0); });
+box.items = items;
+if (!__favPersist()) { __favInvalidate(); return -1; }
+__favAfterItemsChange();
+return items.length;
+};
+window.__favSortBoxByName = function (boxId) {
+var box = __favFindBox(boxId);
+if (!box) return -1;
+__favSortModeSet(boxId, 'name');
+var items = box.items || [];
+if (items.length < 2) return items.length;
+items.sort(__favNameCmp);
+box.items = items;
+if (!__favPersist()) { __favInvalidate(); return -1; }
+__favAfterItemsChange();
+return items.length;
+};
 window.__favSubGet = function (code) {
 var st = __favLoad(), c = String(code || '').toUpperCase();
 for (var i = 0; i < st.subs.length; i++) { if (st.subs[i].code === c) return st.subs[i]; }
@@ -2344,6 +2420,8 @@ if (window.syncBodyLock) window.syncBodyLock(); else if (window.lockBodyScroll) 
 window.openFavModal = openFavModal;
 window.closeFavModal = closeFavModal;
 window.__renderFavModal = __renderFavModal;
+window.__favPrompt = __favPrompt;
+window.__favConfirm = __favConfirm;
 function __favShareAll() {
 try {
 var box = window.__favCurrentBox();
@@ -2539,7 +2617,12 @@ source = 'box';
 emptyT = '这个夹子还空着';
 emptyD = '在资源上点星就能收藏到这里';
 }
-items.sort(function (x, y) { return (y.at || 0) - (x.at || 0); });
+var __sortMode = 'time';
+if (source === 'box') {
+try { if (window.__favSortModeGet) __sortMode = window.__favSortModeGet(window.__favCurrentBoxId ? window.__favCurrentBoxId() : ''); } catch (eS) { __sortMode = 'time'; }
+}
+if (__sortMode === 'name' && window.__favNameCmp) items.sort(window.__favNameCmp);
+else items.sort(function (x, y) { return (y.at || 0) - (x.at || 0); });
 if (!items.length) {
 grid.hidden = true;
 if (empty) {
@@ -4891,12 +4974,30 @@ var pid = Number(card.getAttribute('data-pid') || 0);
 var p = (DATA.products || []).find(function (x) { return Number(x.id) === pid; });
 if (!p) return [];
 var items = [];
-items.push({ label: '打开详情', fn: function () { card.click(); } });
+items.push({ label: '查看详情', fn: function () { card.click(); } });
 items.push({ label: window.__favHas && window.__favHas(p.id) ? '取消收藏' : '收藏资源', fn: function () {
 try { var has = window.__favHas ? window.__favHas(p.id) : false; window.__favToggle(p.id, p); if (showToast) showToast(has ? '已取消收藏' : '已收藏', 'success'); } catch (e) {}
 } });
 if (window.__favHas && window.__favHas(p.id)) {
-items.push({ label: '移动收藏', fn: function () { window.__favMoveMenu(p.id); } });
+var _mvBoxes = window.__favBoxes ? window.__favBoxes() : [];
+var _mvCur = window.__favCurrentBoxId ? window.__favCurrentBoxId() : '';
+var _mvKids = [];
+_mvBoxes.forEach(function (b) {
+if (!b || b.id === _mvCur) return;
+_mvKids.push({
+label: String(b.name || '未命名').slice(0, 12),
+meta: String((b.items || []).length),
+fn: function () {
+var ok = window.__favMoveItem(p.id, b.id);
+if (window.showToast) window.showToast(ok ? ('已移到「' + b.name + '」') : '移动失败', ok ? 'success' : 'info');
+if (window.__renderFavModal) window.__renderFavModal();
+}
+});
+});
+items.push({
+label: '移动收藏',
+children: _mvKids.length ? _mvKids : [{ label: '还没有别的夹', disabled: true }]
+});
 }
 items.push({ label: '复制标题', fn: function () { __cp(p.title || '', '标题已复制'); } });
 items.push({ label: '复制链接', fn: function () { __cp(location.origin + '/shop?pid=' + p.id, '链接已复制'); } });
@@ -5063,6 +5164,36 @@ if (!barEl) return;
 var n = barEl.querySelector('.batch-num');
 if (n) n.textContent = '已选 ' + selCount();
 }
+function batchMove(btn) {
+var ids = Object.keys(batch.sel || {}).map(Number).filter(function (x) { return x > 0; });
+if (!ids.length) { if (window.showToast) window.showToast('先选资源', 'info'); return; }
+var boxes = window.__favBoxes ? window.__favBoxes() : [];
+var cur = window.__favCurrentBoxId ? window.__favCurrentBoxId() : '';
+var kids = [];
+boxes.forEach(function (b) {
+if (!b || b.id === cur) return;
+kids.push({
+label: String(b.name || '未命名').slice(0, 12),
+meta: String((b.items || []).length),
+fn: function () {
+var okN = 0;
+ids.forEach(function (id) {
+try {
+if (window.__favHas && !window.__favHas(id)) { if (window.__favToggle) window.__favToggle(id); }
+if (window.__favMoveItem && window.__favMoveItem(id, b.id)) okN++;
+} catch (e) {}
+});
+if (window.showToast) window.showToast('已移到「' + b.name + '」共 ' + okN + ' 个', okN ? 'success' : 'info');
+if (window.__renderFavModal) window.__renderFavModal();
+if (typeof batchExit === 'function') batchExit();
+}
+});
+});
+var r = btn ? btn.getBoundingClientRect() : { left: 200, top: 200, bottom: 240 };
+window.__ctxMenu.show(Math.round(r.left), Math.round(r.bottom + 4), [
+{ label: '批量移到', children: kids.length ? kids : [{ label: '还没有别的夹', disabled: true }] }
+]);
+}
 function batchFav() {
 var ids = [];
 for (var k in batch.sel) { if (batch.sel[k]) ids.push(Number(k)); }
@@ -5105,6 +5236,7 @@ barEl.setAttribute('role', 'toolbar');
 barEl.setAttribute('aria-label', '批量操作');
 barEl.innerHTML = '<span class="batch-num">已选 0</span>'
 + '<button type="button" class="batch-btn" data-act="fav">批量收藏</button>'
++ '<button type="button" class="batch-btn is-ghost" data-act="move">批量移到</button>'
 + '<button type="button" class="batch-btn is-ghost" data-act="unfav">批量取消</button>'
 + '<button type="button" class="batch-btn is-ghost" data-act="done">完成</button>';
 barEl.addEventListener('click', function (e) {
@@ -5112,6 +5244,7 @@ var b = e.target && e.target.closest ? e.target.closest('.batch-btn') : null;
 if (!b) return;
 var act = b.getAttribute('data-act');
 if (act === 'fav') batchFav();
+else if (act === 'move') batchMove(b);
 else if (act === 'unfav') batchUnfav();
 else if (act === 'done') batchExit();
 });
@@ -5657,7 +5790,7 @@ var title = titleEl ? titleEl.textContent.trim() : '';
 var priceEl = slot.querySelector('.card-price');
 var price = priceEl ? priceEl.textContent.trim() : '';
 var items = [];
-items.push({ label: '打开详情', fn: function () { var c = slot.querySelector('.product-card') || slot; c.click(); } });
+items.push({ label: '查看详情', fn: function () { var c = slot.querySelector('.product-card') || slot; c.click(); } });
 items.push({ label: '看原资源', fn: function () { if (window.__ctxShowOriginal) window.__ctxShowOriginal(id, slot); } });
 items.push({ label: '移出收藏', fn: function () {
 try {
@@ -5682,6 +5815,7 @@ to.items = to.items || [];
 for (var k = 0; k < to.items.length; k++) { if (Number(to.items[k].id) === Number(itemId)) return true; }
 to.items.unshift(item);
 localStorage.setItem(key, JSON.stringify(raw));
+if (window.__favReload) window.__favReload();
 return true;
 } catch (e) { if (window.__silent) window.__silent(e); return false; }
 };
@@ -5708,7 +5842,22 @@ if (window.showToast) window.showToast('已移出收藏', 'success');
 if (window.__renderFavModal) window.__renderFavModal();
 } catch (e) { if (window.__silent) window.__silent(e); }
 } });
-items.push({ label: '移到别夹', fn: function () { window.__favMoveMenu(id); } });
+var _fbx = window.__favBoxes ? window.__favBoxes() : [];
+var _fcur = window.__favCurrentBoxId ? window.__favCurrentBoxId() : '';
+var _fk = [];
+_fbx.forEach(function (b) {
+if (!b || b.id === _fcur) return;
+_fk.push({
+label: String(b.name || '未命名').slice(0, 12),
+meta: String((b.items || []).length),
+fn: function () {
+var ok = window.__favMoveItem(id, b.id);
+if (window.showToast) window.showToast(ok ? ('已移到「' + b.name + '」') : '移动失败', ok ? 'success' : 'info');
+if (window.__renderFavModal) window.__renderFavModal();
+}
+});
+});
+items.push({ label: '移到别夹', children: _fk.length ? _fk : [{ label: '还没有别的夹', disabled: true }] });
 if (title) items.push({ label: '复制标题', fn: function () { cp(title, '标题已复制'); } });
 return items;
 });
@@ -5716,10 +5865,29 @@ cm.bind(document, '.fav-chip', function (chip) {
 var boxId = chip.getAttribute('data-box');
 var subCode = chip.getAttribute('data-sub');
 var nameEl = chip.querySelector('.fav-chip-name');
-var name = nameEl ? nameEl.textContent.trim() : chip.textContent.trim();
+var boxObj = boxId && window.__favBoxById ? window.__favBoxById(boxId) : null;
+var name = (boxObj && boxObj.name) ? String(boxObj.name) : (nameEl ? nameEl.textContent.trim() : chip.textContent.trim());
 if (boxId) {
 return [
 { label: '切换到它', fn: function () { chip.click(); } },
+{ label: '按时间排', fn: function () {
+if (window.__favSetCurrentBoxId) window.__favSetCurrentBoxId(boxId);
+var n = window.__favSortBoxByTime ? window.__favSortBoxByTime(boxId) : -1;
+if (window.__renderFavModal) window.__renderFavModal();
+if (!window.showToast) return;
+if (n < 0) window.showToast('排序失败，请重试', 'error');
+else if (n === 0) window.showToast('这个夹是空的', 'info');
+else window.showToast('已按时间排序', 'success');
+} },
+{ label: '按名称排', fn: function () {
+if (window.__favSetCurrentBoxId) window.__favSetCurrentBoxId(boxId);
+var n = window.__favSortBoxByName ? window.__favSortBoxByName(boxId) : -1;
+if (window.__renderFavModal) window.__renderFavModal();
+if (!window.showToast) return;
+if (n < 0) window.showToast('排序失败，请重试', 'error');
+else if (n === 0) window.showToast('这个夹是空的', 'info');
+else window.showToast('已按名称排序', 'success');
+} },
 { label: '重命名夹', fn: function () {
 chip.click();
 setTimeout(function () {
@@ -5729,6 +5897,24 @@ if (b && window.__favPrompt) window.__favPrompt('改名', '新夹名（最多 12
 } },
 { label: '复制名称', fn: function () { cp(name, '名称已复制'); } },
 { label: '导出清单', fn: function () { if (window.__favExportBox) window.__favExportBox(boxId); } },
+{ label: '清空此夹', fn: function () {
+var box = window.__favBoxById ? window.__favBoxById(boxId) : null;
+var cnt = box ? (box.items || []).length : 0;
+if (!cnt) { if (window.showToast) window.showToast('这个夹是空的', 'info'); return; }
+var doClear = function () {
+if (window.__favSetCurrentBoxId) window.__favSetCurrentBoxId(boxId);
+var gone = window.__favClearBox ? window.__favClearBox(boxId) : -1;
+if (window.__renderFavModal) window.__renderFavModal();
+if (!window.showToast) return;
+if (gone < 0) window.showToast('清空失败，请重试', 'error');
+else window.showToast('已清空 ' + gone + ' 条', 'success');
+};
+if (window.__favConfirm) {
+window.__favConfirm('确定清空「' + name + '」里的 ' + cnt + ' 条收藏？清空后找不回来。', doClear, '清空');
+} else if (window.confirm('确定清空「' + name + '」里的 ' + cnt + ' 条收藏？')) {
+doClear();
+}
+} },
 { label: '删除此夹', fn: function () {
 if (window.__favConfirm) window.__favConfirm('确定删除「' + name + '」？里面的收藏会一起没。', function () {
 if (window.__favDeleteBox) window.__favDeleteBox(boxId);
@@ -5767,7 +5953,7 @@ return [
 cm.bind(document, '.recent-chip:not(.fav-chip)', function (chip) {
 var name = chip.textContent.trim();
 return [
-{ label: '打开详情', fn: function () { chip.click(); } },
+{ label: '查看详情', fn: function () { chip.click(); } },
 { label: '复制名称', fn: function () { cp(name, '名称已复制'); } }
 ];
 });

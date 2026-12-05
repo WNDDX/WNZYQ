@@ -2246,12 +2246,15 @@ return false;
 }
 var items = [];
 items.push({ label: '编辑资源', fn: function () { if (!hit(['编辑'])) row.click(); } });
-items.push({ label: '移动分类', fn: function () {
-try {
-var cats = (state.categories || []).filter(function (c) { return !c.parent_id || Number(c.parent_id) === 0; });
-if (!cats.length) { if (window.toast) window.toast('还没有分类', 'info'); return; }
-var mi = cats.map(function (c) {
-return { label: String(c.name || '').slice(0, 6), fn: function () {
+(function () {
+var _cats = [];
+try { _cats = (state.categories || []).filter(function (c) { return !c.parent_id || Number(c.parent_id) === 0; }); } catch (e0) { _cats = []; }
+var _kids = _cats.map(function (c) {
+return {
+label: String(c.name || '未命名').slice(0, 12),
+meta: Number(p.cid) === Number(c.id) ? '当前' : '',
+fn: function () {
+if (Number(p.cid) === Number(c.id)) { if (window.toast) window.toast('已经在这个分类里了', 'info'); return; }
 fetch('/api/admin/products/' + p.id, {
 method: 'PUT', credentials: 'include',
 headers: { 'Content-Type': 'application/json' },
@@ -2262,20 +2265,75 @@ if (window.toast) window.toast('已移到「' + c.name + '」', 'success');
 try { p.cid = Number(c.id); if (window.renderProducts) window.renderProducts(); } catch (e2) {}
 } else if (window.toast) window.toast((j && j.msg) || '移动失败', 'info');
 }).catch(function () { if (window.toast) window.toast('移动失败，请检查网络', 'info'); });
-} };
+}
+};
 });
-window.__ctxMenu.show(240, 240, mi);
-} catch (eM) { if (window.__silent) window.__silent(eM); }
-} });
+items.push({ label: '移动分类', children: _kids.length ? _kids : [{ label: '还没有分类', disabled: true }] });
+})();
 items.push({ label: '上架资源', fn: function () { hit(['上架', '显示']); } });
 items.push({ label: '下架资源', fn: function () { hit(['下架', '隐藏']); } });
 items.push({ label: '复制标题', fn: function () { __cp(p.title || '', '标题已复制'); } });
 items.push({ label: '复制链接', fn: function () { __cp(location.origin + '/shop?pid=' + p.id, '链接已复制'); } });
+items.push({ label: '前台预览', fn: function () {
+var isOff = !(p.is_online && !p.is_hidden);
+if (isOff && window.toast) window.toast('这是下架资源，游客看不到', 'info');
+try { window.open(__makeAdminShareUrl(p.id), '_blank'); }
+catch (eO) { if (window.__silent) window.__silent(eO); }
+} });
 items.push({ label: '复制分享', fn: function () {
 var _t = String(p.title || '').trim() || ('资源 #' + p.id);
 __cp('【' + _t + '】\n' + __makeAdminShareUrl(p.id), '分享文案已复制');
 } });
 items.push({ label: '存二维码', fn: __saveQrAdminFn(pid) });
+items.push({ label: '查看日志', fn: function () {
+var entry = null;
+try {
+entry = document.getElementById('logsBtn');
+if (!entry) {
+var btns = document.querySelectorAll('button');
+for (var bi = 0; bi < btns.length; bi++) {
+var bt = String(btns[bi].textContent || '').replace(/\s+/g, '');
+if (bt && bt.indexOf('操作日志') >= 0) { entry = btns[bi]; break; }
+}
+}
+} catch (eL) { entry = null; }
+if (!entry) { if (window.toast) window.toast('暂时找不到日志入口', 'info'); return; }
+try { entry.click(); } catch (eC) { if (window.__silent) window.__silent(eC); }
+var kw = String(p.title || '').trim() || String(p.id);
+var tries = 0;
+var fill = function () {
+tries++;
+var q = document.getElementById('logsQ');
+if (!q) {
+if (tries < 20) { setTimeout(fill, 100); }
+else if (window.toast) window.toast('暂时找不到日志入口', 'info');
+return;
+}
+var wide = document.querySelector('#logsRange .logs-rbtn[data-days="30"]');
+if (wide && !wide.classList.contains('on')) { try { wide.click(); } catch (eW) {} }
+var wait2 = 0;
+var thenSearch = function () {
+wait2++;
+var body = document.getElementById('logsBody');
+var painted = body && body.querySelectorAll('.log-row').length > 0 && body.querySelectorAll('.log-skel').length === 0;
+if (!painted && wait2 < 20) { setTimeout(thenSearch, 150); return; }
+var q2 = document.getElementById('logsQ');
+if (!q2) return;
+try { q2.value = kw; q2.dispatchEvent(new Event('input', { bubbles: true })); }
+catch (eF) { q2.value = kw; }
+var go = document.getElementById('logsGo');
+if (go) { go.click(); }
+else {
+try {
+q2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+} catch (eK) { if (window.__silent) window.__silent(eK); }
+}
+if (window.toast) window.toast('已按这条资源筛日志', 'success');
+};
+setTimeout(thenSearch, 150);
+};
+setTimeout(fill, 80);
+} });
 items.push({ label: '删除资源', fn: function () { hit(['删除']); } });
 return items;
 });

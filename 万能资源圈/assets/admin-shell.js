@@ -1644,7 +1644,7 @@ cp(img ? img.src : fid, '地址已复制');
 
 cm.bind(document, '.imp-hist-row', function (row) {
 return [
-{ label: '打开详情', fn: function () { row.click(); } },
+{ label: '查看详情', fn: function () { row.click(); } },
 { label: '复制内容', fn: function () { cp(row.innerText, '已复制'); } },
 { label: '重新导入', fn: function () { clickBy(row, ['重新', '导入']); } }
 ];
