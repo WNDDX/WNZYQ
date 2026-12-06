@@ -2540,7 +2540,14 @@ __toast(want ? '已上架' : '已下架', 'success');
 
 function __batchBits() {
 var bar = document.getElementById('batchBar');
-if (!bar || document.getElementById('wnBatchExtra')) return;
+if (!bar) return;
+
+var clearBtn = bar.querySelector('[data-action="clearSel"]');
+if (clearBtn && !clearBtn.getAttribute('data-wn-exit')) {
+clearBtn.setAttribute('data-wn-exit', '1');
+clearBtn.addEventListener('click', function () { __batchOff(true); });
+}
+if (document.getElementById('wnBatchExtra')) return;
 var wrap = document.createElement('div');
 wrap.className = 'batch-group';
 wrap.id = 'wnBatchExtra';
@@ -2558,7 +2565,6 @@ return b;
 }
 wrap.appendChild(mk('批量上架', function () { __batchRun('online'); }, '5'));
 wrap.appendChild(mk('批量下架', function () { __batchRun('offline'); }, '6'));
-wrap.appendChild(mk('完成', function () { __batchOff(); }, '1'));
 bar.appendChild(wrap);
 }
 function __batchOn() {
@@ -2577,15 +2583,17 @@ show();
 setTimeout(function () { if (window.__wnBatchMode) show(); }, 320);
 __toast('批量选择模式：勾选资源后可批量上架/下架', 'info');
 }
-function __batchOff() {
+
+function __batchOff(keepSel) {
 window.__wnBatchMode = false;
 var bar = document.getElementById('batchBar');
+if (!keepSel) {
 
 var clear = bar ? bar.querySelector('[data-action="clearSel"]') : null;
 if (clear) { try { clear.click(); } catch (e0) {} }
 else { try { state.prodSelected = {}; } catch (e1) {} document.querySelectorAll('#productList .row-check').forEach(function (cb) { cb.checked = false; }); }
+}
 if (bar && window.__setBatchBar) window.__setBatchBar(bar, false);
-__toast('已退出批量选择', 'info');
 }
 function __batchRun(action) {
 var picked = [];

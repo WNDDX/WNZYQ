@@ -595,6 +595,8 @@ __annTransitioning = true;
 var ts = document.querySelectorAll('#annTabs .ann-tab');
 ts.forEach(function (x) { x.classList.remove('active'); }); var tt = document.getElementById('annTitleTab'); if (tt) tt.classList.remove('active');
 t.classList.add('active');
+
+__centerSelX(t);
 var bd = document.getElementById('annBody');
 if (bd) {
 bd.classList.add('ann-body-fade-out');
@@ -702,6 +704,63 @@ if (window.__srSay) window.__srSay((name || '') + '，' + n + ' 个资源');
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 }, 700);
 }
+
+function __scrollIntoCenter(el) {
+if (!el || el.nodeType !== 1) return false;
+var box = null, p = el.parentNode;
+for (; p && p.nodeType === 1 && p !== document.documentElement; p = p.parentNode) {
+var cs = null;
+try { cs = getComputedStyle(p); } catch (eCs) { cs = null; }
+if (!cs) break;
+var ox = cs.overflowX;
+if ((ox === 'auto' || ox === 'scroll') && p.scrollWidth > p.clientWidth + 2) { box = p; break; }
+}
+if (!box) return false;
+var br = box.getBoundingClientRect();
+var er = el.getBoundingClientRect();
+if (!er.width || !br.width) return false;
+if (er.left >= br.left - 1 && er.right <= br.right + 1) return false;
+var delta = (er.left + er.width / 2) - (br.left + br.width / 2);
+var want = Math.max(0, Math.round(box.scrollLeft + delta));
+try {
+if (box.scrollTo) box.scrollTo({ left: want, behavior: 'smooth' });
+else box.scrollLeft = want;
+} catch (e0) {
+try { box.scrollLeft = want; } catch (e1) { return false; }
+}
+return true;
+}
+window.__scrollIntoCenter = __scrollIntoCenter;
+window.__centerSelX = __scrollIntoCenter;
+
+
+function __centerSweep(root) {
+var list = null;
+try {
+list = (root || document).querySelectorAll('.active, .on, .is-active, [aria-selected="true"], [aria-current]');
+} catch (eQ) { return; }
+for (var i = 0; i < list.length; i++) {
+try { __scrollIntoCenter(list[i]); } catch (e0) {}
+}
+}
+window.__centerSweep = __centerSweep;
+
+try {
+
+document.addEventListener('click', function (e) {
+var t = e.target && e.target.closest ? e.target.closest(
+'[role="tab"], .tab, .category-tag, .sub-category-tag, .ann-tab, .fav-chip, .recent-chip, .cp-item, .variant-tab, .fav-tab, .view-btn, .time-btn'
+) : null;
+if (!t) return;
+setTimeout(function () { __scrollIntoCenter(t); }, 0);
+}, false);
+
+__centerSweep();
+setTimeout(function () { __centerSweep(); }, 700);
+setTimeout(function () { __centerSweep(); }, 1800);
+window.addEventListener('resize', function () { __centerSweep(); });
+} catch (eSweep) { if (window.__silent) window.__silent(eSweep); }
+
 function renderCategories() {
 var cats = DATA.categories.slice();
 
@@ -2992,6 +3051,9 @@ var lab = document.getElementById('favSubLabel');
 if (lab) lab.textContent = '+ 订阅 ' + subs.length;
 }
 
+__centerSelX(el && el.querySelector ? el.querySelector('.fav-chip.is-active') : null);
+__centerSelX(elSub && elSub.querySelector ? elSub.querySelector('.fav-chip.is-active') : null);
+
 __favRowReflow();
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
@@ -3001,6 +3063,9 @@ __favFoldApply('box');
 __favFoldApply('sub');
 __favRowOverflow('box');
 __favRowOverflow('sub');
+
+__centerSelX(document.querySelector('#favChips .fav-chip.is-active'));
+__centerSelX(document.querySelector('#favChipsSub .fav-chip.is-active'));
 }
 window.__favRowReflow = __favRowReflow;
 function __renderFavGrid() {
@@ -5954,8 +6019,8 @@ barEl.setAttribute('aria-label', '批量操作');
 barEl.innerHTML = '<span class="batch-num">已选 0</span>'
 + '<button type="button" class="batch-btn" data-act="fav">批量收藏</button>'
 + '<button type="button" class="batch-btn is-ghost" data-act="move">批量移到</button>'
-+ '<button type="button" class="batch-btn is-ghost" data-act="unfav">批量取消</button>'
-+ '<button type="button" class="batch-btn is-ghost" data-act="done">完成</button>';
++ '<button type="button" class="batch-btn is-ghost" data-act="unfav">批量取消</button>';
+
 barEl.addEventListener('click', function (e) {
 var b = e.target && e.target.closest ? e.target.closest('.batch-btn') : null;
 if (!b) return;
@@ -5963,7 +6028,6 @@ var act = b.getAttribute('data-act');
 if (act === 'fav') batchFav();
 else if (act === 'move') batchMove(b);
 else if (act === 'unfav') batchUnfav();
-else if (act === 'done') batchExit();
 });
 
 if (grid.parentNode) grid.parentNode.insertBefore(barEl, grid);
@@ -6036,7 +6100,12 @@ if (mo) { try { mo.disconnect(); } catch (e) {} mo = null; }
 grid.addEventListener('click', function (e) {
 if (!batch.on) return;
 var card = cardOf(e.target);
-if (!card || (card.classList && card.classList.contains('card-skeleton'))) return;
+if (!card) {
+
+batchExit();
+return;
+}
+if (card.classList && card.classList.contains('card-skeleton')) return;
 e.preventDefault();
 e.stopPropagation();
 var pid = pidOf(card);

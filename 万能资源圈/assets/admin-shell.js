@@ -859,6 +859,29 @@ if (name === 'settings') { if (!window.__plSet) loadSettings(); }
 
 
 
+
+function __tabLineBox(act, br) {
+var r = act.getBoundingClientRect();
+return { l: r.left - br.left, w: r.width };
+}
+
+function __tabCenter(act) {
+if (!act || !act.parentNode) return false;
+var box = act.parentNode;
+var cs = null;
+try { cs = getComputedStyle(box); } catch (e) { return false; }
+if (!cs || (cs.overflowX !== 'auto' && cs.overflowX !== 'scroll')) return false;
+if (box.scrollWidth <= box.clientWidth + 2) return false;
+var br = box.getBoundingClientRect(), er = act.getBoundingClientRect();
+if (!er.width) return false;
+if (er.left >= br.left - 1 && er.right <= br.right + 1) return false;
+var want = Math.max(0, Math.round(box.scrollLeft + ((er.left + er.width / 2) - (br.left + br.width / 2))));
+try {
+if (box.scrollTo) box.scrollTo({ left: want, behavior: 'smooth' });
+else box.scrollLeft = want;
+} catch (e2) { try { box.scrollLeft = want; } catch (e3) { return false; } }
+return true;
+}
 window.__fsTabLineUpdate = function (anim) {
 var tabs = document.querySelector('.tabs');
 if (!tabs) return;
@@ -868,13 +891,12 @@ if (!line || !line.parentNode) { line = document.createElement('div'); line.clas
 if (!act) { line.style.opacity = '0'; return; }
 line.style.transition = anim ? 'left .2s var(--ease-out, ease), width .2s var(--ease-out, ease)' : 'none';
 
-var lab = act.querySelector('span') || act;
 var br = tabs.getBoundingClientRect();
-var lr = lab.getBoundingClientRect();
-var pad = lab === act ? 0 : 2;
-line.style.left = Math.round(lr.left - br.left - pad) + 'px';
-line.style.width = Math.round(lr.width + pad * 2) + 'px';
+var lb = __tabLineBox(act, br);
+line.style.left = Math.round(lb.l) + 'px';
+line.style.width = Math.round(lb.w) + 'px';
 line.style.opacity = '1';
+__tabCenter(act);
 };
 window.__fsTabLineTo = function (fromEl, toEl, p) {
 var line = window.__fsTabLine;
@@ -882,7 +904,7 @@ if (!line || !fromEl || !toEl) return;
 
 var tabs = document.querySelector('.tabs');
 var br = tabs ? tabs.getBoundingClientRect() : { left: 0 };
-function box(el) { var t = el.querySelector('span') || el; var r = t.getBoundingClientRect(); return { l: r.left - br.left, w: r.width }; }
+function box(el) { return __tabLineBox(el, br); }
 var A = box(fromEl), B = box(toEl);
 line.style.transition = 'none';
 line.style.left = Math.round(A.l + (B.l - A.l) * p) + 'px';
