@@ -3743,6 +3743,10 @@ var _mainImg = _covArr[0] || p.img || '';
 
 try { modalCover.alt = (p.title ? p.title + ' 封面图' : '资源封面图'); } catch (eAlt) {}
 if (_covArr.length === 1) {
+
+try {
+if (_mainImg && modalCover.getAttribute('src') && modalCover.getAttribute('src') !== _mainImg) modalCover.removeAttribute('src');
+} catch (eCs) { if (window.__silent) window.__silent(eCs); }
 loadImg(modalCover, _mainImg);
 modalCover.style.cursor = 'zoom-in';
 modalCover.classList.remove('cover-enter'); void modalCover.offsetWidth; modalCover.classList.add('cover-enter');
