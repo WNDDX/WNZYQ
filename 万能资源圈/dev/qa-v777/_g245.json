@@ -1,0 +1,242 @@
+{
+ "at": "2026-12-06T04:59:30.415Z",
+ "env": "https://wnzyq.pages.dev",
+ "overflow": [
+  {
+   "page": "index",
+   "viewport": 1440,
+   "scope": "body",
+   "checked": 8,
+   "bad": [
+    {
+     "tag": "SPAN",
+     "cls": "",
+     "id": "resTotal",
+     "txt": "19",
+     "sw": 0,
+     "cw": 0,
+     "over": 0,
+     "ellipsis": false,
+     "rangeOver": 19
+    }
+   ]
+  },
+  {
+   "page": "shop",
+   "viewport": 1440,
+   "scope": "body",
+   "checked": 33,
+   "bad": []
+  },
+  {
+   "page": "error",
+   "viewport": 1440,
+   "scope": "body",
+   "checked": 4,
+   "bad": []
+  },
+  {
+   "page": "shop-详情弹窗标题",
+   "viewport": 1440,
+   "checked": 1,
+   "detail": {
+    "title": "移动 19元190G 通用卡",
+    "sw": 593,
+    "cw": 593,
+    "h": 25,
+    "over": 0
+   }
+  },
+  {
+   "page": "shop-顶栏",
+   "viewport": 1440,
+   "detail": {
+    "keys": [
+     {
+      "sel": "#topContact",
+      "txt": "咨询客服",
+      "w": 111,
+      "h": 40,
+      "sw": 111,
+      "cw": 111,
+      "over": 0
+     },
+     {
+      "sel": "#topShare",
+      "txt": "分享",
+      "w": 84,
+      "h": 40,
+      "sw": 84,
+      "cw": 84,
+      "over": 0
+     },
+     {
+      "sel": "#topAnn",
+      "txt": "公告",
+      "w": 84,
+      "h": 40,
+      "sw": 84,
+      "cw": 84,
+      "over": 0
+     },
+     {
+      "sel": "#favEntry",
+      "txt": "收藏 0",
+      "w": 79,
+      "h": 22,
+      "sw": 77,
+      "cw": 77,
+      "over": 0
+     }
+    ],
+    "actionsW": 295,
+    "actionsSw": 295,
+    "actionsCw": 295,
+    "barSw": 1440,
+    "barCw": 1440
+   }
+  },
+  {
+   "page": "index",
+   "viewport": 390,
+   "scope": "body",
+   "checked": 8,
+   "bad": [
+    {
+     "tag": "SPAN",
+     "cls": "",
+     "id": "resTotal",
+     "txt": "19",
+     "sw": 0,
+     "cw": 0,
+     "over": 0,
+     "ellipsis": false,
+     "rangeOver": 17
+    }
+   ]
+  },
+  {
+   "page": "shop",
+   "viewport": 390,
+   "scope": "body",
+   "checked": 28,
+   "bad": [
+    {
+     "tag": "H1",
+     "cls": "shop-name",
+     "id": "shopName",
+     "txt": "万能资源圈·资源",
+     "sw": 125,
+     "cw": 125,
+     "over": 0,
+     "ellipsis": true,
+     "rangeOver": 0
+    }
+   ]
+  },
+  {
+   "page": "error",
+   "viewport": 390,
+   "scope": "body",
+   "checked": 4,
+   "bad": []
+  },
+  {
+   "page": "shop-详情弹窗标题",
+   "viewport": 390,
+   "checked": 1,
+   "detail": {
+    "title": "移动 19元190G 通用卡",
+    "sw": 279,
+    "cw": 279,
+    "h": 25,
+    "over": 0
+   }
+  },
+  {
+   "page": "shop-顶栏",
+   "viewport": 390,
+   "detail": {
+    "keys": [
+     {
+      "sel": "#topContact",
+      "txt": "",
+      "w": 40,
+      "h": 40,
+      "sw": 40,
+      "cw": 40,
+      "over": 0
+     },
+     {
+      "sel": "#topShare",
+      "txt": "",
+      "w": 40,
+      "h": 40,
+      "sw": 40,
+      "cw": 40,
+      "over": 0
+     },
+     {
+      "sel": "#topAnn",
+      "txt": "",
+      "w": 40,
+      "h": 40,
+      "sw": 40,
+      "cw": 40,
+      "over": 0
+     },
+     {
+      "sel": "#favEntry",
+      "txt": "0",
+      "w": 45,
+      "h": 22,
+      "sw": 43,
+      "cw": 43,
+      "over": 0
+     }
+    ],
+    "actionsW": 128,
+    "actionsSw": 128,
+    "actionsCw": 128,
+    "barSw": 390,
+    "barCw": 390
+   }
+  }
+ ],
+ "text": [
+  {
+   "page": "index",
+   "viewport": 1440
+  },
+  {
+   "page": "shop",
+   "viewport": 1440
+  },
+  {
+   "page": "error",
+   "viewport": 1440
+  },
+  {
+   "page": "index",
+   "viewport": 390
+  },
+  {
+   "page": "shop",
+   "viewport": 390
+  },
+  {
+   "page": "error",
+   "viewport": 390
+  }
+ ],
+ "pageerrors": {
+  "index@1440": [],
+  "shop@1440": [],
+  "error@1440": [],
+  "shop-顶栏@1440": [],
+  "index@390": [],
+  "shop@390": [],
+  "error@390": [],
+  "shop-顶栏@390": []
+ }
+}

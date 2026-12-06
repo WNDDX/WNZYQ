@@ -1,0 +1,71 @@
+{
+ "quote": [
+  {
+   "viewport": 1440,
+   "bound": 1,
+   "q": {
+    "exists": true,
+    "lineHeight": null,
+    "foldH": 153.59,
+    "maxH": "153.6px",
+    "scrollH": 480,
+    "clientH": 154,
+    "lines": null,
+    "scrollLines": null,
+    "btnShown": "flex",
+    "btnH": 26
+   },
+   "afterExpand": {
+    "foldH": 480,
+    "maxH": "none",
+    "scrollH": 480,
+    "lines": 21.43
+   }
+  },
+  {
+   "viewport": 390,
+   "bound": 1,
+   "q": {
+    "exists": true,
+    "lineHeight": null,
+    "foldH": 153.59,
+    "maxH": "153.6px",
+    "scrollH": 480,
+    "clientH": 154,
+    "lines": null,
+    "scrollLines": null,
+    "btnShown": "flex",
+    "btnH": 26
+   },
+   "afterExpand": {
+    "foldH": 480,
+    "maxH": "none",
+    "scrollH": 480,
+    "lines": 21.43
+   }
+  }
+ ],
+ "folder": [
+  {
+   "viewport": 1440,
+   "headH": 15,
+   "arrowH": 24,
+   "mt": "-4.5px",
+   "mb": "-4.5px",
+   "slot": 15,
+   "nameH": 15,
+   "headTallerBy": 0
+  },
+  {
+   "viewport": 390,
+   "headH": 15,
+   "arrowH": 24,
+   "mt": "-4.5px",
+   "mb": "-4.5px",
+   "slot": 15,
+   "nameH": 15,
+   "headTallerBy": 0
+  }
+ ],
+ "notes": []
+}

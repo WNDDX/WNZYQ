@@ -1409,11 +1409,11 @@ var PM_GROUPS = [
 { t: '分类管理', k: 'cats', items: [['view', '查看分类'], ['add', '新增分类'], ['del', '删除分类'], ['edit', '编辑分类', [['sort', '拖动排序']]]] },
 { t: '公告', k: 'ann', items: [['view', '查看公告'], ['add', '发布公告'], ['del', '删除公告'], ['edit', '编辑公告', [['hide', '显示与隐藏']]]] },
 { t: '批量操作', k: 'batch', items: [['import', '批量导入'], ['price', '批量修改价格'], ['online', '批量显示与隐藏'], ['del', '批量删除']] },
-{ t: '数据统计', k: 'data', items: [['export', '导出统计数据'], ['stats', '查看总量', [['detail', '查查看明细'], ['ip', '查看访客IP']]]] },
+{ t: '数据统计', k: 'data', items: [['export', '导出数据'], ['stats', '查看总量', [['detail', '查看明细'], ['ip', '查看访客IP']]]] },
 { t: '资源采集', k: 'external', items: [['view', '打开采集'], ['add', '添加平台'], ['edit', '编辑资源与平台'], ['del', '删除资源与平台'], ['fetch', '采集与发布'], ['probe', '试采地址'], ['platform', '平台设置']] },
 { t: '账号管理', k: 'account', items: [['view', '查看账号'], ['add', '新增账号'], ['edit', '编辑账号与权限'], ['pwd', '重置密码'], ['status', '停用与启用'], ['sub', '管理下级'], ['del', '删除账号']] },
 { t: '系统维护', k: 'system', items: [['logs', '操作日志'], ['vitals', '性能实测'], ['err', '前端报错']] },
-{ t: '备份与恢复', k: 'danger', items: [['recycle', '回收站'], ['clear', '清空测试数据']] },
+{ t: '备份与恢复', k: 'danger', items: [['recycle', '回收站'], ['clear', '清空数据']] },
 { t: '平台设置', k: 'settings', items: [['ann', '公告设置'], ['contact', '客服与二维码'], ['mode', '公告显示方式']] }
 ];
 function usersForm(u) {
@@ -2424,8 +2424,8 @@ function openReset() {
 var old = document.getElementById('resetMask'); if (old) old.remove();
 var mask = document.createElement('div');
 mask.className = 'modal-mask'; mask.id = 'resetMask';
-mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="清空测试数据">' +
-(window.__frag ? window.__frag.modalHead('清空测试数据') : '<button type="button" class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button><h2 class="modal-title">清空测试数据</h2>') +
+mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="清空数据">' +
+(window.__frag ? window.__frag.modalHead('清空数据') : '<button type="button" class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button><h2 class="modal-title">清空数据</h2>') +
 '<p class="imp-lead"><b>将删除：</b>资源、分类、统计、绑定、日志、公告<br>' +
 '<b>将保留：</b>账号、店铺名、客服码、风格设置</p>' +
 '<p class="imp-lead">删除后无法找回，请先备份</p>' +
@@ -2625,7 +2625,7 @@ row('系统体检', btnHtml('imgCheckBtn', '系统体检', '', 1))
 + row('前端报错', btnHtml('errLogBtn', '前端报错', ' data-perm="system.err"'))
 + row('性能实测', btnHtml('vitalsBtn', '性能实测', ' data-perm="system.vitals"'))
 + row('清空测试数据', btnHtml('resetBtn', '清空数据', ' data-perm="danger.clear"')));
-var accGrp = mkGroup('账号安全', row('子账号权限与冻结', btnHtml('usersBtn', '账号管理', ' data-perm="users"', 1))
+var accGrp = mkGroup('账号安全', row('账号权限', btnHtml('usersBtn', '账号管理', ' data-perm="users"', 1))
 + row('操作日志（保留 60 天）', btnHtml('logsBtn', '操作日志', ' data-perm="system.logs"')));
 var grp = accGrp;
 try {

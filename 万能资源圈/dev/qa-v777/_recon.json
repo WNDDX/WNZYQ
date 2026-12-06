@@ -1,0 +1,96 @@
+{
+ "#recentBarWrap": {
+  "sel": "#recentBarWrap",
+  "w": 1200,
+  "h": 26,
+  "scrollH": 26,
+  "clientH": 26,
+  "maxH": "none",
+  "disp": "flex",
+  "vis": "visible",
+  "text": "收藏 0"
+ },
+ ".recent-bar": {
+  "sel": ".recent-bar",
+  "w": 1168,
+  "h": 26,
+  "scrollH": 26,
+  "clientH": 26,
+  "maxH": "none",
+  "disp": "flex",
+  "vis": "visible",
+  "text": "收藏 0"
+ },
+ ".sub-category-bar": {
+  "sel": ".sub-category-bar",
+  "w": 0,
+  "h": 0,
+  "scrollH": 0,
+  "clientH": 0,
+  "maxH": "none",
+  "disp": "flex",
+  "vis": "visible",
+  "text": ""
+ },
+ ".category-bar": {
+  "sel": ".category-bar",
+  "w": 1038,
+  "h": 56,
+  "scrollH": 56,
+  "clientH": 56,
+  "maxH": "56px",
+  "disp": "flex",
+  "vis": "visible",
+  "text": "全部 流量卡 物联卡 宽带专线"
+ },
+ ".category-bar-wrap": {
+  "sel": ".category-bar-wrap",
+  "w": 1200,
+  "h": 56,
+  "scrollH": 56,
+  "clientH": 56,
+  "maxH": "none",
+  "disp": "flex",
+  "vis": "visible",
+  "text": "全部 流量卡 物联卡 宽带专线 默认 默认 热度 最新 价格"
+ },
+ ".topbar": {
+  "sel": ".topbar",
+  "w": 1440,
+  "h": 60,
+  "scrollH": 60,
+  "clientH": 60,
+  "maxH": "none",
+  "disp": "flex",
+  "vis": "visible",
+  "text": "万能资源圈·资源 咨询客服 分享 公告 列表 网格"
+ },
+ ".topbar-actions": {
+  "sel": ".topbar-actions",
+  "w": 295,
+  "h": 40,
+  "scrollH": 40,
+  "clientH": 40,
+  "maxH": "none",
+  "disp": "flex",
+  "vis": "visible",
+  "text": "咨询客服 分享 公告"
+ },
+ "#recentBar": {
+  "sel": "#recentBar",
+  "w": 1168,
+  "h": 26,
+  "scrollH": 26,
+  "clientH": 26,
+  "maxH": "none",
+  "disp": "flex",
+  "vis": "visible",
+  "text": "收藏 0"
+ },
+ "__counts": {
+  "favChips": 0,
+  "recentItems": 2,
+  "subTags": 0
+ },
+ "__bodyText": "跳到主要内容 万能资源圈·资源 咨询客服 分享 公告 列表 网格 全部 流量卡 物联卡 宽带专线 默认 默认 热度 最新 价格 收藏 0 移动 19元190G 通用卡 19 元月租，190G 通用流量，首月免月租 ¥19 联通 29元230G 畅享卡 29 元月租 230G，其中 200G 通用 + 30G 定向 ¥29 电信 39元280G 星卡 电信星卡，39 元 280G 大流量，双封面试用 ¥39 移动 59元500G 超享卡 59 元 500G 超大流量，可开热点 ¥59 纯流量卡 19元100G 纯流量卡，19 元 100G，无语音功能 ¥19 物联卡 年包 99元 物联卡年包 9"
+}
