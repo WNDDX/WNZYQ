@@ -1266,8 +1266,8 @@ if (_first && _first.parentNode) _first.parentNode.insertBefore(box, _first);
 else document.getElementById('mainContent').appendChild(box);
 }
 box.innerHTML = window.__adminEmpty
-? window.__adminEmpty('该账号还没有任何权限', '请联系管理员开通对应功能')
-: '<div style="text-align:center;padding:26px 12px;"><div style="font-size:14px;font-weight:600;color:var(--text-light,#666);">该账号还没有任何权限</div><div style="font-size:12px;color:var(--text-faint,#999);margin-top:4px;">请联系管理员开通对应功能</div></div>';
+? window.__adminEmpty('该账号暂无权限')
+: '<div style="text-align:center;padding:26px 12px;"><div style="font-size:14px;font-weight:600;color:var(--text-light,#666);">该账号暂无权限</div></div>';
 box.style.display = '';
 })();
 };
@@ -2049,10 +2049,57 @@ cp(lines.join('\n'), '导入记录已复制');
 } },
 
 { label: '重新导入', fn: function () {
-var up = document.getElementById('impPickBtn') || document.getElementById('impUploadBtn') ||
-[...document.querySelectorAll('#importMask button, #importMask label')].filter(function (x) { return /上传|选择文件|表格/.test(x.textContent || ''); })[0];
-if (up) { try { up.click(); } catch (e0) {} }
-tk(file ? ('请重新选择【' + file + '】') : '请重新选择要导入的表格', 'info');
+var esc2 = window.escapeHtml || function (s) { return String(s == null ? '' : s).replace(/</g, '&lt;'); };
+var idx = Number(row.getAttribute('data-his-idx'));
+var rec = null;
+try {
+var hist = JSON.parse(localStorage.getItem('wnzyq_import_hist') || '[]');
+if (Array.isArray(hist) && isFinite(idx) && idx >= 0 && idx < hist.length) rec = hist[idx];
+} catch (eH) { rec = null; }
+var okN = Number(rec && rec.ok) || 0;
+var badN = Number(rec && rec.bad) || 0;
+var skipN = (Number(rec && rec.skipped) || 0) + (Number(rec && rec.ignored) || 0);
+var detail;
+if (rec && Array.isArray(rec.errs)) {
+detail = rec.errs.length
+? '<div class="imp-log" style="max-height:180px;white-space:pre-wrap">' + rec.errs.map(function (x) { return esc2(x); }).join('\n') + '</div>'
+: '<div class="imp-log-sum">这次导入没有失败条目</div>';
+} else {
+detail = '<div class="imp-log-sum">这次导入的失败明细没有存下来（旧记录）</div>';
+}
+var oldM = document.getElementById('wnReimportMask'); if (oldM) oldM.remove();
+var m = document.createElement('div');
+m.className = 'modal-mask'; m.id = 'wnReimportMask';
+m.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="重新导入">' +
+(window.__frag ? window.__frag.modalHead('重新导入') : '<h2 class="modal-title">重新导入</h2>') +
+'<div class="imp-log" style="max-height:120px;white-space:pre-wrap">' +
+'<div>时间：' + esc2(at || '—') + '</div>' +
+'<div>文件：' + esc2(file || '—') + '</div>' +
+'<div>结果：成功 ' + okN + ' 条 / 失败 ' + badN + ' 条' + (skipN ? ' / 跳过 ' + skipN + ' 条' : '') + '</div>' +
+'</div>' +
+'<p class="imp-lead">原始表格不保存在本机，重导请选同一个文件（' + esc2(file || '上次那份表格') + '）。</p>' +
+detail +
+'<div class="modal-footer"><button type="button" class="btn-blue btn-inline-pd" id="wnReimportPick">重新选择文件上传</button>' +
+'<button type="button" class="modal-close" data-x="1">关闭</button></div>' +
+'</div>';
+document.body.appendChild(m);
+requestAnimationFrame(function () { m.classList.add('open'); });
+if (window.syncBodyLock) window.syncBodyLock();
+var closeM = function () {
+m.classList.remove('open');
+setTimeout(function () { m.remove(); if (window.syncBodyLock) window.syncBodyLock(); }, 180);
+};
+m.addEventListener('click', function (e) {
+if (e.target === m || (e.target.closest && e.target.closest('[data-x]'))) closeM();
+});
+var pickBtn = m.querySelector('#wnReimportPick');
+if (pickBtn) pickBtn.addEventListener('click', function () {
+var inp = document.getElementById('impFile');
+if (!inp) { tk('批量导入窗口已关闭，请先在平台设置里重新打开【批量导入】', 'info'); closeM(); return; }
+try { inp.value = ''; } catch (eV) {}
+closeM();
+try { inp.click(); } catch (eC) { tk('没能打开文件选择器，请手动点【上传表格】', 'info'); }
+});
 } }
 ];
 }, 10);

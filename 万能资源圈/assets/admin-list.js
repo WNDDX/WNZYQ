@@ -8,9 +8,9 @@ var __kw = (document.getElementById('adminSearch').value || '').trim();
 var __fc = document.getElementById('filterCat').value;
 var __fs = document.getElementById('filterStatus').value;
 if (__kw) return '未找到相关资源';
-if (__fc && __fc !== '0') return '该分类下暂无资源';
-if (__fs) return '该状态下暂无资源';
-return '暂无资源';
+if (__fc && __fc !== '0') return '该分类暂无资源';
+if (__fs) return '该状态暂无资源';
+return '该站点暂无资源';
 }
 function __adminCatSig(list) {
 return JSON.stringify((list || []).map(function (c) { var o = {}; for (var k in c) { if (k !== 'cnt' && k !== 'totalCnt') o[k] = c[k]; } return o; }));
@@ -676,7 +676,7 @@ codePicker.appendChild(cpDisp); codePicker.appendChild(cpPanel);
 function renderCodePanel(variants) {
 cpPanel.innerHTML = '';
 if (!variants || !variants.length) {
-cpPanel.innerHTML = window.__adminEmpty('暂无类型', '请先在【类型管理】中新增类型');
+cpPanel.innerHTML = window.__adminEmpty('暂无类型');
 return;
 }
 variants.forEach(function (v) {

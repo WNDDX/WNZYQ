@@ -121,7 +121,10 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <circle cx="11" cy="11" r="8"></circle>
  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
  </svg>
- <input class="search-input" id="searchInput" type="search" maxlength="50" aria-label="搜索资源" placeholder="搜索资源名称" title="输入关键词，回车即可搜索" enterkeyhint="search" /><!-- v349：原提示写的是"支持快捷键搜索"——那是后台才有的操作，写给访客看会让人莫名其妙 -->
+ <!-- v781（老板：搜索框里有两个 ×）：type=search 在 WebKit 里自带原生清除叉，和自定义 #searchClear 重复。
+      改成 type=text，自定义 × 是唯一清除键；回车搜索由 shop.js 的 keydown(Enter) 驱动，不依赖原生 search 事件。
+      同时保留 enterkeyhint="search"（手机键盘仍出【搜索】键）。 -->
+ <input class="search-input" id="searchInput" type="text" maxlength="50" aria-label="搜索资源" placeholder="搜索资源名称" title="输入关键词，回车即可搜索" enterkeyhint="search" /><!-- v349：原提示写的是"支持快捷键搜索"——那是后台才有的操作，写给访客看会让人莫名其妙 -->
  <button type="button" class="search-clear" id="searchClear" title="清空" aria-label="清除搜索"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  </div>
  <!-- 视图切换按钮（公共 .view-btn，R8 统一配色：激活淡白底、未激活淡蓝底，与管理页完全同色） -->
@@ -146,7 +149,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="category-tag cat-ph cat-ph-w3" aria-hidden="true"></div>
  <div class="category-tag cat-ph cat-ph-w2" aria-hidden="true"></div>
  </nav>
- <button class="cat-toggle" id="catToggle" title="展开或收起分类" aria-label="展开或收起分类">
+ <button class="cat-toggle" id="catToggle" title="展开或收起" aria-label="展开或收起">
  <svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
  </button>
  <!-- v631N（老板 04:14）：排序控件放回分类条右侧，不另占一行。
@@ -171,7 +174,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <!-- ============ 二级分类栏（选中一级分类且有子分类时显示） ============ -->
  <div class="sub-category-bar-wrap" id="subCatWrap" style="display:none;">
  <nav class="sub-category-bar" id="subCategoryBar" aria-label="子分类"></nav>
- <button class="sub-cat-toggle" id="subCatToggle" title="展开或收起二级分类" aria-label="展开或收起二级分类">
+ <button class="sub-cat-toggle" id="subCatToggle" title="展开或收起" aria-label="展开或收起">
  <svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
  </button>
  </div>
@@ -185,7 +188,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="ann-title" id="annTitleTab" style="text-align:center;" onclick="showAnnDefault()">公告<i class="dot-badge" hidden></i></button>
  <div class="ann-tabs-wrap" id="annTabsWrap">
  <div class="ann-tabs" id="annTabs"></div>
- <button type="button" class="ann-tabs-fold" id="annTabsFold" hidden aria-label="展开或收起公告项" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="ann-tabs-fold" id="annTabsFold" hidden title="展开或收起" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="ann-body" id="annBody"></div>
  <div class="ann-skeleton" id="annSkeleton" aria-hidden="true">

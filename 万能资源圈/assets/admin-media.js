@@ -405,7 +405,7 @@ return '<div class="file-card-wrap" data-file-id="' + id + '" data-file-type="fo
 '<div class="file-card-header" data-action="toggle-folder">' + (isLink ? fcLinkIconSvg() : fcFolderIconSvg()) +
 '<span class="file-card-name" data-action="rename" title="点击以重命名">' + escapeHtml(data.name || '未命名') + '</span>' + typeToggle2 +
 '<button type="button" class="file-card-del fc-admin-only" title="删除" data-action="del-card">' + fcXSvg() + '</button>' +
-'<span class="fc-arrow fc-arrow-static" title="展开/收起">' + fcArrowSvg() + '</span></div>' +
+'<span class="fc-arrow fc-arrow-static" title="展开或收起">' + fcArrowSvg() + '</span></div>' +
 inner + linkHidden + '</div>';
 }
 
@@ -440,7 +440,7 @@ return '<div class="file-folder-item is-folder" data-ftype="folder">' +
 '<button type="button" class="fc-btn" data-action="add-folder-here" title="在这个文件夹里补个子文件夹">＋夹</button>' +
 '</span>' +
 '<button type="button" class="fremove fc-admin-only" title="删除" data-action="del-item">' + fcXSvg() + '</button>' +
-'<button type="button" class="fc-arrow" data-action="toggle-kids" title="展开/收起">' + fcArrowSvg() + '</button>' +
+'<button type="button" class="fc-arrow" data-action="toggle-kids" title="展开或收起">' + fcArrowSvg() + '</button>' +
 '</div>' +
 '<div class="file-folder-list fc-kids" style="display:none">' + kidsHtml +
 '<div class="fc-actions fc-admin-only">' +
@@ -831,7 +831,7 @@ wrap.innerHTML =
 '<button type="button" class="fc-btn" data-action="add-folder-here" title="在这个文件夹里补个子文件夹">＋夹</button>' +
 '</span>' +
 '<button type="button" class="fremove fc-admin-only" title="删除" data-action="del-item">' + fcXSvg() + '</button>' +
-'<button type="button" class="fc-arrow" data-action="toggle-kids" title="展开/收起">' + fcArrowSvg() + '</button>' +
+'<button type="button" class="fc-arrow" data-action="toggle-kids" title="展开或收起">' + fcArrowSvg() + '</button>' +
 '</div>' +
 '<div class="file-folder-list fc-kids" style="display:none">' +
 '<div class="fc-empty fc-admin-only">空文件夹，点右上【＋文件】放东西进来</div>' +
@@ -1697,7 +1697,7 @@ _agAct.appendChild(annStatusBtn); _agAct.appendChild(pvBtn); _agAct.appendChild(
 item.appendChild(handle); item.appendChild(_agMain); item.appendChild(_agAct);
 
 var fold = document.createElement('button');
-fold.type = 'button'; fold.className = 'cat-fold'; fold.title = '展开或收起操作'; fold.setAttribute('aria-label', '展开或收起操作');
+fold.type = 'button'; fold.className = 'cat-fold'; fold.title = '展开或收起'; fold.setAttribute('aria-label', '展开或收起');
 fold.innerHTML = '<svg class="toggle-arrow" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>';
 fold.addEventListener('click', function (e) {
 e.stopPropagation();
@@ -2714,9 +2714,7 @@ d.recent = window.__ctType ? _recentAll.filter(function (r) { return r.type === 
 window.__lastInfo = d;
 if (!(d.recent || []).length) {
 
-var _allZero = !(d.delta && (d.delta.view || d.delta.contact || d.delta.unlock || d.delta.bind || d.delta.favorite));
-list.innerHTML = _alert + window.__adminEmpty('今日 0 点起暂无动态',
-_allZero ? '自己的浏览不计入统计' : '');
+list.innerHTML = _alert + window.__adminEmpty('今日 0 点起暂无动态');
 bindSysAlertGo();
 
 var _pgE = document.getElementById('ctPager');

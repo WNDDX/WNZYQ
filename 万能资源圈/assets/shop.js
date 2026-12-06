@@ -76,6 +76,14 @@ window.syncBodyLock = function () { window.lockBodyScroll(document.body.style.ov
 
 
 var __shopFetchInFlight = new Map();
+
+window.__foldTipText = function () {
+try {
+if (typeof window.__foldTip === 'function') { var t = window.__foldTip(); if (t) return t; }
+if (typeof window.__FOLD_TIP === 'string' && window.__FOLD_TIP) return window.__FOLD_TIP;
+} catch (e) { if (window.__silent) window.__silent(e); }
+return '展开或收起';
+};
 function __dedupFetch(url, opts) {
 
 opts = opts || {};
@@ -193,8 +201,8 @@ if (head && kids) {
 
 if (!head.querySelector('.fc-arrow')) {
 var ar = document.createElement('button');
-ar.type = 'button'; ar.className = 'fc-arrow'; ar.title = '展开/收起';
-ar.setAttribute('aria-label', '展开/收起此文件夹');
+ar.type = 'button'; ar.className = 'fc-arrow'; ar.title = window.__foldTipText();
+ar.setAttribute('aria-label', window.__foldTipText());
 ar.innerHTML = '<svg class="fc-arrow-svg toggle-arrow" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>';
 ar.addEventListener('click', function (e) {
 e.stopPropagation();
@@ -342,8 +350,11 @@ this.src = window.WN_MEDIA_FALLBACK; if (this && this.classList) { this.classLis
 this.style.display = 'block';
 };
 img.onload = function () { this.style.display = 'block'; this.style.opacity = '1'; if (this.classList) this.classList.remove('m-loading'); if (!window.__swipeCommitting && !window.__fastNav) this.classList.add('img-in'); };
+
+var __freshImg = !img.getAttribute('src');
 if (img.classList && img.classList.contains('modal-cover')) img.classList.add('m-loading');
-img.style.opacity = '0'; img.src = src || window.WN_MEDIA_FALLBACK;
+if (!__freshImg) img.style.opacity = '0';
+img.src = src || window.WN_MEDIA_FALLBACK;
 
 if (!src) { img.src = window.WN_MEDIA_FALLBACK; if (img && img.classList) { img.classList.add('media-fail'); img.classList.remove('m-loading'); } img.style.display = 'block'; img.style.opacity = '1'; }
 
@@ -2023,7 +2034,7 @@ _curCatName = _cc ? String(_cc.name || '') : '';
 }
 emptyTitle.textContent = kw
 ? (_curCatName ? '【' + _curCatName + '】里没有【' + kw + '】' : '未找到相关资源')
-: '该分类暂无资源';
+: (Number(currentCat) ? '该分类暂无资源' : '该站点暂无资源');
 
 if (!kw) {
 var __all = document.createElement('button');
@@ -2258,7 +2269,7 @@ b.addEventListener('click', function () { openModal(p); });
 bar.appendChild(b);
 });
 var tg = document.createElement('button'); tg.type = 'button'; tg.className = 'recent-toggle'; tg.id = 'recentToggle';
-tg.title = '展开/收起'; tg.setAttribute('aria-label', '展开/收起资源快捷入口');
+tg.title = window.__foldTipText(); tg.setAttribute('aria-label', window.__foldTipText());
 tg.innerHTML = '<svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>';
 wrap.appendChild(bar); wrap.appendChild(tg);
 grid.parentNode.insertBefore(wrap, grid);
@@ -2678,18 +2689,17 @@ mask.innerHTML = '<div class="modal-box fav-box">'
 + '<div class="fav-row" id="favRowBox">'
 + '<button type="button" class="fav-row-label fav-row-add" id="favBoxLabel" data-act="addbox" title="新建收藏夹">+ 收藏 0</button>'
 + '<div class="fav-chips" id="favChips"></div>'
-+ '<button type="button" class="fav-row-toggle" id="favToggleBox" title="展开/收起收藏" aria-label="展开/收起收藏夹列表" aria-expanded="true" aria-controls="favChips" hidden></button>'
++ '<button type="button" class="fav-row-toggle" id="favToggleBox" title="' + window.__foldTipText() + '" aria-label="' + window.__foldTipText() + '" aria-expanded="true" aria-controls="favChips" hidden></button>'
 + '</div>'
 + '<div class="fav-row" id="favRowSub">'
 + '<button type="button" class="fav-row-label fav-row-add" id="favSubLabel" data-act="addsub" title="订阅收藏夹">+ 订阅 0</button>'
 + '<div class="fav-chips" id="favChipsSub"></div>'
-+ '<button type="button" class="fav-row-toggle" id="favToggleSub" title="展开/收起订阅" aria-label="展开/收起订阅列表" aria-expanded="true" aria-controls="favChipsSub" hidden></button>'
++ '<button type="button" class="fav-row-toggle" id="favToggleSub" title="' + window.__foldTipText() + '" aria-label="' + window.__foldTipText() + '" aria-expanded="true" aria-controls="favChipsSub" hidden></button>'
 + '</div>'
 + '<div class="fav-grid" id="favGrid"></div>'
 + '<div class="fav-empty" id="favEmpty" hidden>'
 + '<svg class="fav-empty-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + FAV_STAR_PATH + '"/></svg>'
 + '<div class="fav-empty-t">该收藏夹暂无内容</div>'
-+ '<div class="fav-empty-d">点击资源卡片上的星标即可收藏至此处</div>'
 
 + '</div>'
 + '<div class="fav-foot">收藏保存在本机浏览器，换设备或清除缓存会丢失</div>'
@@ -2999,20 +3009,19 @@ var grid = document.getElementById('favGrid');
 var empty = document.getElementById('favEmpty');
 if (!grid) return;
 grid.textContent = '';
-var items, source, emptyT, emptyD;
+var items, source, emptyT;
 if (__favView.mode === 'subs') {
 var sub = window.__favSubGet(__favView.code || '');
 items = sub ? (sub.items || []).slice() : [];
 source = 'sub';
-emptyT = window.__favSubs().length ? '该订阅暂无内容' : '还没有订阅任何收藏夹';
-emptyD = window.__favSubs().length ? '该收藏夹暂无内容' : '点右上角【码】输入收藏码';
+emptyT = '该订阅暂无内容';
 } else {
 var box = window.__favCurrentBox();
 items = box ? (box.items || []).slice() : [];
 source = 'box';
 emptyT = '该收藏夹暂无内容';
-emptyD = '点击资源卡片上的星标即可收藏至此处';
 }
+
 
 var __sortMode = 'time';
 if (source === 'box') {
@@ -3026,7 +3035,6 @@ grid.hidden = true;
 if (empty) {
 empty.hidden = false;
 var t = empty.querySelector('.fav-empty-t'); if (t) t.textContent = emptyT;
-var d = empty.querySelector('.fav-empty-d'); if (d) d.textContent = emptyD;
 }
 return;
 }
@@ -3684,7 +3692,7 @@ currentProduct.detailImages = _imgs;
 _imgs.forEach(function (url) {
 if (!url) return;
 var im = document.createElement('img');
-im.decoding = 'async'; im.alt = '资源详情图'; im.style.cursor = 'zoom-in'; im.style.opacity = '0';
+im.decoding = 'async'; im.alt = '资源详情图'; im.style.cursor = 'zoom-in';
 im.loading = 'lazy';
 im.className = 'm-loading';
 im.onload = function () { this.classList.remove('m-loading'); this.style.opacity = '1'; };
@@ -3772,7 +3780,7 @@ var im = document.createElement('img');
 im.decoding = 'async';
 im.alt = '资源详情图';
 im.style.cursor = 'zoom-in';
-im.style.opacity = '0';
+
 im.loading = 'lazy';
 im.className = 'm-loading';
 im.onload = function () { this.classList.remove('m-loading'); this.style.opacity = '1'; };
@@ -4059,6 +4067,8 @@ this.onerror = null;
 this.src = window.WN_MEDIA_FALLBACK; if (this && this.classList) this.classList.add('media-fail'); this.style.display = 'block';
 };
 im.src = currentVariant.img;
+
+if (window.mediaStable) window.mediaStable(im);
 im.alt = '资源详情图';
 im.style.cursor = 'zoom-in';
 im.addEventListener('click', function () { window.openLightbox(currentVariant.img); });

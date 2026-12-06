@@ -8,9 +8,9 @@ saved: '已保存',
 deleted: '已删除',
 restored: '已恢复',
 copied: '链接已复制',
-loading: '正在读取',
 noData: '该列表暂无内容',
-pickCatFirst: '请选择资源分类'
+pickCatFirst: '请选择资源分类',
+fold: '展开或收起'
 };
 window.__frag = window.__frag || {
 modalHead: function (title, aria) {
@@ -23,6 +23,17 @@ return '<div class="modal-footer"><button type="button" class="btn-blue btn-inli
 + (primaryText || '确定') + '</button><button type="button" class="modal-close" data-x="1">'
 + (closeText || '关闭') + '</button></div>';
 }
+};
+window.__FOLD_TIP = (window.__COPY && window.__COPY.fold) || '展开或收起';
+window.__foldTip = function () { return window.__FOLD_TIP; };
+window.__setFoldTip = function (el, text) {
+var s = text || window.__FOLD_TIP;
+if (!el) return s;
+try {
+el.setAttribute('title', s);
+el.setAttribute('aria-label', s);
+} catch (e) { if (window.__silent) window.__silent(e); }
+return s;
 };
 window.T = window.T || function (key, vars) {
 var s = (window.__COPY && window.__COPY[key]) || key;
@@ -1365,8 +1376,8 @@ btn.textContent = '复制';
 var foldBtn = document.createElement('button');
 foldBtn.type = 'button';
 foldBtn.className = 'quote-fold-btn';
-foldBtn.setAttribute('data-tip', '展开/收起引用全文');
-foldBtn.setAttribute('aria-label', '展开/收起引用全文');
+foldBtn.setAttribute('data-tip', window.__foldTip());
+foldBtn.setAttribute('aria-label', window.__foldTip());
 foldBtn.setAttribute('aria-expanded', 'false');
 foldBtn.innerHTML = '<svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>';
 tools.appendChild(btn);

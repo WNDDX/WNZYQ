@@ -194,7 +194,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="empty-tip" id="productEmpty">
  <div class="empty-icon"><svg viewBox="0 0 24 24" width="48" height="48" fill="currentColor" aria-hidden="true"><path d="M12 2 3 6.8v10.4L12 22l9-4.8V6.8L12 2zm7.5 5.3L12 10.9 4.5 7.3 12 3.3l7.5 4zM5 9l6.2 3.3v8.1L5 17.1V9zm8.8 11.4v-8.1L20 9v8.1l-6.2 3.3z"/></svg></div> <!-- R285 条18：文字表情换固定 SVG -->
- <div class="empty-title" id="productEmptyTitle">该列表暂无资源</div>
+ <div class="empty-title" id="productEmptyTitle">该站点暂无资源</div>
  <button class="empty-clear-btn" type="button" onclick="(function(){var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return /新增|添加/.test(x.textContent||'')});if(b[0])b[0].click();})()">前往添加资源</button>
  </div>
  </section>
@@ -476,7 +476,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn" id="announcementFormatBrush" title="格式刷"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-1.2 1.72-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></button>
  <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="setAnnouncement" title="清除格式">✕</button>
  <button type="button" class="rte-btn rte-zoom" data-editor="setAnnouncement" title="放大编辑"><svg class="rte-zoom-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><!-- v341 条3：补描边属性，此前渲染成空按钮 --><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></button></span>
- <button type="button" class="rte-expand" title="展开工具栏"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="rte-expand" title="展开或收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="rte-editor" id="setAnnouncement" contenteditable="true" style="min-height:60px;max-height:150px;border-radius:0 0 8px 8px;"></div>
  <div class="rte-count" data-for="setAnnouncement">已输入 0 字</div>
@@ -564,7 +564,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="info-item" id="infoItemContact">
  <div class="info-row-bar">
  <button type="button" class="btn-green" id="infoBtnContact">咨询客服</button>
- <button type="button" class="info-fold" id="infoFoldContact" aria-label="展开设置" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="info-fold" id="infoFoldContact" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="info-panel" id="infoPanelContact">
  <div class="info-qr-box">
@@ -593,7 +593,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="info-item" id="infoItemGroup">
  <div class="info-row-bar">
  <button type="button" class="btn-blue" id="infoBtnGroup">交流群聊</button>
- <button type="button" class="info-fold" id="infoFoldGroup" aria-label="展开设置" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="info-fold" id="infoFoldGroup" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="info-panel" id="infoPanelGroup">
  <div class="info-qr-box">
@@ -622,7 +622,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="info-item" id="infoItemGzh">
  <div class="info-row-bar">
  <button type="button" class="btn-cyan" id="infoBtnGzh">公众号讯</button>
- <button type="button" class="info-fold" id="infoFoldGzh" aria-label="展开设置" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="info-fold" id="infoFoldGzh" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="info-panel" id="infoPanelGzh">
  <div class="info-qr-box">
@@ -669,7 +669,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="info-item" id="ctDetailItem">
  <div class="info-row-bar">
  <span class="ct-detail-cap">分项动态</span>
- <button type="button" class="info-fold" id="ctFold" aria-label="展开分项动态" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="info-fold" id="ctFold" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="info-panel" id="ctDetailPanel">
  <div class="ct-list" id="ctList"></div>
@@ -754,7 +754,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn" id="detailFormatBrush" title="格式刷"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-1.2 1.72-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></button>
  <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="fDetail" title="清除格式">✕</button>
  <button type="button" class="rte-btn rte-zoom" data-editor="fDetail" title="放大编辑"><svg class="rte-zoom-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></button></span>
- <button type="button" class="rte-expand" title="展开工具栏"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="rte-expand" title="展开或收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="rte-editor" id="fDetail" contenteditable="true"></div>
  <div class="rte-count" data-for="fDetail">已输入 0 字</div>
@@ -772,7 +772,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="info-item ed-contact" id="edContactItem">
  <div class="info-row-bar">
  <button type="button" class="btn-green" id="edContactBtn">咨询客服</button>
- <button type="button" class="info-fold" id="edContactFold" aria-label="展开专属客服设置" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="info-fold" id="edContactFold" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="info-panel" id="edContactPanel">
  <div class="info-qr-box">
@@ -969,7 +969,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn" id="vDescFormatBrush" title="格式刷"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-1.2 1.72-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></button>
  <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="vDescEditor" title="清除格式">✕</button>
  <button type="button" class="rte-btn rte-zoom" data-editor="vDescEditor" title="放大编辑"><svg class="rte-zoom-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></button></span>
- <button type="button" class="rte-expand" title="展开工具栏"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="rte-expand" title="展开或收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="rte-editor" id="vDescEditor" contenteditable="true" style="min-height:60px;max-height:120px;border-radius:0 0 8px 8px;"></div>
  <div class="rte-count" data-for="vDescEditor">已输入 0 字</div>
@@ -1036,7 +1036,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn" id="vContentFormatBrush" title="格式刷"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-1.2 1.72-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></button>
  <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="vContentEditor" title="清除格式">✕</button>
  <button type="button" class="rte-btn rte-zoom" data-editor="vContentEditor" title="放大编辑"><svg class="rte-zoom-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></button></span>
- <button type="button" class="rte-expand" title="展开工具栏"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="rte-expand" title="展开或收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="rte-editor" id="vContentEditor" contenteditable="true" style="min-height:80px;max-height:200px;border-radius:0 0 8px 8px;"></div>
  <div class="rte-count" data-for="vContentEditor">已输入 0 字</div>
@@ -1114,6 +1114,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div role="dialog" aria-modal="true" class="modal-box preview-box" style="padding:0;">
  <!-- v518（老板：预览要跟前台资源页一模一样）：这里嵌入前台资源页本身，不再自己画一套预览 DOM -->
  <iframe class="preview-frame" id="previewFrame" title="前台真实预览" src="about:blank"></iframe>
+ <!-- v781（老板 2026-12-06）：预览加载中只留闪光骨架，原来看不见的"正在准备预览"文字已删 -->
+ <div class="preview-skel" id="previewSkel" aria-hidden="true"><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span></div>
  <button aria-label="关闭" class="modal-close-x" id="previewCloseX"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <!-- v713：这里原来还有一颗后台自己的 #previewShareX —— 预览态 `.preview-box.pv-real>*:not(.preview-frame)`
      把它和 × 一起 display:none 了，永远看不见、也就永远点不到（绑定是死代码，且未保存时会复制出死链）。

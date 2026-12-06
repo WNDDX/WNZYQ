@@ -221,7 +221,7 @@ panelEl.appendChild(all);
 if (!tops.length) {
 var empty = document.createElement('div');
 empty.className = 'cp-empty';
-empty.innerHTML = window.__adminEmpty('暂无分类', '请先在【分类管理】中添加分类');
+empty.innerHTML = window.__adminEmpty('暂无分类');
 panelEl.appendChild(empty);
 }
 tops.forEach(function (top) {
@@ -1290,7 +1290,7 @@ _closedH = Number(tb.dataset.foldClosedH || 0) || 0;
 } catch (eCH) { _closedH = 0; }
 if (!(_closedH >= 20)) _closedH = 48;
 window.__foldAnim(tb, !willCollapse, function () { tb.classList.toggle('rte-collapsed'); }, { dur: 220, closedMaxHeight: _closedH });
-x.title = willCollapse ? '展开工具栏' : '收起工具栏';
+x.title = '展开或收起'; try { x.setAttribute('aria-label', '展开或收起'); } catch (eT) {}
 } catch (e0) { if (window.__silent) window.__silent(e0); try { tb.classList.toggle('rte-collapsed'); } catch (e0b) {} }
 setTimeout(function () {
 var ed = document.querySelector('.rte-editor.rte-large');

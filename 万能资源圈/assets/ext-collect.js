@@ -49,8 +49,20 @@ try { if (window.__syncSelectDisplay) window.__syncSelectDisplay(sel); } catch (
 
 
 function empty(title, hint) {
-if (window.__adminEmpty) return window.__adminEmpty(title, hint);
-return '<div class="extc-empty">' + esc(title) + (hint ? '<br>' + esc(hint) : '') + '</div>';
+
+if (window.__adminEmpty) return window.__adminEmpty(title);
+return '<div class="extc-empty">' + esc(title) + '</div>';
+}
+
+function phSkel(n) {
+var cnt = n || 4;
+var rows = '';
+for (var i = 0; i < cnt; i++) {
+var w = i % 3 === 0 ? '58%' : (i % 3 === 1 ? '92%' : '76%');
+rows += '<div class="sk-line" style="height:13px;width:' + w + ';margin:9px 0"></div>';
+}
+
+return '<div class="extc-loading" aria-busy="true"><div class="skel" aria-hidden="true">' + rows + '</div></div>';
 }
 function selIds() { return Object.keys(S.sel).filter(function (k) { return S.sel[k]; }).map(Number); }
 function nowStr() {
@@ -184,7 +196,7 @@ m.innerHTML = '<div class="modal-box extc-box" role="dialog" aria-modal="true">'
 '<button type="button" class="row-btn extc-addpf" id="extcAddPf" title="添加一个平台档案">添加平台</button>' +
 '</div>' +
 '<div class="batch-bar extc-batch" id="extcBatch"></div>' +
-'<div class="extc-body" id="extcBody"><div class="extc-loading">正在读取平台和已采集的资源</div></div>' +
+'<div class="extc-body" id="extcBody">' + phSkel(6) + '</div>' +
 '</div>';
 document.body.appendChild(m);
 S.mask = m;
@@ -407,7 +419,7 @@ var pfNote = cur && cur.note
 ? '<div class="extc-pfnote">'
 + '<div class="extc-pfnote-hd">'
 + '<b>' + esc(cur.name) + ' 的说明</b>'
-+ '<button type="button" class="extc-note-fold" aria-expanded="false" aria-label="展开平台说明">'
++ '<button type="button" class="extc-note-fold" aria-expanded="false" aria-label="展开或收起" title="展开或收起">'
 + '<svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>'
 + '</button>'
 + '</div>'
@@ -1215,7 +1227,7 @@ var box = btn.closest('.extc-pfnote');
 if (!box) return;
 var on = !box.classList.contains('open');
 btn.setAttribute('aria-expanded', on ? 'true' : 'false');
-btn.setAttribute('aria-label', on ? '收起平台说明' : '展开平台说明');
+btn.setAttribute('aria-label', '展开或收起'); btn.setAttribute('title', '展开或收起');
 var body = box.querySelector('.extc-pfnote-b');
 if (!body) return;
 
