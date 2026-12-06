@@ -511,7 +511,7 @@ restored = true;
 }
 
 });
-if (restored) setTimeout(function () { try { toast('已恢复你编辑中的内容', 'info', 'info', 3000); } catch (e) { if (window.__silent) window.__silent(e); } }, 600);
+if (restored) setTimeout(function () { try { toast('已恢复编辑中的内容', 'info', 'info', 3000); } catch (e) { if (window.__silent) window.__silent(e); } }, 600);
 return restored;
 } catch (e) { try { localStorage.removeItem(DRAFT_KEY); } catch (e2) { if (window.__silent) window.__silent(e2); } return false; }
 };
@@ -595,7 +595,7 @@ if (mainView && mainView.style.display !== 'none') {
 
 var kept = 0;
 try { kept = window.__snapOpenForms ? window.__snapOpenForms() : 0; } catch (eS) {}
-toast(kept ? '登录已过期，已暂存你填的内容，登录后自动恢复' : '登录已过期，请重新登录', 'error');
+toast(kept ? '登录已过期，已暂存填写内容，登录后自动恢复' : '登录已过期，请重新登录', 'error');
 setTimeout(function () { location.reload(); }, kept ? 1600 : 1200);
 }
 } catch (e) { if (window.__silent) window.__silent(e); }
@@ -1266,8 +1266,8 @@ if (_first && _first.parentNode) _first.parentNode.insertBefore(box, _first);
 else document.getElementById('mainContent').appendChild(box);
 }
 box.innerHTML = window.__adminEmpty
-? window.__adminEmpty('该账号还没有任何权限', '请联系管理员为你开通对应功能')
-: '<div style="text-align:center;padding:26px 12px;"><div style="font-size:14px;font-weight:600;color:var(--text-light,#666);">该账号还没有任何权限</div><div style="font-size:12px;color:var(--text-faint,#999);margin-top:4px;">请联系管理员为你开通对应功能</div></div>';
+? window.__adminEmpty('该账号还没有任何权限', '请联系管理员开通对应功能')
+: '<div style="text-align:center;padding:26px 12px;"><div style="font-size:14px;font-weight:600;color:var(--text-light,#666);">该账号还没有任何权限</div><div style="font-size:12px;color:var(--text-faint,#999);margin-top:4px;">请联系管理员开通对应功能</div></div>';
 box.style.display = '';
 })();
 };

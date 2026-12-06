@@ -2627,7 +2627,7 @@ mask.innerHTML = '<div class="modal-box fav-box">'
 + '<button type="button" class="fav-row-toggle" id="favToggleBox" title="展开/收起收藏" aria-label="展开或收起收藏夹列表" aria-expanded="true" aria-controls="favChips" hidden></button>'
 + '</div>'
 + '<div class="fav-row" id="favRowSub">'
-+ '<button type="button" class="fav-row-label fav-row-add" id="favSubLabel" data-act="addsub" title="订阅朋友的收藏夹">+ 订阅 0</button>'
++ '<button type="button" class="fav-row-label fav-row-add" id="favSubLabel" data-act="addsub" title="订阅收藏夹">+ 订阅 0</button>'
 + '<div class="fav-chips" id="favChipsSub"></div>'
 + '<button type="button" class="fav-row-toggle" id="favToggleSub" title="展开/收起订阅" aria-label="展开或收起订阅列表" aria-expanded="true" aria-controls="favChipsSub" hidden></button>'
 + '</div>'
@@ -2767,7 +2767,7 @@ mask.innerHTML = '<div class="modal-box" style="max-width:var(--modal-w-sm,480px
 + '<div class="fav-share-sec"><div class="fav-share-head"><div class="fav-share-lab">收藏码</div>'
 + '<button type="button" class="btn-ghost" id="favShareCopyCode">复制收藏码</button></div>'
 + '<div class="fav-share-code" id="favShareCodeVal">--------</div>'
-+ '<div class="fav-share-note">对方在「订阅朋友的收藏夹」里输入这串就能看到</div></div>'
++ '<div class="fav-share-note">在「订阅收藏夹」中输入收藏码即可查看</div></div>'
 + '<div class="fav-share-sec"><div class="fav-share-head"><div class="fav-share-lab">二维码</div>'
 + '<button type="button" class="btn-ghost" id="favShareCopyQr">复制二维码</button></div>'
 + '<div class="fav-qr-wrap" id="favShareQrWrap"><div class="fav-qr-loading">生成中</div></div>'
@@ -2951,7 +2951,7 @@ var sub = window.__favSubGet(__favView.code || '');
 items = sub ? (sub.items || []).slice() : [];
 source = 'sub';
 emptyT = window.__favSubs().length ? '这个订阅还空着' : '还没有订阅任何收藏夹';
-emptyD = window.__favSubs().length ? '对方目前没有内容' : '点右上角「码」输入别人给你的收藏码';
+emptyD = window.__favSubs().length ? '该收藏夹暂无内容' : '点右上角「码」输入收藏码';
 } else {
 var box = window.__favCurrentBox();
 items = box ? (box.items || []).slice() : [];
@@ -3053,7 +3053,7 @@ __favPostShare(box, function (code) {
 if (!code) return;
 window.__favSetBoxShareCode(box.id, code);
 var link = __favShareLink(code);
-if (window.showShareLinkModal) window.showShareLinkModal('分享「' + box.name + '」', link, '对方打开后可订阅这个收藏夹');
+if (window.showShareLinkModal) window.showShareLinkModal('分享「' + box.name + '」', link, '打开后可订阅该收藏夹');
 else if (window.__shareCopyText) { try { window.__shareCopyText(link); } catch (e) { if (window.__silent) window.__silent(e); } if (window.showToast) window.showToast('链接已复制', 'success'); }
 });
 } catch (e) { if (window.__silent) window.__silent(e); }
@@ -3116,7 +3116,7 @@ if (v.length === __FAV_CODE_LEN) return /^[A-Z0-9]+$/.test(v);
 if (v.length === __FAV_CODE_LEN_LEGACY) return /^[A-Z0-9]+$/.test(v);
 return false;
 }
-function __favCodeInputHint() { return '输入朋友给你的 ' + __FAV_CODE_LEN + ' 位收藏码，查看后可订阅'; }
+function __favCodeInputHint() { return '输入收藏码 ' + __FAV_CODE_LEN + ' 位收藏码，查看后可订阅'; }
 
 function __ensureFavCodeModal() {
 var m = document.getElementById('favCodeModal');
@@ -3135,7 +3135,7 @@ m.innerHTML = '<div class="modal-box fav-box fav-code-box">'
 + '</div>'
 + '<div class="fav-panel" id="favPanelGen">'
 + '<div class="fav-code-value" id="favCodeValue">--------</div>'
-+ '<div class="fav-code-tip" id="favCodeTip">生成后把收藏码发给朋友，对方可订阅这个夹</div>'
++ '<div class="fav-code-tip" id="favCodeTip">生成收藏码后即可分享订阅</div>'
 + '<div class="fav-code-actions"><button type="button" class="btn-ghost fav-mini-btn" id="favCodeGen">生成 / 重新分享</button><button type="button" class="btn-ghost fav-mini-btn" id="favCodeCopyLink">复制链接</button></div>'
 + '</div>'
 + '<div class="fav-panel" id="favPanelIn" hidden>'
@@ -3164,7 +3164,7 @@ function __favCodeTab(tab) {
 var m = document.getElementById('favCodeModal'); if (!m) return;
 
 var titleEl = m.querySelector('#favCodeTitle');
-if (titleEl) titleEl.textContent = (tab === 'in') ? '订阅朋友的收藏夹' : '分享我的收藏夹';
+if (titleEl) titleEl.textContent = (tab === 'in') ? '订阅收藏夹' : '分享我的收藏夹';
 var tabsEl = m.querySelector('.fav-tabs');
 if (tabsEl) tabsEl.hidden = true;
 m.querySelectorAll('.fav-tab').forEach(function (tb) { tb.classList.toggle('is-active', tb.getAttribute('data-tab') === tab); });
@@ -3188,9 +3188,9 @@ mask.id = 'favSubModal';
 mask.setAttribute('role', 'dialog'); mask.setAttribute('aria-modal', 'true');
 mask.innerHTML = '<div class="modal-box" style="max-width:var(--modal-w-sm,480px)">'
 + '<button class="modal-close-x" type="button" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>'
-+ '<div class="modal-content"><div class="modal-title-row"><div class="modal-title">订阅朋友的收藏夹</div></div>'
++ '<div class="modal-content"><div class="modal-title-row"><div class="modal-title">订阅收藏夹</div></div>'
 + '<div class="resource-code-input-row"><input type="text" class="resource-code-input" id="favSubInput" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="例如 A7K2M9QC" aria-label="收藏码，8 位字母或数字"><button type="button" class="resource-code-btn" id="favSubGo">查看</button></div>'
-+ '<div class="fav-code-in-tip" id="favSubTip">订阅后能看到朋友这个夹里的资源</div>'
++ '<div class="fav-code-in-tip" id="favSubTip">订阅后可查看该收藏夹内的资源</div>'
 
 + '</div></div>';
 document.body.appendChild(mask);
@@ -3226,13 +3226,13 @@ var box = window.__favCurrentBox();
 var m = document.getElementById('favCodeModal'); if (!m) return;
 var val = m.querySelector('#favCodeValue'); var tip = m.querySelector('#favCodeTip');
 if (!box || !(box.items || []).length) { if (val) val.textContent = '--------'; if (tip) tip.textContent = '夹子还空着，先收藏几条'; return; }
-if (box.shareCode && !reShare) { if (val) val.textContent = box.shareCode; if (tip) tip.textContent = '把这个码发给朋友，对方可订阅；改了夹要「重新分享」'; return; }
+if (box.shareCode && !reShare) { if (val) val.textContent = box.shareCode; if (tip) tip.textContent = '分享此码即可订阅；修改内容后需重新分享'; return; }
 if (tip) tip.textContent = '正在生成';
 __favPostShare(box, function (code) {
 if (!code) { if (tip) tip.textContent = '生成失败，请重试'; return; }
 window.__favSetBoxShareCode(box.id, code);
 if (val) val.textContent = code;
-if (tip) tip.textContent = '把这个码发给朋友，对方可订阅；改了夹要「重新分享」';
+if (tip) tip.textContent = '分享此码即可订阅；修改内容后需重新分享';
 });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }

@@ -1132,7 +1132,7 @@ usersCall('PUT', { id: u.id, op: 'status', status: st }, function () { if (windo
 }
 function usersDel(u, children, subtree) {
 var warn = (subtree > 0)
-? '该账号下有 <b>' + subtree + '</b> 个下级账号，删除后它们会<b>上移到你名下</b>，照常可以登录（不会失效）。'
+? '该账号下有 <b>' + subtree + '</b> 个下级账号，删除后它们会<b>上移到当前账号名下</b>，照常可以登录（不会失效）。'
 : '删除后该账号立即无法登录，其新增的内容按分类范围保留。';
 usAsk('删除账号', '确认删除「' + esc(u.username) + '」？<br>' + warn +
 '<br>账号会进入<b>回收站点</b>保留 60 天，期间可以恢复。', { okText: '删除' }, function (v, done, fail) {
@@ -1292,7 +1292,7 @@ return '<div class="u-row" data-uid="' + u.id + '" data-pid="' + Number(u.parent
 }).join('');
 body.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
 + '<button type="button" class="btn-blue btn-inline-pd" id="usAdd" data-perm="account.add">新增账号</button>'
-+ '<span class="pm-hint" style="margin:0">子账号只能挂在你自己名下</span></div>'
++ '<span class="pm-hint" style="margin:0">子账号只能挂在当前账号名下</span></div>'
 + '<div class="u-tree">' + rows + '</div>'
 + (__usTotal > __usSize ? '<div class="uni-pager" id="usPager"></div>' : '');
 try {
@@ -1872,7 +1872,7 @@ mask.className = 'modal-mask'; mask.id = 'cronHelpMask';
 mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="自动采集">' +
 '<button type="button" class="modal-close-x" aria-label="关闭" data-x="1"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
 '<div class="modal-title">自动采集</div>' +
-'<p class="imp-lead">你录入的平台每天自动采集</p>' +
+'<p class="imp-lead">已录入的平台每天自动采集</p>' +
 '<div class="cron-step"><b>1</b><span>每天首次访问时，自动采集已开启的平台</span></div>' +
 '<div class="cron-step"><b>2</b><span>单次最多 15 秒，没采完下次接着采</span></div>' +
 '<div class="cron-step"><b>3</b><span>同一平台每天只采一次，重名自动跳过</span></div>' +

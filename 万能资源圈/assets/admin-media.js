@@ -1206,7 +1206,7 @@ function showMediaInput(kind, onInsert) {
 var isVideo = kind === 'video';
 showInput(isVideo ? '插入视频' : '插入图片',
 isVideo ? '粘贴网络视频地址，或点右侧按钮从电脑上传本地视频' : '粘贴网络图片地址，或点右侧按钮从电脑上传本地图片',
-isVideo ? 'https://你的域名/xx.mp4' : 'https://',
+isVideo ? 'https://域名/xx.mp4' : 'https://',
 function (url) {
 if (onInsert) onInsert(url);
 if (isVideo && url) warnVideoCompat(url);
