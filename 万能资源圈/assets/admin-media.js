@@ -405,7 +405,7 @@ return '<div class="file-card-wrap" data-file-id="' + id + '" data-file-type="fo
 '<div class="file-card-header" data-action="toggle-folder">' + (isLink ? fcLinkIconSvg() : fcFolderIconSvg()) +
 '<span class="file-card-name" data-action="rename" title="点击以重命名">' + escapeHtml(data.name || '未命名') + '</span>' + typeToggle2 +
 '<button type="button" class="file-card-del fc-admin-only" title="删除" data-action="del-card">' + fcXSvg() + '</button>' +
-'<span class="fc-arrow fc-arrow-static" title="展开或收起">' + fcArrowSvg() + '</span></div>' +
+'<span class="fc-arrow fc-arrow-static" title="展开/收起">' + fcArrowSvg() + '</span></div>' +
 inner + linkHidden + '</div>';
 }
 
@@ -440,7 +440,7 @@ return '<div class="file-folder-item is-folder" data-ftype="folder">' +
 '<button type="button" class="fc-btn" data-action="add-folder-here" title="在这个文件夹里补个子文件夹">＋夹</button>' +
 '</span>' +
 '<button type="button" class="fremove fc-admin-only" title="删除" data-action="del-item">' + fcXSvg() + '</button>' +
-'<button type="button" class="fc-arrow" data-action="toggle-kids" title="展开或收起">' + fcArrowSvg() + '</button>' +
+'<button type="button" class="fc-arrow" data-action="toggle-kids" title="展开/收起">' + fcArrowSvg() + '</button>' +
 '</div>' +
 '<div class="file-folder-list fc-kids" style="display:none">' + kidsHtml +
 '<div class="fc-actions fc-admin-only">' +
@@ -831,7 +831,7 @@ wrap.innerHTML =
 '<button type="button" class="fc-btn" data-action="add-folder-here" title="在这个文件夹里补个子文件夹">＋夹</button>' +
 '</span>' +
 '<button type="button" class="fremove fc-admin-only" title="删除" data-action="del-item">' + fcXSvg() + '</button>' +
-'<button type="button" class="fc-arrow" data-action="toggle-kids" title="展开或收起">' + fcArrowSvg() + '</button>' +
+'<button type="button" class="fc-arrow" data-action="toggle-kids" title="展开/收起">' + fcArrowSvg() + '</button>' +
 '</div>' +
 '<div class="file-folder-list fc-kids" style="display:none">' +
 '<div class="fc-empty fc-admin-only">空文件夹，点右上「＋文件」放东西进来</div>' +
@@ -1638,7 +1638,7 @@ var delBtn = document.createElement('button'); delBtn.className = 'row-btn dange
 if (window.__decorateBtn) window.__decorateBtn(delBtn, 'del', 6);
 delBtn.addEventListener('click', function (e) {
 e.stopPropagation();
-showConfirm('删除公告', '删除后可到回收站中找回', function (closeConfirm) {
+showConfirm('删除公告', '删除后可到回收站点中找回', function (closeConfirm) {
 closeConfirm();
 
 a.deleted = 1; a.deletedAt = new Date().toISOString();
@@ -2010,7 +2010,7 @@ var c = __infoCfg[k], C = __infoCap(k);
 var meta = {
 contact: { title: '咨询客服', tip: '长按图片识别，添加人工客服', btn: '咨询客服', green: true },
 group: { title: '交流群聊', tip: '长按图片识别，加入交流群聊', btn: '加入群聊' },
-gzh: { title: '公众号', tip: '长按图片识别，关注公众号', btn: '' }
+gzh: { title: '公众号讯', tip: '长按图片识别，关注公众号讯', btn: '' }
 }[k];
 var _pend2 = __infoPending[k];
 var qr = (_pend2 === null) ? '' : (_pend2 || (window.__infoSettings[c.qrKey] || ''));

@@ -560,14 +560,14 @@ try { console.warn('[提示] ' + msg); } catch (e3) {}
 function __renderShareTip(pEl, tip) {
 var s = tip || '资源链接已复制';
 pEl.textContent = '';
-var i = s.lastIndexOf(' · ');
+var i = s.lastIndexOf(' ・ ');
 if (i < 0) { pEl.appendChild(document.createTextNode(s)); return; }
 var nEl = document.createElement('span');
 nEl.style.color = 'var(--ink-link, #1565c0)';
 nEl.textContent = s.slice(0, i);
 var dEl = document.createElement('span');
 dEl.style.color = 'var(--ink-normal, #000)';
-dEl.textContent = ' · ';
+dEl.textContent = ' ・ ';
 pEl.appendChild(nEl); pEl.appendChild(dEl);
 pEl.appendChild(document.createTextNode(s.slice(i + 3)));
 }
@@ -1365,8 +1365,8 @@ btn.textContent = '复制';
 var foldBtn = document.createElement('button');
 foldBtn.type = 'button';
 foldBtn.className = 'quote-fold-btn';
-foldBtn.setAttribute('data-tip', '展开或收起引用全文');
-foldBtn.setAttribute('aria-label', '展开或收起引用全文');
+foldBtn.setAttribute('data-tip', '展开/收起引用全文');
+foldBtn.setAttribute('aria-label', '展开/收起引用全文');
 foldBtn.setAttribute('aria-expanded', 'false');
 foldBtn.innerHTML = '<svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>';
 tools.appendChild(btn);

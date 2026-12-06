@@ -193,8 +193,8 @@ if (head && kids) {
 
 if (!head.querySelector('.fc-arrow')) {
 var ar = document.createElement('button');
-ar.type = 'button'; ar.className = 'fc-arrow'; ar.title = '展开或收起';
-ar.setAttribute('aria-label', '展开或收起此文件夹');
+ar.type = 'button'; ar.className = 'fc-arrow'; ar.title = '展开/收起';
+ar.setAttribute('aria-label', '展开/收起此文件夹');
 ar.innerHTML = '<svg class="fc-arrow-svg toggle-arrow" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>';
 ar.addEventListener('click', function (e) {
 e.stopPropagation();
@@ -462,8 +462,8 @@ var name = DATA.shopName || (cfg && cfg.shopName) || '';
 
 var isDefault = !name || name === '万能资源圈';
 
-shopNameEl.textContent = isDefault ? '万能资源圈·资源' : name;
-document.title = (isDefault ? '万能资源圈' : name) + '·资源';
+shopNameEl.textContent = isDefault ? '万能资源圈・资源' : name;
+document.title = (isDefault ? '万能资源圈' : name) + '・资源';
 
 
 }
@@ -2214,7 +2214,7 @@ b.addEventListener('click', function () { openModal(p); });
 bar.appendChild(b);
 });
 var tg = document.createElement('button'); tg.type = 'button'; tg.className = 'recent-toggle'; tg.id = 'recentToggle';
-tg.title = '展开或收起'; tg.setAttribute('aria-label', '展开或收起资源快捷入口');
+tg.title = '展开/收起'; tg.setAttribute('aria-label', '展开/收起资源快捷入口');
 tg.innerHTML = '<svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>';
 wrap.appendChild(bar); wrap.appendChild(tg);
 grid.parentNode.insertBefore(wrap, grid);
@@ -2634,12 +2634,12 @@ mask.innerHTML = '<div class="modal-box fav-box">'
 + '<div class="fav-row" id="favRowBox">'
 + '<button type="button" class="fav-row-label fav-row-add" id="favBoxLabel" data-act="addbox" title="新建收藏夹">+ 收藏 0</button>'
 + '<div class="fav-chips" id="favChips"></div>'
-+ '<button type="button" class="fav-row-toggle" id="favToggleBox" title="展开或收起收藏" aria-label="展开或收起收藏夹列表" aria-expanded="true" aria-controls="favChips" hidden></button>'
++ '<button type="button" class="fav-row-toggle" id="favToggleBox" title="展开/收起收藏" aria-label="展开/收起收藏夹列表" aria-expanded="true" aria-controls="favChips" hidden></button>'
 + '</div>'
 + '<div class="fav-row" id="favRowSub">'
 + '<button type="button" class="fav-row-label fav-row-add" id="favSubLabel" data-act="addsub" title="订阅收藏夹">+ 订阅 0</button>'
 + '<div class="fav-chips" id="favChipsSub"></div>'
-+ '<button type="button" class="fav-row-toggle" id="favToggleSub" title="展开或收起订阅" aria-label="展开或收起订阅列表" aria-expanded="true" aria-controls="favChipsSub" hidden></button>'
++ '<button type="button" class="fav-row-toggle" id="favToggleSub" title="展开/收起订阅" aria-label="展开/收起订阅列表" aria-expanded="true" aria-controls="favChipsSub" hidden></button>'
 + '</div>'
 + '<div class="fav-grid" id="favGrid"></div>'
 + '<div class="fav-empty" id="favEmpty" hidden>'
@@ -4142,7 +4142,7 @@ if (cur === -1) ni = (d > 0 ? 0 : seq.length - 1);
 if (ni < 0 || ni >= seq.length) return null;
 var tgt = seq[ni];
 var _nameOf = function (id) { var c = (DATA.categories || []).find(function (x) { return Number(x.id) === Number(id); }); return c ? (c.name || '') : ''; };
-return { type: tgt.type, id: tgt.id, parent: tgt.parent, name: tgt.type === 'all' ? '全部' : (tgt.type === 'sub' ? (_nameOf(tgt.parent) + '·' + _nameOf(tgt.id)) : _nameOf(tgt.id)) };
+return { type: tgt.type, id: tgt.id, parent: tgt.parent, name: tgt.type === 'all' ? '全部' : (tgt.type === 'sub' ? (_nameOf(tgt.parent) + '・' + _nameOf(tgt.id)) : _nameOf(tgt.id)) };
 };
 window.__swipeCatGo = function (d) {
 var tgt = window.__catSeqTarget(d);
@@ -7081,7 +7081,7 @@ if (!cats[ck]) { cats[ck] = 1; m++; }
 var t = Number(it.at) || 0;
 if (t > 0) { if (!min || t < min) min = t; if (t > max) max = t; }
 }
-__ctxToast2('共 ' + n + ' 条 · ' + m + ' 个分类 · 最早 ' + __ctxYmd(min) + ' · 最新 ' + __ctxYmd(max), 'info');
+__ctxToast2('共 ' + n + ' 条 ・ ' + m + ' 个分类 ・ 最早 ' + __ctxYmd(min) + ' ・ 最新 ' + __ctxYmd(max), 'info');
 }
 window.__ctxFavStat = __ctxFavStat;
 

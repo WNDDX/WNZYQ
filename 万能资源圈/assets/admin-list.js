@@ -594,7 +594,7 @@ _segs.forEach(function (sg, si) {
 if (si) {
 var _dot = document.createElement('span');
 _dot.className = 'p-dot';
-_dot.textContent = '·';
+_dot.textContent = '・';
 s.appendChild(_dot);
 }
 var _el = document.createElement('span');
@@ -1008,7 +1008,7 @@ var actionNames = { online: '批量显示', offline: '批量隐藏', delete: '�
 var msgs = {
 online: '共 ' + ids.length + ' 个资源，显示后重新出现',
 offline: '共 ' + ids.length + ' 个资源，隐藏后不再显示',
-delete: '确定删除选中的 ' + ids.length + ' 个资源？其类型和统计数据也会一并删除；删除后进「回收站」保留 60 天，可恢复。'
+delete: '确定删除选中的 ' + ids.length + ' 个资源？其类型和统计数据也会一并删除；删除后进「回收站点」保留 60 天，可恢复。'
 };
 
 if (action === 'changeCat') {
@@ -1079,7 +1079,7 @@ api('admin/batch', { method: 'POST', body: JSON.stringify({ ids: ids, action: ac
 if (res && res.ok) {
 clearCache();
 __undoable(
-'已删除 ' + ids.length + ' 个资源，回收站可找回',
+'已删除 ' + ids.length + ' 个资源，回收站点可找回',
 function () { silentSyncProducts(); },
 function () {
 
@@ -1103,7 +1103,7 @@ state.products = (state.products || []).filter(function (x) { return String(x.id
 });
 try { refreshCatCnts(); } catch (e1) { if (window.__silent) window.__silent(e1); }
 renderProducts();
-toast('有 ' + _failIds.length + ' 个资源恢复失败，请前往「回收站」手动恢复', 'error');
+toast('有 ' + _failIds.length + ' 个资源恢复失败，请前往「回收站点」手动恢复', 'error');
 } else {
 toast('已恢复 ' + ids.length + ' 个资源', 'success');
 }
@@ -1284,7 +1284,7 @@ api('admin/products/' + id, { method: 'DELETE' }).then(function (res) {
 if (res && res.ok) {
 clearCache();
 __undoable(
-'已删除「' + (p.title || '未命名') + '」，回收站可找回',
+'已删除「' + (p.title || '未命名') + '」，回收站点可找回',
 function () { silentSyncProducts(); },
 function () {
 

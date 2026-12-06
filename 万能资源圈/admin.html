@@ -3,10 +3,10 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
- <title>万能资源圈·管理</title>
+ <title>万能资源圈・管理</title>
  <meta name="description" content="万能资源圈管理页，资源管理、分类管理、数据统计。">
  <!-- v295（用户 10-04 02:52）：分享 meta 补齐——与资源页统一描述+logo -->
- <meta property="og:title" content="万能资源圈·管理">
+ <meta property="og:title" content="万能资源圈・管理">
  <meta property="og:description" content="优质资源聚合平台">
  <meta property="og:type" content="website">
  <meta property="og:site_name" content="万能资源圈">
@@ -15,7 +15,7 @@
  <meta property="og:image:width" content="512">
  <meta property="og:image:height" content="512">
  <meta name="twitter:card" content="summary">
- <meta name="twitter:title" content="万能资源圈·管理">
+ <meta name="twitter:title" content="万能资源圈・管理">
  <meta name="twitter:description" content="优质资源聚合平台">
  <meta name="twitter:image" content="https://wnzyq.pages.dev/assets/images/logo.png">
  <meta name="robots" content="noindex,nofollow">
@@ -78,7 +78,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <img src="/assets/images/logo.png?v=330" alt="" decoding="async" style="opacity:0" onload="var _i=this,_p=this.parentNode,_s=function(){_i.style.opacity='1';_p.style.opacity='1';if(_p&&!_p.classList.contains('logo-enter'))_p.classList.add('logo-enter');};if(_i.decode){_i.decode().then(_s,function(){_s();});}else{_s();}" onerror='this.parentNode.style.opacity="1";this.onerror=null;this.classList&&this.classList.add("media-fail");this.src=(window.WN_MEDIA_FALLBACK||'')' />
  </div>
  </a>
- <h1>万能资源圈·管理</h1>
+ <h1>万能资源圈・管理</h1>
  <!-- R209（用户 09-19 00:34）：根因→v207 误把 label 居中+删了 placeholder 和眼睛按钮；修法→恢复 09-16 结构 -->
  <form id="loginForm" onsubmit="event.preventDefault();if(typeof doLogin==='function')doLogin();"><input id="loginUser" class="input" autocomplete="username" maxlength="50" aria-label="管理员账号" placeholder="账号" />
  <!-- R216（老板 09-21 10:24）：小眼睛垂直居中修复——原结构 input 带 margin-bottom:12px，眼睛按钮挂在 wrapper 的 top:50% 上，
@@ -99,7 +99,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <a class="topbar-logo-link" href="shop" title="回到资源首页" onclick="event.preventDefault();window.jumpTo(this.getAttribute('href'))">
  <img class="topbar-logo" src="/assets/images/logo.png?v=330" alt="" decoding="async" style="opacity:0" onload="var _i=this,_p=this.parentNode,_s=function(){_i.style.opacity='1';_p.style.opacity='1';if(_p&&!_p.classList.contains('logo-enter'))_p.classList.add('logo-enter');};if(_i.decode){_i.decode().then(_s,function(){_s();});}else{_s();}" onerror='this.parentNode.style.opacity="1";this.style.opacity="1";this.onerror=null;this.classList&&this.classList.add("media-fail");this.src=(window.WN_MEDIA_FALLBACK||'')' />
  </a>
- <span>万能资源圈·管理</span>
+ <span>万能资源圈・管理</span>
  </div>
  <div class="tabs" role="tablist" aria-label="管理页功能区">
  <button class="tab active" data-tab="products" role="tab" aria-selected="true" aria-label="资源管理" data-short="资源">资源管理</button>
@@ -621,7 +621,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="info-item" id="infoItemGzh">
  <div class="info-row-bar">
- <button type="button" class="btn-cyan" id="infoBtnGzh">公众号</button>
+ <button type="button" class="btn-cyan" id="infoBtnGzh">公众号讯</button>
  <button type="button" class="info-fold" id="infoFoldGzh" aria-label="展开设置" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="info-panel" id="infoPanelGzh">
@@ -655,9 +655,9 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="ct-cells">
  <!-- v736 条2（老板 12-02 拍板，历史口径「新增绑定 / 咨询点击 / 内容查看 / 资源访问 / 新增收藏」五格已被取代）：
       五格 → 四格，顺序固定为 浏览、收藏、咨询、解锁。
-      · 「新增绑定」（bind）整格删除：老板明确不要，数据字段与后端统计不动，只是不再占一格；
-      · 「内容查看」这个叫法一并去掉 —— 它就是「解锁」（resource_unlock）那格，**数据保留、改名叫「解锁」**；
-      · 「资源访问」→「浏览」、「咨询点击」→「咨询」、「新增收藏」→「收藏」，统一两字（与条4 表头口径一致）。
+      ・ 「新增绑定」（bind）整格删除：老板明确不要，数据字段与后端统计不动，只是不再占一格；
+      ・ 「内容查看」这个叫法一并去掉 —— 它就是「解锁」（resource_unlock）那格，**数据保留、改名叫「解锁」**；
+      ・ 「资源访问」→「浏览」、「咨询点击」→「咨询」、「新增收藏」→「收藏」，统一两字（与条4 表头口径一致）。
       格数是 4，CSS `.ct-cells` 本来就是 4 列，原来 5 格会掉第二行留个孤格，现在正好一行满。 -->
  <div class="ct-cell"><b id="ctDView">0</b><span>浏览</span></div>
  <div class="ct-cell"><b id="ctDFav">0</b><span>收藏</span></div>
