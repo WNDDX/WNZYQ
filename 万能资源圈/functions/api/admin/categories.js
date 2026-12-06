@@ -5,7 +5,7 @@
  * body: { name, sort, parent_id, is_hidden }
  *
  * 契约与前端 assets/admin.js 对齐：
- *  - 列表按 sort ASC, id ASC；id=0 为虚拟根分类「全部」，由建表默认数据写入
+ *  - 列表按 sort ASC, id ASC；id=0 为虚拟根分类【全部】，由建表默认数据写入
  *  - cnt = 该分类下全部资源数（含隐藏/下架，后台管理口径，与前端 refreshCatCnts 一致）
  */
 import { ensureAdminUsers, ensureSoftDelete, json, readJSON, requireAuth, requirePerm } from '../../_utils.js';
@@ -26,7 +26,7 @@ export async function onRequestGet(context) {
      ORDER BY c.sort ASC, c.id ASC`
   ).all();
 
-  // 「全部」(id=0) 的 cnt = 全部资源数（前端加载时未拉到资源列表前先用此值展示）
+  // 【全部】(id=0) 的 cnt = 全部资源数（前端加载时未拉到资源列表前先用此值展示）
   let total = 0;
   try {
     const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').first();
@@ -85,7 +85,7 @@ export async function onRequestPost(context) {
     .run();
 
   try { const { audit } = await import('../../_utils.js'); await audit(env, request, '新增分类', name); } catch (e) {}
-  /* v633：新增分类后清公开缓存——原来只有「改/删」清，新增不清，前台 /api/categories 的
+  /* v633：新增分类后清公开缓存——原来只有【改/删】清，新增不清，前台 /api/categories 的
      缓存还在（原来 5 分钟），访客要等好几分钟才看得见这个新分类，后台却已经显示。
      现在改完立刻清，前台刷新即见。 */
   try { const { clearPublicCache } = await import('../../_utils.js'); await clearPublicCache(request); } catch (e) {}

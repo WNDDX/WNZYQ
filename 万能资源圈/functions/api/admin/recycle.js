@@ -8,13 +8,13 @@ import { json, requireAuth, requirePerm, ensureSoftDelete, ensureAdminUsers, aud
 import { parsePerms, can, catScopeSQL } from '../../_perms.js';
 
 /**
- * v687（老板 11-21 04:10 拍板）：「改成不会继承，那些资源都会到我超级管理员这里继承，资源状态不变」。
+ * v687（老板 11-21 04:10 拍板）：【改成不会继承，那些资源都会到我超级管理员这里继承，资源状态不变】。
  * 彻底删除账号**之前**，把它名下的资源/分类归属转给超级管理员。
  *
- * 为什么必须「先转再删」：`products.created_by` / `categories.created_by` 存的是**用户名**（不是 id），
+ * 为什么必须【先转再删】：`products.created_by` / `categories.created_by` 存的是**用户名**（不是 id），
  * 账号一旦 DELETE 掉就再也查不到它叫过什么 → 顺序反了这批资源就永远查不出归属，成了"无主"。
  *
- * 只改 `created_by` 一个字段：**status / deleted_at / 价格 / 分类 一律不动**（老板明确「资源状态不变」）。
+ * 只改 `created_by` 一个字段：**status / deleted_at / 价格 / 分类 一律不动**（老板明确【资源状态不变】）。
  * 转给超级管理员后，用同名新账号"继承"旧资源这件事天然不成立（`created_by` 已经不是那个用户名了），
  * 所以**不写任何继承逻辑**。
  *
@@ -26,7 +26,7 @@ async function transferOwnedToSuper(env, username) {
   const name = String(username || '').trim();
   const out = { to: '', products: 0, categories: 0 };
   if (!name) return out;
-  /* 超级管理员在 `admins` 表里，不在 `admin_users`（子账号表）—— 取 id 最小的那条，与全站其它「超级管理员是谁」口径一致 */
+  /* 超级管理员在 `admins` 表里，不在 `admin_users`（子账号表）—— 取 id 最小的那条，与全站其它【超级管理员是谁】口径一致 */
   try {
     const r = await env.DB.prepare('SELECT username FROM admins ORDER BY id LIMIT 1').first();
     out.to = r && r.username ? String(r.username) : '';
@@ -47,7 +47,7 @@ async function transferOwnedToSuper(env, username) {
 export async function onRequestGet(context) {
   const { env, request } = context;
   /* v676（老板：权限放开、授予时把关）：回收站列表改判 danger.recycle（原来是 products.view，
-     等于「能看资源就能看回收站」）。恢复/彻底删仍走各自的 products.restore / products.purge。 */
+     等于【能看资源就能看回收站】）。恢复/彻底删仍走各自的 products.restore / products.purge。 */
   const auth = await requirePerm(env, request, 'danger.recycle');
   if (auth instanceof Response) return auth;
   await ensureSoftDelete(env);
@@ -66,13 +66,13 @@ export async function onRequestGet(context) {
       if (row) sources.push(row.img, row.detail, row.detail_images, row.detail_videos);
       if (sources.length) await deleteBucketImages(env, sources);
     }
-    /* v684（复查 #5）：账号也必须 60 天到期清理，否则「保留 60 天」只是半句承诺，账号永远占在回收站里。
+    /* v684（复查 #5）：账号也必须 60 天到期清理，否则【保留 60 天】只是半句承诺，账号永远占在回收站里。
        track.js 的每日清单里没有 admin_users（grep = 0），所以放在这里保证一打开回收站就清。 */
     try {
       const expiredAcc = await env.DB.prepare("SELECT id, username FROM admin_users WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', '-60 days') AND role <> 'super'").all();
       for (const a of (expiredAcc.results || [])) {
         /* v687（老板 11-21 04:10）：到期自动彻底删除也必须**先转归属、再上移下级、最后删账号**，
-           否则这些老账号名下的资源会因为「用户名查不到了」永远无主。顺序与手动彻底删除完全一致。 */
+           否则这些老账号名下的资源会因为【用户名查不到了】永远无主。顺序与手动彻底删除完全一致。 */
         await transferOwnedToSuper(env, a.username);
         await env.DB.prepare('UPDATE admin_users SET parent_id = 0 WHERE parent_id = ?').bind(a.id).run();
         await env.DB.prepare('DELETE FROM sessions WHERE admin_id = ? AND utype = ?').bind(a.id, 'u').run();
@@ -115,15 +115,15 @@ export async function onRequestGet(context) {
   } catch (e) {}
 
   /* v680（老板 11-21：删账号要能回收）：账号也进回收站。
-     只有超级管理员看得到——账号是权限体系本身，子账号不该看到「有哪些账号被删过」。 */
+     只有超级管理员看得到——账号是权限体系本身，子账号不该看到【有哪些账号被删过】。 */
   let arows = [];
   if (auth.role === 'super') {
     try {
       await env.DB.prepare("ALTER TABLE admin_users ADD COLUMN deleted_at TEXT").run();
     } catch (e) {}
     try {
-      /* v687（老板 11-21 04:10）：顺带带上「这个账号名下有多少资源」——
-         前端「彻底删除账号」的确认框要说清「这 N 个资源会转到超级管理员名下」。
+      /* v687（老板 11-21 04:10）：顺带带上【这个账号名下有多少资源】——
+         前端【彻底删除账号】的确认框要说清【这 N 个资源会转到超级管理员名下】。
          `created_by` 存的是用户名，所以按 username 相关子查询计数（回收站里的资源也算，因为它同样会被转走）。 */
       arows = (await env.DB.prepare("SELECT u.id, u.username, u.role, u.deleted_at, (SELECT COUNT(*) FROM products WHERE created_by = u.username) AS product_count FROM admin_users u WHERE u.deleted_at IS NOT NULL ORDER BY u.deleted_at DESC").all()).results || [];
     } catch (e) { arows = []; }
@@ -138,9 +138,9 @@ export async function onRequestPost(context) {
   if (auth instanceof Response) return auth;
   await ensureSoftDelete(env);
   /* v687：`admin_users` 的列迁移（`deleted_at` / `status_before`）统一走 ensureAdminUsers。
-     这里必须显式调一次——本文件的 GET/POST 都不经过 users.js，而「只被回收站访问过的 isolate」
+     这里必须显式调一次——本文件的 GET/POST 都不经过 users.js，而【只被回收站访问过的 isolate】
      如果缺这一列，下面恢复账号的 UPDATE 会 `no such column: status_before` → 恢复直接 500。
-     （v684 就因为只在一个入口建列，线上踩过「子账号整个后台 500 且报错指不到真因」。） */
+     （v684 就因为只在一个入口建列，线上踩过【子账号整个后台 500 且报错指不到真因】。） */
   await ensureAdminUsers(env);
 
   const b = await request.json().catch(() => ({}));
@@ -209,32 +209,32 @@ export async function onRequestPost(context) {
       const dup = await env.DB.prepare('SELECT id FROM admin_users WHERE username = ? AND deleted_at IS NULL AND id <> ?').bind(t.username, id).first();
       if (dup) return json({ ok: false, msg: '已有同名账号在使用，无法恢复（可改名或彻底删除旧账号）' }, 400);
       /* v687：恢复要**还原删除前的冻结状态**，不能一律 `status = 1`。
-         原来是先冻结（status=0）、再删除，恢复后写 1 → 账号变成可用，把「冻结」这个安全动作悄悄抹掉了。
+         原来是先冻结（status=0）、再删除，恢复后写 1 → 账号变成可用，把【冻结】这个安全动作悄悄抹掉了。
          现在写 `COALESCE(status_before, 1)`：
            · `status_before` 有值（v687 之后被软删的账号）→ 用它，冻结的恢复后仍是冻结；
            · `status_before` 为 NULL → **兜底 1**。为什么兜底 1 而不是 0：这一列上线**之前**就被删的老账号没有这个值，
-             而当时软删的语义是「status 置 0 只是为了停用登录，不代表用户被冻结过」——
-             老数据里根本无从区分「冻结后删」和「直接删」，兜底 0 会把正常运行的老账号全变成冻结、超级管理员还得逐个解冻；
+             而当时软删的语义是【status 置 0 只是为了停用登录，不代表用户被冻结过】——
+             老数据里根本无从区分【冻结后删】和【直接删】，兜底 0 会把正常运行的老账号全变成冻结、超级管理员还得逐个解冻；
              兜底 1 等价于**旧行为**（恢复＝可用），既不误伤老数据，也不丢新数据的冻结语义。
          顺手把 `status_before` 清 NULL：避免下一次真删时（万一同行读不到 status 的旧值）残留上次的旧状态。 */
       await env.DB.prepare("UPDATE admin_users SET deleted_at = NULL, status = COALESCE(status_before, 1), status_before = NULL WHERE id = ?").bind(id).run();
       await audit(env, request, '回收站恢复账号', t.username);
     } else if (op === 'purge') {
-      /* v684（复查阻断 #3）：原来不校验 deleted_at —— 拿一个「活跃账号」的 id 直接 POST 就能物理删掉它，
+      /* v684（复查阻断 #3）：原来不校验 deleted_at —— 拿一个【活跃账号】的 id 直接 POST 就能物理删掉它，
          删完它的下级 parent_id 指向不存在的行：列表里查不到、却照样能登录，成了幽灵账号。 */
       if (!t.deleted_at) return json({ ok: false, msg: '该账号不在回收站中，无法从回收站彻底删除' }, 400);
       /* v687（老板 11-21 04:10）：**先转归属、再上移下级、最后删账号** —— 这个顺序是主控指定的硬要求。
          理由：资源/分类的 `created_by` 存的是用户名，账号一旦 DELETE 就查不到名字了，转不出去；
-         所以「转」必须发生在「删」之前，一步都不能后置。只改 `created_by`，
-         `status` / `deleted_at` / 价格 / 分类 / 上下架一律不动（老板：「资源状态不变」）。
-         转给超级管理员后「同名新账号继承旧资源」也就不成立了（`created_by` 已不是那个用户名），**不写任何继承逻辑**。 */
+         所以【转】必须发生在【删】之前，一步都不能后置。只改 `created_by`，
+         `status` / `deleted_at` / 价格 / 分类 / 上下架一律不动（老板：【资源状态不变】）。
+         转给超级管理员后【同名新账号继承旧资源】也就不成立了（`created_by` 已不是那个用户名），**不写任何继承逻辑**。 */
       const moved = await transferOwnedToSuper(env, t.username);
       /* 再把下级上移，别留指向不存在行的 parent_id */
       await env.DB.prepare('UPDATE admin_users SET parent_id = 0 WHERE parent_id = ?').bind(id).run();
       await env.DB.prepare('DELETE FROM sessions WHERE admin_id = ? AND utype = ?').bind(id, 'u').run().catch(() => {});
       await env.DB.prepare('DELETE FROM admin_users WHERE id = ?').bind(id).run();
       await audit(env, request, '回收站彻底删除账号',
-        t.username + (moved.to ? '（名下资源 ' + moved.products + ' 个、分类 ' + moved.categories + ' 个已转给「' + moved.to + '」）' : '（未找到超级管理员账号，资源归属未转移）'));
+        t.username + (moved.to ? '（名下资源 ' + moved.products + ' 个、分类 ' + moved.categories + ' 个已转给【' + moved.to + '】）' : '（未找到超级管理员账号，资源归属未转移）'));
     }
   } else if (kind === 'ann') {
     const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'announcements'").first();

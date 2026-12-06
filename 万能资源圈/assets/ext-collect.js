@@ -247,7 +247,7 @@ api('admin/external', { method: 'POST', body: { op: 'goods.list' } }).catch(func
 if (r[0] && r[0].ok) {
 S.platforms = r[0].platforms || [];
 S.me = r[0].me || null;
-if (!S.platforms.length) S.hint = '请点击右上角「+ 添加平台」，填写平台名称与商城地址';
+if (!S.platforms.length) S.hint = '请点击右上角【+ 添加平台】，填写平台名称与商城地址';
 else if (S.curPf && !S.platforms.some(function (p) { return Number(p.id) === Number(S.curPf); })) S.curPf = 0;
 }
 if (r[1] && r[1].ok) S.goods = r[1].goods || [];
@@ -394,11 +394,11 @@ updateBatch();
 function renderGoods() {
 var list = filtered();
 if (!S.goods.length) {
-return empty('该列表暂无采集到的资源', '选一个平台点「采集」一次抓一批；抓不到的点「粘贴」，粘链接或整页内容一条条加');
+return empty('该列表暂无采集到的资源', '选一个平台点【采集】一次抓一批；抓不到的点【粘贴】，粘链接或整页内容一条条加');
 }
 
 if (!list.length) {
-return empty('暂无符合条件的资源', '请更换平台、清空关键词，或将状态切回「全部」后重试');
+return empty('暂无符合条件的资源', '请更换平台、清空关键词，或将状态切回【全部】后重试');
 }
 var n = selIds().length;
 var cur = S.platforms.filter(function (p) { return Number(p.id) === Number(S.curPf); })[0];
@@ -463,18 +463,18 @@ return pfNote + head + '<div class="extc-grid">' + cards + '</div>' + pager;
 
 function reasonOf(msg) {
 var m = String(msg || '');
-if (/登录|登入|未登录|密码|账号/.test(m)) return { k: 'login', t: '需要登录', tip: '点「打开」登录一次再采' };
-if (/404|不存在|下架|已删除|失效|找不到/.test(m)) return { k: 'dead', t: '地址失效', tip: '去「平台台账 → 编辑」换商城地址' };
+if (/登录|登入|未登录|密码|账号/.test(m)) return { k: 'login', t: '需要登录', tip: '点【打开】登录一次再采' };
+if (/404|不存在|下架|已删除|失效|找不到/.test(m)) return { k: 'dead', t: '地址失效', tip: '去【平台台账 → 编辑】换商城地址' };
 if (/频率|频繁|限流|too many|429|稍后/.test(m)) return { k: 'limit', t: '被限流', tip: '过半小时再采一次' };
 if (/超时|timeout|网络|fetch|EOF/.test(m)) return { k: 'net', t: '网络异常', tip: '请稍后重试' };
-return { k: 'other', t: '没采到', tip: '点此行「打开」查看源站页面状态' };
+return { k: 'other', t: '没采到', tip: '点此行【打开】查看源站页面状态' };
 }
 window.__extcReason = reasonOf;
 
 
 function renderRuns() {
 if (!S.runs.length) {
-return empty('该列表暂无采集记录', '点上面的「采集」，或者等每天自动采过之后，这里会记下每次的时间和结果');
+return empty('该列表暂无采集记录', '点上面的【采集】，或者等每天自动采过之后，这里会记下每次的时间和结果');
 }
 
 var st = window.__slicePage(S.runs, S.runsPage, window.LIST_PAGE_SIZE || 20);
@@ -491,7 +491,7 @@ return '<div class="log-row">' +
 
 function renderPlatforms() {
 if (!S.platforms.length) {
-return empty('该列表暂无平台', '点右上「+ 添加平台」，填写平台名称与商城地址（源站查看资源列表的页面）');
+return empty('该列表暂无平台', '点右上【+ 添加平台】，填写平台名称与商城地址（源站查看资源列表的页面）');
 }
 
 var stp = window.__slicePage(S.platforms, S.pfPage, window.LIST_PAGE_SIZE || 20);
@@ -598,7 +598,7 @@ var unused = (S.goods || []).filter(function (g) { return g.status !== 'used'; }
 if (!unused.length) { toast('没有可清理的资源', 'info'); return; }
 if (!window.showConfirm) { toast(window.T('needRefresh'), 'error'); return; }
 window.showConfirm('清理未发布',
-'将删除 ' + unused.length + ' 条「还没发布」的采集记录。已发布的 ' + ((S.goods || []).length - unused.length) + ' 条不会动，源站也不受影响。',
+'将删除 ' + unused.length + ' 条【还没发布】的采集记录。已发布的 ' + ((S.goods || []).length - unused.length) + ' 条不会动，源站也不受影响。',
 function (done) {
 done();
 var uids = unused.map(function (g) { return Number(g.id); });
@@ -734,7 +734,7 @@ loadGoods();
 return;
 }
 var p = list[i]; i++;
-S.hint = '正在采集「' + p.name + '」（' + i + '/' + list.length + '）';
+S.hint = '正在采集【' + p.name + '】（' + i + '/' + list.length + '）';
 var h = S.mask && S.mask.querySelector('#extcHint'); if (h) h.textContent = S.hint;
 api('admin/external', { method: 'POST', body: { op: 'collect', platform_id: p.id } }).then(function (r) {
 if (r && r.ok) {
@@ -886,7 +886,7 @@ return cand && cand.indexOf(host) >= 0;
 })[0];
 if (hit) {
 m.querySelector('#paPf').value = String(hit.id);
-m.querySelector('#paTip').textContent = '已自动归到平台「' + hit.name + '」';
+m.querySelector('#paTip').textContent = '已自动归到平台【' + hit.name + '】';
 }
 });
 
@@ -900,7 +900,7 @@ ev.preventDefault();
 m.querySelector('#paRich').value = text.slice(0, 4000);
 var got = extractFromHtml(html, text);
 P.lastClip = got;
-m.querySelector('#paTip').innerHTML = '提取到：标题「' + esc(got.title || '（没认出，可自己改）') + '」' +
+m.querySelector('#paTip').innerHTML = '提取到：标题【' + esc(got.title || '（没认出，可自己改）') + '】' +
 (got.media.length ? '，' + got.media.length + ' 张图（封面用第 1 张）' : '，没有图');
 });
 
@@ -920,7 +920,7 @@ if (!r || !r.ok) { tip.textContent = (r && r.msg) || '抓不到'; return; }
 var media = (r.media || []).filter(function (u) { return u !== r.cover; });
 
 if (r.weak) {
-tip.textContent = '只抓到标题（这条是登录墙或靠浏览器渲染的页面），简介和图片可能是空的。存进去后请核对，实在不行改用「粘贴」。';
+tip.textContent = '只抓到标题（这条是登录墙或靠浏览器渲染的页面），简介和图片可能是空的。存进去后请核对，实在不行改用【粘贴】。';
 }
 
 api('admin/external', { method: 'POST', body: { op: 'goods.add', platform_id: pfId, title: r.title, cover: r.cover, src_url: url, media: media, descr: r.desc || '', buy_url: r.buy_url || '' } }).then(function (r2) {
@@ -1045,8 +1045,8 @@ var m = mkModal('extcEditMask', '编辑资源', '',
 '<label>标题</label><input class="input" id="edTitle" maxlength="90" value="' + esc(g.title || '') + '">' +
 '<label>封面图地址</label><input class="input" id="edCover" value="' + esc(g.cover || '') + '">' +
 (g.cover ? '<div class="extc-coverpreview"><img src="' + esc(g.cover) + '" referrerpolicy="no-referrer" onerror="this.remove()"></div>' : '') +
-'<label>描述（发布时自动带进「简介」）</label><input class="input" id="edDescr" maxlength="300" value="' + esc(g.descr || '') + '">' +
-'<label>下单链接（发布时自动带进「跳转链接」）</label><input class="input" id="edBuy" value="' + esc(g.buy_url || '') + '">' +
+'<label>描述（发布时自动带进【简介】）</label><input class="input" id="edDescr" maxlength="300" value="' + esc(g.descr || '') + '">' +
+'<label>下单链接（发布时自动带进【跳转链接】）</label><input class="input" id="edBuy" value="' + esc(g.buy_url || '') + '">' +
 '<label>原页面地址（发布时拿它抓详情图）</label><input class="input" id="edUrl" value="' + esc(g.src_url || '') + '">' +
 '<div class="extc-formhint">发布时会自动抓详情图</div>',
 '<button class="modal-inner-btn" id="edSave">确定</button><button class="modal-close" data-x="1">关闭</button>');
@@ -1081,10 +1081,10 @@ function platformForm(p) {
 var isEdit = !!(p && p.id);
 var m = mkModal('extcPfMask', isEdit ? '编辑平台：' + esc(p.name) : '添加平台', '',
 '<label>平台名（必填）</label><input class="input" id="epName" maxlength="40" value="' + esc(isEdit ? p.name : '') + '" placeholder="比如 五湖通信">' +
-'<label>商城地址（源站后台的「在线商城」项）</label><input class="input" id="epMall" maxlength="600" value="' + esc(isEdit ? (p.mall_url || '') : '') + '" placeholder="点「在线商城」复制的地址">' +
+'<label>商城地址（源站后台的【在线商城】项）</label><input class="input" id="epMall" maxlength="600" value="' + esc(isEdit ? (p.mall_url || '') : '') + '" placeholder="点【在线商城】复制的地址">' +
 '<div class="extc-formhint">只填商城链接，填错会自动纠正</div>' +
 '<div class="extc-probe-row"><button type="button" class="row-btn" id="epProbe">试采地址</button><span class="extc-probe-tip" id="epProbeTip">如需验证是否可采集，可先点击此处试采（不会写入数据库）</span></div>' +
-'<label>登录地址（源站后台的「手机登录」项）</label><input class="input" id="epAdmin" maxlength="600" value="' + esc(isEdit ? (p.login_url || '') : '') + '" placeholder="点「手机登录」复制的地址">' +
+'<label>登录地址（源站后台的【手机登录】项）</label><input class="input" id="epAdmin" maxlength="600" value="' + esc(isEdit ? (p.login_url || '') : '') + '" placeholder="点【手机登录】复制的地址">' +
 '<div class="extc-formhint">只填登录链接，不填就跳商城</div>' +
 
 '<label>自动采集 / 自动隐藏</label>' +
@@ -1114,10 +1114,10 @@ tip.textContent = '正在试着抓一次'; tip.className = 'extc-probe-tip';
 api('admin/external', { method: 'POST', body: { op: 'probe', url: u } }).then(function (r) {
 pb.disabled = false; if (window.__btnIdle) window.__btnIdle(pb); else pb.textContent = old;
 if (r && r.ok && Number(r.count) > 0) {
-tip.textContent = '能采：这次拿到 ' + r.count + ' 条' + (r.via ? '（' + (r.via === 'api' ? '源站接口' : '页面解析') + '）' : '') + (r.samples && r.samples[0] ? '，比如「' + r.samples[0] + '」' : '');
+tip.textContent = '能采：这次拿到 ' + r.count + ' 条' + (r.via ? '（' + (r.via === 'api' ? '源站接口' : '页面解析') + '）' : '') + (r.samples && r.samples[0] ? '，比如【' + r.samples[0] + '】' : '');
 tip.className = 'extc-probe-tip is-ok';
 } else {
-tip.textContent = '采不到：' + ((r && r.msg) || '该地址无法解析出资源，请改用列表页地址，或使用「粘贴」方式导入');
+tip.textContent = '采不到：' + ((r && r.msg) || '该地址无法解析出资源，请改用列表页地址，或使用【粘贴】方式导入');
 tip.className = 'extc-probe-tip is-bad';
 }
 }).catch(function () { pb.disabled = false; if (window.__btnIdle) window.__btnIdle(pb); else pb.textContent = old; tip.textContent = '试采失败，检查网络后重试'; tip.className = 'extc-probe-tip is-bad'; });
@@ -1235,4 +1235,15 @@ try { if (typeof window.__extOpenCollect === 'function') window.__extOpenCollect
 };
 
 window.__extOpenCollect = open;
+
+window.__extcGoodsUrl = function (id) {
+var gid = Number(id) || 0;
+var list = (S && S.goods) || [];
+for (var i = 0; i < list.length; i++) {
+if (Number(list[i].id) === gid) {
+return String(list[i].src_url || list[i].buy_url || '').trim();
+}
+}
+return '';
+};
 })();

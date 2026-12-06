@@ -5,7 +5,7 @@
  * - 三把锁：功能锁 actions（细到改价/删除/导出）× 范围锁 catsScope（all | 分类 id 数组）× 信息锁（码/IP/明细）
  * - 资源码：codeScope 'own'=只看自己新增 | 'scoped'=范围内全部 | 'all'=全部（超级管理员固定 all）
  * - 层级不限：但授出的权限必须是自己的子集（权限只能缩不能涨）；防环（不能把自己/祖先当下级）
- * - 无权动作统一文案「该功能未开放」
+ * - 无权动作统一文案【该功能未开放】
  */
 
 export const DENY_MSG = '该功能未开放';
@@ -35,16 +35,16 @@ export function parsePerms(raw) {
     users: !!p.users,
     catsScope: (p.catsScope === 'all') ? 'all' : (Array.isArray(p.catsScope) ? p.catsScope.map(Number).filter(x => x > 0) : []), /* 兜底=空范围（最小权限），显式 'all' 才全范围 */
     codeScope: (p.codeScope === 'scoped' || p.codeScope === 'all') ? p.codeScope : 'own',
-    /* v454：公告范围（老板要「只能改指定公告」，与指定分类同思路）。'all'=全部；数组=只这些公告 id */
+    /* v454：公告范围（老板要【只能改指定公告】，与指定分类同思路）。'all'=全部；数组=只这些公告 id */
     annScope: (p.annScope === 'all' || p.annScope == null) ? 'all' : (Array.isArray(p.annScope) ? p.annScope.map(String) : 'all'),
   };
-  /* v661（安全修复配套）：白名单外的键必须**原样保留**，否则「授了但读回来是空」。
+  /* v661（安全修复配套）：白名单外的键必须**原样保留**，否则【授了但读回来是空】。
      这是 validateGrant 越权漏洞的另一半——只补遍历列表没用，因为这里的白名单先把
      account / system / danger / settings 整组、以及 products.code/bind/copy、cats.sort、
      ann.preview/hide、external.probe/platform/auto/autohide 这些组内键全丢了，
      补进去的组读到 undefined，`Object.keys(undefined)` 直接抛 TypeError。
      做法：① 已知组里没显式列出的键，补成布尔；② 白名单外的整组也补成布尔对象。
-     只认「对象」形态，标量/数组一律忽略（catsScope 等已单独处理的不会被误当组）。 */
+     只认【对象】形态，标量/数组一律忽略（catsScope 等已单独处理的不会被误当组）。 */
   const KEEP_GROUPS = ['products', 'cats', 'ann', 'batch', 'data', 'info', 'external'];
   const mergeExtra = (dst, src) => {
     if (!src || typeof src !== 'object' || Array.isArray(src)) return;
@@ -94,7 +94,7 @@ export function can(action, role, perms) {
 }
 
 /* ===== 范围锁判定 ===== */
-/* catId 是否在授权范围内；cats 数组是「含子分类展开后」的集合（子分类继承父授权，由调用方展开或查询时带 parent 链） */
+/* catId 是否在授权范围内；cats 数组是【含子分类展开后】的集合（子分类继承父授权，由调用方展开或查询时带 parent 链） */
 export function catAllowed(catId, role, perms) {
   if (role === 'super') return true;
   if (!perms) return false;
@@ -129,7 +129,7 @@ export function visibleCode(code, role, perms, createdBy, meUsername, productCat
 /* childPermsRaw/grantorPermsRaw 都是原始 JSON/对象；返回 { ok, violations:[...] } */
 /* v661（安全修复）：原来只遍历 6 组，漏了 external / account / system / danger / settings。
    其中 **external 是后端真在校验的**（view/add/edit/del/fetch 都有 requirePerm），
-   于是「只有 account.edit 的子账号」能给自己的下级授出 external.*，下级真能调采集接口 —— 可复现的提权。
+   于是【只有 account.edit 的子账号】能给自己的下级授出 external.*，下级真能调采集接口 —— 可复现的提权。
    现在：① 遍历全部 11 组 + users 布尔；② 授者与被授者**都用 parsePerms 解析后的对象**比（口径一致）；
    ③ `mine[g]` 可能是 undefined（老账号 JSON 里没这组），一律用 `(mine[g]||{})` 兜底，避免 TypeError。 */
 export function validateGrant(childRaw, grantorRole, grantorPermsRaw) {

@@ -17,7 +17,7 @@ const HOME_PAGE_SIZE = 20;
      · 命中缓存时一次 D1 都不打（连版本号都不算）
      · 冷路径把 3 个 COUNT 合成 1 条 SQL（3 次往返 → 1 次）
    ⚠ 缓存键刻意不带 ?v= —— 否则每个客户端版本各存一份，命中率崩掉，
-     而且可能把「unchanged」响应喂给新访客（那是空数据）。
+     而且可能把【unchanged】响应喂给新访客（那是空数据）。
    代价：后台改完最多 20 秒才在前台看到，与 /api/products 的 20 秒完全一致。 */
 const CACHE_TTL = 20;
 
@@ -37,7 +37,7 @@ async function readFullCache(url) {
    改公告只是 UPDATE 某一行的 value，行数一字不变 → 版本号一字不变 → 老访客带着同一个 ?v= 请求，
    服务端比对 clientV === serverV 就回 { unchanged: true } 且不带数据 → 前端永远用 localStorage 里的旧公告。
    （全新无痕访客不带 v，反而立刻看到新值——现象正是"老访客看不到、新访客看得到"。）
-   改为对「用户可见设置值」做内容指纹：覆盖的 key 与 PUBLIC_KEYS 一致（真正会影响前台展示的那些），
+   改为对【用户可见设置值】做内容指纹：覆盖的 key 与 PUBLIC_KEYS 一致（真正会影响前台展示的那些），
    刻意**不**包含 last_cleanup_date / vitals_cleanup / auto_collect_state 这类每天自己会变的时间戳，
    否则版本号天天变，白白让所有客户端重拉全量。
    11 个子查询与原来 4 个写在同一条 SQL 里，仍然只打一次 D1 往返。 */
@@ -50,12 +50,12 @@ function shortHash(str) {
 
 // 计算数据版本（ Beijing 时间口径，与 U8 统一 ）
 /* 原来 3 条独立 SQL 并行发；现在合成 1 条，语义完全不变（多个标量子查询） */
-/* v692：版本串里加进「有小图的资源数」pt。
+/* v692：版本串里加进【有小图的资源数】pt。
    原因：本轮给响应加了 thumb 字段，而 thumb 由 products.thumb_ok 决定——它是后台补传/上传时才变的。
    不进版本串的话，老访客带着 localStorage 里的旧 v 来请求，服务端比对相等就回 { unchanged: true }，
    前端永远用本地旧 payload（没有 thumb → 一辈子取 600px 原图，小图等于白做）。
    pt 查不到（列还没迁移）时**不能**让整条 SQL 挂掉：挂掉会落到 'nb_'+Date.now() 兜底，
-   变成「每次请求都当新版本」→ 每次都全量下发 + 每次写边缘缓存，比不加速更糟。
+   变成【每次请求都当新版本】→ 每次都全量下发 + 每次写边缘缓存，比不加速更糟。
    所以下面用 withThumb 参数化：带 pt 查失败就退回不带 pt 的老 SQL，版本照样稳定。 */
 async function computeVersion(env) {
   const build = (withThumb) => `SELECT
@@ -82,7 +82,7 @@ async function computeVersion(env) {
   }
   try {
     if (row) {
-      /* 用 \u0001 作分隔，避免「a|b」和「a」「|b」拼出同一个串 */
+      /* 用 \u0001 作分隔，避免【a|b】和【a】【|b】拼出同一个串 */
       const sig = [
         row.s_ann, row.s_an1, row.s_am, row.s_cu, row.s_gu,
         row.s_cq, row.s_gq, row.s_zq, row.s_nm, row.s_lg, row.s_bl
@@ -107,7 +107,7 @@ export async function onRequestGet(context) {
   const clientV = url.searchParams.get('v') || '';
 
   /* v631U：命中边缘缓存就直接回，一次 D1 都不打（连版本号都不算）。
-     这是"资源变多不再变贵"的关键——成本从「每次访问 × 资源数」降到「每 20 秒 × 资源数」。 */
+     这是"资源变多不再变贵"的关键——成本从【每次访问 × 资源数】降到【每 20 秒 × 资源数】。 */
   const cached = await readFullCache(url);
   if (cached) {
     try {
@@ -115,7 +115,7 @@ export async function onRequestGet(context) {
       const j = JSON.parse(body);
       if (j && j.ok === true && j.version) {
         if (clientV && j.version === clientV) {
-          /* 「没变化」这条绝不能带 max-age：否则新访客可能收到空数据 */
+          /* 【没变化】这条绝不能带 max-age：否则新访客可能收到空数据 */
           return json({ ok: true, unchanged: true, version: j.version }, 200, { 'Cache-Control': 'no-store' }, request);
         }
         return new Response(body, {
@@ -218,7 +218,7 @@ export async function onRequestGet(context) {
   };
   const res = json(payload, 200, { 'Cache-Control': 'public, max-age=' + CACHE_TTL, 'X-Home-Cache': 'miss' }, request);
   /* v631U：写边缘缓存（waitUntil，不拖慢响应）。只缓存成功构造的完整数据，
-     「unchanged」那条在更上面就返回了，不会进这里。 */
+     【unchanged】那条在更上面就返回了，不会进这里。 */
   try { context.waitUntil(caches.default.put(cacheKeyFor(url), res.clone())); } catch (e) {}
   return res;
 }

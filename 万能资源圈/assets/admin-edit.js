@@ -221,7 +221,7 @@ panelEl.appendChild(all);
 if (!tops.length) {
 var empty = document.createElement('div');
 empty.className = 'cp-empty';
-empty.innerHTML = window.__adminEmpty('暂无分类', '请先在「分类管理」中添加分类');
+empty.innerHTML = window.__adminEmpty('暂无分类', '请先在【分类管理】中添加分类');
 panelEl.appendChild(empty);
 }
 tops.forEach(function (top) {

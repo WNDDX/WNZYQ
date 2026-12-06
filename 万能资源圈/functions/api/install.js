@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS admin_users (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   last_seen TEXT,
   deleted_at TEXT,           -- v684：账号软删（进回收站保 60 天）。老库靠 _utils.ensureAdminUsers 的 ALTER 补，本行只影响新库
-  status_before INTEGER      -- v687：软删前的 status（恢复时还原「是否被冻结」）。同样老库靠 ensureAdminUsers 的 ALTER 补
+  status_before INTEGER      -- v687：软删前的 status（恢复时还原【是否被冻结】）。同样老库靠 ensureAdminUsers 的 ALTER 补
 );
   CREATE TABLE IF NOT EXISTS sessions (
   token      TEXT PRIMARY KEY,
@@ -165,7 +165,7 @@ const DEFAULT_SETTINGS = [
   { key: 'shop_name', value: '万能资源圈' },
   { key: 'shop_logo', value: '/assets/images/logo.png' },
   { key: 'contact_url', value: 'https://work.weixin.qq.com/kfid/kfc39748ad948e8b691' },
-  { key: 'group_url', value: 'https://work.weixin.qq.com/gm/8036a2badd7daab25b1764b62c3bff9a' }, // v383：群聊跳转链接（二维码三键 contact_qr/group_qr/gzh_qr 默认空，后台「设置信息」上传）
+  { key: 'group_url', value: 'https://work.weixin.qq.com/gm/8036a2badd7daab25b1764b62c3bff9a' }, // v383：群聊跳转链接（二维码三键 contact_qr/group_qr/gzh_qr 默认空，后台【设置信息】上传）
   { key: 'resource_bind_limit', value: '1' }, // R92→R94：一码允绑设备上限，默认 1 台（后台可调，无上限）
 ];
 
@@ -272,7 +272,7 @@ export async function onRequestPost(context) {
         initPass = String((body && body.password) || '');
       } catch (e) { /* 请求体缺失/非 JSON 时保持为空，走下方校验 */ }
       /* v333：管理页的自动初始化（api('install')）是不带 body 的 —— 过去必然走到下面的
-         「缺账密」分支，首次部署建不出管理员，只能手动 curl。现补一条环境变量兜底：
+         【缺账密】分支，首次部署建不出管理员，只能手动 curl。现补一条环境变量兜底：
          站长在 Cloudflare 面板配 INSTALL_ADMIN_USER / INSTALL_ADMIN_PASS 后，首次部署可直接秒建。
          没配则维持原行为（要求请求体带账密），不会凭空造一个谁都不知道密码的管理员。 */
       if (!initUser || !initPass) {

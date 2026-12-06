@@ -16,7 +16,7 @@
  */
 import { ensureAdminUsers, ensureBindingsTable, ensureCodeIssuesTable, ensureProductColumns, ensureSoftDelete, ensureVariantColumns, json, requirePerm } from '../../_utils.js';
 
-/* R307（用户 09-30 拍板「不再做限制，没有封顶」）：访问记录明细不再封顶 10000 条——
+/* R307（用户 09-30 拍板【不再做限制，没有封顶】）：访问记录明细不再封顶 10000 条——
    RECENT_LIMIT 人为上限已移除，改为 id 游标分批全量拉取（每批 5000 条拼接），
    大数据量不靠单次大查询、不加人为条数上限；游标每轮严格递减，循环必然终止。 */
 const RECENT_BATCH = 5000;
@@ -48,8 +48,8 @@ export async function onRequestGet(context) {
   /* #116 信息锁：子账号导出的资源码按其可见规则打码（防用导出绕过码可见范围） */
   const { visibleCode, parsePerms, catScopeSQL } = await import('../../_perms.js');
   const _myPerms = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
-  /* v633：#116 三把锁补漏——导出原来只做了「功能锁（data.export）」和「信息锁（资源码打码）」，
-     唯独漏了「范围锁」：子账号只要勾了导出，别个分类的资源、类型、发码记录、绑定设备全能导走。
+  /* v633：#116 三把锁补漏——导出原来只做了【功能锁（data.export）】和【信息锁（资源码打码）】，
+     唯独漏了【范围锁】：子账号只要勾了导出，别个分类的资源、类型、发码记录、绑定设备全能导走。
      现在超级管理员（scope=null）SQL 一个字都不变；子账号按授权分类过滤。 */
   const _scope = catScopeSQL(auth.role, _myPerms);
   const _sids = _scope ? _scope.ids : null;
@@ -115,14 +115,14 @@ export async function onRequestGet(context) {
        GROUP BY day, type ORDER BY day ASC`
     ).bind(..._sp).all(),
     // 按资源统计：全量口径
-    // v442 修复（老板反馈「导出统计数据统计错误」）：原 SQL 把 LEFT JOIN 写在 WHERE 之后（FROM→WHERE→JOIN 非法顺序），
+    // v442 修复（老板反馈【导出统计数据统计错误】）：原 SQL 把 LEFT JOIN 写在 WHERE 之后（FROM→WHERE→JOIN 非法顺序），
     // 该工作表一导就报 near "LEFT": syntax error。改为标准顺序 FROM→LEFT JOIN→WHERE。
     DB.prepare(
       `SELECT p.id, p.title,
               COALESCE(SUM(CASE WHEN s.type='view' THEN 1 ELSE 0 END),0) AS views,
               COALESCE(SUM(CASE WHEN s.type='contact' THEN 1 ELSE 0 END),0) AS contacts,
               COALESCE(SUM(CASE WHEN s.type='resource_unlock' THEN 1 ELSE 0 END),0) AS resource_unlocks,
-              /* v736（线上实测：导出的「按资源统计」收藏列全 0，而同一次导出的「资源」表末列是对的
+              /* v736（线上实测：导出的【按资源统计】收藏列全 0，而同一次导出的【资源】表末列是对的
                  —— 那份 favorites 在 products 查询里，这里漏了）——补同一口径：累计上报次数，非人数 */
               COALESCE(SUM(CASE WHEN s.type='favorite' THEN 1 ELSE 0 END),0) AS favorites,
               COALESCE((SELECT COUNT(*) FROM resource_bindings rb WHERE rb.product_id = p.id),0) AS bindings
@@ -150,13 +150,13 @@ export async function onRequestGet(context) {
     /* 每日趋势的 type → 列名**白名单**（v737）。
        原来这里用三元 + 末尾 `else 'resource_unlocks'` 兜底，于是任何没列出的 type
        （ann_read / login / audit / bind…）都被当成"解锁"；再叠上赋值 `= r.cnt`（不是累加），
-       两个 type 撞同一个 key 时后者直接覆盖前者 —— 线上表现就是「解锁」列合计 66，
-       恰好等于「公告阅读」66，而库里 resource_unlock 一条都没有。 */
+       两个 type 撞同一个 key 时后者直接覆盖前者 —— 线上表现就是【解锁】列合计 66，
+       恰好等于【公告阅读】66，而库里 resource_unlock 一条都没有。 */
     const TREND_KEY = { view: 'views', contact: 'contacts', favorite: 'favorites', resource_unlock: 'resource_unlocks' };
     trendRows.forEach((r) => {
-      /* v736（线上实测：导出的「每日趋势」收藏列 28 天全 0）——原来只有三档三元，
+      /* v736（线上实测：导出的【每日趋势】收藏列 28 天全 0）——原来只有三档三元，
          `favorite` 落进最后的 else 分支被当成 `resource_unlocks`，于是收藏既不出数、
-         又会把当天「解锁」数盖掉。v737 起改为上面的白名单，收藏有独立档位。 */
+         又会把当天【解锁】数盖掉。v737 起改为上面的白名单，收藏有独立档位。 */
       if (!byDay[r.day]) byDay[r.day] = { views: 0, contacts: 0, resource_unlocks: 0, favorites: 0 };
       const key = TREND_KEY[r.type];
       if (!key) return; /* 未知类型不进任何列（forEach 回调里用 return 跳过，等价 continue） */
@@ -201,7 +201,7 @@ export async function onRequestGet(context) {
      现在前端走 __typeLabel 拿中文，这张表只作 type_text 兜底，但两边口径必须一致。 */
   const TYPE_TEXT = {
     view: '浏览', contact: '咨询客服', resource_unlock: '资源码解锁', favorite: '新增收藏',
-    /* v736：favorite 的中文从「收藏」改成「新增收藏」—— 前端 __TYPE_LABEL 已同步（老板口径：
+    /* v736：favorite 的中文从【收藏】改成【新增收藏】—— 前端 __TYPE_LABEL 已同步（老板口径：
        五格 / 筛选下拉 / 明细类型 / 导出的类型列，同一件事只能有一个叫法）。 */
     ann_read: '公告阅读', bind: '资源解锁', login: '设备登录', audit: '系统操作',
   };
@@ -225,7 +225,7 @@ export async function onRequestGet(context) {
     settingRows = Object.keys(SETTING_LABEL)
       .filter(function (k) { return kv[k] !== undefined && kv[k] !== ''; })
       .map(function (k) { return { key: k, label: SETTING_LABEL[k], value: kv[k] }; });
-    /* v633：公告单独摊成一张「公告」表——导入正好读这个表名，备份才能真正导回。
+    /* v633：公告单独摊成一张【公告】表——导入正好读这个表名，备份才能真正导回。
        公告存在 settings.announcements 的 JSON 里，这里摊平并跳过回收站里的。 */
     try {
       const arr = kv.announcements ? JSON.parse(kv.announcements) : [];
@@ -251,16 +251,16 @@ export async function onRequestGet(context) {
       resource_unlocks: p.resource_unlocks,
       bindings: p.bindings,
       desc: p.desc || '',
-      /* v633：封面也漏了——导出的「封面图片链接」列一直是空的，备份导回去资源全部变成无封面占位图。 */
+      /* v633：封面也漏了——导出的【封面图片链接】列一直是空的，备份导回去资源全部变成无封面占位图。 */
       img: p.img || '',
-      /* v633：详情原本没下发，导出的「资源详情」列永远是空的——备份等于丢了正文。
+      /* v633：详情原本没下发，导出的【资源详情】列永远是空的——备份等于丢了正文。
          这里补上；Excel 单元格上限 32767 字符，超长的截断并标注，至少不会让整个导出失败。 */
       detail: String(p.detail || '').slice(0, 32000),
       detail_truncated: String(p.detail || '').length > 32000,
       contact_url: p.contact_url || '',
       sort: p.sort || 0,
       created_at: p.created_at,
-      /* v732：收藏热度（累计上报次数）——前端「资源」表末列输出 */
+      /* v732：收藏热度（累计上报次数）——前端【资源】表末列输出 */
       favorites: p.favorites || 0,
     })),
     variants: (variantsRes.results || []).map((v) => ({
@@ -269,11 +269,11 @@ export async function onRequestGet(context) {
       vtitle: v.vtitle || '',
       desc: v.desc || '',
       price: v.price || 0,
-      /* #116 信息锁：子账号导出按其码可见规则打码（防用导出绕过「只看自己新增的码」） */
+      /* #116 信息锁：子账号导出按其码可见规则打码（防用导出绕过【只看自己新增的码】） */
       resource_code: auth.role === 'super' ? (v.resource_code || '') : visibleCode(v.resource_code || '', auth.role, _myPerms, v.p_created_by || '', auth.username, v.p_cid || 0),
       has_content: !!(v.resource_content && String(v.resource_content).trim()),
       /* v633：解锁后内容也导出（否则备份恢复后客户拿到的码是空的）。
-         只有超级管理员才给明文——子账号本来就没有「看全部解锁内容」的权限，导出不能成为后门。 */
+         只有超级管理员才给明文——子账号本来就没有【看全部解锁内容】的权限，导出不能成为后门。 */
       resource_content: auth.role === 'super' ? String(v.resource_content || '') : '',
       bind_limit: Number(v.bind_limit) || 0,
       is_hidden: v.is_hidden || 0,
@@ -284,7 +284,7 @@ export async function onRequestGet(context) {
       id: c.id,
       name: c.name || '',
       level: c.id === 0 ? '固定' : (c.parent_id ? '二级' : '一级'),
-      parent: c.parent_id ? (catName[c.parent_id] || '') : '',  /* v633：一级分类的「所属一级」留空——原来写的是破折号，导回时会被当成一个叫「—」的上级分类去找，白报一条警告 */
+      parent: c.parent_id ? (catName[c.parent_id] || '') : '',  /* v633：一级分类的【所属一级】留空——原来写的是破折号，导回时会被当成一个叫【—】的上级分类去找，白报一条警告 */
       sort: c.sort || 0,
       is_hidden: c.is_hidden ? 1 : 0,
       product_count: c.product_count || 0,
@@ -316,10 +316,10 @@ export async function onRequestGet(context) {
       }
       return {
         created_at: r.created_at,
-        /* v736（线上实测：「访问类型」440 行全是「未知」）——这里原来只下发 type_text，没有 type。
+        /* v736（线上实测：【访问类型】440 行全是【未知】）——这里原来只下发 type_text，没有 type。
            而前端 `admin-data.js:676` 是 `__typeLabel(r.type)`（前端唯一映射表），读到的 r.type 是 undefined
            → `__typeLabel(undefined)` → '' → '未知'，440 行全中。前端那个 `r.type_text || r.type` 兜底
-           永远走不到，因为它的判断条件是「__typeLabel 存不存在」而不是「有没有 type」。
+           永远走不到，因为它的判断条件是【__typeLabel 存不存在】而不是【有没有 type】。
            现在把 type 原样下发，前端映射表（含 favorite/ann_read/bind/login/audit）即可命中；
            type_text 保留，给不走前端映射的消费者（如 CSV 直读）当兜底。 */
         type: r.type || '',

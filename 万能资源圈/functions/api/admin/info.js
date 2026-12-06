@@ -27,13 +27,13 @@ export async function onRequestGet(context) {
   // 30 天封顶（防数字爆炸，与统计页最大范围同口径）——v434 修复：原多加了 +8h 使下限前移 8 小时
   const floor = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 19).replace('T', ' ');
   if (last < floor) last = floor;
-  /* v454：明细流窗口 = 最近 7 天（和「距上次查看」解耦） */
+  /* v454：明细流窗口 = 最近 7 天（和【距上次查看】解耦） */
   // 今日 0 点（北京口径，与统计页一致）
   const todayBJ = new Date(Date.now() + BJ).toISOString().slice(0, 10);
   const todayStartUTC = new Date(new Date(todayBJ + 'T00:00:00+08:00').getTime() - 0).toISOString().slice(0, 19).replace('T', ' ');
 
-  /* v587 用户 11-08：「全部统一 0 点刻度」。明细窗口原为「最近 24 小时」滚动窗口，与「今日概览」的自然日口径对不上，两个数永远打架。 */
-  const windowStart = todayStartUTC; /* v458：老板拍板「一天内的可以了」——明细窗口 7 天收成 24 小时 */
+  /* v587 用户 11-08：【全部统一 0 点刻度】。明细窗口原为【最近 24 小时】滚动窗口，与【今日概览】的自然日口径对不上，两个数永远打架。 */
+  const windowStart = todayStartUTC; /* v458：老板拍板【一天内的可以了】——明细窗口 7 天收成 24 小时 */
 
 
   await ensureBindingsTable(env);
@@ -50,7 +50,7 @@ export async function onRequestGet(context) {
     env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='view' AND created_at > ?1").bind(todayStartUTC).first(),
     env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='contact' AND created_at > ?1").bind(todayStartUTC).first(),
     env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='resource_unlock' AND created_at > ?1").bind(todayStartUTC).first(),
-    /* v735 条8 A1：第 5 格「新增收藏」——与另外四项完全同口径（今日 0 点起，北京时间）。 */
+    /* v735 条8 A1：第 5 格【新增收藏】——与另外四项完全同口径（今日 0 点起，北京时间）。 */
     env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='favorite' AND created_at > ?1").bind(todayStartUTC).first(),
     env.DB.prepare('SELECT COUNT(*) AS n FROM resource_bindings WHERE created_at > ?1').bind(todayStartUTC).first(),
     env.DB.prepare('SELECT COUNT(*) AS n FROM admin_logins WHERE created_at > ?1').bind(last).first().catch(() => ({ n: 0 })),
@@ -58,7 +58,7 @@ export async function onRequestGet(context) {
     env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='view' AND created_at > ?1").bind(todayStartUTC).first(),
     env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='contact' AND created_at > ?1").bind(todayStartUTC).first(),
     env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='resource_unlock' AND created_at > ?1").bind(todayStartUTC).first(),
-    env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='favorite' AND created_at > ?1").bind(todayStartUTC).first(), /* v735 条8 A2：「今日概览」里的收藏 */
+    env.DB.prepare("SELECT COUNT(*) AS n FROM stats WHERE type='favorite' AND created_at > ?1").bind(todayStartUTC).first(), /* v735 条8 A2：【今日概览】里的收藏 */
     env.DB.prepare('SELECT COUNT(*) AS n FROM resource_bindings WHERE created_at > ?1').bind(todayStartUTC).first(),
     // 明细：stats 事件（含资源名）+ 绑定事件 + 管理登录 + 审计，按时间倒序取 100 条（v439 #63/#64）
     env.DB.prepare(

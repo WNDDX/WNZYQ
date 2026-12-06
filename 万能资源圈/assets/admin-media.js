@@ -429,7 +429,7 @@ var kidsHtml = '';
 if (kids.length) {
 for (var i = 0; i < kids.length; i++) kidsHtml += fcItemHTML(kids[i], level + 1);
 } else {
-kidsHtml = '<div class="fc-empty fc-admin-only">空文件夹，点右上「＋文件」放东西进来</div>';
+kidsHtml = '<div class="fc-empty fc-admin-only">空文件夹，点右上【＋文件】放东西进来</div>';
 }
 return '<div class="file-folder-item is-folder" data-ftype="folder">' +
 '<div class="fc-row-head">' + fcFolderIconSvg() +
@@ -834,7 +834,7 @@ wrap.innerHTML =
 '<button type="button" class="fc-arrow" data-action="toggle-kids" title="展开/收起">' + fcArrowSvg() + '</button>' +
 '</div>' +
 '<div class="file-folder-list fc-kids" style="display:none">' +
-'<div class="fc-empty fc-admin-only">空文件夹，点右上「＋文件」放东西进来</div>' +
+'<div class="fc-empty fc-admin-only">空文件夹，点右上【＋文件】放东西进来</div>' +
 '<div class="fc-actions fc-admin-only">' +
 '<button type="button" class="fc-btn fc-btn-strong" data-action="add-file-here">新增文件</button>' +
 '<button type="button" class="fc-btn fc-btn-strong" data-action="add-folder-here">补文件夹</button>' +
@@ -996,7 +996,7 @@ else take([], null);
 });
 }
 showInput('插入文件',
-'粘贴网络链接，或点「上传本地文件」选择文件；也可直接把文件/文件夹拖进本弹窗',
+'粘贴网络链接，或点【上传本地文件】选择文件；也可直接把文件/文件夹拖进本弹窗',
 'https://',
 handleFileInsert(editor), '', 'file');
 }
@@ -1597,6 +1597,26 @@ setTimeout(function () { mask.remove(); if (window.syncBodyLock) window.syncBody
 mask.addEventListener('click', function (e) { if (e.target === mask || (e.target.closest && e.target.closest('[data-x]'))) close(); });
 }
 
+
+window.__annPinTop = function (title) {
+var t = String(title || '').trim();
+if (!t) return { ok: false, msg: '这条公告没有标题，无法置顶' };
+var list = (stateAnn && stateAnn.list) || [];
+var idx = -1;
+for (var i = 0; i < list.length; i++) { if (String(list[i].title || '').trim() === t) { idx = i; break; } }
+if (idx < 0) return { ok: false, msg: '列表里找不到这条公告' };
+if (Number(list[idx].level) === 1) return { ok: false, msg: '默认公告本来就在最前' };
+
+var to = 0;
+for (var j = 0; j < list.length; j++) { if (Number(list[j].level) === 1) { to = j + 1; break; } }
+if (idx === to) return { ok: false, msg: '已经在最前' };
+var moved = list.splice(idx, 1)[0];
+list.splice(to > idx ? to - 1 : to, 0, moved);
+list.forEach(function (v, k) { v.sort = k + 1; });
+try { renderAnnList(); } catch (e0) { if (window.__silent) window.__silent(e0); }
+return { ok: true };
+};
+
 function renderAnnList() {
 var _alBox = document.getElementById('annList'); if (_alBox) { var _als = _alBox.querySelectorAll('.ann-skel-item'); for (var i=0;i<_als.length;i++) _als[i].parentNode.removeChild(_als[i]); }
 
@@ -1856,11 +1876,11 @@ if (v === 'always') {
 box.innerHTML = '当前设置：每次进入资源页均弹出公告，同一访客一日内进入三次将被拦截三次。' +
 '<button type="button" class="row-btn ann-hint-btn" id="annToDaily">改为每日一次</button>';
 } else if (v === 'daily') {
-box.textContent = '当前设置：每日仅弹出一次，同一访客当日第二次进入不再弹出；未查看的公告，资源页顶栏「公告」按钮仍显示红点。';
+box.textContent = '当前设置：每日仅弹出一次，同一访客当日第二次进入不再弹出；未查看的公告，资源页顶栏【公告】按钮仍显示红点。';
 } else if (v === 'session') {
 box.textContent = '当前设置：每次打开仅弹出一次，刷新页面或重新打开浏览器后将再次弹出。';
 } else {
-box.textContent = '当前设置：不自动弹出。访客需点击资源页顶栏「公告」按钮查看。';
+box.textContent = '当前设置：不自动弹出。访客需点击资源页顶栏【公告】按钮查看。';
 }
 }
 window.__annModeHint = annModeHint;
@@ -1998,7 +2018,7 @@ var _thumb = qr;
 if (/^https?:\/\//i.test(_thumb) && _thumb.indexOf('/api/img-proxy') < 0) _thumb = '/api/img-proxy?u=' + encodeURIComponent(_thumb);
 img.src = _thumb; img.style.display = ''; if (_tip) _tip.remove();
 }
-else { img.removeAttribute('src'); img.style.display = 'none'; if (!_tip && img.parentNode) { _tip = document.createElement('div'); _tip.id = 'infoQrTip' + C; _tip.style.cssText = 'font-size:12px;color:var(--text-light);padding:10px 0;line-height:1.7'; _tip.textContent = '该行暂无二维码。请在上方「上传二维码」中添加，访客长按图片即可识别'; img.parentNode.appendChild(_tip); } }
+else { img.removeAttribute('src'); img.style.display = 'none'; if (!_tip && img.parentNode) { _tip = document.createElement('div'); _tip.id = 'infoQrTip' + C; _tip.style.cssText = 'font-size:12px;color:var(--text-light);padding:10px 0;line-height:1.7'; _tip.textContent = '该行暂无二维码。请在上方【上传二维码】中添加，访客长按图片即可识别'; img.parentNode.appendChild(_tip); } }
 }
 if (del) del.style.display = qr ? '' : 'none';
 if (add) add.style.display = qr ? 'none' : '';

@@ -266,7 +266,7 @@ return out;
 }
 function buildTemplate() {
 var opts = catOptions().filter(Boolean);
-if (!opts.length) opts = ['（请先在「分类管理」中新增分类）'];
+if (!opts.length) opts = ['（请先在【分类管理】中新增分类）'];
 var lastOpt = opts.length + 1;
 var CAT_DV = '分类选项';
 var LV_DV = '分类级别选项';
@@ -377,9 +377,9 @@ var flag = function (map, i, why, line) { map[i] = why; bad++; lines.push(line);
 res.forEach(function (r, i) {
 var row = '资源第' + (i + 2) + '行：';
 if (!r[0]) { flag(badRes, i, '缺标题', row + '缺标题，跳过'); return; }
-if (r[1] && !catKnown(r[1])) { flag(badRes, i, '分类「' + r[1] + '」不存在，请先导分类', row + '分类「' + r[1] + '」不存在，请先导分类'); return; }
+if (r[1] && !catKnown(r[1])) { flag(badRes, i, '分类【' + r[1] + '】不存在，请先导分类', row + '分类【' + r[1] + '】不存在，请先导分类'); return; }
 var pc = priceCheck(r[4]);
-if (!pc.ok) flag(badRes, i, '价格「' + pc.raw + '」不是数字', row + '价格「' + pc.raw + '」不是数字，跳过');
+if (!pc.ok) flag(badRes, i, '价格【' + pc.raw + '】不是数字', row + '价格【' + pc.raw + '】不是数字，跳过');
 });
 cat.forEach(function (r, i) { if (!r[0]) flag(badCat, i, '缺名称', '分类第' + (i + 2) + '行：缺名称，跳过'); });
 ann.forEach(function (r, i) { if (!r[0]) flag(badAnn, i, '缺标题', '公告第' + (i + 2) + '行：缺标题，跳过'); });
@@ -387,7 +387,7 @@ vars.forEach(function (r, i) {
 var row = '类型第' + (i + 2) + '行：';
 if (!r[0] || !r[1]) { flag(badVar, i, '缺所属资源标题或类型名称', row + '缺所属资源标题或类型名称，跳过'); return; }
 var pc2 = priceCheck(r[2]);
-if (!pc2.ok) flag(badVar, i, '价格「' + pc2.raw + '」不是数字', row + '价格「' + pc2.raw + '」不是数字，跳过');
+if (!pc2.ok) flag(badVar, i, '价格【' + pc2.raw + '】不是数字', row + '价格【' + pc2.raw + '】不是数字，跳过');
 });
 var okRes = res.length - Object.keys(badRes).length;
 var okVar = vars.length - Object.keys(badVar).length;
@@ -467,13 +467,13 @@ if (badCat[i]) { failLine('分类第' + (i + 2) + '行失败：' + badCat[i]); r
 if (!r[0]) return;
 var name = String(r[0]).trim();
 seq = seq.then(function () {
-if (catIdByName[name]) { dupLine('分类「' + name + '」已存在，跳过'); return null; }
+if (catIdByName[name]) { dupLine('分类【' + name + '】已存在，跳过'); return null; }
 var pid = 0;
-if (r[2]) { pid = catIdByName[r[2]] || 0; if (!pid) say('分类「' + name + '」：所属一级「' + r[2] + '」未找到，按一级导入'); }
+if (r[2]) { pid = catIdByName[r[2]] || 0; if (!pid) say('分类【' + name + '】：所属一级【' + r[2] + '】未找到，按一级导入'); }
 return apiCall('admin/batch', { method: 'POST', body: JSON.stringify({ action: 'import.category', name: name, parent_id: pid, sort: Number(r[3]) || 0, is_hidden: /隐藏/.test(r[4] || '') ? 1 : 0 }) }).then(function (x) {
-if (x && x.ok) { catIdByName[name] = x.id; okLine('分类「' + name + '」✓'); }
-else failLine('分类「' + name + '」失败' + (x && x.msg ? '：' + x.msg : ''));
-}).catch(function () { failLine('分类「' + name + '」失败'); });
+if (x && x.ok) { catIdByName[name] = x.id; okLine('分类【' + name + '】✓'); }
+else failLine('分类【' + name + '】失败' + (x && x.msg ? '：' + x.msg : ''));
+}).catch(function () { failLine('分类【' + name + '】失败'); });
 });
 });
 var prodIdByName = {};
@@ -483,7 +483,7 @@ if (!r[0]) return;
 var title = String(r[0]).trim();
 var pc = priceCheck(r[4]);
 seq = seq.then(function () {
-if (titleId[title]) { dupLine('资源「' + title + '」已存在，跳过'); return null; }
+if (titleId[title]) { dupLine('资源【' + title + '】已存在，跳过'); return null; }
 return apiCall('admin/products', { method: 'POST', body: JSON.stringify({
 bulkImport: 1,
 title: title, cid: catIdByName[r[1]] || 0, desc: r[2] || '', detail: r[3] || '',
@@ -492,10 +492,10 @@ is_online: /隐藏/.test(r[7] || '') ? 0 : 1, is_hidden: /隐藏/.test(r[7] || '
 schedule_on: (r[8] || '').trim() || undefined, schedule_off: (r[9] || '').trim() || undefined,
 contactUrl: (r[10] || '').trim() || '', contactQr: (r[11] || '').trim() || ''
 }) }).then(function (x) {
-if (!(x && x.ok)) { failLine('资源「' + title + '」失败' + (x && x.msg ? '：' + x.msg : '')); return; }
+if (!(x && x.ok)) { failLine('资源【' + title + '】失败' + (x && x.msg ? '：' + x.msg : '')); return; }
 titleId[title] = x.id; prodIdByName[title] = x.id;
-okLine('资源「' + title + '」✓');
-}).catch(function () { failLine('资源「' + title + '」失败'); });
+okLine('资源【' + title + '】✓');
+}).catch(function () { failLine('资源【' + title + '】失败'); });
 });
 });
 varRows.forEach(function (r, i) {
@@ -505,9 +505,9 @@ var pTitle = String(r[0]).trim(), vName = String(r[1]).trim();
 var pc2 = priceCheck(r[2]);
 seq = seq.then(function () {
 var pid = prodIdByName[pTitle] || titleId[pTitle];
-if (!pid) { ignLine('类型「' + vName + '」：资源「' + pTitle + '」未在本次导入中创建，跳过'); return null; }
+if (!pid) { ignLine('类型【' + vName + '】：资源【' + pTitle + '】未在本次导入中创建，跳过'); return null; }
 var vk = String(pid) + '|' + vName;
-if (varKeys[vk]) { dupLine('类型「' + vName + '」已存在，跳过'); return null; }
+if (varKeys[vk]) { dupLine('类型【' + vName + '】已存在，跳过'); return null; }
 varKeys[vk] = 1;
 return apiCall('admin/batch', { method: 'POST', body: JSON.stringify({
 action: 'import.variant',
@@ -518,21 +518,21 @@ isHidden: /隐藏/.test(r[7] || '') ? 1 : 0, sort: Number(r[8]) || 0
 }) });
 }).then(function (x) {
 if (x === null) return;
-if (x && x.ok) okLine('类型「' + vName + '」✓');
-else failLine('类型「' + vName + '」失败' + (x && x.msg ? '：' + x.msg : ''));
-}).catch(function () { failLine('类型「' + vName + '」失败'); });
+if (x && x.ok) okLine('类型【' + vName + '】✓');
+else failLine('类型【' + vName + '】失败' + (x && x.msg ? '：' + x.msg : ''));
+}).catch(function () { failLine('类型【' + vName + '】失败'); });
 });
 annRows.forEach(function (r, i) {
 if (badAnn[i]) { failLine('公告第' + (i + 2) + '行失败：' + badAnn[i]); return; }
 if (!r[0]) return;
 var t = String(r[0]).trim();
 seq = seq.then(function () {
-if (annTitles[t]) { dupLine('公告「' + t + '」已存在，跳过'); return null; }
+if (annTitles[t]) { dupLine('公告【' + t + '】已存在，跳过'); return null; }
 annTitles[t] = 1;
 return apiCall('admin/settings', { method: 'POST', body: JSON.stringify({ annAdd: { title: t, content: r[1] || '', sort: Number(r[2]) || 0, hidden: /隐藏/.test(r[3] || '') ? 1 : 0 } }) }).then(function (x) {
-if (x && x.ok) okLine('公告「' + t + '」✓');
-else failLine('公告「' + t + '」失败' + (x && x.msg ? '：' + x.msg : ''));
-}).catch(function () { failLine('公告「' + t + '」失败'); });
+if (x && x.ok) okLine('公告【' + t + '】✓');
+else failLine('公告【' + t + '】失败' + (x && x.msg ? '：' + x.msg : ''));
+}).catch(function () { failLine('公告【' + t + '】失败'); });
 });
 });
 return seq.then(function () { return { lines: log, created: stat.created, skipped: stat.skipped, ignored: stat.ignored, failed: stat.failed }; });
@@ -737,7 +737,7 @@ if (e.target === _shell || e.target.closest('[data-x]')) { _shell.dataset.userCl
 }
 var imgs = [];
 products.forEach(function (p) {
-var pname = '「' + (p.title || ('资源#' + p.id)) + '」';
+var pname = '【' + (p.title || ('资源#' + p.id)) + '】';
 var addImg = function (src, pos, field, idx) { if (src) imgs.push({ src: src, where: pname + pos, pid: p.id, field: field, idx: idx }); };
 var _cov = p.img || '';
 addImg(_cov, '封面', 'img', -1);
@@ -750,7 +750,7 @@ addImg(u, '封面组', 'cover_images', i);
 });
 var links = []; var linkKey = {};
 products.forEach(function (p) {
-var pname = '「' + (p.title || ('资源#' + p.id)) + '」';
+var pname = '【' + (p.title || ('资源#' + p.id)) + '】';
 var htmls = [p.detail || ''];
 (p.variants || []).forEach(function (v) { if (v.resourceContent) htmls.push(v.resourceContent); });
 htmls.forEach(function (h) {
@@ -993,7 +993,7 @@ return '<div class="chk-sec"><div class="chk-sec-h ' + tone + '"><span>' + title
 };
 var body = sec('环境检查', badEnv.length ? 'is-bad' : 'is-ok', 'env', envRows, '后端 / 离线缓存 / 静态缓存 / 本地存储 / 收藏埋点',
 ((R0.env || []).length - badEnv.length) + '/' + (R0.env || []).length + ' 正常') +
-sec('失效图片', 'is-bad', 'broken', brokenRows, '点「去处理」直接打开对应资源编辑', R0.broken.length + ' 张') +
+sec('失效图片', 'is-bad', 'broken', brokenRows, '点【去处理】直接打开对应资源编辑', R0.broken.length + ' 张') +
 sec('重复图片引用', 'is-warn', 'dups', dupRows, '同图多处使用，确认是否故意', R0.dups.length + ' 组') +
 sec('疑似失效外链', 'is-bad', 'links', linkRows, '跨域限制下只测图片类外链，网页链接需人工核对', badLinks.length + ' 条') +
 sec('超大图片', 'is-warn', 'os', osRows, '超 1MB 拖慢加载；压缩替换后原图留存可恢复', (R0.oversize || []).length + ' 张');
@@ -1120,13 +1120,13 @@ onOk(String(v).trim(), function () { close(); }, function () { btn.disabled = fa
 });
 }
 function usersPwd(u) {
-usAsk('修改密码', '给「' + esc(u.username) + '」设置新密码（6-50 位）。', { input: true, inputType: 'password', placeholder: '新密码', okText: '确定' }, function (v, done, fail) {
+usAsk('修改密码', '给【' + esc(u.username) + '】设置新密码（6-50 位）。', { input: true, inputType: 'password', placeholder: '新密码', okText: '确定' }, function (v, done, fail) {
 if (v.length < 6) { if (window.showToast) window.showToast('密码至少 6 位', 'error'); fail(); return; }
 usersCall('PUT', { id: u.id, op: 'resetpwd', password: v }, function () { if (window.showToast) window.showToast('密码已更新', 'success'); done(); }, fail);
 });
 }
 function usersStatus(u, st) {
-usAsk(st ? '解冻账号' : '冻结账号', (st ? '解冻后「' : '冻结后「') + esc(u.username) + (st ? '」可以重新登录。' : '」将无法登录（已有数据保留）。'), { okText: st ? '解冻' : '冻结' }, function (v, done, fail) {
+usAsk(st ? '解冻账号' : '冻结账号', (st ? '解冻后【' : '冻结后【') + esc(u.username) + (st ? '】可以重新登录。' : '】将无法登录（已有数据保留）。'), { okText: st ? '解冻' : '冻结' }, function (v, done, fail) {
 usersCall('PUT', { id: u.id, op: 'status', status: st }, function () { if (window.showToast) window.showToast(st ? '已解冻' : '已冻结', 'success'); done(); renderUsersList(); }, fail);
 });
 }
@@ -1134,7 +1134,7 @@ function usersDel(u, children, subtree) {
 var warn = (subtree > 0)
 ? '该账号下有 <b>' + subtree + '</b> 个下级账号，删除后它们会<b>上移到当前账号名下</b>，照常可以登录（不会失效）。'
 : '删除后该账号立即无法登录，其新增的内容按分类范围保留。';
-usAsk('删除账号', '确认删除「' + esc(u.username) + '」？<br>' + warn +
+usAsk('删除账号', '确认删除【' + esc(u.username) + '】？<br>' + warn +
 '<br>账号会进入<b>回收站点</b>保留 60 天，期间可以恢复。', { okText: '删除' }, function (v, done, fail) {
 usersCall('DELETE', null, function () { if (window.showToast) window.showToast('已移入回收站点，可恢复', 'success'); done(); renderUsersList(); }, fail, '/api/admin/users?id=' + u.id);
 });
@@ -1271,7 +1271,7 @@ var __hasUsers = false;
 __pm.items.forEach(function (it) { if (it.key === 'users') __hasUsers = true; });
 if (__hasUsers && !__pm.items.some(function (it) { return it.key.indexOf('account.') === 0; })) {
 __acctTag = '仅能进入，无操作权限';
-__acctWhy = '能打开「账号管理」面板，但里面的新增/编辑/改密/冻结/删除一项都没开';
+__acctWhy = '能打开【账号管理】面板，但里面的新增/编辑/改密/冻结/删除一项都没开';
 }
 }
 var foldHtml = '<button type="button" class="u-fold' + (hasKids ? '' : ' is-leaf') + (collapsed ? ' collapsed' : '') + '" data-fold="' + u.id + '" aria-label="展开/收起下级" aria-expanded="' + (hasKids ? (collapsed ? 'false' : 'true') : 'false') + '"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>';
@@ -1582,7 +1582,7 @@ Array.prototype.forEach.call(chips.querySelectorAll('.pm-chip, .pm-catrow'), fun
 lab.classList.toggle('is-off', isAll);
 });
 chips.setAttribute('aria-disabled', isAll ? 'true' : 'false');
-if (isAll) chips.setAttribute('title', '当前已选择「全部」，下方勾选框不再生效');
+if (isAll) chips.setAttribute('title', '当前已选择【全部】，下方勾选框不再生效');
 else chips.removeAttribute('title');
 Array.prototype.forEach.call(chips.querySelectorAll('input[type="checkbox"]'), function (c) {
 c.disabled = isAll;
@@ -2115,7 +2115,7 @@ return;
 }
 body.innerHTML = list.map(function (x) {
 var stack = String(x.stack || '').trim();
-return '<div class="err-row">' +
+return '<div class="err-row" data-id="' + Number(x.id || 0) + '">' +
 '<div class="err-top">' +
 '<span class="err-kind k-' + esc(x.kind || 'js') + '">' + esc(KIND_TXT[x.kind] || x.kind || '脚本错') + '</span>' +
 '<span class="err-msg">' + esc(x.msg || '') + '</span>' +
@@ -2275,7 +2275,7 @@ var body = mask.querySelector('#logsBody'); if (!body) return;
 var emp = body.querySelector('#logsFilterEmpty');
 if (!shown && rows.length) {
 if (!emp) { emp = document.createElement('div'); emp.id = 'logsFilterEmpty'; emp.className = 'logs-d-empty'; body.appendChild(emp); }
-emp.textContent = '本页没有「' + (actF || dayF) + '」的记录，翻页或换时间范围再试';
+emp.textContent = '本页没有【' + (actF || dayF) + '】的记录，翻页或换时间范围再试';
 } else if (emp) emp.remove();
 }
 var RANGE_TXT = { 1: '1 天', 7: '7 天', 30: '30 天' };
@@ -2308,7 +2308,7 @@ var dh = byDay.slice(0, 10).map(function (x) { var _d = String(x.day || '').slic
 box.innerHTML =
 '<div class="logs-d-head"><b>操作日报，' + RANGE_TXT[days] + '</b>' +
 '<span>共 ' + sm.total + ' 条，' + people.length + ' 人参与</span>' +
-(who ? '<button type="button" class="row-btn" id="logsWhoClear">只看「' + esc(who) + '」×</button>' : '') +
+(who ? '<button type="button" class="row-btn" id="logsWhoClear">只看【' + esc(who) + '】×</button>' : '') +
 '</div>' +
 (people.length ? '<div class="logs-d-people">' + ph + '</div>' : '') +
 (acts.length ? '<div class="logs-d-line"><span class="ldl-t">做什么</span>' + ah + '</div>' : '') +
@@ -2576,7 +2576,7 @@ renderList(d.sample, pending);
 mask.querySelector('#rsBackup').addEventListener('click', function () {
 var eb = document.getElementById('exportBtn');
 if (eb) { eb.click(); if (window.showToast) window.showToast('导出中，稍后确认清空', 'info'); }
-else if (window.showToast) window.showToast('请前往「数据统计」页导出', 'error');
+else if (window.showToast) window.showToast('请前往【数据统计】页导出', 'error');
 });
 go.addEventListener('click', function () {
 if (String(inp.value).length < 6) return;

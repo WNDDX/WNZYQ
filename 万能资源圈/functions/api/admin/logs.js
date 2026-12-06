@@ -1,6 +1,6 @@
 /**
  * v530 操作日志（老板：谁在什么时候改了设置/删了资源，保留 60 天）
- * v540 加「员工操作日报」：按人 / 按动作 / 按天汇总，可选今天 / 近 7 天 / 近 30 天。
+ * v540 加【员工操作日报】：按人 / 按动作 / 按天汇总，可选今天 / 近 7 天 / 近 30 天。
  *
  * GET /api/admin/logs?page=1&size=20&who=&q=&days=7
  *   → { ok, list:[{id, at, who, action, target}], total, page, size, days,
@@ -16,8 +16,8 @@ export async function onRequestGet(context) {
     const { env, request } = context;
     await ensureAdminUsers(env);
 
-    /* v674（老板 11-19：日志要能单独授权）：权限从「账号管理」改为「操作日志」。
-       原来挂 users，等于「有账号管理权就能看全站操作记录」，语义不对——
+    /* v674（老板 11-19：日志要能单独授权）：权限从【账号管理】改为【操作日志】。
+       原来挂 users，等于【有账号管理权就能看全站操作记录】，语义不对——
        日志属于系统维护，不在账号管理范畴。 */
     const auth = await requirePerm(env, request, 'system.logs');
     if (auth instanceof Response) return auth;

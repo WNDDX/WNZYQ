@@ -2,7 +2,7 @@
  * GET /api/admin/errors?days=7&q=&page=1   —— 前端报错列表（谁在用、报了什么）
  * DELETE /api/admin/errors                 —— 清空已读（老板看完了想归零时用）
  *
- * 权限：sensitive.super（与「清空数据」同级）——报错里有页面路径和 UA，属运维信息，只给超级管理员。
+ * 权限：sensitive.super（与【清空数据】同级）——报错里有页面路径和 UA，属运维信息，只给超级管理员。
  * 保留：60 天。这个清理挂在每天的 stats 清理里没必要重复做，这里读取时顺手删一次旧的（有 30 分钟节流）。
  */
 import { json, requirePerm, audit } from '../../_utils.js';
@@ -88,6 +88,14 @@ export async function onRequestDelete(context) {
   const auth = await requirePerm(env, request, 'system.err');
   if (auth instanceof Response) return auth;
   try {
+    /* v780：支持按条删（右键【删除记录】）。带 ?id=N 就只删这一条，
+       不带 id 仍按原来的【清空全部】走，老调用方行为不变。 */
+    const id = Number(new URL(request.url).searchParams.get('id') || 0);
+    if (id > 0) {
+      await env.DB.prepare('DELETE FROM client_errors WHERE id = ?').bind(id).run();
+      try { await audit(env, request, '删除前端报错', 'client_errors #' + id); } catch (e) {}
+      return json({ ok: true, id });
+    }
     await env.DB.prepare('DELETE FROM client_errors').run();
     try { await audit(env, request, '清空前端报错', 'client_errors'); } catch (e) {}
     return json({ ok: true });

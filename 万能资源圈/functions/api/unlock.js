@@ -9,7 +9,7 @@
  *
  * R221（老板 15:44 拍板·复制即换码 + 60 天兑换窗口）：
  *   验码不再只对"当前码"，改为查该类型 60 天窗口内的发码记录（code_issues）；
- *   后台点「复制」= 发码：旧码入 issued 记录（窗口从点复制时刻起算）+ 面板立即出新码；
+ *   后台点【复制】= 发码：旧码入 issued 记录（窗口从点复制时刻起算）+ 面板立即出新码；
  *   R96 绑满自动换码退役——换码只由后台复制触发，绑定上限（bind_limit）保留，限制单个码可绑设备数；
  *   60 天是兑换窗口：窗口内的码可兑换、绑定后设备永久可用；超 60 天的码兑换被拒（明确文案）；
  *   升级迁移：库里还没有发码记录的类型按旧机制比对当前码，命中即顺手补一条 issued 记录
@@ -128,13 +128,13 @@ export async function onRequestPost(context) {
   // UPDATE 刷 last_access（两次串行往返）；改为直接 UPDATE（unique index 保证 changes ∈ {0,1}），
   // meta.changes==1 即通行证存在且顺手刷了 last_access（供后台绑定清单展示），0 = 未绑定照常验码。
   // 已绑定路径串行往返 3 → 2（variant 查询 + 本条 UPDATE）。
-  // v633：又改回「先 SELECT 再按需补写」——R243 那次的 UPDATE 是每次访问都写一行，
+  // v633：又改回【先 SELECT 再按需补写】——R243 那次的 UPDATE 是每次访问都写一行，
   // 写额度比读额度紧 50 倍，老客户反复看资源全耗在这。现在命中只读 1 行、6 小时内不重复写。
-  /* v633：把「UPDATE 兼作查询」改成「SELECT 判定 + 必要时后台补写」。
+  /* v633：把【UPDATE 兼作查询】改成【SELECT 判定 + 必要时后台补写】。
      原写法每次已绑定设备看资源都要 UPDATE 一行——写额度是免费套餐里最紧的一项
-     （10 万行/天，读是 500 万行/天，差 50 倍），老客户反复打开资源时全耗在刷「最近访问」上。
+     （10 万行/天，读是 500 万行/天，差 50 倍），老客户反复打开资源时全耗在刷【最近访问】上。
      现在：命中只读 1 行（有唯一索引，读 1 行），last_access 超过 6 小时才异步补写一次，
-     后台「最近访问」的展示精度几乎不变，写次数降一个量级。 */
+     后台【最近访问】的展示精度几乎不变，写次数降一个量级。 */
   let boundHit = false;
   try {
     const row = await env.DB.prepare(
@@ -170,7 +170,7 @@ export async function onRequestPost(context) {
   let issue = null;
   /* R243 条3：发码记录查询 + 60 天兑换窗口合并为一次往返——原先两条串行 SELECT
      （issue 记录、窗口判定）；改为单条多子查询 SELECT 一次带回（in_window 由子查询算出）。
-     v643：随「提前判满」一并删掉了 bind_cnt 子查询——它已无消费者，留着等于每次解锁白算一次 COUNT */
+     v643：随【提前判满】一并删掉了 bind_cnt 子查询——它已无消费者，留着等于每次解锁白算一次 COUNT */
   try {
     issue = await env.DB.prepare(
       `SELECT ci.id, ci.code, ci.status, ci.issued_at,
@@ -216,12 +216,12 @@ export async function onRequestPost(context) {
   const vLimit = parseInt(v.bind_limit, 10);
   const limit = vLimit >= 1 ? vLimit : Math.max(1, parseInt(await getSetting(env, 'resource_bind_limit', '1'), 10) || 1);
   const bindCode = String(issue.code);
-  /* v643：这里原先还有一道「读快照计数 cnt → 判满 → 提前拒绝」，现已删除。
+  /* v643：这里原先还有一道【读快照计数 cnt → 判满 → 提前拒绝】，现已删除。
      它和下面第 7 步的条件插入是两个互不同步的判据：cnt 是第 5 步那条 SELECT 的快照，
-     而同一设备并发时，那条子查询可能在「另一条同设备请求」的 INSERT 提交之后才求值（算出已满），
+     而同一设备并发时，那条子查询可能在【另一条同设备请求】的 INSERT 提交之后才求值（算出已满），
      但第 4 步的通行证查询在那之前跑过（查不到）——于是这台明明已经绑定的设备在这里被误判成新设备，
-     直接报「已满」，根本走不到第 7 步的幂等复核。QA 用 4 并发 × 6 轮复现到 3/6 轮失败。
-     现在上限只由第 7 步的「条件插入 + 落 0 行复核」一处判定（原子、且能区分"本设备已在"），
+     直接报【已满】，根本走不到第 7 步的幂等复核。QA 用 4 并发 × 6 轮复现到 3/6 轮失败。
+     现在上限只由第 7 步的【条件插入 + 落 0 行复核】一处判定（原子、且能区分"本设备已在"），
      判据唯一，不会再出现两处打架。代价：已满的请求要多走一次必然落 0 行的 INSERT，可忽略。 */
 
   // 7. 绑定本设备（记录当时的码）并返回内容
@@ -231,9 +231,9 @@ export async function onRequestPost(context) {
   const ua = (request.headers.get('User-Agent') || '').slice(0, 200);
   let bound = true;
   try {
-    /* v641 P0 并发超发修复：早先这里是「先读计数判满、再无条件 INSERT」，读与写之间没有原子性——
+    /* v641 P0 并发超发修复：早先这里是【先读计数判满、再无条件 INSERT】，读与写之间没有原子性——
        多台不同设备同一时刻提交同一个码时会同时读到 0 台、全部通过检查、全部 INSERT → 超发。
-       改为「条件插入」：把「已绑定数 < 上限」写进 INSERT 的 WHERE 子查询，
+       改为【条件插入】：把【已绑定数 < 上限】写进 INSERT 的 WHERE 子查询，
        由数据库在同一条语句、同一把写锁内一次性判定，条件不成立就落 0 行。
        参数共 9 个：前 6 个给 INSERT 的列，后 3 个给 WHERE 里的子查询（D1 用位置 ? 重复传值，不用 ?1 ?2 编号参数）。 */
     const _ins = await env.DB.prepare(
@@ -243,13 +243,13 @@ export async function onRequestPost(context) {
     ).bind(variantId, productId, device, ua, bindCode, (request.cf && request.cf.region) || '', variantId, bindCode, limit).run();
 
     /* 条件插入落 0 行 = 计数已达上限（本设备或别人占满都可能）。
-       v643 修正注释：同设备并发时这里也会走到——第 1 条提交后，后续几条的 WHERE 子查询即算出「已满」，
-       落 0 行且不报错，并不会「撞唯一约束走 catch」。所以下面的复核必须能区分「本设备已在」和「真满了」。 */
+       v643 修正注释：同设备并发时这里也会走到——第 1 条提交后，后续几条的 WHERE 子查询即算出【已满】，
+       落 0 行且不报错，并不会【撞唯一约束走 catch】。所以下面的复核必须能区分【本设备已在】和【真满了】。 */
     const _changed = (_ins && _ins.meta && _ins.meta.changes) || 0;
     if (_changed === 0) {
       /* 再确认一次：是满了，还是本设备已经在里面了，还是别的意外。
-         同一台设备并发提交时，第一条已经把行写进去了，后几条的 WHERE 子查询会算出「已绑定数 = 上限」而落 0 行，
-         若此时一律报「已满」，就把 v294 的幂等语义修坏了（同一设备连点会看到「已满」而不是正常解锁）。
+         同一台设备并发提交时，第一条已经把行写进去了，后几条的 WHERE 子查询会算出【已绑定数 = 上限】而落 0 行，
+         若此时一律报【已满】，就把 v294 的幂等语义修坏了（同一设备连点会看到【已满】而不是正常解锁）。
          所以一条查询同时取：该码已绑定总数 c + 本设备是否已在其中 mine。 */
       let _now = 0, _mine = 0;
       try {
@@ -260,7 +260,7 @@ export async function onRequestPost(context) {
         _mine = (_c && _c.mine) || 0;
       } catch (e2) { _now = 0; _mine = 0; }
       if (_mine > 0) {
-        bound = true; /* 本设备已在绑定表里（并发重复提交）：幂等成功，不能报「已满」 */
+        bound = true; /* 本设备已在绑定表里（并发重复提交）：幂等成功，不能报【已满】 */
       } else if (_now >= limit) {
         return json({ ok: false, msg: '该码绑定设备已满（上限 ' + limit + ' 台），请联系客服。注意：换浏览器、无痕模式、清除缓存都会被识别为新设备' }, 200, extraHeaders);
       } else {

@@ -35,7 +35,7 @@ async function attachVariants(env, list) {
   return list;
 }
 
-/* v732「收藏热度」：一次批量统计本页所有资源的收藏上报次数。
+/* v732【收藏热度】：一次批量统计本页所有资源的收藏上报次数。
    硬性要求：不能 N+1 —— 20 行只发这一条 SQL（IN + GROUP BY），缺数据的资源按 0 兜底。
    口径：stats.type='favorite' 的记录数 ≈ 热度（同 IP+同资源 1 小时去重、取消不扣），不是人数。 */
 async function attachHeat(env, list) {
@@ -214,7 +214,7 @@ export async function onRequestPost(context) {
       normScheduleTime(b.schedule_off),
       Number(b.sort) || 0,
       auth.username, /* #116：创建者（资源码可见规则用） */
-      auth.username  /* v544：新增即算「谁最后动的」 */
+      auth.username  /* v544：新增即算【谁最后动的】 */
     )
     .run();
 

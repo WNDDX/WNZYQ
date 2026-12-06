@@ -20,7 +20,7 @@ const LOCK_KEY = 'auto_collect_lock';
 const LAST_KEY = 'auto_collect_last';
 const FALLBACK_TITLE = '未命名资源';
 
-/* 北京时间「今天」，与 stats.js / track.js 完全一致的固定 +8 写法 */
+/* 北京时间【今天】，与 stats.js / track.js 完全一致的固定 +8 写法 */
 export function bjToday() {
   return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 }
@@ -199,7 +199,7 @@ export async function maybeAutoCollect(context, opt) {
   return out;
 }
 
-/* 界面用：今天采没采、上次结果（给设置页「自动采集」弹窗读） */
+/* 界面用：今天采没采、上次结果（给设置页【自动采集】弹窗读） */
 export async function autoCollectStatus(env) {
   const day = bjToday();
   let st = { day: '', idx: 0, total: 0, done: false };

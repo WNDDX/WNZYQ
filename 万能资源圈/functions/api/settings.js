@@ -10,13 +10,13 @@ const PUBLIC_KEYS = ['shop_name', 'shop_logo', 'contact_url', 'group_url', 'cont
 
 export async function onRequestGet(context) {
   const { env, request } = context;
-  /* v633：边缘缓存 —— 用「时间分桶」而不是「固定键 + 主动清」。
+  /* v633：边缘缓存 —— 用【时间分桶】而不是【固定键 + 主动清】。
      教训：先前做成固定键 /api/settings + 保存后 cache.delete()，实测删不掉
      （保存返回 ok、库里已是新值，公开接口却还是旧的，足足 65 秒才对），
      老板改完客服链接刷新看不到，会以为没保存。Cache API 的 delete 在这个环境不可靠，
-     所以改成每 5 秒换一个键：桶号一变就是新键，天然「过期」，根本不需要清。
+     所以改成每 5 秒换一个键：桶号一变就是新键，天然【过期】，根本不需要清。
      代价：后台改完最多 5 秒前台才更新（刷新一下即可），换来的是 5 秒内所有访客共用一份，
-     比原来「每个访客读一次 12 行 settings」省得多。 */
+     比原来【每个访客读一次 12 行 settings】省得多。 */
   const cache = caches.default;
   const origin = new URL(request.url).origin;
   const bucket = Math.floor(Date.now() / 5000);

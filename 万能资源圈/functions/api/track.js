@@ -5,25 +5,25 @@
  * 前台用"发了就不管"方式调用，失败不影响页面
  *
  * R168（用户定稿）：统计口径三项——
- * ① 总浏览去水：view 埋点按「同一设备（IP）+ 同一资源」1 小时窗口去重，窗口内重复打开只记一次；
+ * ① 总浏览去水：view 埋点按【同一设备（IP）+ 同一资源】1 小时窗口去重，窗口内重复打开只记一次；
  * ② 管理员自己浏览前台不计入：带管理员会话 Cookie 的请求一律不记（后台看数据不污染前台统计）；
  * ③ 时区统一北京时间：聚合口径见 admin/stats.js（存储仍为 UTC，展示/切日一律 +8 小时）。
  *
  * R169（用户定稿）：①的去重口径同步到全部埋点类型——view / contact / resource_unlock
- * 统一按「同一设备（IP）+ 同一资源 + 同一类型」1 小时窗口去重（同一设备同一点击 1 小时内只算一次）。
+ * 统一按【同一设备（IP）+ 同一资源 + 同一类型】1 小时窗口去重（同一设备同一点击 1 小时内只算一次）。
  */
 import { json, readJSON, getCookie, getAuthAdmin, rateLimit } from '../_utils.js';
 
 // 允许的埋点类型白名单：不认识的类型一律按 'view' 记录
-/* v732（老板已批准「收藏热度」）：新增 favorite——访客点星「新增收藏成功」时上报一条匿名记录。
+/* v732（老板已批准【收藏热度】）：新增 favorite——访客点星【新增收藏成功】时上报一条匿名记录。
    口径说明（写代码/写文案都不能忘）：收藏本身存在访客各自的 localStorage，服务端看不到；
-   这里累计的是「上报次数」，≈ 热度，不是精确人数。沿用既有去重口径
+   这里累计的是【上报次数】，≈ 热度，不是精确人数。沿用既有去重口径
    （同 IP + 同资源 + 同类型 1 小时去重；取消收藏不扣）。 */
 const VALID_TRACK_TYPES = ['view', 'contact', 'resource_unlock', 'ann_read', 'favorite']; /* v439 #118：公告阅读；v732：收藏热度 */
 /* v633：每日清理任务的进程内节流时间戳（见下方 __cleanupJob） */
 let __cleanupTryAt = 0;
 
-/* v632a：IP → 不可逆哈希（24 位十六进制）。只用于「同设备 1 小时去重」，不需要还原原始 IP。
+/* v632a：IP → 不可逆哈希（24 位十六进制）。只用于【同设备 1 小时去重】，不需要还原原始 IP。
    盐值取固定串即可：哈希只在本库内部做比对，不对外暴露，也不需要跨环境可迁移。 */
 const __IP_SALT = 'wnzyq-track-v1';
 async function __hashIp(ip) {
@@ -60,9 +60,9 @@ export async function onRequestPost(context) {
   }
 
   const ip = request.headers.get('CF-Connecting-IP') || '';
-  /* v632a（老板 22:38「改一个隐私项」）：访客 IP 不再明文入库，改存不可逆哈希。
+  /* v632a（老板 22:38【改一个隐私项】）：访客 IP 不再明文入库，改存不可逆哈希。
      stats 表每条浏览记录都带完整 IP（保留 60 天），属个人信息；
-     而它唯一的用途只是「1 小时内同一个人不重复计数」——哈希完全够用。
+     而它唯一的用途只是【1 小时内同一个人不重复计数】——哈希完全够用。
      取 SHA-256 前 12 字节转 24 位十六进制：量级上撞车可忽略，且无法反推原始 IP。
      历史明文会在 60 天内自然清掉；过渡期同一人最多被多记一次，可接受。 */
   const ipHash = await __hashIp(ip);
@@ -72,13 +72,13 @@ export async function onRequestPost(context) {
      并发首访还会同时跑多份、互相抢写锁。现在埋点立刻返回，清理在后台完成。 */
   const __cleanupJob = (async function () {
     /* v633：同实例 10 分钟内只尝试一次——埋点现在不阻塞响应，短时间多笔请求会同时启动多份清理任务，
-       都在读「今天清过没」之前就开跑，等于同一批表被删好几遍、互抢写锁。加个进程内节流就解决。 */
+       都在读【今天清过没】之前就开跑，等于同一批表被删好几遍、互抢写锁。加个进程内节流就解决。 */
     if (Date.now() - __cleanupTryAt < 10 * 60 * 1000) return;
     __cleanupTryAt = Date.now();
     // R298（用户 09-30）：60 天清理统一每天一次——纯代码实现，不碰后台定时配置。
     // 记录上次清理日期在 settings 表（key='last_cleanup_date'），跨天首访触发一次；先检查真有旧数据才删。
     try {
-      // R307 U8（用户 09-30 拍板「全系统统一用固定按北京时间加 8 小时算」）：
+      // R307 U8（用户 09-30 拍板【全系统统一用固定按北京时间加 8 小时算】）：
       // 原 toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' }) 改为与 stats.js / export.js
       // 完全一致的固定 +8 偏移写法，全系统时间口径单一。
       const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -147,7 +147,7 @@ export async function onRequestPost(context) {
               `DELETE FROM ${t.name} WHERE ${t.dateCol} < datetime('now', '-60 days') ${t.extra || ''}`
             ).run();
             /* ③ 图仓清理必须放在删行之后——deleteBucketImages 的引用保护会把仍在库里的行算作引用者，
-               先删图会把到期资源自己的图当成「别处在用」而漏删（v440 复检修正顺序） */
+               先删图会把到期资源自己的图当成【别处在用】而漏删（v440 复检修正顺序） */
             if (t.name === 'products' && sources.length) {
               try {
                 const { deleteBucketImages } = await import('../_utils.js');
@@ -163,9 +163,9 @@ export async function onRequestPost(context) {
   if (context.waitUntil) context.waitUntil(__cleanupJob);
 
 
-  // R169：去重口径统一到全部类型——「同设备+同资源+同类型」1 小时窗口内已有记录则本次不记
+  // R169：去重口径统一到全部类型——【同设备+同资源+同类型】1 小时窗口内已有记录则本次不记
   // （created_at 为 UTC，与 datetime('now','-1 hour') 同系直接比较，窗口 1 小时与时区无关）
-  /* v633：顺手把「资源是否存在」一起判了（同一个 SELECT 两个 EXISTS，不多一次往返、不多一次计费）。
+  /* v633：顺手把【资源是否存在】一起判了（同一个 SELECT 两个 EXISTS，不多一次往返、不多一次计费）。
      原来 product_id 完全不校验，脚本随便填个 999999 就写进 stats，攒一堆查不到资源的脏行；
      公告阅读（ann_read）的 id 是公告 id 不是资源 id，所以它不做这项校验。 */
   try {
@@ -183,7 +183,7 @@ export async function onRequestPost(context) {
     .run();
 
   /* v534：顺带自动采集——和上面 60 天清理完全同一个思路，纯代码实现，不碰任何定时配置。
-     当天第一次有人访问就把勾了「每天自动」的平台采一遍；交给 waitUntil 后台跑，这条埋点照常立刻返回。 */
+     当天第一次有人访问就把勾了【每天自动】的平台采一遍；交给 waitUntil 后台跑，这条埋点照常立刻返回。 */
   try {
     const job = import('../_autocollect.js')
       .then(function (m) { return m.maybeAutoCollect(context); })

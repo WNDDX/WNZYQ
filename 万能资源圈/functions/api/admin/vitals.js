@@ -3,7 +3,7 @@
  *
  * 为什么用 p75 而不是平均值：
  *   平均值会被"网速快的那批人"拉低，看不出真实体感。Google 的 Core Web Vitals 一律用 p75：
- *   意思是「75% 的访客体验比这个数更好」。它描述的是"大多数人"，不是"平均人"。
+ *   意思是【75% 的访客体验比这个数更好】。它描述的是"大多数人"，不是"平均人"。
  *
  * 判定线（Google 现行口径）：
  *   LCP ≤2500 好 / ≤4000 待改进 / >4000 差
@@ -88,7 +88,7 @@ export async function onRequestGet(context) {
       ttfb: r1(p75(list.map(x => x.ttfb)))
     };
 
-    /* 达标率：有多少比例的样本落在「好」里 —— 比单个 p75 更能说明整体 */
+    /* 达标率：有多少比例的样本落在【好】里 —— 比单个 p75 更能说明整体 */
     const goodRate = (metric, thres) => {
       const vals = list.map(x => x[metric]).filter(v => v > 0);
       if (!vals.length) return null;

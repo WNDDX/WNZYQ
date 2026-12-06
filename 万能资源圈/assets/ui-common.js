@@ -1639,16 +1639,16 @@ m.style.overflowY = 'auto';
 m.style.display = 'block';
 m.style.left = '0px';
 m.style.top = '0px';
-var r = m.getBoundingClientRect();
-var px = Math.min(Math.max(8, x), window.innerWidth - r.width - 8);
-var py = (y + r.height > window.innerHeight - 8) ? Math.max(8, window.innerHeight - r.height - 8) : y;
+var _mw = m.offsetWidth, _mh = m.offsetHeight;
+var px = Math.min(Math.max(8, x), window.innerWidth - _mw - 8);
+var py = (y + _mh > window.innerHeight - 8) ? Math.max(8, window.innerHeight - _mh - 8) : y;
 py = Math.max(8, Math.min(py, window.innerHeight - 8));
 m.style.left = Math.round(px) + 'px';
 m.style.top = Math.round(py) + 'px';
 var _availH = Math.max(120, window.innerHeight - Math.round(py) - 8);
 m.style.maxHeight = Math.min(_availH, 720) + 'px';
 try {
-m.style.setProperty('--ctx-origin', (x > window.innerWidth - r.width - 40 ? 'right top' : 'left top'));
+m.style.setProperty('--ctx-origin', (x > window.innerWidth - _mw - 40 ? 'right top' : 'left top'));
 m.classList.remove('ctx-anim'); void m.offsetWidth; m.classList.add('ctx-anim');
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 try {
@@ -1811,7 +1811,7 @@ si.dispatchEvent(new Event('input', { bubbles: true }));
 si.dispatchEvent(new Event('keydown', { bubbles: true, key: 'Enter', keyCode: 13 }));
 if (sc) sc.classList.add('show');
 window.scrollTo({ top: 0, behavior: 'smooth' });
-if (window.showToast) window.showToast('已搜索「' + t1 + '」', 'success');
+if (window.showToast) window.showToast('已搜索【' + t1 + '】', 'success');
 } else if (window.showToast) { window.showToast('当前页面无搜索框', 'info'); }
 } catch (e) {}
 } });
@@ -3441,7 +3441,7 @@ window.__savePosterPng = function (pid, onDone, name, subText) {
 __savePosterByUrl(__makeQrUrl(pid), onDone, name, subText, pid, name);
 };
 window.__savePosterForFav = function (link, onDone, boxName) {
-__savePosterByUrl(link, onDone, boxName ? ('收藏「' + boxName + '」') : '收藏夹', '长按图片识别，查看收藏夹', 0, boxName || '收藏夹');
+__savePosterByUrl(link, onDone, boxName ? ('收藏【' + boxName + '】') : '收藏夹', '长按图片识别，查看收藏夹', 0, boxName || '收藏夹');
 };
 })();
 (function () {
@@ -4385,7 +4385,7 @@ bindDesc();
 }
 function _isStalePermTip(el, t) {
 if (t.indexOf('权限') < 0) return false;
-if (!/^需要「.+」权限/.test(t)) return false;
+if (!/^需要【.+】权限/.test(t)) return false;
 try {
 if (el.classList.contains('is-perm-off')) return false;
 if (el.getAttribute('aria-disabled') === 'true') return false;

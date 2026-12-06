@@ -37,7 +37,7 @@ export async function onRequestGet(context) {
   const { catScopeSQL, parsePerms, can } = await import('../../_perms.js');
   const _pObj = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
   const _sc = catScopeSQL(auth.role, _pObj);
-  /* v666：面板上「查看总量」和「查查看明细」两个勾，实际只有第一个在拦。
+  /* v666：面板上【查看总量】和【查查看明细】两个勾，实际只有第一个在拦。
      现在拆开：data.stats 管概览/趋势，data.detail 管三张明细表（资源明细 / 分类统计 / 浏览记录）。
      ⚠ recent（浏览记录）里只拆"有没有这张表"，不动访客 IP 打码（那是 data.ip 的事，别串）。 */
   const hasDetail = can('data.detail', auth.role, _pObj);
@@ -107,7 +107,7 @@ export async function onRequestGet(context) {
     count(env.DB, `SELECT COUNT(*) AS n FROM stats${scopeJoin} WHERE stats.type = 'view'${statsDateFilter}`, [...SP, ...statsDateParams]),
     count(env.DB, `SELECT COUNT(*) AS n FROM stats${scopeJoin} WHERE stats.type = 'contact'${statsDateFilter}`, [...SP, ...statsDateParams]),
     count(env.DB, `SELECT COUNT(*) AS n FROM stats${scopeJoin} WHERE stats.type = 'resource_unlock'${statsDateFilter}`, [...SP, ...statsDateParams]),
-    /* v735 条8 D6（老板：「时间是根据哪里统计的啊，并不是一直都是默认60天啊，参考其他模块啊，要一模一样」）：
+    /* v735 条8 D6（老板：【时间是根据哪里统计的啊，并不是一直都是默认60天啊，参考其他模块啊，要一模一样】）：
        收藏与上面三项**用同一个 statsDateFilter / scopeJoin** ⇒ 1天/7天/30天/自定义全部跟着走。 */
     count(env.DB, `SELECT COUNT(*) AS n FROM stats${scopeJoin} WHERE stats.type = 'favorite'${statsDateFilter}`, [...SP, ...statsDateParams]),
     // R92：绑定设备总数（存量，与 30 天窗口无关——绑定数是"当前多少设备持有通行证"的概念）
@@ -117,7 +117,7 @@ export async function onRequestGet(context) {
               COALESCE(SUM(CASE WHEN s.type='view' THEN 1 ELSE 0 END),0) AS views,
               COALESCE(SUM(CASE WHEN s.type='contact' THEN 1 ELSE 0 END),0) AS contacts,
               COALESCE(SUM(CASE WHEN s.type='resource_unlock' THEN 1 ELSE 0 END),0) AS resource_unlocks,
-              COALESCE(SUM(CASE WHEN s.type='favorite' THEN 1 ELSE 0 END),0) AS favorites, /* v735 条8 D8：按资源统计加「收藏」列 */
+              COALESCE(SUM(CASE WHEN s.type='favorite' THEN 1 ELSE 0 END),0) AS favorites, /* v735 条8 D8：按资源统计加【收藏】列 */
               COALESCE((SELECT COUNT(*) FROM resource_bindings rb WHERE rb.product_id = p.id),0) AS bindings
        FROM products p
        LEFT JOIN stats s ON s.product_id = p.id${byProductDateFilter}
@@ -168,7 +168,7 @@ export async function onRequestGet(context) {
            GROUP BY hour, stats.type ORDER BY hour ASC`
         ).bind(...SP, effectiveStart).all()
       : Promise.resolve(null),
-    // R57：上期总量（四项流量指标一次聚合；v735：加 favorite，否则「对比上期」对收藏永远没有对比值）
+    // R57：上期总量（四项流量指标一次聚合；v735：加 favorite，否则【对比上期】对收藏永远没有对比值）
     env.DB.prepare(
       `SELECT stats.type, COUNT(*) AS cnt
        FROM stats${scopeJoin}
@@ -197,7 +197,7 @@ export async function onRequestGet(context) {
     products: oProducts,
     online: oOnline,
     /* v735 条8 补充52：与 dashboard 同口径同改名 —— hidden → invisible（不可见 = 下架 + 隐藏）。
-       两个接口保持同一个词，避免「同一个字段两处含义不同」再被当 bug 报一次。 */
+       两个接口保持同一个词，避免【同一个字段两处含义不同】再被当 bug 报一次。 */
     invisible: oHidden,
     views: oViews,
     contacts: oContacts,
@@ -205,7 +205,7 @@ export async function onRequestGet(context) {
     favorites: oFavorites, /* v735 条8 D6：区间口径的收藏数（跟着 1天/7天/30天/自定义） */
     bindings: oBindings, // R92：已绑定设备总数（存量口径，不参与环比——环比体系仅流量三卡）
   };
-  // R57：上期总量（供概览卡「较上期 ±x%」小字）
+  // R57：上期总量（供概览卡【较上期 ±x%】小字）
   const prevTotals = (prevTotalRes && prevTotalRes.results) || [];
   const overview_prev = {
     views: prevTotals.find((r) => r.type === 'view')?.cnt || 0,
@@ -229,7 +229,7 @@ export async function onRequestGet(context) {
       views: dayRows.find((r) => r.type === 'view')?.cnt || 0,
       contacts: dayRows.find((r) => r.type === 'contact')?.cnt || 0,
       resource_unlocks: dayRows.find((r) => r.type === 'resource_unlock')?.cnt || 0,
-      favorites: dayRows.find((r) => r.type === 'favorite')?.cnt || 0, /* v735 条8 D7：趋势加「收藏」 */
+      favorites: dayRows.find((r) => r.type === 'favorite')?.cnt || 0, /* v735 条8 D7：趋势加【收藏】 */
     });
   }
 
@@ -245,7 +245,7 @@ export async function onRequestGet(context) {
       views: dayRows.find((r) => r.type === 'view')?.cnt || 0,
       contacts: dayRows.find((r) => r.type === 'contact')?.cnt || 0,
       resource_unlocks: dayRows.find((r) => r.type === 'resource_unlock')?.cnt || 0,
-      favorites: dayRows.find((r) => r.type === 'favorite')?.cnt || 0, /* v735 条8 D7：趋势加「收藏」 */
+      favorites: dayRows.find((r) => r.type === 'favorite')?.cnt || 0, /* v735 条8 D7：趋势加【收藏】 */
     });
   }
 
@@ -266,7 +266,7 @@ export async function onRequestGet(context) {
         views: rows.find((r) => r.type === 'view')?.cnt || 0,
         contacts: rows.find((r) => r.type === 'contact')?.cnt || 0,
         resource_unlocks: rows.find((r) => r.type === 'resource_unlock')?.cnt || 0,
-        favorites: rows.find((r) => r.type === 'favorite')?.cnt || 0, /* v735 条8 D7：24 小时序列加「收藏」 */
+        favorites: rows.find((r) => r.type === 'favorite')?.cnt || 0, /* v735 条8 D7：24 小时序列加【收藏】 */
       });
     }
   }
@@ -284,7 +284,7 @@ export async function onRequestGet(context) {
         views: rows.find((r) => r.type === 'view')?.cnt || 0,
         contacts: rows.find((r) => r.type === 'contact')?.cnt || 0,
         resource_unlocks: rows.find((r) => r.type === 'resource_unlock')?.cnt || 0,
-        favorites: rows.find((r) => r.type === 'favorite')?.cnt || 0, /* v735 条8 D7：24 小时序列加「收藏」 */
+        favorites: rows.find((r) => r.type === 'favorite')?.cnt || 0, /* v735 条8 D7：24 小时序列加【收藏】 */
       });
     }
   }
@@ -299,7 +299,7 @@ export async function onRequestGet(context) {
     byProduct: hasDetail ? byProduct.map((r) => ({
       id: r.id, title: r.title, is_online: r.is_online, is_hidden: r.is_hidden,
       views: r.views, contacts: r.contacts, resource_unlocks: r.resource_unlocks,
-      favorites: r.favorites, /* v735 条8 D8：按资源统计的「收藏」列 */
+      favorites: r.favorites, /* v735 条8 D8：按资源统计的【收藏】列 */
       bindings: r.bindings, // R92：该资源已绑定设备数（存量）
     })) : [],
     trend,
@@ -308,7 +308,7 @@ export async function onRequestGet(context) {
       id: r.id, type: r.type, created_at: r.created_at,
       title: r.title || '（已删除）', img: r.img || '',
     })) : [],
-    detail: hasDetail, /* v666：false = 这个账号没有「查看明细」，前端三张表显示"没有「查看明细」权限" */
+    detail: hasDetail, /* v666：false = 这个账号没有【查看明细】，前端三张表显示"没有【查看明细】权限" */
   };
   __memoSet(__memoKey, __payload); /* v616：同一份参数 60 秒内不再重算 */
   return new Response(JSON.stringify(__payload), {

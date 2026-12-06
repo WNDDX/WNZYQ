@@ -1,7 +1,7 @@
 /**
  * 管理后台分类的更新/删除（需登录）
  * PUT    /api/admin/categories/:id   → 更新分类（支持部分字段：name/sort/parent_id/is_hidden 任一组合）
- * DELETE /api/admin/categories/:id   → 删除分类（子分类一并删除，其下资源归入「全部」cid=0）
+ * DELETE /api/admin/categories/:id   → 删除分类（子分类一并删除，其下资源归入【全部】cid=0）
  *
  * 契约与前端 assets/admin.js 对齐：
  *  - 单字段更新：{ is_hidden } 切换显示隐藏；{ sort } 拖拽排序保存
@@ -28,7 +28,7 @@ export async function onRequestPut(context) {
   const { env, request, params } = context;
 
   await ensureSoftDelete(env); /* v440：先迁移软删列（线上旧库无此列，缺它接口 500） */  await ensureAdminUsers(env);
-  /* v664：先读 body，才能分清这次是「拖动排序」还是「编辑分类」——
+  /* v664：先读 body，才能分清这次是【拖动排序】还是【编辑分类】——
      只传 sort 一个字段 → 要 cats.sort；带了 name/parent_id/is_hidden → 要 cats.edit。
      readJSON 只吃 body，requirePerm 只读 Cookie/头，两者顺序互不影响。 */
   const b = await readJSON(request);
@@ -38,7 +38,7 @@ export async function onRequestPut(context) {
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);
-  if (!id) return json({ ok: false, msg: '缺少分类 ID' }, 400); // 「全部」(id=0) 不可改
+  if (!id) return json({ ok: false, msg: '缺少分类 ID' }, 400); // 【全部】(id=0) 不可改
   const _sc = await catScopeOk(env, auth, id, true);
   if (!_sc.ok) return json({ ok: false, msg: '该功能未开放' }, 403);
 
@@ -82,7 +82,7 @@ export async function onRequestDelete(context) {
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);
-  if (!id) return json({ ok: false, msg: '缺少分类 ID' }, 400); // 「全部」(id=0) 不可删
+  if (!id) return json({ ok: false, msg: '缺少分类 ID' }, 400); // 【全部】(id=0) 不可删
   const _sc = await catScopeOk(env, auth, id, false);
   if (!_sc.ok) return json({ ok: false, msg: '该功能未开放' }, 403);
 
@@ -94,7 +94,7 @@ export async function onRequestDelete(context) {
 
   /* v439 #68：删除改软删除（进回收站保 60 天）——子分类一并进回收站；其下资源保持原分类归属（恢复即还原） */
   /* v441b 修复：原来这里又动态 import 了一次与头部静态 import 同名的 ensureSoftDelete——
-     Cloudflare 打包时把同名符号改名成 ensureSoftDelete2 且声明被放到调用点之后 → TDZ「Cannot access before initialization」→ 删除分类一直 500。
+     Cloudflare 打包时把同名符号改名成 ensureSoftDelete2 且声明被放到调用点之后 → TDZ【Cannot access before initialization】→ 删除分类一直 500。
      头部已静态引入 ensureSoftDelete/audit，直接用即可（全站已扫，仅此一处同名冲突）。 */
   const placeholders = ids.map(() => '?').join(',');
   await env.DB.prepare(

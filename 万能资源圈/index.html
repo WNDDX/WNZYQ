@@ -163,11 +163,11 @@ body{
 /* 四色按钮（v327 用户拍板：导航页特殊页恢复原配色与字号，仅保留光斑背景等新增氛围效果） */
 /* v608（老板 11-12 第 1 条）：橙色恢复成品牌亮橙 #F06C00（上一版为了对比度调暗了，老板否掉）。
  副标题 14px 白字在亮橙上只有 3.07:1，靠字重 + 阴影保证可读性（v587 原方案），
- 并给这两处挂 data-contrast-skip，让对比度扫描知道「这是老板拍板的品牌色，别反复报」。
- v701（老板 11-26 拍板）：四色按钮的文字也不许改色——「导航页四色按钮为老板 v327 拍板的原配色，
- 仅豁免按钮文字，按钮以外文字照旧严查」。所以在扫描真正命中的 .btn-txt 上挂
+ 并给这两处挂 data-contrast-skip，让对比度扫描知道【这是老板拍板的品牌色，别反复报】。
+ v701（老板 11-26 拍板）：四色按钮的文字也不许改色——【导航页四色按钮为老板 v327 拍板的原配色，
+ 仅豁免按钮文字，按钮以外文字照旧严查】。所以在扫描真正命中的 .btn-txt 上挂
  data-contrast-skip="nav-brand-4color"（值不复用 brand-orange，免得以后误以为这三处都是橙）。
- 只挂实测不达标的三处（获取资源 3.07 / 咨询客服 3.17 / 公众号讯 4.09）；蓝键「交流群聊」4.60 本来达标，
+ 只挂实测不达标的三处（获取资源 3.07 / 咨询客服 3.17 / 公众号讯 4.09）；蓝键【交流群聊】4.60 本来达标，
   **故意不挂**——它哪天掉下去必须还能被抓出来，这是这条豁免不放水的自证。 */
 .btn-orange{background-color: var(--brand-orange, #F06C00);}
 .btn-green{background-color: var(--brand-green);}
@@ -251,7 +251,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
  <svg class="icon-svg" viewBox="0 0 24 24" fill="white" aria-hidden="true">
  <path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z" />
  </svg>
- <span class="btn-txt" data-contrast-skip="nav-brand-4color">获取资源<span class="btn-sub" id="subRes" data-contrast-skip="brand-orange"></span></span><!-- v400 条11：HTML 初始文案清空（v387 只做了 JS 侧），网慢时不再闪现「优质资源聚合平台」；SEO 描述保留在 og/twitter meta --><!-- v701：属性挂在本级 .btn-txt 上（扫描命中的是它），原来只挂在空的子 span #subRes 上，等于没挂 -->
+ <span class="btn-txt" data-contrast-skip="nav-brand-4color">获取资源<span class="btn-sub" id="subRes" data-contrast-skip="brand-orange"></span></span><!-- v400 条11：HTML 初始文案清空（v387 只做了 JS 侧），网慢时不再闪现【优质资源聚合平台】；SEO 描述保留在 og/twitter meta --><!-- v701：属性挂在本级 .btn-txt 上（扫描命中的是它），原来只挂在空的子 span #subRes 上，等于没挂 -->
  </button>
 
  <button class="btn-item btn-green" onclick="openService()">
@@ -290,7 +290,7 @@ const CONFIG = {
  serviceWeixinUrl: "https://work.weixin.qq.com/kfid/kfc39748ad948e8b691",
  groupWeixinUrl: "https://work.weixin.qq.com/gm/8036a2badd7daab25b1764b62c3bff9a",
  logoImg: "/assets/images/logo.png",
- /* v383：三张二维码（kefu/qun/gzh.png 静态文件已删）+ 两条跳转链接全量改走后台「设置信息」——
+ /* v383：三张二维码（kefu/qun/gzh.png 静态文件已删）+ 两条跳转链接全量改走后台【设置信息】——
  启动时 fetch /api/settings 覆盖下面的值；这里的链接仅为拉取失败时的出厂兜底 */
  serviceQrImg: "",
  groupQrImg: "",
@@ -339,7 +339,7 @@ function loadImg(imgDom, src, retryCount = 0) {
 }
 loadImg(dom.logoImage, CONFIG.logoImg);
 
-// v383：启动拉公开设置，覆盖客服/群聊链接与三张二维码（后台「设置信息」改完全站统一生效）
+// v383：启动拉公开设置，覆盖客服/群聊链接与三张二维码（后台【设置信息】改完全站统一生效）
 try {
  fetch('/api/settings', { credentials: 'include' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (res) {
  if (!res || !res.ok || !res.settings) return;
@@ -388,9 +388,9 @@ function showModal(title, imgSrc, tipText, jumpUrl = null, btnText = null, green
 
 //页面按钮事件
 function openResource() { /* R233 条13：跳转接入 View Transitions（window.jumpTo 统一方案） */ window.jumpTo(CONFIG.resourceUrl); }
-function openService() { showModal("咨询客服", CONFIG.serviceQrImg, CONFIG.tipService, CONFIG.serviceWeixinUrl, "咨询客服", true); } /* v633：按钮文案与资源页/后台统一「去咨询」 */ /* v415 条1：咨询客服跳转键绿（第 6 参 green）；v402 注释作废 */
+function openService() { showModal("咨询客服", CONFIG.serviceQrImg, CONFIG.tipService, CONFIG.serviceWeixinUrl, "咨询客服", true); } /* v633：按钮文案与资源页/后台统一【去咨询】 */ /* v415 条1：咨询客服跳转键绿（第 6 参 green）；v402 注释作废 */
 function openGroup() {showModal("交流群聊", CONFIG.groupQrImg, CONFIG.tipGroup, CONFIG.groupWeixinUrl, "加入群聊");}
-function openGzh() {showModal("公众号讯", CONFIG.gzhImg, CONFIG.tipGzh, null, "", false);} /* v633：显式传空按钮文案——之前落到默认值，公众号讯弹窗多出一个「咨询客服」键；后台同类配置 btn 为空，两边要一致 */
+function openGzh() {showModal("公众号讯", CONFIG.gzhImg, CONFIG.tipGzh, null, "", false);} /* v633：显式传空按钮文案——之前落到默认值，公众号讯弹窗多出一个【咨询客服】键；后台同类配置 btn 为空，两边要一致 */
 // v297（用户 10-04 17:48）：撤回 v295 超范围改动→恢复三页无分享按钮
 // v392-4：下拉刷新手势与胶囊 UI 收归 motion.js 四页唯一源，本页只留刷新动作（重拉 logo 保鲜） 
 window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage, CONFIG.logoImg); } catch (e) { if (window.__silent) window.__silent(e); } if (done) done(); } };
@@ -440,16 +440,16 @@ window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage,
  })();
  </script>
 
- <!-- v331 条30（用户 10-09 05:11 拍板）：只有「获取资源」保留副标题，咨询客服/交流群聊/公众号讯
- 三键下不放副标题（已撤）。「获取资源」副标题拉总数：成功→「共 N 个资源」数字滚动上涨（v387 A7）；
- 失败/超时→留空（v387 用户指令：去掉「优质资源聚合平台」加载文案）；6 秒超时兜底保留 -->
+ <!-- v331 条30（用户 10-09 05:11 拍板）：只有【获取资源】保留副标题，咨询客服/交流群聊/公众号讯
+ 三键下不放副标题（已撤）。【获取资源】副标题拉总数：成功→【共 N 个资源】数字滚动上涨（v387 A7）；
+ 失败/超时→留空（v387 用户指令：去掉【优质资源聚合平台】加载文案）；6 秒超时兜底保留 -->
  <script>
  (function () {
  function setSubHtml(html) {
  var el = document.getElementById('subRes');
  if (el) { el.innerHTML = html; el.style.visibility = 'visible'; } /* v416 条5：填充后显示 */
  }
- /* v436b（老板拍板）：「共 个资源」四字跟「获取资源」键文字同帧出现（数字留位），数字等接口回来再填——不再是接口回来才整句冒出 */
+ /* v436b（老板拍板）：【共 个资源】四字跟【获取资源】键文字同帧出现（数字留位），数字等接口回来再填——不再是接口回来才整句冒出 */
  setSubHtml('共 <span id="resTotal" data-contrast-skip="brand-orange"></span> 个资源');
  function fetchTotal() {
  try {

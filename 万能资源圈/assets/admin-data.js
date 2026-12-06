@@ -227,7 +227,7 @@ renderVariants();
 };
 _doLocalRemove();
 __undoable(
-'已删除类型「' + ((_removedV && _removedV.name) || '未命名') + '」，10 秒后正式清除',
+'已删除类型【' + ((_removedV && _removedV.name) || '未命名') + '】，10 秒后正式清除',
 function () {
 if (!state.editingId) return;
 api('admin/variants/' + id, { method: 'DELETE' }).then(function (res) {
@@ -926,7 +926,7 @@ var tbody = document.getElementById(d.tbodyId);
 var pager = document.getElementById(d.pagerId);
 if (!tbody || !pager) return;
 if (window.__statsDetailDenied) {
-tbody.innerHTML = '<tr><td colspan="9" style="color:var(--text-faint);text-align:center;padding:18px 0">没有「查看明细」权限，请联系管理员开通</td></tr>';
+tbody.innerHTML = '<tr><td colspan="9" style="color:var(--text-faint);text-align:center;padding:18px 0">没有【查看明细】权限，请联系管理员开通</td></tr>';
 pager.innerHTML = '';
 return;
 }
@@ -1095,7 +1095,7 @@ if ((window.__catSkelP || __stillLoading) && !list.length) return;
 if (!list.length) {
 box.style.minHeight = '';
 box.innerHTML = window.__adminEmpty
-? window.__adminEmpty('暂无分类', '点击右上角「新增分类」，可拖动排序')
+? window.__adminEmpty('暂无分类', '点击右上角【新增分类】，可拖动排序')
 : '<div style="padding:28px 0;text-align:center;color:var(--text-light)">暂无分类</div>';
 return;
 }
@@ -1313,7 +1313,7 @@ document.querySelectorAll('#catList .cat-row').forEach(function (r) { if (_delId
 setTimeout(function () { renderCategories(state.categories); refreshCatCnts(); renderProducts(); initFilterCatPicker(); }, 120);
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 __undoable(
-'已删除分类「' + (c.name || '未命名') + '」，回收站点可找回',
+'已删除分类【' + (c.name || '未命名') + '】，回收站点可找回',
 function () { silentSyncCategories(); },
 function () {
 var _seqC = Promise.resolve();
@@ -1324,7 +1324,7 @@ return api('admin/recycle', { method: 'POST', body: JSON.stringify({ op: 'restor
 });
 _seqC.then(function () {
 __restoreCat(); clearCache(); silentSyncCategories();
-toast('已恢复分类「' + (c.name || '未命名') + '」', 'success');
+toast('已恢复分类【' + (c.name || '未命名') + '】', 'success');
 }).catch(function () { toast('恢复失败，请手动恢复', 'error'); });
 }
 );
@@ -1573,7 +1573,7 @@ return String(c.name || '').trim() === name
 && Number(c.id) !== Number(state.catEditingId || 0);
 });
 if (_dupCat.length) {
-toast('已经有叫「' + name + '」的分类了', 'error');
+toast('已经有叫【' + name + '】的分类了', 'error');
 catSaving = false; catOk.disabled = false; catOk.style.opacity = '';
 if (window.__btnIdle) window.__btnIdle(catOk);
 return;
@@ -2305,23 +2305,27 @@ var v = window.prompt('修改价格（当前 ' + __priceTxt(old) + '，0 表示�
 if (v !== null) submit(v, null);
 }
 function __toggleOnlineFn(p) {
+__applyOnlineFn(p, __isOnline(p) ? 0 : 1, true);
+}
+function __applyOnlineFn(p, next, isToggle) {
 window.__wnToggling = window.__wnToggling || {};
-if (window.__wnToggling[p.id]) { __toast('正在切换，请稍候', 'info'); return; }
+var want = Number(next) ? 1 : 0;
 var on = __isOnline(p);
-var next = on ? 0 : 1;
+if (!isToggle && on === !!want) { __toast(want ? '该资源已上架' : '该资源已下架', 'info'); return; }
+if (window.__wnToggling[p.id]) { __toast('正在切换，请稍候', 'info'); return; }
 window.__wnToggling[p.id] = 1;
 var release = function () { window.__wnToggling[p.id] = 0; };
 fetch('/api/admin/products/' + p.id, {
 method: 'PUT', credentials: 'include',
 headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ is_online: next, is_hidden: 0 })
+body: JSON.stringify({ is_online: want, is_hidden: 0 })
 }).then(function (r) { return r.json(); }).then(function (j) {
 release();
-if (!j || !j.ok) { __toast((j && j.msg) || '切换失败', 'error'); return; }
-__syncProdState(p, { is_online: next, is_hidden: 0 });
+if (!j || !j.ok) { __toast((j && j.msg) || (isToggle ? '切换失败' : (want ? '上架失败' : '下架失败')), 'error'); return; }
+__syncProdState(p, { is_online: want, is_hidden: 0 });
 __paintStatus(p);
-__toast(next ? '已上架' : '已下架', 'success');
-}).catch(function () { release(); __toast('切换失败，请检查网络', 'error'); });
+__toast(want ? '已上架' : '已下架', 'success');
+}).catch(function () { release(); __toast((isToggle ? '切换失败' : (want ? '上架失败' : '下架失败')) + '，请检查网络', 'error'); });
 }
 function __batchBits() {
 var bar = document.getElementById('batchBar');
@@ -2443,7 +2447,7 @@ for (var i = 0; i < rows.length && i < MAX; i++) {
 var r0 = rows[i];
 html += '<div>' + __esc(__bjTime(r0.at)) + ' ・ ' + __esc(r0.action || '') + '</div>';
 }
-if (rows.length > MAX) html += '<div class="imp-log-sum">另有 ' + (rows.length - MAX) + ' 条，请前往「操作日志」查看</div>';
+if (rows.length > MAX) html += '<div class="imp-log-sum">另有 ' + (rows.length - MAX) + ' 条，请前往【操作日志】查看</div>';
 listEl.innerHTML = html;
 })
 .catch(function (e) {
@@ -2572,7 +2576,7 @@ headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify({ cid: Number(c.id) })
 }).then(function (r) { return r.json(); }).then(function (j) {
 if (j && j.ok) {
-if (window.toast) window.toast('已移到「' + c.name + '」', 'success');
+if (window.toast) window.toast('已移到【' + c.name + '】', 'success');
 try { p.cid = Number(c.id); if (window.renderProducts) window.renderProducts(); } catch (e2) {}
 } else if (window.toast) window.toast((j && j.msg) || '移动失败', 'info');
 }).catch(function () { if (window.toast) window.toast('移动失败，请检查网络', 'info'); });
@@ -2581,8 +2585,8 @@ try { p.cid = Number(c.id); if (window.renderProducts) window.renderProducts(); 
 });
 items.push({ label: '移动分类', children: _kids.length ? _kids : [{ label: '暂无分类', disabled: true }] });
 })();
-items.push({ label: '上架资源', fn: function () { hit(['上架', '显示']); } });
-items.push({ label: '下架资源', fn: function () { hit(['下架', '隐藏']); } });
+items.push({ label: '上架资源', fn: function () { __applyOnlineFn(p, 1, false); } });
+items.push({ label: '下架资源', fn: function () { __applyOnlineFn(p, 0, false); } });
 items.push({ label: '修改价格', fn: function () { __editPriceFn(p); } });
 items.push({ label: '切换状态', fn: function () { __toggleOnlineFn(p); } });
 items.push({ sep: true });

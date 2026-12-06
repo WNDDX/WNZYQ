@@ -23,9 +23,9 @@ export async function onRequestPost(context) {
   const action = String(b.action || '');
 
   /* v671（老板 A 案：批量导入顺带包含建分类/建类型；团长要求防伪造）：
-     导入遇到「新分类 / 新类型」时，前端**不调** categories / variants（那两个接口仍各要自己的权限），
+     导入遇到【新分类 / 新类型】时，前端**不调** categories / variants（那两个接口仍各要自己的权限），
      改调下面两条**导入专用动作**——本入口自己按 batch.import 判权。
-     所以「只勾 batch.import 直接调新建分类接口」仍然 403，不存在"客户端塞个标记就绕过 cats.add"的后门。
+     所以【只勾 batch.import 直接调新建分类接口】仍然 403，不存在"客户端塞个标记就绕过 cats.add"的后门。
      归属：分类 created_by = 当前账号；类型挂 product_id（跟着资源走）。
      C-1 范围锁：新建分类的 id 会追加进该账号的 catsScope（仅数组形态；'all' 本来就看得到），
      否则 A 建完分类自己看不到（99 不在 [6] 里），会变成"导入成功了但什么都不见了"。 */
@@ -81,8 +81,8 @@ export async function onRequestPost(context) {
   if (need) {
     const perms = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
     if (!can(need, auth.role, perms)) return json({ ok: false, msg: '该功能未开放' }, 403);
-    /* v637（QA P2）：把「资源已不存在」和「没权限」分开报。
-       productScopeOk 对软删/查不到的资源返回 { ok:false, missing:true }，原来一律当权限问题回 403「该功能未开放」——
+    /* v637（QA P2）：把【资源已不存在】和【没权限】分开报。
+       productScopeOk 对软删/查不到的资源返回 { ok:false, missing:true }，原来一律当权限问题回 403【该功能未开放】——
        用户明明有权限，却被告诉'功能未开放'，会以为系统坏了（实测：批量操作一条已删资源即触发）。
        现在：已不存在的按 409 明确报条数，真正的越权才 403。 */
     const missing = [];
@@ -174,7 +174,7 @@ export async function onRequestPost(context) {
     await audit(env, request, LABEL[action] || ('批量' + action), ids.length + ' 个资源' + (action === 'changeCat' ? (' → 分类#' + b.cid) : action === 'changePrice' ? (' → ' + b.price) : ''));
   } catch (e) {}
   /* v633：批量操作也要清公开缓存。
-     单条编辑/删除一直都清，唯独批量没清——于是「批量修改价格/批量上下架」之后前台最多 20 秒还是旧数据，
+     单条编辑/删除一直都清，唯独批量没清——于是【批量修改价格/批量上下架】之后前台最多 20 秒还是旧数据，
      用户改完刷新发现没变，会以为批量根本没生效。现在与单条同口径。 */
   try { const { clearPublicCache } = await import('../../_utils.js'); await clearPublicCache(request); } catch (eC) {}
   return json({ ok: true, count: ids.length });

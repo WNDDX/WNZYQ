@@ -50,7 +50,7 @@ async function ensureExternal(env) {
     deleted_at TEXT
   )`).run();
   try { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ext_links_pf ON external_links(platform_id)').run(); } catch (e) {}
-  /* v459 热修：Cloudflare 会把「执行时间偏长」的 POST 再跑一遍，而 INSERT 不幂等 ——
+  /* v459 热修：Cloudflare 会把【执行时间偏长】的 POST 再跑一遍，而 INSERT 不幂等 ——
      实测点一次保存，库里出现两条一模一样的记录（同一个请求、只发了 1 次 fetch）。
      给写操作加请求幂等键 reqId：同一 reqId 再来一次，直接返回上次那条，不再插。 */
   try { await env.DB.prepare("ALTER TABLE external_platforms ADD COLUMN req_id TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
@@ -87,7 +87,7 @@ function judgeStatus(text) {
   return { status: '', hit: '', label: '' };
 }
 
-/* ===== 链接形态：是不是「商品详情页」（只提示不拦，老板说判不准别卡他） ===== */
+/* ===== 链接形态：是不是【商品详情页】（只提示不拦，老板说判不准别卡他） ===== */
 function urlShape(url) {
   const raw = String(url || '').trim();
   if (!raw) return { ok: 0, msg: '请先填写商品链接' };
@@ -230,10 +230,10 @@ export async function onRequestPost(context) {
 
     /* --- 平台档案：只有超级管理员能加/删/改 --- */
     if (op.indexOf('platform.') === 0) {
-      /* v667（老板裁定 B「开放给有平台设置权的子账号」）：平台档案不再超级管理员独占，改认 external.platform。
-         没有权限统一回「该功能未开放」（不再用「只有总管能维护平台档案」那句）。
+      /* v667（老板裁定 B【开放给有平台设置权的子账号】）：平台档案不再超级管理员独占，改认 external.platform。
+         没有权限统一回【该功能未开放】（不再用【只有总管能维护平台档案】那句）。
          ⚠ 平台档案是**全局**的（不属于任何分类）→ **没有范围锁**，有 external.platform 就能管所有平台。
-         v666 那条「只提交 auto_collect → external.auto」的分支已按老板裁定删除（开关改回跟保存按钮走，
+         v666 那条【只提交 auto_collect → external.auto】的分支已按老板裁定删除（开关改回跟保存按钮走，
          前端不再单独提交，留着是死代码），面板上的 external.auto / external.autohide 两项也一并删了。 */
       const auth = await requirePerm(env, request, 'external.platform');
       if (auth instanceof Response) return auth;
@@ -284,9 +284,9 @@ export async function onRequestPost(context) {
         if (used && used.n > 0) return json({ ok: false, msg: '该平台下仍有 ' + used.n + ' 条链接，先删链接再删平台' }, 400);
         await env.DB.prepare('DELETE FROM external_platforms WHERE id=?').bind(id).run();
         try { await audit(env, request, '删除采集平台', '#' + id); } catch (eA3) {}
-        /* v476：删平台时，它采来的商品会变成「孤儿」——platform_id 指向不存在的平台，
-           界面上按平台筛永远看不到，等于悄悄占着库。改成置为「未归平台」（0），
-           商品还在、在「全部平台」里能看到，不会误删老板辛苦采的货。 */
+        /* v476：删平台时，它采来的商品会变成【孤儿】——platform_id 指向不存在的平台，
+           界面上按平台筛永远看不到，等于悄悄占着库。改成置为【未归平台】（0），
+           商品还在、在【全部平台】里能看到，不会误删老板辛苦采的货。 */
         let orphan = 0;
         try {
           const r0 = await env.DB.prepare('UPDATE external_goods SET platform_id=0 WHERE platform_id=?').bind(id).run();
@@ -378,7 +378,7 @@ export async function onRequestPost(context) {
     }
 
     /* ---------- v591：只探不写（老板 11-09 第 9 条）----------
-       给「这个地址到底能不能采」和平台横评用：拉一次页面、走同一套解析，只返回条数和样例，
+       给【这个地址到底能不能采】和平台横评用：拉一次页面、走同一套解析，只返回条数和样例，
        一条都不入库。这样测十个八个平台不会污染采集库。 */
     if (op === 'probe') {
       /* v664：只探不写，单独给 external.probe，不再借用 external.fetch（否则有采集权就能到处探站） */
@@ -417,7 +417,7 @@ export async function onRequestPost(context) {
         const pg = await fetchPage(one, 15000);
         if (!pg.ok) return json({ ok: false, msg: '无法访问该链接（HTTP ' + pg.status + '）' }, 400);
         let title = plainText((pg.text.match(/<title[^>]*>([\s\S]{0,300}?)<\/title>/i) || [])[1] || '');
-        /* 有些站 title 是「加载中」或站点名，退一步用正文里像商品的标题 */
+        /* 有些站 title 是【加载中】或站点名，退一步用正文里像商品的标题 */
         if (!title || title.length < 5 || /^(加载中|首页|商城|号卡|登录)$/.test(title)) {
           const cand = parseGoodsList(pg.text, one);
           if (cand.length) title = cand[0].title;
@@ -426,23 +426,23 @@ export async function onRequestPost(context) {
         const desc = plainText((pg.text.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']{0,300})["']/i) || [])[1] || '');
         if (!imgs.length && !title) {
           return json({ ok: false, shell: pg.text.length < 3000, msg: pg.text.length < 3000
-            ? '这条链接的页面是个空壳（前端渲染的站，服务器拿不到内容）。改用「粘整页内容」那条路。'
+            ? '这条链接的页面是个空壳（前端渲染的站，服务器拿不到内容）。改用【粘整页内容】那条路。'
             : '这条链接能打开，但页面里找不到商品图，可能是别的东西在挡（登录/验证）。' }, 200);
         }
-        /* v501：顺便把这件资源的下单链接找出来（详情页里像「立即下单/立即领取」的链接）
-           v546p（实测京东）：原正则只管关键词，结果把 360buyimg 的图片地址当成「下单链接」了——
+        /* v501：顺便把这件资源的下单链接找出来（详情页里像【立即下单/立即领取】的链接）
+           v546p（实测京东）：原正则只管关键词，结果把 360buyimg 的图片地址当成【下单链接】了——
            老板点进去是一张图。这里排掉图片/静态资源/图床域名，找不到就退回原链接。 */
         const isAssetUrl = function (u) {
           if (/\.(png|jpe?g|webp|gif|svg|ico|css|js|woff2?)(\?|#|$)/i.test(u)) return true;
           /* v546q（实测京东）：360buyimg / alicdn / qpic 这类图床域名不带路径，
-             上一条规则认不出来，结果「下单链接」存成了图床根地址。这里按域名关键词再排一次。 */
+             上一条规则认不出来，结果【下单链接】存成了图床根地址。这里按域名关键词再排一次。 */
           return /\/\/([\w-]+\.)*(360buyimg|alicdn|bdimg|qpic|hdslb|xiaohongshu|byteimg|sinaimg|zhimg|doubanio)\b/i.test(u)
             || /\/\/(img|image|img\d|pic|pics|static|cdn|oss|res)[\w.-]*\./i.test(u);
         };
-        /* v587 用户 11-08（第 11 条：「下单链接都不对啊」）真根因：
+        /* v587 用户 11-08（第 11 条：【下单链接都不对啊】）真根因：
            原来只要 href 里出现 buy|order|goods|pid 就算候选，然后**取第一个**，找不到就退回商品页原链接。
-           于是「商品详情页」被当成「下单页」存了下来——用户点进去看到的不是下单。
-           现在按「像不像下单页」打分排序，分数最高者胜：
+           于是【商品详情页】被当成【下单页】存了下来——用户点进去看到的不是下单。
+           现在按【像不像下单页】打分排序，分数最高者胜：
              带 /order/ 路径  +10（下单页的典型路径）
              带 uid= 参数     +6（分销/下单页几乎必带 uid）
              带 pid= 参数     +6（商品 id，下单页必带）
@@ -461,7 +461,7 @@ export async function onRequestPost(context) {
           })
           .sort(function (a2, b2) { return b2.sc - a2.sc; });
         let buyHref = (buyCand[0] && buyCand[0].sc > 0) ? buyCand[0].u : one;
-        /* v587 用户 11-08（第 4 条：「我要的是下单链接，不是商品详情链接；下单那个链接也会有商品信息」）：
+        /* v587 用户 11-08（第 4 条：【我要的是下单链接，不是商品详情链接；下单那个链接也会有商品信息】）：
            有些平台的下单页是 JS 拼的，HTML 里抓不到（实测夏沐号卡页面 20 个 href 里一个 order 都没有）。
            它们的下单链接有固定形状，按域名内置规则直接拼：
              kk.sviphk.cn/order/index?uid={k}&pid={pid}
@@ -484,9 +484,9 @@ export async function onRequestPost(context) {
             }
           }
         } catch (eRule) {}
-        /* v597（老板 11-10 第 7 条「平台5的采集链接也是错的」）：号卡图文站（/article/good?pid=&k=）
+        /* v597（老板 11-10 第 7 条【平台5的采集链接也是错的】）：号卡图文站（/article/good?pid=&k=）
            的下单页固定是 {origin}/order/index?uid={k}&pid={pid}。原来只给 kk.sviphk.cn 写死了一个域名，
-           换一家（如 55555.wang）就把「商品详情页」当订单页存，点进去根本不是下单。
+           换一家（如 55555.wang）就把【商品详情页】当订单页存，点进去根本不是下单。
            现在改成通用规则：只要链接里同时有 k/uid 与 pid，就按这个形状拼；已经指向 /order/ 的不动。 */
         try {
           const _au = new URL(one);
@@ -498,7 +498,7 @@ export async function onRequestPost(context) {
           }
         } catch (eArt) {}
         /* v587（第 11 条）：平台配了下单链接模板时，按模板拼——比"猜 href"可靠得多。
-           参数只从「原链接」和「原页面」里取，原链接 itself 一个字符都不改。 */
+           参数只从【原链接】和【原页面】里取，原链接 itself 一个字符都不改。 */
         try {
           const _pf = await env.DB.prepare('SELECT buy_pattern FROM external_platforms WHERE domain=? OR mall_url LIKE ?')
             .bind(new URL(one).hostname, '%' + new URL(one).hostname + '%').first();
@@ -512,15 +512,15 @@ export async function onRequestPost(context) {
             if (_k || _pid) buyHref = _built;   /* 模板里用到的参数至少要有一个有着落才采用 */
           }
         } catch (eTpl) {}
-        /* v546p：京东/淘宝这类站，服务端拿到的常常是「登录墙 / 站点首页」而不是商品本身——
-           标题是站点名、一张商品图都没有。这种别报成功，说清楚，让老板换「粘贴」。 */
+        /* v546p：京东/淘宝这类站，服务端拿到的常常是【登录墙 / 站点首页】而不是商品本身——
+           标题是站点名、一张商品图都没有。这种别报成功，说清楚，让老板换【粘贴】。 */
         const weak = (!imgs.length) && (!desc || desc.length < 40);
-        /* v547（实测拼多多/闲鱼/微博/1688）：抓到的是「验证页 / 站点首页 / 已下架页」，
+        /* v547（实测拼多多/闲鱼/微博/1688）：抓到的是【验证页 / 站点首页 / 已下架页】，
            标题长这样：Sina Visitor System、闲鱼 - 闲不住？上闲鱼、阿里巴巴-1688商品无法查看或已下架、
            拼多多。这些还被判成成功，入库就是垃圾。现在一律判失败并说清楚。 */
         /* v561（36 个平台横评实测）：两类"假成功"必须拦下——
            ① 链接本身就是站点首页（京东首页 / Shopify 官网 / 有赞官网），采到的标题是站点名、没有商品；
-           ② 标题是「站点名 + 副标题」的落地页（京东全球版-、博客园-开发者的网上家园、rednote-）。
+           ② 标题是【站点名 + 副标题】的落地页（京东全球版-、博客园-开发者的网上家园、rednote-）。
            判首页用 URL 路径最稳（根路径一定是首页）；判落地页用"站点名开头 + 分隔符"。 */
         const SITE_RE = '拼多多|闲鱼|淘宝网?|淘寶|天猫|天貓|京东|微博|小红书|rednote|抖音|快手|阿里巴巴|1688|唯品会|苏宁|当当|shopify|博客园|花瓣|站酷|游民星空|小鹅通|有赞|豆瓣|知乎';
         let _path = '/';
@@ -544,7 +544,7 @@ export async function onRequestPost(context) {
       const p = await env.DB.prepare('SELECT * FROM external_platforms WHERE id=?').bind(pid).first();
       if (!p) return json({ ok: false, msg: '请先选择平台' }, 400);
       const mall = String(b.url || p.mall_url || '').trim();
-      if (!mall) return json({ ok: false, msg: '该平台尚未填写「商城地址」' }, 400);
+      if (!mall) return json({ ok: false, msg: '该平台尚未填写【商城地址】' }, 400);
       if (!/^https?:\/\//i.test(mall)) return json({ ok: false, msg: '请填写完整的商城网址' }, 400);
 
       let pg;
@@ -552,8 +552,8 @@ export async function onRequestPost(context) {
       catch (e) { return json({ ok: false, msg: '抓取超时，请稍后再试' }, 200); }
       if (!pg.ok) {
         return json({ ok: false, msg: pg.status >= 500
-          ? '源站拒绝了服务器抓取（HTTP ' + pg.status + '）——这类站常按机房 IP 拦，只能开浏览器点「打开平台」看，或用「粘贴」'
-          : (pg.status === 0 ? '连不上这个商城（超时或被直接断开）——换「打开平台」用浏览器看，或用「粘贴」' : '打不开这个商城（HTTP ' + pg.status + '）') }, 200);
+          ? '源站拒绝了服务器抓取（HTTP ' + pg.status + '）——这类站常按机房 IP 拦，只能开浏览器点【打开平台】看，或用【粘贴】'
+          : (pg.status === 0 ? '连不上这个商城（超时或被直接断开）——换【打开平台】用浏览器看，或用【粘贴】' : '打不开这个商城（HTTP ' + pg.status + '）') }, 200);
       }
 
       /* v501：先走商站接口（uni-app 那类站 HTML 里永远是 0 条），不行再解析 HTML，最后同域探测 */
@@ -567,14 +567,14 @@ export async function onRequestPost(context) {
          首页 /index?k=xxx 只出 1~4 条甚至 0 条，真正的商品列表在 /article/goods 上。
          实测 ek.haokaya.com 首页 1 条、同站 /article/goods 19 条；
          ka.hkw10000.cn 首页 4 条、列表页 18 条。
-         原来只在「一条都没抓到」时才探同域，抓到 1~4 条的站就被判成「能用」，其实是残的。
+         原来只在【一条都没抓到】时才探同域，抓到 1~4 条的站就被判成【能用】，其实是残的。
          现在少于 5 条就探一遍，探到更多就用探到的。 */
       let fixedAddr = '';
       if (list.length < 5) {
         try {
           const u0 = new URL(mall);
           const cands = ['/article/goods', '/article/goods/', '/goods', '/shop', '/goodslist', '/product', '/list'];
-          /* v546y（实测）：老板粘的是「我店铺」的地址 /index?k=店铺码，探测真列表页时
+          /* v546y（实测）：老板粘的是【我店铺】的地址 /index?k=店铺码，探测真列表页时
              原来拼成 origin + /article/goods，把 k= 店铺码丢了——采回来的商品全成了平台默认店的，
              佣金算别人。这里把原链接的 query 一起带过去。 */
           for (const c of cands) {
@@ -592,8 +592,8 @@ export async function onRequestPost(context) {
       }
 
       /* v501：HTML 路子只有列表信息，详情图/下单链接/描述都在详情页里。
-         老板要「上架后别再手填」，所以这里趁采集就把详情补齐——只补前 12 条（控制请求数，
-         Workers 单次请求有子请求上限），剩下的点「上架」时再按需抓。 */
+         老板要【上架后别再手填】，所以这里趁采集就把详情补齐——只补前 12 条（控制请求数，
+         Workers 单次请求有子请求上限），剩下的点【上架】时再按需抓。 */
       if (via !== 'api') {
         /* v546m：原来只补前 12 条，19 条的站会有 7 条没详情／没简介／点不进去。
            Cloudflare 单次请求子请求上限 50，补 20 条 + 列表 1 条仍在安全线内。 */
@@ -609,25 +609,25 @@ export async function onRequestPost(context) {
               const d = plainText((dp.text.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']{0,300})["']/i) || [])[1] || '') ||
                 plainText((dp.text.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']{0,300})["']/i) || [])[1] || '');
               if (!g.desc && d) g.desc = d;
-              /* v546m：号卡站详情页多半没有 meta description，老板要「信息全一点」——
+              /* v546m：号卡站详情页多半没有 meta description，老板要【信息全一点】——
                  退一步取正文纯文本（先剥脚本/样式，避免把代码当简介）。 */
               if (!g.desc) {
                 const bodyTxt = plainText(dp.text
                   .replace(/<script[\s\S]*?<\/script>/gi, ' ')
                   .replace(/<style[\s\S]*?<\/style>/gi, ' ')
                   .replace(/<head[\s\S]*?<\/head>/gi, ' '));
-                /* v546m：直接截正文，抓到的常是站点名/导航（实测「五湖通信号卡系统|」）。
+                /* v546m：直接截正文，抓到的常是站点名/导航（实测【五湖通信号卡系统|】）。
                    改成按句切开，只留像套餐说明的句子（含流量/套餐/通话/元/G/月租这类词）。 */
                 const cand = String(bodyTxt || '').split(/[。|｜\n\r,，、；;]+/)
                   .map(function (s) { return s.replace(/\s+/g, ' ').trim(); })
                   .filter(function (s) { return s.length >= 6 && s.length <= 300; })
                   .filter(function (s) { return /(流量|套餐|通话|月租|首月|元|G\b|国内|分钟|发货|激活|归属)/.test(s); });
                 /* v547（老板：能采的都采）：原来只留 4 句共 200 字，号卡详情页里的
-                   「套餐归属 / 配送方式 / 开卡方式 / 首充渠道 / 年龄限制 / 套餐合约 / 禁发区域 / 结算规则」
+                   【套餐归属 / 配送方式 / 开卡方式 / 首充渠道 / 年龄限制 / 套餐合约 / 禁发区域 / 结算规则】
                    基本都被截掉。现在留 8 句、每句 120 字、总 900 字。 */
                 if (cand.length) g.desc = cand.slice(0, 8).map(function (s) { return s.slice(0, 120); }).join('；').slice(0, 900);
                 /* v547（老板：能采的都采）：详情页里的价格和正文原来全丢了。
-                   这里把「XX元」抓成价格、正文全文塞进 extra，上架时能直接用。 */
+                   这里把【XX元】抓成价格、正文全文塞进 extra，上架时能直接用。 */
                 try {
                   const ex = {};
                   const priceM = /(?:月租|套餐|售价)?\s*(\d{1,4}(?:\.\d{1,2})?)\s*元/.exec(String(g.title || '') + ' ' + String(bodyTxt || ''));
@@ -649,8 +649,8 @@ export async function onRequestPost(context) {
           ok: false, zero: true, shell: shell,
           bytes: pg.text.length,
           msg: shell
-            ? '这个地址是首页壳（资源要靠浏览器里的 JS 才加载出来，服务端抓不到），同域的常见列表页也没探到。两个办法：①请前往源站找到真正的资源列表页，替换地址后重新采集 ②用「粘贴」一条条加'
-            : '页面能打开（' + pg.text.length + ' 字节），但这种排版我没见过，解析不出。用「粘贴」兜底，或把商城地址发我，我针对它调规则。',
+            ? '这个地址是首页壳（资源要靠浏览器里的 JS 才加载出来，服务端抓不到），同域的常见列表页也没探到。两个办法：①请前往源站找到真正的资源列表页，替换地址后重新采集 ②用【粘贴】一条条加'
+            : '页面能打开（' + pg.text.length + ' 字节），但这种排版我没见过，解析不出。用【粘贴】兜底，或把商城地址发我，我针对它调规则。',
           tip: !haokaCodes(mall).length
             ? '这个地址不带渠道码（店铺首页）：把它换成分享出来的 /s/xxxx 那种链接再采，接口即可返回数据'
             : (shell ? '首页壳 → 换列表页地址或用粘贴' : '排版没见过 → 用粘贴兜底')
@@ -658,7 +658,7 @@ export async function onRequestPost(context) {
       }
       /* v546w（老板：采到的商品必须是我店铺的，不是平台公共商品）：
          这些模板站的商品详情链接本身不带店铺标识——列表页带 k=xxx（我的店），
-         详情页却是 article/good?pid=5873，客户点「去下单」就落到平台默认店，佣金算别人的。
+         详情页却是 article/good?pid=5873，客户点【去下单】就落到平台默认店，佣金算别人的。
          这里把来源店铺的专属参数（k / shop_id / mall_id / agent_id / promoCode / userCode）
          原样补到每条商品链接上，商品链接自己已经带的不重复加。 */
       try {
@@ -678,7 +678,7 @@ export async function onRequestPost(context) {
               const miss = ownPairs.filter(function (p) { return !gu.searchParams.has(p.split('=')[0]); });
               const q = (g.link.indexOf('?') >= 0 ? '&' : '?') + miss.join('&');
               if (miss.length) g.link = g.link + q;
-              /* v547：客户点「去下单」用的是 buy_url，原来它没跟着补码——必须一起带。 */
+              /* v547：客户点【去下单】用的是 buy_url，原来它没跟着补码——必须一起带。 */
               if (g.buy && !/[?&](k|promocode|shop_id|mall_id|agent_id|usercode)=/i.test(g.buy)) {
                 g.buy = g.buy + ((g.buy.indexOf('?') >= 0 ? '&' : '?') + miss.join('&'));
               }
@@ -699,13 +699,13 @@ export async function onRequestPost(context) {
           const hit = await env.DB.prepare('SELECT id FROM external_goods WHERE platform_id=? AND title=?')
             .bind(pid, g.title).first();
           if (hit) {
-            if (g.gone) { /* v590（第 6 条）：对方页面自己标了「已下架/售罄/失效」——按采不到处理 */
+            if (g.gone) { /* v590（第 6 条）：对方页面自己标了【已下架/售罄/失效】——按采不到处理 */
               try { await env.DB.prepare('UPDATE external_goods SET missing = missing + 1 WHERE id=?').bind(hit.id).run(); } catch (eG) {}
               continue;
             }
-            /* v587 用户 11-08（第 3 条「我再次点击采集如果有更新的话就要更新啊，我看怎么没变化」）：
+            /* v587 用户 11-08（第 3 条【我再次点击采集如果有更新的话就要更新啊，我看怎么没变化】）：
                原来命中就只 dup++ 跳过，对方改了封面/价格/详情，我们这边永远是第一次采到的老样子。
-               现在按「以对方平台实时信息为主」覆盖：封面、描述、下单链接、详情图文、附加参数全部刷新。
+               现在按【以对方平台实时信息为主】覆盖：封面、描述、下单链接、详情图文、附加参数全部刷新。
                标题不动——标题是用户可能手动改过的，也是最容易误伤的一项。 */
             dup++;
             const _dHtmlOld = (g.detail && g.detail.length)
@@ -738,16 +738,16 @@ export async function onRequestPost(context) {
         try { await env.DB.prepare('UPDATE external_platforms SET mall_url=? WHERE id=?').bind(fixedAddr, pid).run(); } catch (e) {}
       }
       /* ===== v587 用户 11-08（第 9 条）：采完做一次盘点 =====
-         「以对方平台实时信息为主」——这次没采到的，说明对方那边可能没了。
+         【以对方平台实时信息为主】——这次没采到的，说明对方那边可能没了。
          判定口径：
-           ① 只盘「采到过的」（last_seen_at 非空），老数据第一次采之前不算缺失，避免误报
+           ① 只盘【采到过的】（last_seen_at 非空），老数据第一次采之前不算缺失，避免误报
            ② 最后一次见到早于 5 分钟前 → missing + 1（5 分钟是给同一次采集留的余量）
-           ③ **1 次缺失就认定「对方已下架」**（用户 2026-11-09 明确要求：宁可误报也别漏报，宁可我们这边先藏起来）
+           ③ **1 次缺失就认定【对方已下架】**（用户 2026-11-09 明确要求：宁可误报也别漏报，宁可我们这边先藏起来）
            ④ 平台开了 auto_hide 且这条已经上架过 → 把我们这边的资源也自动藏起来
         不清空、不删除：数据还在，只是标记 + 隐藏，对方恢复后下次采集会自动恢复。 */
       let _missMarked = 0, _autoHidden = 0;
       /* v590（老板 11-09 第 6 条）：分页保护——很多平台一页 20 条、要翻页才全。
-         只抓到第一页就按「没出现＝下架」判定，会把第 2 页起的所有商品误判成下架。
+         只抓到第一页就按【没出现＝下架】判定，会把第 2 页起的所有商品误判成下架。
          规则：这个平台原本有 ≥8 条在架，而这次采到的条数不到原来的 6 成 → 认为没抓全，本轮不判定。 */
       let _partial = false;
       try {
@@ -758,11 +758,11 @@ export async function onRequestPost(context) {
       try {
         if (_partial) throw { __skip: 1 };
         const _upd = await env.DB.prepare(
-          /* v591（老板 11-09 第 6 条「很多下架了，你还有数据的」）：
-             原来这条判据要求 `last_seen_at <> ''`——也就是「从没被采集确认过」的条目**永远不参与判定**。
+          /* v591（老板 11-09 第 6 条【很多下架了，你还有数据的】）：
+             原来这条判据要求 `last_seen_at <> ''`——也就是【从没被采集确认过】的条目**永远不参与判定**。
              实测平台 1 有 3 条正是这种（当初手工/导入进来的，last_seen_at 为空），对方页面早没了，
              我们这边永远显示在架。现在把空值也纳入：本次采到的条目已被刷新成当前时间，
-             剩下的空值/旧时间就说明「这次确实没见到」→ 记一次缺失。 */
+             剩下的空值/旧时间就说明【这次确实没见到】→ 记一次缺失。 */
           "UPDATE external_goods SET missing = missing + 1 WHERE platform_id = ? AND (last_seen_at = '' OR last_seen_at < datetime('now', '-5 minutes')) AND missing < 99"
         ).bind(pid).run();
         _missMarked = (_upd && _upd.meta && _upd.meta.changes) || 0;
@@ -837,7 +837,7 @@ export async function onRequestPost(context) {
         if (dup0) return json({ ok: true, id: dup0.id, dup: true });
       }
       /* v546q（实测）：不选平台时 pid=0，原来直接跳过去重判断，
-         同一条链接反复「粘贴→保存」就会在池子里堆成好几条。没平台就按 标题+来源链接 去重。 */
+         同一条链接反复【粘贴→保存】就会在池子里堆成好几条。没平台就按 标题+来源链接 去重。 */
       const dup1 = pid
         ? await env.DB.prepare('SELECT id FROM external_goods WHERE platform_id=? AND title=?').bind(pid, title).first()
         : await env.DB.prepare('SELECT id FROM external_goods WHERE title=? AND src_url=?').bind(title, srcUrl).first();
@@ -901,7 +901,7 @@ export async function onRequestPost(context) {
           if (hit) {
             dup++;
             /* v482：重复导入时不要直接跳过——之前可能是没带封面/链接导进去的，
-               这次带了就补上（原来「已存在就跳过」，导致重新导入也补不全，实测踩到）。 */
+               这次带了就补上（原来【已存在就跳过】，导致重新导入也补不全，实测踩到）。 */
             try {
               const nCover = (cover && !hit.cover) ? cover : hit.cover;
               const nUrl = (srcUrl && !hit.src_url) ? srcUrl : hit.src_url;
@@ -935,7 +935,7 @@ export async function onRequestPost(context) {
       /* 一次清空某平台采集来的商品（逐条删太慢，实测 240 条要跑几分钟） */
       const authCl = await requirePerm(env, request, 'external.del');
       if (authCl instanceof Response) return authCl;
-      /* all=true 清空整个商品池；platform_id=0 清「未归平台」的那批 */
+      /* all=true 清空整个商品池；platform_id=0 清【未归平台】的那批 */
       if (b.all) {
         const r0 = await env.DB.prepare('DELETE FROM external_goods').run();
         return json({ ok: true, deleted: (r0.meta && r0.meta.changes) || 0 });
@@ -955,7 +955,7 @@ export async function onRequestPost(context) {
       return json({ ok: true });
     }
 
-    /* 点「打开」= 我看过了：只刷新巡检时间，不改状态（判断要真看到页面内容才做） */
+    /* 点【打开】= 我看过了：只刷新巡检时间，不改状态（判断要真看到页面内容才做） */
     if (op === 'link.touch') {
       const id = Number(b.id || 0) || 0;
       if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
@@ -973,7 +973,7 @@ export async function onRequestPost(context) {
       const row = await env.DB.prepare('SELECT note, status, status_hit FROM external_links WHERE id=? AND deleted_at IS NULL').bind(id).first();
       if (!row) return json({ ok: false, msg: '该链接已失效' }, 404);
       let noteLine;
-      if (j.status) noteLine = when + ' 巡检：命中「' + j.hit + '」→ ' + j.label;
+      if (j.status) noteLine = when + ' 巡检：命中【' + j.hit + '】→ ' + j.label;
       else noteLine = when + ' 巡检：这次没看出状态（保持原样）';
       const newNote = ((row.note || '') + '\n' + noteLine).trim().slice(-4000);
       const newStatus = j.status || row.status || 'check';
@@ -1009,7 +1009,7 @@ export async function onRequestDelete(context) {
 }
 
 /* ================= v470 采集（老板重新定义：从外站抓商品 → 商品池 → 他挑着上架） =================
-   与上面的「台账」共存，但主入口改成：平台设置 → 外部商品采集 → 弹窗。
+   与上面的【台账】共存，但主入口改成：平台设置 → 外部商品采集 → 弹窗。
    只抓：标题 / 封面 / 详情长图。价格不抓（老板自己定价）。 */
 
 export async function ensureCollect(env) {
@@ -1035,10 +1035,10 @@ export async function ensureCollect(env) {
   /* v530：定时采集——每个平台可单独开关；last_auto_at 记录上次自动采的时间 */
   try { await env.DB.prepare('ALTER TABLE external_platforms ADD COLUMN auto_collect INTEGER NOT NULL DEFAULT 0').run(); } catch (e) {}
   try { await env.DB.prepare("ALTER TABLE external_platforms ADD COLUMN last_auto_at TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
-  /* v587 用户 11-08（第 9 条）：「以对方平台实时信息为主」
-     · last_seen_at  最后一次在对方平台「还看得到」的时间——用来判断谁消失了
+  /* v587 用户 11-08（第 9 条）：【以对方平台实时信息为主】
+     · last_seen_at  最后一次在对方平台【还看得到】的时间——用来判断谁消失了
      · missing       连续采不到的轮次。1 次可能是网络抖动，连续 2 次才认定下架
-     · auto_hidden   是否被系统自动隐藏（用于恢复时区分「人手动藏的」和「系统藏的」）
+     · auto_hidden   是否被系统自动隐藏（用于恢复时区分【人手动藏的】和【系统藏的】）
      · auto_hide     平台级开关：采到对方下架时，是否自动把我们也藏起来 */
   try { await env.DB.prepare("ALTER TABLE external_goods ADD COLUMN last_seen_at TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
   try { await env.DB.prepare('ALTER TABLE external_goods ADD COLUMN missing INTEGER NOT NULL DEFAULT 0').run(); } catch (e) {}
@@ -1052,7 +1052,7 @@ export async function ensureCollect(env) {
        {pid} = 页面里商品的 pid
      所以让平台自己配一条模板，采集时按模板拼——参数全部**取自原链接和原页面**，不改原链接一个字符。 */
   try { await env.DB.prepare("ALTER TABLE external_platforms ADD COLUMN buy_pattern TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
-  /* v501：老板要「描述」和「下单链接」——原来只有标题/封面/详情图，上架后还得自己补 */
+  /* v501：老板要【描述】和【下单链接】——原来只有标题/封面/详情图，上架后还得自己补 */
   try { await env.DB.prepare("ALTER TABLE external_goods ADD COLUMN descr TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
   try { await env.DB.prepare("ALTER TABLE external_goods ADD COLUMN buy_url TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
   /* v512：接口给的其它有用字段（月租/流量/通话/归属/标签）存下来，上架填不进去的至少能看 */
@@ -1061,11 +1061,11 @@ export async function ensureCollect(env) {
 
 /* ===== v473 解析器（真实数据驱动：上一版 77 个站只命中 21 个，其中 5 个标题是脏的）=====
    改三处：
-   ① 标签剥离改成「引号安全」—— <a aria-label="查看XX卡"> 这种属性里带 > 的，旧正则会在 > 处切断，
+   ① 标签剥离改成【引号安全】—— <a aria-label="查看XX卡"> 这种属性里带 > 的，旧正则会在 > 处切断，
       把 aria-label="查看电信苏酥卡 当正文（实测 vip.777haoka.cn），还会留下 "pan> 竣工即可交付"。
    ② 图片过滤不再整体排除 /static/ 与 /assets/ —— 很多站的商品图就在那里，只排图标特征。
    ③ 标题判定收紧：必须像商品（含 卡/WiFi/宽带/流量包/套餐，且带运营商或数字），
-      滤掉「通用收集信息」「中国移动 · 查单」这类噪声。 */
+      滤掉【通用收集信息】【中国移动 · 查单】这类噪声。 */
 function isBadImg(u) {
   if (!u) return true;
   if (!/^https?:/i.test(u)) return true;
@@ -1123,7 +1123,7 @@ function looksLikeGoods(t) {
   return OP_WORD.test(t) || /\d/.test(t);
 }
 
-/* 通用解析：围绕「像商品的图」在其上下文里找标题与下单链接。
+/* 通用解析：围绕【像商品的图】在其上下文里找标题与下单链接。
    不依赖 class 名，所以多套号卡模板共用一套规则。 */
 export function parseGoodsList(html, baseUrl) {
   const out = [], seen = {};
@@ -1158,20 +1158,20 @@ export function parseGoodsList(html, baseUrl) {
     const isPager = (h) => /[?&](page|p|pageno|pn)=\d/i.test(h) || /[?&](yys|status|value|keyword|kw|q|sort)=/i.test(h);
     const hitGoods = (h) => !isPager(h) && /(pid=|\/order|detail|goods|goodsId=|\/card\/|\/buy)/i.test(h);
     const link = clickHrefs.filter(hitGoods)[0] || hrefs.filter(hitGoods)[0] || '';
-    /* 有下单链接的算高置信；没链接但标题同时含「商品词 + 运营商」也留（不少站用 JS 跳转，href 拿不到） */
+    /* 有下单链接的算高置信；没链接但标题同时含【商品词 + 运营商】也留（不少站用 JS 跳转，href 拿不到） */
     if (!link && !(GOODS_WORD.test(title) && OP_WORD.test(title))) continue;
     /* 同站同标题只留一条：同一张商品图常在页面里出现两次（列表 + 推荐位），
-       用 link|title 去重挡不住（无链接时 key 相同但 title 相同却各占一条）——实测「联通陕西山暮卡」重复出现。 */
+       用 link|title 去重挡不住（无链接时 key 相同但 title 相同却各占一条）——实测【联通陕西山暮卡】重复出现。 */
     const key = title.replace(/\s+/g, '');
     if (seen[key]) { if (!seen[key].link && link) seen[key].link = link; continue; }
     /* v587 用户 11-08（第 4 条）：这里原来只产出 link（商品详情页），没有 buy——入库时 g.buy 为空就退回 link，
-       于是「下单链接」永远等于「商品页链接」。现在每条商品单独算下单链接：
+       于是【下单链接】永远等于【商品页链接】。现在每条商品单独算下单链接：
        从它自己的 pid + 原链接里的 k，按平台规则拼出来（参数全部取自原页面和原链接）。 */
     let _buy = '';
     try {
-      /* v597（老板 11-10 第 7 条「平台5的采集链接也是错的」）：
+      /* v597（老板 11-10 第 7 条【平台5的采集链接也是错的】）：
          原来这里把下单链接硬编码成 kk.sviphk.cn 一家，别的图文站（55555.wang 等）直接把
-         「商品详情页」当订单页存。现在只要拿到 pid 且有 k/uid，就按通用形状拼：
+         【商品详情页】当订单页存。现在只要拿到 pid 且有 k/uid，就按通用形状拼：
          {origin}/order/index?uid={k}&pid={pid}；拼不出来才退回 link。 */
       const _u0 = new URL(baseUrl);
       const _pidM0 = (link || '').match(/[?&]pid=(\d+)/i) || (ctx.match(/[?&]pid=(\d+)/i) || []);
@@ -1181,10 +1181,10 @@ export function parseGoodsList(html, baseUrl) {
         _buy = _u0.origin + '/order/index?uid=' + encodeURIComponent(_k0) + '&pid=' + encodeURIComponent(_pid0);
       }
     } catch (eBuy) {}
-    /* v597（老板 11-10 第 7 条「下架了你还能采集到？现在采集的数据都显示已下架」）：
-       原来拿「商品图周边一整块上下文」去测下架词，隔壁商品/筛选栏上有个「已下架」，
-       这一条就被标成下架——于是整页商品全变「对方已下架」。
-       现在只认「标题里写着已下架/售罄/失效」的，页面其它位置的字不再牵连。 */
+    /* v597（老板 11-10 第 7 条【下架了你还能采集到？现在采集的数据都显示已下架】）：
+       原来拿【商品图周边一整块上下文】去测下架词，隔壁商品/筛选栏上有个【已下架】，
+       这一条就被标成下架——于是整页商品全变【对方已下架】。
+       现在只认【标题里写着已下架/售罄/失效】的，页面其它位置的字不再牵连。 */
     const GONE_RE = /已下架|已售罄|售罄|已抢光|已抢完|暂停销售|已失效|已删除|活动结束|该商品不存在|商品已过期/i;
     const _gone = GONE_RE.test(title) ? 1 : 0;
     const rec = { title: title.slice(0, 90), cover: src, link: link || '', buy: _buy, pid: '', gone: _gone };
@@ -1192,7 +1192,7 @@ export function parseGoodsList(html, baseUrl) {
     out.push(rec);
     if (out.length >= 200) break;
   }
-  /* v591（老板 11-09 第 9 条）：图文路径抓不到 / 抓太少时，再补一轮「按商品链接抓」——
+  /* v591（老板 11-09 第 9 条）：图文路径抓不到 / 抓太少时，再补一轮【按商品链接抓】——
      很多发卡站、独立商城的列表卡是纯 `<a>文字</a>`，没有商品图，图文规则一条都命中不了。 */
   if (out.length < 3) {
     try {
@@ -1207,7 +1207,7 @@ export function parseGoodsList(html, baseUrl) {
   return out;
 }
 
-/* v591：「按链接抓」——从商品类 <a> 里取标题/封面/链接。
+/* v591：【按链接抓】——从商品类 <a> 里取标题/封面/链接。
    只认商品形态的地址（product/goods/item/detail/buy/pid=/id=数字），
    并且要求整页至少 3 个，避免把导航、页脚当商品。 */
 export function parseGoodsByLinks(html, baseUrl) {
@@ -1236,7 +1236,7 @@ export function parseGoodsByLinks(html, baseUrl) {
   return out.length >= 3 ? out : [];
 }
 
-/* ================= v501 商站接口适配器（老板：「很多平台都采集不到」） =================
+/* ================= v501 商站接口适配器（老板：【很多平台都采集不到】） =================
    老板给的平台清单里，一大半是同一家的 uni-app 商城：页面只有 1KB 壳，商品全靠浏览器里的 JS 拉，
    服务端解析 HTML 永远是 0 条。这类站其实有公开接口：
      GET {origin}/api/shop/goodsList?promoCode={渠道码}
@@ -1250,11 +1250,11 @@ function haokaCodes(u) {
   const add = function (v) { v = String(v || '').trim(); if (v && out.indexOf(v) < 0) out.push(v); };
   try {
     const o = new URL(u);
-    /* v546w（老板：要采的是「我店铺」的商品，不是我店铺以外平台的公共商品）：
+    /* v546w（老板：要采的是【我店铺】的商品，不是我店铺以外平台的公共商品）：
        这类商城的专属链接是 hash 路由，店铺标识写在 # 后面——
        例：https://my.86hk.vip/#/pages/micro_store/index?agent_id=791fa38f1ffd60e1
        原来只读 pathname 和 search，hash 里的 mall_id / agent_id 完全读不到，
-       于是这类站一律被判成「空壳」。现在先把 hash 里的参数也捞出来。 */
+       于是这类站一律被判成【空壳】。现在先把 hash 里的参数也捞出来。 */
     let hashQ = '';
     if (o.hash && o.hash.indexOf('?') >= 0) hashQ = o.hash.slice(o.hash.indexOf('?') + 1);
     try {
@@ -1300,11 +1300,11 @@ export async function tryHaokaWeb(mall) {
       const id = g.id;
       /* v597（老板 11-10 第 7 条）：老板给了标准形态 —— https://sznxwl.com/shop#/pages/goods/index?promoCode=fK9OCsg6&goodsId=2189
          原来拼的是 {origin}/#/pages/goods/index?id={id}&promoCode={code}：少了 /shop 挂载路径、参数名是 id 不是 goodsId、顺序也反了，
-         点进去是空页 —— 这就是「采集链接不是我想要的」的根因。 */
+         点进去是空页 —— 这就是【采集链接不是我想要的】的根因。 */
       const buy = origin + '/shop#/pages/goods/index?promoCode=' + encodeURIComponent(c) + '&goodsId=' + encodeURIComponent(id);
       const imgs = (Array.isArray(g.details) ? g.details : []).filter(Boolean).slice(0, 20);
       /* v512：能拿到的都拿——月租/优惠价/通用流量/定向流量/通话/结算方式/归属/标签，
-         上架时填不进去的字段放进「更多信息」，老板要看的时候不用再跑回对方平台 */
+         上架时填不进去的字段放进【更多信息】，老板要看的时候不用再跑回对方平台 */
       const tags = (Array.isArray(g.tagsSelect) ? g.tagsSelect : []).map(function (t) { return String(t && t.label || ''); }).filter(Boolean).slice(0, 8);
       const ex = {
         月租: g.monthFee || '', 优惠价: g.favourMonthFee || '', 通用流量: g.commonFlow || '',
@@ -1330,9 +1330,9 @@ export async function tryHaokaWeb(mall) {
   return null;
 }
 
-/* v511：抓取策略修正——v510 的「失败就再等 18 秒重试」直接把整次请求拖过函数时限，
-   结果三个站从「超时」变成「HTTP 0」（连状态都没拿到）。现在改成：
-   ① 只有「服务器明确回了 4xx/5xx」才换桌面 UA 再试一次（这种重试几十毫秒就回来）
+/* v511：抓取策略修正——v510 的【失败就再等 18 秒重试】直接把整次请求拖过函数时限，
+   结果三个站从【超时】变成【HTTP 0】（连状态都没拿到）。现在改成：
+   ① 只有【服务器明确回了 4xx/5xx】才换桌面 UA 再试一次（这种重试几十毫秒就回来）
    ② 超时/网络异常一律不重试（重试只会更慢）
    ③ 两次的等待都压在 12 秒以内，整次采集不会超过函数时限 */
 export async function fetchPage(url, timeoutMs, opt) {

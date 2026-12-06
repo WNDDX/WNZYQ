@@ -34,7 +34,7 @@ export async function onRequestGet(context) {
   const results = {};
 
   try {
-    // 1. 清理 stats：保留最近 60 天（R72：30→60，让 30 天档「对比上期」有完整上期数据）
+    // 1. 清理 stats：保留最近 60 天（R72：30→60，让 30 天档【对比上期】有完整上期数据）
     const r1 = await env.DB.prepare(
       `DELETE FROM stats WHERE created_at < datetime('now', '-60 days')`
     ).run();

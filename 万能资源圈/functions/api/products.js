@@ -15,7 +15,7 @@ export async function onRequestGet(context) {
 
   await ensureSoftDelete(env); /* v440：先迁移软删列（线上旧库无此列，缺它接口 500） */
 
-  /* v631Y（老板 21:16「有备无患」）：缓存键只保留参数白名单。
+  /* v631Y（老板 21:16【有备无患】）：缓存键只保留参数白名单。
      原来键 = 完整 URL，于是 `?x=随机数` 每次都是新键 → 缓存永远不命中、每次都真打 D1，
      等于给"拿脚本刷接口烧额度"开了个后门（顺带还能把边缘缓存塞满垃圾条目）。
      现在只按真正影响结果的参数生成键；带 `_t=` 的（前端强刷）不读也不写缓存。 */
@@ -41,7 +41,7 @@ export async function onRequestGet(context) {
   /* 2. 定时显示/隐藏检查 + 列迁移（v339 条225：两件互不依赖的事并行做，减少一次串行来回）
      v633 修：定时时间由 <input type="datetime-local"> 传来，存进去是 "2026-11-09T08:01"（带 T），
      而比较用的是 datetime('now','+8 hours') 生成的 "2026-11-09 08:01:00"（带空格）。
-     SQLite 按字符串比大小，第 10 位 'T'(84) 永远大于 ' '(32)，于是「同一天内」的定时永远不会触发，
+     SQLite 按字符串比大小，第 10 位 'T'(84) 永远大于 ' '(32)，于是【同一天内】的定时永远不会触发，
      要等到第二天 0 点才生效——等于定时下架晚一整天。统一用 datetime(replace(x,'T',' ')) 归一化后再比，
      历史数据不用迁移。 */
   const [pre] = await Promise.all([
@@ -103,8 +103,8 @@ export async function onRequestGet(context) {
   } else if (cid > 0) {
     // 一级分类：包含该分类及其所有子分类
     /* v633：子分类查询补 deleted_at / is_hidden 过滤。
-       原来只按 parent_id 取，删掉的子分类仍算进来——于是「手机号卡」下会冒出
-       属于已删分类「联通」的资源，而分类条里根本没有「联通」这个入口，等于凭空多出几条。 */
+       原来只按 parent_id 取，删掉的子分类仍算进来——于是【手机号卡】下会冒出
+       属于已删分类【联通】的资源，而分类条里根本没有【联通】这个入口，等于凭空多出几条。 */
     const subRes = await env.DB.prepare(
       'SELECT id FROM categories WHERE parent_id = ? AND deleted_at IS NULL AND COALESCE(is_hidden,0) = 0'
     ).bind(cid).all();
@@ -170,7 +170,7 @@ export async function onRequestGet(context) {
   }
 
   // 4. 组装
-  /* v692：先把「有没有小图」补探测齐（只对 thumb_ok 还是 NULL 的行动手，稳态零 I/O） */
+  /* v692：先把【有没有小图】补探测齐（只对 thumb_ok 还是 NULL 的行动手，稳态零 I/O） */
   await ensureThumbOk(env, results);
   const list = results.map((p) => {
     const item = cleanProduct(p);
@@ -186,7 +186,7 @@ export async function onRequestGet(context) {
   const etag = 'W/"' + (brief ? 'b.' : '') + total + '-' + list.length + '-' + (list[0] ? list[0].id : 0) + '"'; /* v336 条55 + v338 条40：指纹含瘦身标记 */
   /* v692 备注（不改行为）：这个指纹**只在 304 分支里被写进响应头**，200 响应并不带 ETag，
      所以浏览器根本不会存 If-None-Match —— 304 这条路径实际上一直是死的。
-     本次要保证的「thumb 字段不滞留」由 Cache-Control: max-age=20 兜住（最多 20 秒），
+     本次要保证的【thumb 字段不滞留】由 Cache-Control: max-age=20 兜住（最多 20 秒），
      因此不在这里顺手打开 ETag：指纹里没有 updated_at/title，一旦真的开始 304，
      改个标题就会长期发旧内容。要开就是另一件事，得先把指纹补齐。 */
 

@@ -109,7 +109,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="topbar-right">
  <!-- v297（用户 10-04 17:48）：撤回 v295 超范围改动→恢复三页无分享按钮 -->
- <!-- v386：信息键——与资源页「公告」同图标（wn-ico-bell）同组键规格（.tab）；红点=距上次查看有新绑定/咨询 -->
+ <!-- v386：信息键——与资源页【公告】同图标（wn-ico-bell）同组键规格（.tab）；红点=距上次查看有新绑定/咨询 -->
  <button class="tab info-ct-btn" id="topInfoBtn" data-perm="info.view" title="消息" aria-label="消息">
  <svg class="wn-ico" width="15" height="15" aria-hidden="true"><use href="#wn-ico-bell"/></svg>
  <span>消息</span>
@@ -149,14 +149,14 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="tb-group g-search">
  <div class="admin-search" id="filterSearchBox">
  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
- <input type="search" id="adminSearch" maxlength="50" aria-label="搜索资源" placeholder="搜索资源名称" enterkeyhint="search" autocomplete="off" /><!-- v349 条4：与资源页搜索框同款——手机键盘直接显示「搜索」键、不弹历史记录 -->
+ <input type="search" id="adminSearch" maxlength="50" aria-label="搜索资源" placeholder="搜索资源名称" enterkeyhint="search" autocomplete="off" /><!-- v349 条4：与资源页搜索框同款——手机键盘直接显示【搜索】键、不弹历史记录 -->
  <button type="button" class="search-clear" id="adminSearchClear" title="清空" aria-label="清除搜索"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button><!-- v348 条26：与资源页同款图标按钮（原为文字 ×） -->
  </div>
  </div>
  </div>
  </div>
  <!-- v330 条18：批量条按钮同款图标化（data-pri 越小越先保留文字） -->
- <!-- v644（老板 11-17 定稿）：不再用「两字短文案」（data-short）省地方——文字被截成两个字等于信息丢失。
+ <!-- v644（老板 11-17 定稿）：不再用【两字短文案】（data-short）省地方——文字被截成两个字等于信息丢失。
  恢复图标 + 全名文字，放不下由 __btnFit 统一裁决（见《规范》17.34）；
  title 保留，供收起成纯图标后仍能看见全名。 -->
  <div class="batch-bar btn-fit-group" id="batchBar">
@@ -202,7 +202,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <section id="panel-stats" style="display:none">
  <!-- v539（老板：每天一封"昨天发生了什么"）——一行摘要，取自统计接口已有的按天趋势，不新增请求 -->
  <!-- v551 条7（老板：数据统计上面那个昨日去掉不必要的）：昨日小结条已撤，
- 访问量等口径统一看下方统计卡与「今日概览」 -->
+ 访问量等口径统一看下方统计卡与【今日概览】 -->
  <div class="stat-cards" id="statCards">
  </div>
  <div class="trend-chart">
@@ -229,13 +229,13 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="line-chart" id="lineChart">
  <svg aria-hidden="true" id="lineSvg" width="100%" height="200" viewBox="0 0 800 200" preserveAspectRatio="xMidYMid meet" style="display:block;width:100%;height:auto;aspect-ratio:4/1;"></svg> <!-- v441：等比容器替代 none 拉伸（老板复检：窄屏畸形） --><!-- v416 条9：none 拉伸填满——原 meet 在手机窄容器下按比例缩放导致图内上下大量留白（老板实拍手机/电脑图高不一致） -->
  <div class="line-legend">
- <!-- R65：本期项在左（不带「本期」字样，默认即本期），上期项在右（竖线分隔）；
- 「对比上期」关闭时上期项隐藏（.show-prev 由 JS 切换）
+ <!-- R65：本期项在左（不带【本期】字样，默认即本期），上期项在右（竖线分隔）；
+ 【对比上期】关闭时上期项隐藏（.show-prev 由 JS 切换）
  R109：图例按组换行——本期一组/上期一组各自整组一行，组内不拆行（编辑器组模式同思路） -->
- <!-- v736 条2b（老板 12-02「只保留成且顺序为 浏览、收藏、咨询、解锁」）：
+ <!-- v736 条2b（老板 12-02【只保留成且顺序为 浏览、收藏、咨询、解锁】）：
       图例顺序与信息面板四格统一为 **浏览 / 收藏 / 咨询 / 解锁**（原来收藏在最后）。
       只换 DOM 顺序、不动类名：图例颜色是按类名绑的（.lg-view-cur i / .lg-fav-cur i 等，
-      admin.css 里逐条写死，没有 nth-child），所以收藏挪到第二格后颜色仍跟着「收藏」走，
+      admin.css 里逐条写死，没有 nth-child），所以收藏挪到第二格后颜色仍跟着【收藏】走，
       不会错位。上期组同理一起换，两组顺序保持一致。 -->
  <span class="lg-group">
  <span class="lg-view-cur"><i></i>浏览</span>
@@ -412,13 +412,13 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <!-- R54：图片存储（图仓直连地址）整组已删——图片实际走 /img/ 自家路由，该配置仅兼容早期 R2 直链，确认无旧直链后删除；图仓本体（IMAGE_BUCKET 绑定）不受影响 -->
  <div class="setting-group">
  <h3>基本设置</h3>
- <!-- v384：「设置信息」单入口键（与「设置公告」同款）——点击打开弹窗，弹窗内三行（绿/蓝/青键+右缘三角），展开配置二维码+链接，各行独立保存 -->
- <!-- v587 用户 11-08：资源采集已移到「内容管理」组（它属于内容管理，不属于基本设置） -->
+ <!-- v384：【设置信息】单入口键（与【设置公告】同款）——点击打开弹窗，弹窗内三行（绿/蓝/青键+右缘三角），展开配置二维码+链接，各行独立保存 -->
+ <!-- v587 用户 11-08：资源采集已移到【内容管理】组（它属于内容管理，不属于基本设置） -->
  <div class="setting-row info-setting-row is-inline" data-perm="settings.contact">
  <label>设置信息</label>
  <button type="button" class="row-btn" id="openInfoBtn">设置信息</button>
  </div>
- <!-- R106：资源码绑定设备上限已挪到「编辑资源的类型表单」里（每个类型可单独设置），设置面板不再保留全局入口 -->
+ <!-- R106：资源码绑定设备上限已挪到【编辑资源的类型表单】里（每个类型可单独设置），设置面板不再保留全局入口 -->
  <div class="setting-row is-inline" data-perm="settings.ann">
  <label>公告</label>
  <button type="button" class="row-btn" id="openAnnBtn" data-perm="ann.edit">设置公告</button>
@@ -653,11 +653,11 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <h2 class="modal-title">信息</h2>
  <div class="ct-summary" id="ctSummary">
  <div class="ct-cells">
- <!-- v736 条2（老板 12-02 拍板，历史口径「新增绑定 / 咨询点击 / 内容查看 / 资源访问 / 新增收藏」五格已被取代）：
+ <!-- v736 条2（老板 12-02 拍板，历史口径【新增绑定 / 咨询点击 / 内容查看 / 资源访问 / 新增收藏】五格已被取代）：
       五格 → 四格，顺序固定为 浏览、收藏、咨询、解锁。
-      ・ 「新增绑定」（bind）整格删除：老板明确不要，数据字段与后端统计不动，只是不再占一格；
-      ・ 「内容查看」这个叫法一并去掉 —— 它就是「解锁」（resource_unlock）那格，**数据保留、改名叫「解锁」**；
-      ・ 「资源访问」→「浏览」、「咨询点击」→「咨询」、「新增收藏」→「收藏」，统一两字（与条4 表头口径一致）。
+      ・ 【新增绑定】（bind）整格删除：老板明确不要，数据字段与后端统计不动，只是不再占一格；
+      ・ 【内容查看】这个叫法一并去掉 —— 它就是【解锁】（resource_unlock）那格，**数据保留、改名叫【解锁】**；
+      ・ 【资源访问】→【浏览】、【咨询点击】→【咨询】、【新增收藏】→【收藏】，统一两字（与条4 表头口径一致）。
       格数是 4，CSS `.ct-cells` 本来就是 4 列，原来 5 格会掉第二行留个孤格，现在正好一行满。 -->
  <div class="ct-cell"><b id="ctDView">0</b><span>浏览</span></div>
  <div class="ct-cell"><b id="ctDFav">0</b><span>收藏</span></div>
@@ -872,7 +872,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  </div>
  </div>
- <!-- ============ R92 绑定设备管理弹窗（类型行「绑定 N」徽章进入） ============ -->
+ <!-- ============ R92 绑定设备管理弹窗（类型行【绑定 N】徽章进入） ============ -->
  <div class="modal-mask" id="bindingsMask">
  <div role="dialog" aria-modal="true" class="modal-box">
  <button aria-label="关闭" class="modal-close-x" data-close="bindingsMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
@@ -886,9 +886,13 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="row-btn" id="bindingsCodeCopy" data-perm="products.code" style="margin-left:auto;">复制并生成新码</button>
  </div>
  <!-- R223：资源码与绑定合并平铺表（老板定稿 8 列；一行=一台绑定设备，码信息每行填满，
- 未绑定的码独占一行设备列显「—」；老绑定无码记录显示「早期绑定」） -->
+ 未绑定的码独占一行设备列显【—】；老绑定无码记录显示【早期绑定】） -->
+ <!-- v780（老板：右键很多失效或与实际不符）：这层原来带 `hidden`，而全站没有任何代码把它摘掉
+      → 绑定设备弹窗里【一行绑定都看不见】，只剩一句"左右滑动查看更多"。
+      表格是弹窗的主体内容，不该默认藏起来；外层 #bindingsScroll 已经负责横向滚动，
+      窄屏时表格照样能滑，所以直接去掉 hidden。 -->
  <div id="bindingsScroll">
- <div style="font-size:12px;color:var(--text-faint,#999);padding:4px 6px;">左右滑动查看更多</div><div hidden style="max-height:46vh;overflow:auto;">
+ <div style="font-size:12px;color:var(--text-faint,#999);padding:4px 6px;">左右滑动查看更多</div><div style="max-height:46vh;overflow:auto;">
  <table class="stat-table" id="bindingsTable">
  <thead><tr><th scope="col">资源码</th><th scope="col">有效状态</th><th scope="col">发放时间</th><th scope="col">设备</th><th scope="col">绑定时间</th><th scope="col">最近访问</th><th scope="col">操作</th></tr></thead>
  <tbody id="bindingsRows"></tbody>
@@ -1113,7 +1117,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button aria-label="关闭" class="modal-close-x" id="previewCloseX"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <!-- v713：这里原来还有一颗后台自己的 #previewShareX —— 预览态 `.preview-box.pv-real>*:not(.preview-frame)`
      把它和 × 一起 display:none 了，永远看不见、也就永远点不到（绑定是死代码，且未保存时会复制出死链）。
-      按老板口径「看得见绑不上的按钮不许留」，按钮与绑定一并撤掉；分享交给 iframe 里资源页自己的分享键
+      按老板口径【看得见绑不上的按钮不许留】，按钮与绑定一并撤掉；分享交给 iframe 里资源页自己的分享键
       （shop.css 的 html.shop-preview 白名单已补齐 .share-mask/.ui-toast，点它就会正常弹分享弹窗）。 -->
  <!-- R256：封面轮播 -->
  <div class="cover-carousel" id="previewCarousel" style="display:none;">
@@ -1138,7 +1142,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div id="previewVariantWrap" style="display:none;">
  <div id="previewVariantTabs" class="variant-tabs"></div>
  <div id="previewVariantDetail" class="variant-detail"></div>
- <!-- R158（用户 22:42）：预览同步资源页「资源码解锁区」——所见即所得；解锁为本地比对（不调接口/不写绑定/不换码） -->
+ <!-- R158（用户 22:42）：预览同步资源页【资源码解锁区】——所见即所得；解锁为本地比对（不调接口/不写绑定/不换码） -->
  <div class="resource-code-section" id="pvResourceSection" style="display:none">
  <div class="resource-code-header">
  <svg aria-hidden="true" class="resource-code-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

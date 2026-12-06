@@ -13,7 +13,7 @@ const ALLOWED_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': '
 // KV 命名空间特有 getWithMetadata；R2 桶没有
 function isKVBucket(bucket) { return typeof bucket.getWithMetadata === 'function'; }
 
-/* v692：把「这张封面已经有小图」写进 products.thumb_ok。
+/* v692：把【这张封面已经有小图】写进 products.thumb_ok。
    读侧（/api/products、/api/shop/home）只认这一列，所以每次真的产出小图都得置 1，
    否则资源列表会一直取原图（大图），小图等于白存。
    两个调用点：
@@ -32,9 +32,9 @@ async function markThumbOk(env, key) {
 export async function onRequestPost(context) {
   const { env, request } = context;
   const auth = await requireAuth(env, request);
-  /* v633：这一句必须紧跟在 requireAuth 后面。原来它写在本段末尾，于是「未登录/会话过期」时
-     auth 实际是个 Response，auth.role 取到 undefined，请求掉进子账号分支、拿到 403「该功能未开放」——
-     用户会话过期后看到的是权限错误，而不是「请重新登录」，前端也不会跳登录页。 */
+  /* v633：这一句必须紧跟在 requireAuth 后面。原来它写在本段末尾，于是【未登录/会话过期】时
+     auth 实际是个 Response，auth.role 取到 undefined，请求掉进子账号分支、拿到 403【该功能未开放】——
+     用户会话过期后看到的是权限错误，而不是【请重新登录】，前端也不会跳登录页。 */
   if (auth instanceof Response) return auth;
   /* #116：上传是资源编辑的一部分——sub 需有新增或编辑权限（防无权者刷存储）；super 不限 */
   if (auth.role !== 'super') {
@@ -59,7 +59,7 @@ export async function onRequestPost(context) {
   const file = form.get('file');
   if (!file || typeof file === 'string') return json({ ok: false, msg: '未接收到图片文件' }, 400);
 
-  /* R304 P18（用户 09-30 02:00「列表和管理页用小图」）：mode=thumb 存量补生成——
+  /* R304 P18（用户 09-30 02:00【列表和管理页用小图】）：mode=thumb 存量补生成——
      管理页后台首次访问发现小图 404 时，前端 canvas 生成 webp 小图补传到原图同目录。
      base=原图 key（须匹配图仓图片正则），小图 key = 同目录 uuid_t.webp。 */
   const THUMB_BASE_RE = /^images\/\d{4}\/\d{2}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|gif)$/i;
@@ -86,8 +86,8 @@ export async function onRequestPost(context) {
   if (!ext) return json({ ok: false, msg: '不支持该格式' }, 400);
   /* v432 #38：文件头魔数校验——声明类型与真实内容不符即拒（防伪装） */
   if (!(await sniffMatchesType(file, type))) return json({ ok: false, msg: '文件格式不符合要求' }, 400);
-  /* R307 U6/U7（用户 09-30 拍板「全系统图片和视频都不做这种限制，取消检查」）：
-     后端图片 10MB 硬性拒绝已移除。图片「超 10MB 先压缩」由前端 canvas 链处理
+  /* R307 U6/U7（用户 09-30 拍板【全系统图片和视频都不做这种限制，取消检查】）：
+     后端图片 10MB 硬性拒绝已移除。图片【超 10MB 先压缩】由前端 canvas 链处理
      （admin.js needCompress：非 PNG >1.5MB / PNG >8MB 自动压缩后再传），后端不再拦截。
      平台侧：KV 单值 25MB（Cloudflare 硬上限，代码无法解除）；R2 无限制。 */
 
@@ -103,10 +103,10 @@ export async function onRequestPost(context) {
       httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' },
     });
   }
-  /* v688（QA 实测 P1）：**主图也必须记台账**，否则「24 小时内新上传的不删」对图片是假承诺。
+  /* v688（QA 实测 P1）：**主图也必须记台账**，否则【24 小时内新上传的不删】对图片是假承诺。
      原来整个文件只有上面 `mode=thumb` 那段记了台账，主图（以及下面同请求带的 file2 小图）都没记
      → `global-cleanup.js` 的 `const created = ledger[key]` 取不到 → 刚传的封面图**立刻**被列为可删候选。
-     真实后果：用户在编辑弹窗传了封面/详情图但还没保存，任何人点一次「清理无用文件」（已不要密码）就永久删掉，
+     真实后果：用户在编辑弹窗传了封面/详情图但还没保存，任何人点一次【清理无用文件】（已不要密码）就永久删掉，
      再保存就是一条 404 的图片链接。台账失败不影响上传（recordUpload 内部已 try/catch）。 */
   try { await recordUpload(env, key); } catch (e) {}
 
@@ -124,7 +124,7 @@ export async function onRequestPost(context) {
           httpMetadata: { contentType: 'image/webp', cacheControl: 'public, max-age=31536000, immutable' },
         });
       }
-      /* v688：小图同样记台账 —— 它是独立 key，不记就会「原图受 24h 保护、小图立刻可删」，
+      /* v688：小图同样记台账 —— 它是独立 key，不记就会【原图受 24h 保护、小图立刻可删】，
          删完列表缩略图全 404（比原图被删更早暴露，但一样是数据损失）。 */
       try { await recordUpload(env, tkey); } catch (e) {}
       hasThumb = true; /* v692 */

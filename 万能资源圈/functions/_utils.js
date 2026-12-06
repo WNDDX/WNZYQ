@@ -215,19 +215,19 @@ export async function ensureAdminUsers(env) {
   try { await env.DB.prepare('ALTER TABLE products ADD COLUMN created_by TEXT NOT NULL DEFAULT \'\'').run(); } catch (e) {}
   try { await env.DB.prepare('ALTER TABLE categories ADD COLUMN created_by TEXT NOT NULL DEFAULT \'\'').run(); } catch (e) {} /* #116：分类创建者（只能改自己名下的分类） */
   /* v684（复查阻断 #1）：账号软删列必须在这里迁移。
-     原来只有 recycle.js 的 GET 里补这一列 —— 结果是「新库 / 新 isolate 还没人打开过回收站」时，
+     原来只有 recycle.js 的 GET 里补这一列 —— 结果是【新库 / 新 isolate 还没人打开过回收站】时，
      users.js 的列表、login.js 的子账号登录、_utils.getAuthAdmin 的每条请求都会因 no such column: deleted_at 抛异常，
      子账号整个后台 500，且报错完全指不到真因。放这里＝每 isolate 一次、幂等、覆盖全部入口。 */
   try { await env.DB.prepare('ALTER TABLE admin_users ADD COLUMN deleted_at TEXT').run(); } catch (e) {}
-  /* v687（修「恢复会把冻结变回启用」）：软删时把**删除前**的 status 存下来，恢复时还原。
+  /* v687（修【恢复会把冻结变回启用】）：软删时把**删除前**的 status 存下来，恢复时还原。
      原来 recycle.js 的 restore 一律写 `status = 1` —— 先冻结、再删除的账号，恢复后变成可用，
-     把「冻结」这个安全动作悄悄抹掉了。列可空：老数据（本列上线前就被删的账号）没有值，
+     把【冻结】这个安全动作悄悄抹掉了。列可空：老数据（本列上线前就被删的账号）没有值，
      恢复时用 `COALESCE(status_before, 1)` 兜底（见 recycle.js 那段注释）。
      跟上面 deleted_at 那条挨着、同样 try/catch 幂等：每 isolate 一次，覆盖 users.js / login.js / getAuthAdmin 全入口。 */
   try { await env.DB.prepare('ALTER TABLE admin_users ADD COLUMN status_before INTEGER').run(); } catch (e) {}
 }
 
-/* 权限门卫：requireAuth 之后调用。无权（含冻结中的子账号）→ 统一「该功能未开放」 */
+/* 权限门卫：requireAuth 之后调用。无权（含冻结中的子账号）→ 统一【该功能未开放】 */
 export async function requirePerm(env, request, action) {
   const me = await requireAuth(env, request);
   if (me instanceof Response) return me;
@@ -258,16 +258,16 @@ export async function productScopeOk(env, auth, productId) {
 
 /* ===== v692：封面小图（_t.webp）可服务性判据 =====
    背景（2026-11-19 首屏 43 请求 / 上限 39 的根因）：
-     R304 P18 定的策略是「列表卡片读小图、小图缺失回退原图」。但读侧是**先请小图**，
+     R304 P18 定的策略是【列表卡片读小图、小图缺失回退原图】。但读侧是**先请小图**，
      小图不存在时才在 onerror 里换原图 —— 一张封面因此要发两个请求（404 的 _t.webp + 200 的原图）。
-     线上有 12 张 2026/11 上传的封面，小图在「清理无用文件」里被当孤儿删了（v688 已修台账，
+     线上有 12 张 2026/11 上传的封面，小图在【清理无用文件】里被当孤儿删了（v688 已修台账，
      但删掉的不会自己回来），于是每次进资源页都白跑 12 个 404。
-   改法：把「这张封面到底有没有小图」变成**数据**，读侧只信数据，不再靠 onerror 试错。
+   改法：把【这张封面到底有没有小图】变成**数据**，读侧只信数据，不再靠 onerror 试错。
      thumb_ok = NULL → 未探测（本函数会探一次并落库）
      thumb_ok = 0    → 确定没有小图 → 读侧直接取原图（零 404）
      thumb_ok = 1    → 确定有小图   → 读侧走小图优先 + 原图回退
    为什么用 NULL 而不是 DEFAULT 0：
-     默认 0 会让「新上传且成功生成小图」的资源也一直被判成 0（上传接口拿不到 product id），
+     默认 0 会让【新上传且成功生成小图】的资源也一直被判成 0（上传接口拿不到 product id），
      列表就永远只能看 600px 原图；NULL 让读侧探测一次即可自愈，老数据探测结果也天然是 0，行为一致。
    ⚠ 派生规则与 assets/ui-common.js 的 `__thumbOf`（浏览器侧唯一真源）保持同款正则，
      改一处必须同步另一处（服务端要跑在同一套 /img/images/YYYY/MM/uuid.ext 命名上）。 */
@@ -287,7 +287,7 @@ export function thumbKeyOf(img) {
 }
 
 /* 小图文件是否存在：true=有 / false=没有 / undefined=不知道（图仓没接、读失败）
-   —— 只有明确 false 才落库 0，避免一次抖动把「有小图」永久记成「没有」。 */
+   —— 只有明确 false 才落库 0，避免一次抖动把【有小图】永久记成【没有】。 */
 export async function thumbExistsInBucket(env, img) {
   const key = thumbKeyOf(img);
   if (!key) return false;                 /* 非图仓图片，结构上就不可能有小图 */
@@ -307,7 +307,7 @@ export async function thumbExistsInBucket(env, img) {
   } catch (e) { return undefined; }
 }
 
-/* 列迁移（幂等，每实例一次）。用 PRAGMA 判断是否真的加上了——加不上就整条链路降级为「一律取原图」，
+/* 列迁移（幂等，每实例一次）。用 PRAGMA 判断是否真的加上了——加不上就整条链路降级为【一律取原图】，
    绝不会因为迁移失败而每次请求都白探 20 次。 */
 let __thumbColOk = null; /* null=未检查 / true=有列 / false=加不上 */
 async function ensureThumbOkColumn(env) {
@@ -345,7 +345,7 @@ export async function ensureThumbOk(env, rows) {
   for (const { r, v } of probed) {
     if (v === true) { r.thumb_ok = 1; stmts.push(env.DB.prepare('UPDATE products SET thumb_ok = 1 WHERE id = ?').bind(r.id)); }
     else if (v === false) { r.thumb_ok = 0; stmts.push(env.DB.prepare('UPDATE products SET thumb_ok = 0 WHERE id = ?').bind(r.id)); }
-    /* v === undefined（不知道）：保持 NULL，下次再探；本次读侧按「没小图」处理（取原图，绝不发 404） */
+    /* v === undefined（不知道）：保持 NULL，下次再探；本次读侧按【没小图】处理（取原图，绝不发 404） */
   }
   if (stmts.length) {
     try {
@@ -527,7 +527,7 @@ export function genResourceCode() {
 // R221：发码记录表（幂等自愈建表，沿用 ensureBindingsTable 模式）——
 // 一行 = 某类型（variant_id）在某时刻（issued_at）发出的一个资源码：
 //   status='issued' 待用（60 天窗口内可兑换）；'bound' 已用（至少一台设备已凭此码绑定）。
-// 「已过期」不落库状态，由展示层按 issued_at 距今超 60 天动态判定；
+// 【已过期】不落库状态，由展示层按 issued_at 距今超 60 天动态判定；
 // 超 60 天仍未绑定的 issued 行由 track.js 访问顺带清理删除（R204 教训：纯代码滚动清理，不用 Cron）。
 let _codeIssuesEnsured = false;
 export async function ensureCodeIssuesTable(env) {
@@ -544,9 +544,9 @@ export async function ensureCodeIssuesTable(env) {
     )`).run();
     await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_code_issues_variant_status ON code_issues(variant_id, status)').run();
     await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_code_issues_variant_issued ON code_issues(variant_id, issued_at)').run();
-    /* v664：后补列 issued_by —— 谁发的码。此前只有 variant_id/product_id，查不出「这条码是哪个账号发出去的」。
+    /* v664：后补列 issued_by —— 谁发的码。此前只有 variant_id/product_id，查不出【这条码是哪个账号发出去的】。
        发码从超级管理员专属放开给子账号（products.code）后，这条是追溯的唯一线索，必须有。
-       客户自己验码绑定时没有账号，落空串（= 客户/系统），与「账号发的」区分开。 */
+       客户自己验码绑定时没有账号，落空串（= 客户/系统），与【账号发的】区分开。 */
     try { await env.DB.prepare("ALTER TABLE code_issues ADD COLUMN issued_by TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
     _codeIssuesEnsured = true;
   } catch (e) { console.error('R221 ensureCodeIssuesTable 失败（调用方按无发码记录兜底）:', e && e.message); }
@@ -574,7 +574,7 @@ async function genAvailableCode(env, variantId) {
   return cand;
 }
 
-// R221：发码核心（复制即换码）——后台点「复制」时调用：
+// R221：发码核心（复制即换码）——后台点【复制】时调用：
 //   ① 当前码记一条 issued（issued_at=now；已有未过期同码记录则不重复记，兼容迁移种子/同分钟重复点按）
 //   ② 生成防撞新码写回类型行（面板立即可见新码，下一个客户用新码）
 //   返回 { ok, msg } 或 { ok:true, issuedCode:刚发出的码, code:面板新码 }
@@ -599,7 +599,7 @@ export async function issueCodeForVariant(env, variantId, issuedBy) {
 // R307（用户 09-30）：recentIssues 定义已删——发码接口不再返回 5 条遗留记录（弹窗表走 bindings 全量查询）
 
 // 清除公开接口缓存（管理员修改数据后调用，不阻塞主流程）
-// v333 修：Cache API 是按「完整 URL（含查询串）」做键的。原来只删不带参数的 '/api/products'，
+// v333 修：Cache API 是按【完整 URL（含查询串）】做键的。原来只删不带参数的 '/api/products'，
 //   而前台请求恒带 ?page=1&page_size=20 之类的查询串 → 那条缓存永远删不掉，只能干等 20 秒自然过期。
 //   现在把前台实际用到的几种写法一起删掉。
 export async function clearPublicCache(request) {
@@ -622,7 +622,7 @@ export async function clearPublicCache(request) {
       '/api/settings',
       '/api/shop/home',
       '/__cf_home_cache_v631u', /* v633：首页缓存用的是这个固定键，原来只删 /api/shop/home 删不到，公告/资源改了首页要等 20 秒 */
-      '/api/stats/count', /* v348 条29：前台「一共多少资源」也一并清，改完立刻是新数字 */
+      '/api/stats/count', /* v348 条29：前台【一共多少资源】也一并清，改完立刻是新数字 */
       /* v633：站点地图与订阅源也一起清——原来删掉分类后 sitemap 仍挂旧 cid，搜索引擎去抓空页 */
       '/sitemap.xml',
       '/rss'
@@ -646,12 +646,12 @@ export async function ensureStatsColumns(env) {
     }
     _statsColsEnsured = true;
   } catch (e) { console.error('ensureStatsColumns 失败（不影响主流程):', e && e.message); }
-  /* v633：给 stats 补一条「去重」复合索引。
+  /* v633：给 stats 补一条【去重】复合索引。
      这张表原本已有 idx_stats_product_type(product_id,type) 和 idx_stats_type_created(type,created_at)，
      但每次浏览都要跑的那条去重查询是四列一起用（type + product_id + ip + created_at），
      现有两条索引都只能吃掉其中两列，剩下的靠回表过滤——量一大就开始吃读额度。
      补一条四列复合索引，这条查询稳定落在 1 行。
-     （另两条是给「按日清理」和「按资源统计」的；原本有 idx_stats_product_type，
+     （另两条是给【按日清理】和【按资源统计】的；原本有 idx_stats_product_type，
       不要再建 (product_id,type) 的同义索引，纯属给写入添负担——建过也已 DROP 掉。） */
   try {
     await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_stats_dedup ON stats(type, product_id, ip, created_at)').run();
@@ -708,7 +708,7 @@ export async function deleteBucketImages(env, sources) {
       toDelete.push(key);
     }
     if (toDelete.length) await Promise.all(toDelete.map((k) => env.IMAGE_BUCKET.delete(k)));
-    /* R213 P2⑤（质检 R212 + 队长拍板）：R36 图仓清理 console.log 已删（质检报告曾建议保留为运维日志，按「调试残留全删」口径执行，如需留痕改 console.error 再议） */
+    /* R213 P2⑤（质检 R212 + 队长拍板）：R36 图仓清理 console.log 已删（质检报告曾建议保留为运维日志，按【调试残留全删】口径执行，如需留痕改 console.error 再议） */
   } catch (e) {
     console.error('R36 图仓媒体清理失败（不影响资源删除):', e);
   }
@@ -746,10 +746,10 @@ export async function recordUpload(env, key) {
 }
 
 /* 拉全量内容文本（资源 + 类型 + 设置——公告也存在 settings 里），用于引用核对 */
-/* v705（QA-705 P1 数据安全）：**派生的小图必须算进「被引用」**。
+/* v705（QA-705 P1 数据安全）：**派生的小图必须算进【被引用】**。
    `_t.webp` 这个 key 是上传时由 `img` 同请求派生出来的（同目录 uuid_t.webp），
-   **DB 里永远不会出现这个字符串**；而「清理无用文件」只拿 DB 文本做 indexOf 判引用 →
-   所有「在用的缩略图」都会被判成孤儿（线上实测：30 个对象里 14 个候选，5/5 样本全是活资源的
+   **DB 里永远不会出现这个字符串**；而【清理无用文件】只拿 DB 文本做 indexOf 判引用 →
+   所有【在用的缩略图】都会被判成孤儿（线上实测：30 个对象里 14 个候选，5/5 样本全是活资源的
    thumb，`p.thumb` 正指着它们）。点第二次真删 → 前后台封面立刻 404。
    这里在拼完 DB 文本后，把文本里出现的所有 `/img/images/YYYY/MM/uuid.ext` 按**同一派生规则**
    再拼一份 `_t.webp` 进去。派生规则与服务端 upload-image.js、前端 __thumbOf 保持一致：
@@ -773,7 +773,7 @@ export async function buildContentText(env) {
     for (const r of (results || [])) parts.push(r.value);
   } catch (e) { return null; }
   const text = parts.filter(Boolean).join('\n');
-  /* 把派生小图补进「引用文本」（见上面 v705 说明） */
+  /* 把派生小图补进【引用文本】（见上面 v705 说明） */
   const derived = new Set();
   try {
     text.replace(IMG_PATH_RE, function (m, base) { derived.add('/img/' + base + '_t.webp'); return m; });
@@ -898,7 +898,7 @@ export async function ensureSoftDelete(env) {
   } catch (e) { /* 迁移失败不影响读：读侧对这些列已有兜底 */ }
 }
 
-/* v545 修：资源「最后修改人」列必须单独迁移。
+/* v545 修：资源【最后修改人】列必须单独迁移。
    原来挂在 ensureSoftDelete 里，而那个函数有 `if (__sdDone) return` ——线上 isolate 早就跑过一遍、
    守卫已置位，新加的 ALTER 永远不执行（实测接口返回里根本没有 updated_by 这个字段）。
    这里单独一个守卫，保证每台 isolate 第一次用到时都会补列。 */
@@ -913,7 +913,7 @@ export async function ensureUpdatedBy(env) {
 export async function audit(env, request, action, target) {
   try {
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL DEFAULT (datetime('now')), admin TEXT NOT NULL DEFAULT 'admin', action TEXT NOT NULL, target TEXT NOT NULL DEFAULT '')").run();
-    /* v530（老板要「谁在什么时候改了设置/删了资源」）：
+    /* v530（老板要【谁在什么时候改了设置/删了资源】）：
        原来 admin 列写死 'admin'，多人共用时分不清是谁干的。
        这里统一从登录态取真实账号——20 多个调用点一行都不用改，一处改造全站生效。
        登录接口本身也能取到（session 刚写入）；真取不到才退回 'admin'。 */
@@ -959,7 +959,7 @@ export async function recordAdminLogin(env, request) {
 }
 
 
-/* v633（实测：有资源的「客服链接」被填成了图片地址，访客点客服＝打开一张图，看起来"没反应"）——
+/* v633（实测：有资源的【客服链接】被填成了图片地址，访客点客服＝打开一张图，看起来"没反应"）——
    资源级客服链接补一道校验。只认 http(s)；明确像图片文件的直接拒（图片是二维码那一栏的事）。
    留空合法（前台会回退到平台设置里的客服链接）。 */
 export function checkContactUrl(v) {
@@ -967,7 +967,7 @@ export function checkContactUrl(v) {
   if (!s) return '';
   if (!/^https?:\/\//i.test(s)) return '客服链接须为完整网址（以 http/https 开头）';
   if (/\.(jpe?g|png|gif|webp|bmp|svg|avif)(\?|#|_|$)/i.test(s)) {
-    return '这看起来是图片地址：客服链接请填对话页（微信/QQ 等），二维码请填到「客服二维码」那一栏';
+    return '这看起来是图片地址：客服链接请填对话页（微信/QQ 等），二维码请填到【客服二维码】那一栏';
   }
   return '';
 }

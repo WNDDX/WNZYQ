@@ -50,8 +50,8 @@ async function attachVariants(env, list) {
   return list;
 }
 
-/* v732「收藏热度」：首屏那一页资源也要带 heat（后台资源列表首页就是这批数据，
-   不带的话第一页永远显示「热度 0」，翻页才对——必须在这里同样批量补齐）。
+/* v732【收藏热度】：首屏那一页资源也要带 heat（后台资源列表首页就是这批数据，
+   不带的话第一页永远显示【热度 0】，翻页才对——必须在这里同样批量补齐）。
    20 行只发这一条 SQL（IN + GROUP BY），不做 N+1。 */
 async function attachHeat(env, list) {
   if (!list || !list.length) return list;
@@ -127,11 +127,11 @@ export async function onRequestGet(context) {
     env.DB.prepare('SELECT key, value FROM settings').all(),
     count(env.DB, 'SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL'),
     count(env.DB, 'SELECT COUNT(*) AS n FROM products WHERE is_online = 1 AND is_hidden = 0 AND deleted_at IS NULL'),
-    /* v734（QA 首屏「隐藏 52 → 2」闪一下）：这里原来是
+    /* v734（QA 首屏【隐藏 52 → 2】闪一下）：这里原来是
          `WHERE is_online = 0 OR is_hidden = 1 AND deleted_at IS NULL`
        SQL 的 AND 优先级高于 OR ⇒ 实际等价于
          `is_online = 0 OR (is_hidden = 1 AND deleted_at IS NULL)`
-       前半句没有 deleted_at 过滤，于是「已软删且已下架」的历史行全被算成隐藏（线上 52）。
+       前半句没有 deleted_at 过滤，于是【已软删且已下架】的历史行全被算成隐藏（线上 52）。
        而 admin/stats 的口径是 `deleted_at IS NULL AND (is_online = 0 OR is_hidden = 1)`（= 2）。
        两个接口口径不一致 → 前端先按 52 渲染、再被 stats 纠正，首屏闪一下。
        修法：括号补齐，与 admin/stats 完全同一口径。 */
@@ -169,7 +169,7 @@ export async function onRequestGet(context) {
     online: oOnline,
     /* v735 条8 补充52（lead 定 A）：字段名 hidden → invisible。
        为什么改名而不是只加注释：注释只有写代码的人看，字段名会出现在接口响应、日志、以后新人眼前。
-       口径是「不可见总数 = 已下架 + 已隐藏」（is_online=0 OR is_hidden=1），不是「只数 is_hidden」。
+       口径是【不可见总数 = 已下架 + 已隐藏】（is_online=0 OR is_hidden=1），不是【只数 is_hidden】。
        改名前已确认**前端无任何消费方**（grep ov.hidden / overview.hidden 为空），零影响。 */
     invisible: oHidden,
     views: oViews,

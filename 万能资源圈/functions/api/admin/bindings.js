@@ -1,7 +1,7 @@
 /**
  * GET /api/admin/bindings?variant_id=xxx   绑定设备清单（需登录）
  * 响应: { ok, limit, count, list: [{ id, device, ua, created_at, last_access }] }
- *   device 显示为「设备 + token 前 6 位」（v386 与信息中心统一口径；完整 token 不下发，避免被拿到后伪造设备）
+ *   device 显示为【设备 + token 前 6 位】（v386 与信息中心统一口径；完整 token 不下发，避免被拿到后伪造设备）
  * R303（09-30）：支持分页按页拉取（page + page_size）
  */
 import { ensureBindingsTable, ensureCodeIssuesTable, ensureSoftDelete, ensureVariantColumns, getSetting, json, requireAuth } from '../../_utils.js';
@@ -19,7 +19,7 @@ function maskCode(auth, perms, code, createdBy, cid) {
 
 
 // R223：发码记录展示口径（原与 _utils.recentIssues 一致，R307 已删该函数）——
-// status='issued' 待用 / 'bound' 已用；「已过期」按 issued_at 距今超 60 天动态判定。
+// status='issued' 待用 / 'bound' 已用；【已过期】按 issued_at 距今超 60 天动态判定。
 function issueView(row) {
   let ageDays = 60;
   try {
@@ -33,7 +33,7 @@ function issueView(row) {
   return { code: row.code, issued_at: row.issued_at, remaining_days: Math.max(0, 60 - ageDays), status: statusText };
 }
 
-/* v666（老板裁定「A 统一打码，但超级管理员能看到所有人的码，不打码」）：
+/* v666（老板裁定【A 统一打码，但超级管理员能看到所有人的码，不打码】）：
    发码记录的打码**只有这一处口径**——资源列表的批量预载（prefetch）和单类型明细（variant_id=xxx）
    共用这个函数，不许两处各写一份（此前明细那条 SELECT 没带 issued_by，于是"自己发的码"在明细里被打成
    ●●●●、在列表里却是明文，两个页面不一致）。
@@ -46,7 +46,7 @@ function maskIssueRow(auth, perms, row, meta) {
   return iv;
 }
 
-// R227（老板 19:39「设置能记住」）：早期绑定补录
+// R227（老板 19:39【设置能记住】）：早期绑定补录
 async function backfillLegacyCodes(env, variantId) {
   try {
     const sql = 'SELECT DISTINCT variant_id, product_id, code, created_at FROM resource_bindings '
@@ -113,7 +113,7 @@ export async function onRequestGet(context) {
       const _m = vMeta[r.variant_id] || {};
       byV[r.variant_id].push({
         id: r.id,
-        device: '设备 ' + String(r.device_token || '').slice(0, 6), /* v386 统一：与信息中心同款「设备+前6位」 */
+        device: '设备 ' + String(r.device_token || '').slice(0, 6), /* v386 统一：与信息中心同款【设备+前6位】 */
         ua: r.ua || '',
         code: maskCode(auth, perms, r.code, _m.createdBy, _m.cid), /* #116：码按可见规则打码 */
         created_at: r.created_at,
@@ -236,7 +236,7 @@ export async function onRequestGet(context) {
     count: total,
     list: results.map((r) => ({
       id: r.id,
-      device: '设备 ' + String(r.device_token || '').slice(0, 6), /* v386 统一：与信息中心同款「设备+前6位」 */
+      device: '设备 ' + String(r.device_token || '').slice(0, 6), /* v386 统一：与信息中心同款【设备+前6位】 */
       ua: r.ua || '',
       code: maskCode(auth, perms, r.code, _curOwner, _curCid), /* #116 */
       created_at: r.created_at,

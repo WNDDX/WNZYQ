@@ -6,10 +6,10 @@
  * 设计原则（怕误删生产数据）：
  *  ① 只有超级管理员能调（sensitive.super）；子账号即使有全部业务权限也调不动。
  *  ② 必须带 body.password === 当前超级管理员密码，密码不对不执行——防手滑、防误触。
- *     （老板 2026-11-19 裁定：原来是手打「清空」两个字，改成输超级管理员密码。）
- *  ③ 只清「业务数据」，**不动账号、不动店铺设置**；公告内容一并清空（属于内容）。
+ *     （老板 2026-11-19 裁定：原来是手打【清空】两个字，改成输超级管理员密码。）
+ *  ③ 只清【业务数据】，**不动账号、不动店铺设置**；公告内容一并清空（属于内容）。
  *  ④ 执行前把每张表删了多少条写进操作日志，事后能查。
- *  ⑤ 图片/视频文件不在这里删——交给「设置 → 系统体检 → 全局清理孤儿文件」，避免这里删库、那里还留着引用。
+ *  ⑤ 图片/视频文件不在这里删——交给【设置 → 系统体检 → 全局清理孤儿文件】，避免这里删库、那里还留着引用。
  */
 import { json, requirePerm, readJSON, verifyPassword, audit } from '../../_utils.js';
 
@@ -17,9 +17,9 @@ export async function onRequestPost(context) {
   const { env, request } = context;
   try {
     await (await import('../../_utils.js')).ensureAdminUsers(env);
-    /* v674（老板 11-19「权限全放开，但高危项要输管理员密码」）：
+    /* v674（老板 11-19【权限全放开，但高危项要输管理员密码】）：
        ① 权限从 `sensitive.super` 改为 `danger.clear`——面板可勾、可分配给子账号；
-       ② 但密码永远是「超级管理员密码」，不是子账号自己的密码。 */
+       ② 但密码永远是【超级管理员密码】，不是子账号自己的密码。 */
     const auth = await requirePerm(env, request, 'danger.clear');
     if (auth instanceof Response) return auth;
 

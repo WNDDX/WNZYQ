@@ -25,7 +25,7 @@ export async function onRequestGet(context) {
     'SELECT * FROM product_variants WHERE product_id = ? ORDER BY sort ASC, id ASC'
   ).bind(productId).all();
 
-  // R92：顺带返回每类型的已绑定设备数（后台类型行的「绑定 N」徽章用）
+  // R92：顺带返回每类型的已绑定设备数（后台类型行的【绑定 N】徽章用）
   await ensureBindingsTable(env);
   // R106：绑定计数查询防御——表异常时按 0 处理，不再让整个类型列表 500
   let bindRows = [];
@@ -70,7 +70,7 @@ export async function onRequestPost(context) {
 
   // R106：绑定设备上限挪进类型表单（<1 或非法一律按 1）
   const bindLimit = Math.max(1, parseInt(b.bindLimit, 10) || 1);
-  /* X1/v440：掩码兜底——复制资源时前端可能把列表里的打码头「●●●●」原样回传，入库前置空 */
+  /* X1/v440：掩码兜底——复制资源时前端可能把列表里的打码头【●●●●】原样回传，入库前置空 */
   var newCode = String(b.resourceCode || '').trim();
   if (newCode === '●●●●') newCode = '';
   /* v546b：资源码统一 8 位大写字母/数字（前台解锁按 8 位自动提交，短码永远解不开） */

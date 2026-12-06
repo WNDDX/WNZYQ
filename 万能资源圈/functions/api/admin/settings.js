@@ -15,7 +15,7 @@ export async function onRequestGet(context) {
   const auth = await requireAuth(env, request);
   if (auth instanceof Response) return auth;
 
-  /* v448 修复越权：原来这里只有 requireAuth —— 任何「已登录」的子账号（包括 perms={} 的零权限号）
+  /* v448 修复越权：原来这里只有 requireAuth —— 任何【已登录】的子账号（包括 perms={} 的零权限号）
      都能读到平台运营配置（客服链接/群链接/二维码键/公告/绑定上限等）。写操作却要 settings.write，
      读写权限不对称。改为与写操作对齐：超级管理员放行；子账号需持公告或批量导入相关权限才可读
      （公告编辑、批量导入都要读这份设置，不能一刀切 403）。 */
@@ -43,13 +43,13 @@ export async function onRequestPut(context) {
   const b = await readJSON(request);
   const bodyKeys = Object.keys(b || {});
   const onlyAnn = bodyKeys.length > 0 && bodyKeys.every(k => ANN_KEYS.indexOf(k) !== -1);
-  /* v675（老板：「公告设置/公告显示方式/绑定上限 下级可以自己设置自己的」）：
+  /* v675（老板：【公告设置/公告显示方式/绑定上限 下级可以自己设置自己的】）：
      整份设置不再一律要 settings.write，改成**按提交的字段分流**——
        店铺名/Logo/客服码/群码/公众号码/页面风格 → settings.write（超级管理员独占，不变）
        announcement_mode（公告弹出频率）        → settings.mode（全局，无范围锁）
        resource_bind_limit（全局绑定上限默认值）  → settings.bindlimit（全局，无范围锁）
        公告内容 announcement/announcements      → 先过 ann.edit（后面还有 v666 的 diff 细判 del/hide/add/edit）
-     混合提交：缺任何一个都 403，且**点名缺哪项**（不用笼统的「该功能未开放」）。 */
+     混合提交：缺任何一个都 403，且**点名缺哪项**（不用笼统的【该功能未开放】）。 */
   {
     const WRITE_KEYS = ['shop_name', 'shop_logo', 'logo', 'style', 'theme', 'ann_anchor', 'shop_slogan', 'sub_freeze', 'resource_bind_limit']; /* v676：绑定上限全局默认值后台**没有入口**，归 settings.write 兜底，不再单设权限项 */
     const CONTACT_KEYS = ['contact_url', 'contact_qr', 'group_url', 'group_qr', 'gzh_qr'];
@@ -69,7 +69,7 @@ export async function onRequestPut(context) {
     let __auth = null;
     for (const __act of __need) {
       const __r = await requirePerm(env, request, __act);
-      if (__r instanceof Response) return json({ ok: false, msg: '缺少「' + (__LBL[__act] || __act) + '」权限，请联系管理员开通', need: __act }, 403);
+      if (__r instanceof Response) return json({ ok: false, msg: '缺少【' + (__LBL[__act] || __act) + '】权限，请联系管理员开通', need: __act }, 403);
       __auth = __r;
     }
     var auth = __auth;
@@ -78,7 +78,7 @@ export async function onRequestPut(context) {
 
   /* v666（老板：公告删除/隐藏要单独授权）：公告没有独立接口，整份数组一次 PUT，
      光看请求分不清这次是"改文字"还是"删了一条"还是"只是点了隐藏"——所以这里对
-     「库里现在的公告」和「这次提交的公告」做一次 diff，按动作分别要权限：
+     【库里现在的公告】和【这次提交的公告】做一次 diff，按动作分别要权限：
        提交里没有的真实 id → 删除 → ann.del
        hidden 变化         → 显示/隐藏 → ann.hide
        库里没有的真实 id   → 新增 → ann.add
@@ -109,13 +109,13 @@ export async function onRequestPut(context) {
     const _LABEL = { 'ann.del': '删除公告', 'ann.hide': '显示与隐藏', 'ann.add': '发布公告', 'ann.edit': '编辑公告' };
     for (const _act of ['ann.del', 'ann.hide', 'ann.add', 'ann.edit']) {
       if (_need.has(_act) && !can(_act, auth.role, _perms)) {
-        return json({ ok: false, msg: '缺少「' + _LABEL[_act] + '」权限，请联系管理员开通', need: _act }, 403);
+        return json({ ok: false, msg: '缺少【' + _LABEL[_act] + '】权限，请联系管理员开通', need: _act }, 403);
       }
     }
   }
 
   /* v546：跳转链接只收 http(s)。前端已拦一道，这里再拦一道——
-     实测「abc」「javascript:alert(1)」都能直接写进库，前台客服键拿这个值 window.open，等于把坏链接发给客户。 */
+     实测【abc】【javascript:alert(1)】都能直接写进库，前台客服键拿这个值 window.open，等于把坏链接发给客户。 */
   for (const k of ['contact_url', 'group_url']) {
     if (b && typeof b[k] === 'string') {
       const v = b[k].trim();

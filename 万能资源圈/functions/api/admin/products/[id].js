@@ -49,8 +49,8 @@ export async function onRequestPut(context) {
 
   await ensureSoftDelete(env); /* v440：先迁移软删列（线上旧库无此列，缺它接口 500） */
   await ensureProductColumns(env); await ensureVariantColumns(env); /* v440：线上旧库列迁移 */  await ensureUpdatedBy(env); /* v545：最后修改人列，独立守卫 */
-  /* v667（老板批：三项「半接」修复）——入口门原来只认 products.edit，
-     于是只勾「修改价格 / 上下架 / 移动分类」的子账号在门口就被一刀切 403，
+  /* v667（老板批：三项【半接】修复）——入口门原来只认 products.edit，
+     于是只勾【修改价格 / 上下架 / 移动分类】的子账号在门口就被一刀切 403，
      下面 118/126/131 三段细分校验永远走不到（实测：只给 price 也是 403）。
      现在门放宽成四项任一；**但立刻用字段白名单收口**——没有 products.edit 的账号，
      本次 PUT 只允许带 price / is_online / is_hidden / cid / updated_at（乐观锁），
@@ -81,7 +81,7 @@ export async function onRequestPut(context) {
   if (!id) return json({ ok: false, msg: '缺少资源 ID' }, 400);
 
   /* v667：body 已在上面（判权限时）读过一次——readJSON 只能读一次，这里不能重复读 */
-  /* v633：客服链接不许是图片地址。但只在「这次真的改了」时才判——
+  /* v633：客服链接不许是图片地址。但只在【这次真的改了】时才判——
      库里原有的历史坏值（比如把图片地址填进客服链接的那条），老板打开编辑原样保存不能被拦，
      否则会以为编辑功能坏了。所以先读旧值，新值等于旧值就放行。 */
   {
@@ -96,7 +96,7 @@ export async function onRequestPut(context) {
     }
   }
 
-  // v385 条11：部分更新模式——编辑弹窗内「专属咨询客服」行内保存只更新这两列（下方全量 UPDATE 会把缺失字段清空）
+  // v385 条11：部分更新模式——编辑弹窗内【专属咨询客服】行内保存只更新这两列（下方全量 UPDATE 会把缺失字段清空）
   if (b.partial === 'contact') {
     await env.DB.prepare("UPDATE products SET contact_url=?, contact_qr=?, updated_at=datetime('now') WHERE id=?")
       .bind(String(b.contactUrl || ''), String(b.contactQr || ''), id).run();
@@ -135,7 +135,7 @@ export async function onRequestPut(context) {
   /* #116 范围锁：原分类必须在授权范围内；挪分类（cid 变化）需 moveCat 权限且新分类也授权 */
   const myPerms = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
   if (!(await scopeOk(env, auth, currentRow.cid))) return json({ ok: false, msg: '该功能未开放' }, 403);
-  /* v587（第 2 条）：改成「传什么更新什么」之后，没传 cid 就不能拿 0 去比——否则会被当成"挪到未分类"而误拒。 */
+  /* v587（第 2 条）：改成【传什么更新什么】之后，没传 cid 就不能拿 0 去比——否则会被当成"挪到未分类"而误拒。 */
   const cidGiven = (b.cid !== undefined && b.cid !== null);
   const newCid = cidGiven ? (Number(b.cid) || 0) : Number(currentRow.cid);
   if (cidGiven && newCid !== Number(currentRow.cid)) {
@@ -149,7 +149,7 @@ export async function onRequestPut(context) {
     const origRow = await env.DB.prepare('SELECT price, is_online, is_hidden FROM products WHERE id = ?').bind(id).first();
     if (origRow) {
       if (b.price !== undefined && Number(b.price) !== Number(origRow.price) && !can('products.price', auth.role, myPerms)) return json({ ok: false, msg: '该功能未开放' }, 403);
-      /* 只判「真的传了」的那一项：没传 is_online 不能按 0 去比，否则每次只改别的字段都会被误判成"下架" */
+      /* 只判【真的传了】的那一项：没传 is_online 不能按 0 去比，否则每次只改别的字段都会被误判成"下架" */
       const _onlineGiven = (b.is_online !== undefined), _hiddenGiven = (b.is_hidden !== undefined);
       const stChg = (_onlineGiven && (b.is_online ? 1 : 0) !== Number(origRow.is_online))
                  || (_hiddenGiven && (b.is_hidden ? 1 : 0) !== Number(origRow.is_hidden || 0));
@@ -162,13 +162,13 @@ export async function onRequestPut(context) {
     return json({ ok: false, msg: '该资源已被修改，请刷新后重试' }, 409);
   }
 
-  /* ===== v587 用户 11-09（第 2 条）：PUT 改成「传什么更新什么」 =====
+  /* ===== v587 用户 11-09（第 2 条）：PUT 改成【传什么更新什么】 =====
      原来是一条写死的 `UPDATE products SET cid=?, title=?, ...`，没传的字段会被绑成空——
      实测我只传 {schedule_off,is_online} 就把 title 和 cid 清成了空，前台卡片直接没标题。
      现在按 body 里实际出现的键动态拼 SET：
        · 传了 → 更新
        · 没传 → 原值不动
-     前端「保存资源」传的是全量，行为与以前完全一致；脚本/第三方只传一个字段也不会再清数据。 */
+     前端【保存资源】传的是全量，行为与以前完全一致；脚本/第三方只传一个字段也不会再清数据。 */
   const asArr = function (v) {
     var x = v;
     if (typeof x === 'string') { try { x = JSON.parse(x); } catch (e) { x = []; } }
@@ -208,7 +208,7 @@ export async function onRequestPut(context) {
   }
   if (!_sets.length) return json({ ok: false, msg: '未提供需更新的字段' }, 400);
 
-  /* 标题：只有「传了标题」才校验非空；没传就保持原值（不能因为一个定时任务请求就被拒） */
+  /* 标题：只有【传了标题】才校验非空；没传就保持原值（不能因为一个定时任务请求就被拒） */
   if (_doneCols['title'] && !String(b.title || '').trim()) {
     return json({ ok: false, msg: '资源标题不能为空' }, 400);
   }

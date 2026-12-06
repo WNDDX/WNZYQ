@@ -15,7 +15,7 @@
  */
 /* v339 条221：安全防护头——干净网址页面（/index、/shop）由本函数返回响应，而函数响应不经过
    _headers 文件（静态文件才走），导致这些防护此前从未在线上生效。现直接内置到每个响应：
-   ①CSP 防注入/防外链脚本 ②防嵌套点击劫持（v520：放宽到只允许同源——后台「预览」要嵌前台页面；外站仍禁止） ③防 MIME 嗅探 ④引用来源隐私 ⑤强制 HTTPS 记忆 */
+   ①CSP 防注入/防外链脚本 ②防嵌套点击劫持（v520：放宽到只允许同源——后台【预览】要嵌前台页面；外站仍禁止） ③防 MIME 嗅探 ④引用来源隐私 ⑤强制 HTTPS 记忆 */
 const SECURITY_HEADERS = {
   'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'",
   'x-frame-options': 'SAMEORIGIN',
@@ -31,7 +31,7 @@ const HTML_HEADERS = { 'content-type': 'text/html; charset=utf-8', 'cache-contro
 // 已知页面：clean URL 名 → 实际文件名
 // R63：error 恢复直达页面——/error 作为 sitemap 列出的正式地址返回 200（用户要求 sitemap 加 /error），
 // /error.html 直接访问也兼容 200；除此之外的任何未知路径仍统一走 serveError 返回 404 + 错误页，
-// 「全页面的报错都处理」语义不变（404 状态码 + 错误页内容兜底）。
+// 【全页面的报错都处理】语义不变（404 状态码 + 错误页内容兜底）。
 const PAGES = { index: 'index.html', shop: 'shop.html', admin: 'admin.html', error: 'error.html', 'error.html': 'error.html' };
 
 /** 统一返回错误页（HTTP 404） */
@@ -66,12 +66,12 @@ async function serveError(context) {
 
 /** 站点根：直接返回导航页内容（v585 改）
  *
- *  旧实现是 302 跳到 /index，旧注释写的理由是「必须用重定向而非 rewrite，否则 URL 停在根级，
- *  页面内相对图片路径会全部加载失败」。这个顾虑现在已经不成立，三点核实：
+ *  旧实现是 302 跳到 /index，旧注释写的理由是【必须用重定向而非 rewrite，否则 URL 停在根级，
+ *  页面内相对图片路径会全部加载失败】。这个顾虑现在已经不成立，三点核实：
  *    ① index.html 的 9 个资源引用**全是绝对路径**（/assets/...），相对路径 0 个；
  *    ② canonical 写的就是 https://wnzyq.pages.dev/（根），直出 200 与它一致 ——
- *       反倒是原来「/ 跳 /index」和 canonical 自相矛盾（声明规范地址是 /，却把 / 跳走）；
- *    ③ 没有任何脚本依赖「pathname 必须是 /index」：唯一用到 pathname 的是分享链接拼接、
+ *       反倒是原来【/ 跳 /index】和 canonical 自相矛盾（声明规范地址是 /，却把 / 跳走）；
+ *    ③ 没有任何脚本依赖【pathname 必须是 /index】：唯一用到 pathname 的是分享链接拼接、
  *       /shop 判定、报错与性能上报的页面路径，都不受影响。
  *
  *  收益：首页原来要发两次串行请求（/ 的 302 约 1.7s，再请求 /index 约 1.7s，合计 3.4s 才见到内容）；
@@ -110,10 +110,10 @@ async function servePage(context, file) {
   return serveError(context);
 }
 
-/* ===== v632b（老板 22:38「改一个成本中等的体验项」）：分享卡片动态化 =====
+/* ===== v632b（老板 22:38【改一个成本中等的体验项】）：分享卡片动态化 =====
    现状：客户把某个资源转发出去（/shop?pid=123），微信/QQ/微博抓到的还是 shop.html 里写死的
-   「万能资源圈·资源 + 店铺图标」——朋友看到的是店铺名，不是那个资源，点击率差一大截。
-   做法：只在「/shop 且带 pid」这一条路径上，按 id 查一条资源，把 title / description / og:*
+   【万能资源圈·资源 + 店铺图标】——朋友看到的是店铺名，不是那个资源，点击率差一大截。
+   做法：只在【/shop 且带 pid】这一条路径上，按 id 查一条资源，把 title / description / og:*
    换成真实标题、简介、封面；其它任何路径（含不带 pid 的 /shop）仍走原来的 servePage，零影响。
    失败一律降级成原页面（分享卡片退回店铺信息），绝不因为查库失败让页面打不开。 */
 function __esc(s) {
@@ -134,7 +134,7 @@ function __injectMeta(html, row, origin, selfUrl) {
   const price = Number(row.price) || 0;
   const name = __plain(row.title, 40);
   const title = price > 0 ? name + ' · ¥' + (price % 1 === 0 ? price : price.toFixed(2)) : name;
-  const desc = __plain(row.desc, 80) || ('在万能资源圈查看「' + name + '」的详情');
+  const desc = __plain(row.desc, 80) || ('在万能资源圈查看【' + name + '】的详情');
   const img = __absImg(row.img, origin);
   const T = __esc(title), D = __esc(desc), I = __esc(img), U = __esc(selfUrl);
   let out = html
@@ -142,7 +142,7 @@ function __injectMeta(html, row, origin, selfUrl) {
     .replace(/(<meta name="description" content=")[^"]*(")/, '$1' + D + '$2')
     /* v633：canonical / og:url 必须指向本条资源自己。
        原来这两个还是 shop.html 里写死的 /shop —— 等于一边给它独立的 title/描述/封面，
-       一边又告诉搜索引擎「这个是 /shop 的副本，别单独收录」。结果就是 sitemap 里列的
+       一边又告诉搜索引擎【这个是 /shop 的副本，别单独收录】。结果就是 sitemap 里列的
        18 个资源页全部被当成重复页面丢掉，白做。 */
     .replace(/(<link rel="canonical" href=")[^"]*(")/, '$1' + U + '$2')
     .replace(/(<meta property="og:url" content=")[^"]*(")/, '$1' + U + '$2')
@@ -154,7 +154,7 @@ function __injectMeta(html, row, origin, selfUrl) {
     .replace(/(<meta name="twitter:image" content=")[^"]*(")/, '$1' + I + '$2');
   /* v633：给不执行 JS 的爬虫一段同内容的纯文字摘要（放 noscript，有 JS 的访客看不到）。
      详情页正文本来全靠 JS 渲染，爬虫拿到的是一张空壳——只有 title/描述、没有正文，
-     很容易被判「内容稀薄/软 404」。这里把标题、简介、价格写成静态文本，
+     很容易被判【内容稀薄/软 404】。这里把标题、简介、价格写成静态文本，
      内容与页面完全一致，不构成 cloaking。 */
   const seo = '<noscript><div style="max-width:720px;margin:28px auto;padding:0 16px;' +
     'font:16px/1.75 -apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;color:#26323d">' +
@@ -170,7 +170,7 @@ function __injectMeta(html, row, origin, selfUrl) {
 function __injectCatMeta(html, catName, selfUrl, origin) {
   const name = __plain(catName, 20);
   const title = name + ' · 万能资源圈';
-  const desc = '万能资源圈「' + name + '」分类下的全部资源，实时更新。';
+  const desc = '万能资源圈【' + name + '】分类下的全部资源，实时更新。';
   const T = __esc(title), D = __esc(desc), U = __esc(selfUrl);
   return html
     .replace(/<title>[\s\S]*?<\/title>/, '<title>' + T + '</title>')
@@ -328,13 +328,13 @@ export async function onRequestGet(context) {
   const name = path.split('/').pop(); // 取最后一段作为页面名
   /* v581：带 .html 后缀的地址统一 301 到干净 URL。
      原来 PAGES 里只有 error.html，于是 /index.html /shop.html /admin.html 全落到 serveError 返回 404——
-     谁把带后缀的链接发出去，对方看到的就是「页面访问异常」。
+     谁把带后缀的链接发出去，对方看到的就是【页面访问异常】。
      （另外试过用 _redirects 文件，实测被这个 catch-all 抢在前面，不生效，已删掉那个文件。） */
   const LEGACY_HTML = { 'index.html': '/index', 'shop.html': '/shop', 'admin.html': '/admin' };
   if (LEGACY_HTML[name] && path === '/' + name) {
     return Response.redirect(new URL(LEGACY_HTML[name], context.request.url).toString(), 301);
   }
-  /* v632b：/shop 且带 pid 时走「动态 meta」版本，让分享出去的卡片显示该资源名/封面；
+  /* v632b：/shop 且带 pid 时走【动态 meta】版本，让分享出去的卡片显示该资源名/封面；
      不带 pid 的 /shop 完全不变。 */
   const _sp = new URL(context.request.url).searchParams;
   if (name === 'shop' && (_sp.get('pid') || _sp.get('cid'))) {
@@ -352,7 +352,7 @@ export async function onRequestPatch(context) { return serveError(context); }
 export async function onRequestDelete(context) { return serveError(context); }
 /* v585：HEAD 以前直接走 serveError（返回 404 错误页），导致监控探活、部分爬虫/预加载的 HEAD 预检
    把整站判成不可用（实测 `HEAD /` 拿 404、`GET /` 拿 200，同一个地址两种结论）。
-   HEAD 的语义本来就是「要 GET 的状态码和响应头，但不要 body」，所以它应该和 GET 走同一条路，
+   HEAD 的语义本来就是【要 GET 的状态码和响应头，但不要 body】，所以它应该和 GET 走同一条路，
    只是最后把 body 丢掉。 */
 export async function onRequestHead(context) {
   const res = await onRequestGet(context);
