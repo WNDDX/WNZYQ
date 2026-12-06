@@ -2047,6 +2047,12 @@ btn.classList.remove('active');
 }
 } catch (e) { if (window.__silent) window.__silent(e); }
 });
+
+try {
+var _tb = document.querySelector('.rte-toolbar[data-editor="' + _aid + '"]');
+var _on = _tb ? _tb.querySelector('.rte-btn.active') : null;
+if (_on && window.__scrollIntoCenter) window.__scrollIntoCenter(_on);
+} catch (eT) { if (window.__silent) window.__silent(eT); }
 }
 rteEditor.addEventListener('keyup', updateRteActive);
 rteEditor.addEventListener('mouseup', updateRteActive);

@@ -1089,6 +1089,51 @@ renderLineChart(trendData, state.statsCmpPrev ? trendPrev : null);
 
 }
 
+
+function __catKidsOf(cid, cats) {
+var id = Number(cid) || 0;
+return (cats || []).filter(function (x) {
+return Number(x.id) !== id && Number(x.parent_id) === id;
+});
+}
+function __catImpactOf(cid, cats) {
+var id = Number(cid) || 0;
+var list = cats || [];
+var kids = __catKidsOf(id, list);
+var self = null;
+for (var i = 0; i < list.length; i++) { if (Number(list[i].id) === id) { self = list[i]; break; } }
+var m = self ? (Number(self.cnt) || 0) : 0;
+kids.forEach(function (k) { m += (Number(k.cnt) || 0); });
+return { kids: kids.length, res: m };
+}
+
+function __catCntsPartial() {
+var prods = (state.products || []).length;
+if (!prods) return false;
+var total = Number(state.total) || 0;
+if (!total) return false;
+return prods < total;
+}
+function __askCatDelete(c, run) {
+var cid = Number(c.id) || 0;
+var name = String(c.name || '').trim() || '未命名';
+var ask = function (nKids, mRes) {
+var msg = nKids > 0
+? '删除「' + name + '」？将连带删除 ' + nKids + ' 个子分类，影响 ' + mRes + ' 个资源。删除后可到回收站点找回，保留 60 天。'
+: '删除「' + name + '」？删除后可到回收站点找回，保留 60 天。';
+if (typeof window.showConfirm !== 'function') { run(); return; }
+window.showConfirm('删除分类', msg, function (closeConfirm) { closeConfirm(); run(); });
+};
+var local = __catImpactOf(cid, state.categories || []);
+if (!__catCntsPartial()) { ask(local.kids, local.res); return; }
+
+api('admin/categories').then(function (res) {
+if (res && res.ok && res.list && res.list.length) {
+var f = __catImpactOf(cid, res.list);
+ask(f.kids, f.res);
+} else { ask(local.kids, local.res); }
+}).catch(function () { ask(local.kids, local.res); });
+}
 function refreshCatCnts() {
 var prods = state.products || [];
 var cats = state.categories || [];
@@ -1422,6 +1467,8 @@ delBtn.title = '删除';
 if (window.__decorateBtn) window.__decorateBtn(delBtn, 'del', 6);
 delBtn.addEventListener('click', function () {
 
+var __doCatDel = function () {
+
 var _catSnap = state.categories.slice();
 var _cidSnap = (state.products || []).map(function (p) { return p.cid; });
 var __removeLocal = function () {
@@ -1463,6 +1510,8 @@ state.categories = _catSnap.slice();
 (state.products || []).forEach(function (p, i) { if (_cidSnap[i] !== undefined) p.cid = _cidSnap[i]; });
 renderCategories(state.categories); refreshCatCnts(); renderProducts(); initFilterCatPicker();
 }
+};
+__askCatDelete(c, __doCatDel);
 });
 meta.appendChild(editBtn);
 meta.appendChild(delBtn);
@@ -2856,7 +2905,17 @@ items.push({ sep: true });
 
 items.push({ label: '批量操作', fn: function () { __batchWatch(); __batchOn(); } });
 items.push({ sep: true });
-items.push({ label: '删除资源', fn: function () { hit(['删除']); } });
+
+items.push({ label: '删除资源', fn: function () {
+var __t = String(p.title || '').trim() || ('资源 #' + p.id);
+var __doDel = function () { hit(['删除']); };
+
+if (typeof window.showConfirm !== 'function') { __doDel(); return; }
+window.showConfirm('删除资源', '删除「' + __t + '」？删除后可到回收站点找回，保留 60 天。', function (closeConfirm) {
+closeConfirm();
+__doDel();
+});
+} });
 return items;
 });
 }

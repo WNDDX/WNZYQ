@@ -3023,16 +3023,7 @@ g.classList.remove('collapsed');
 g.scrollIntoView({ behavior: 'smooth', block: 'start' });
 [].forEach.call(nav.children, function (x) { x.classList.toggle('on', x === b); });
 
-try {
-if (nav.scrollWidth > nav.clientWidth + 2) {
-var nr = nav.getBoundingClientRect(), br2 = b.getBoundingClientRect();
-if (!(br2.left >= nr.left - 1 && br2.right <= nr.right + 1)) {
-var _d = (br2.left + br2.width / 2) - (nr.left + nr.width / 2);
-var _want = Math.max(0, Math.round(nav.scrollLeft + _d));
-if (nav.scrollTo) nav.scrollTo({ left: _want, behavior: 'smooth' }); else nav.scrollLeft = _want;
-}
-}
-} catch (eC) {}
+try { if (window.__scrollIntoCenter) window.__scrollIntoCenter(b); } catch (eC) {}
 });
 
 groups.forEach(function (g) {

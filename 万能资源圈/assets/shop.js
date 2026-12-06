@@ -1,7 +1,4 @@
 (function(){
-
-
-
 var shopLogo = document.getElementById('shopLogo');
 var shopNameEl = document.getElementById('shopName');
 var searchInput = document.getElementById('searchInput');
@@ -13,7 +10,6 @@ var topShareBtn = document.getElementById('topShare');
 var shareMask = document.getElementById('shareMask');
 var shareLinkText = document.getElementById('shareLinkText');
 var shareClose = document.getElementById('shareClose');
-
 var modalMask = document.getElementById('modalMask');
 var modalCover = document.getElementById('modalCover');
 var modalTitle = document.getElementById('modalTitle');
@@ -27,7 +23,6 @@ var btnContact = document.getElementById('btnContact');
 var btnCloseModal = document.getElementById('btnCloseModal');
 var modalCloseX = document.getElementById('modalCloseX');
 var modalShareX = document.getElementById('modalShareX');
-
 var DATA = { categories: [], products: [], announcement: '', announcementMode: 'always', announcements: [] };
 var currentCat = 0;
 var currentSubCat = 0;
@@ -38,15 +33,12 @@ var catIsOverflow = false;
 var subCatIsOverflow = false;
 var catExpanded = false;
 var subCatExpanded = false;
-
 var __pageCache = {};
 var __pageCacheLoading = {};
 var __catsSettingsCached = false;
 function __cacheKey(page, cid, subCid, kw) {
 return (cid || 0) + ':' + (subCid || 0) + ':' + (kw || '') + ':' + (page || 1);
 }
-
-
 var __bodyLockCount = 0;
 function setBodyLock(lock) {
 if (window.lockBodyScroll) {
@@ -58,14 +50,9 @@ return;
 if (lock) { __bodyLockCount++; } else { __bodyLockCount = Math.max(0, __bodyLockCount - 1); }
 var _locked = __bodyLockCount > 0; document.body.style.overflow = _locked ? 'hidden' : '';
 }
-
 function getDefaultContact() {
 return (typeof SHOP_CONFIG !== 'undefined' && SHOP_CONFIG.defaultContactUrl) || '';
 }
-
-
-
-
 if (!window.lockBodyScroll) {
 window.lockBodyScroll = function (lock) {
 if (lock) { document.body.style.overflow = 'hidden'; document.documentElement.style.overflow = 'hidden'; }
@@ -73,10 +60,7 @@ else { document.body.style.overflow = ''; document.documentElement.style.overflo
 };
 window.syncBodyLock = function () { window.lockBodyScroll(document.body.style.overflow === 'hidden'); };
 }
-
-
 var __shopFetchInFlight = new Map();
-
 window.__foldTipText = function () {
 try {
 if (typeof window.__foldTip === 'function') { var t = window.__foldTip(); if (t) return t; }
@@ -85,7 +69,6 @@ if (typeof window.__FOLD_TIP === 'string' && window.__FOLD_TIP) return window.__
 return '展开或收起';
 };
 function __dedupFetch(url, opts) {
-
 opts = opts || {};
 opts.credentials = opts.credentials || 'include';
 var to = (window.WN_CONST && window.WN_CONST.TIMEOUT) || 10000;
@@ -119,7 +102,6 @@ else if (t.parentNode) t.parentNode.removeChild(t);
 }, true);
 document.querySelectorAll('img').forEach(function (im) { if (im.dataset.lf) return; if (im.complete && im.naturalWidth === 0 && im.getAttribute('src') && im.getAttribute('src').indexOf('data:') !== 0) { im.dataset.fh = '1'; im.src = window.WN_MEDIA_FALLBACK; if (im && im.classList) im.classList.add('media-fail'); im.style.display = 'block'; } });
 }
-
 function bindMediaFail(root) {
 if (!root) return;
 var imgs = root.querySelectorAll('img');
@@ -151,14 +133,11 @@ if (vd.parentNode) vd.parentNode.removeChild(vd);
 }
 })(vids[j]);
 }
-
 function bindFileCards(root) {
 if (!root) return;
-
 root.querySelectorAll('.fc-admin-only, .file-card-del, .file-card-type-toggle, .fremove, .fc-actions').forEach(function (n) {
 if (n.parentNode) n.parentNode.removeChild(n);
 });
-
 root.querySelectorAll('.file-folder-item.oversize').forEach(function (row) {
 if (!row.getAttribute('data-key') && row.parentNode) row.parentNode.removeChild(row);
 });
@@ -166,13 +145,10 @@ var fileCards = root.querySelectorAll('.file-card-wrap[data-file-type="file"]');
 fileCards.forEach(function (card) {
 var a = card.querySelector('a[data-dl]');
 if (!a) return;
-
 });
 function fcBindRow(row) {
 var key = row.getAttribute('data-key');
 if (!key) return;
-
-
 var __existingDl = row.querySelector('.fc-dl');
 var __existingSize = row.querySelector('.fsize');
 if (!row.querySelector('.fc-row-meta')) {
@@ -190,7 +166,6 @@ meta.appendChild(__existingDl);
 row.appendChild(meta);
 }
 }
-
 function fcBindList(list) {
 Array.prototype.forEach.call(list.children, function (child) {
 if (!child.classList || !child.classList.contains('file-folder-item')) return;
@@ -198,7 +173,6 @@ if (child.classList.contains('is-folder')) {
 var head = child.querySelector(':scope > .fc-row-head');
 var kids = child.querySelector(':scope > .file-folder-list');
 if (head && kids) {
-
 if (!head.querySelector('.fc-arrow')) {
 var ar = document.createElement('button');
 ar.type = 'button'; ar.className = 'fc-arrow'; ar.title = window.__foldTipText();
@@ -232,10 +206,8 @@ folderCards.forEach(function (card) {
 var list = card.querySelector('[data-folder-list]');
 var header = card.querySelector('.file-card-header');
 if (list) {
-
 if (list.style.display !== 'block') list.style.display = 'none';
 if (header) {
-
 var __fcArrowHolder = header.querySelector('.fc-arrow, .fc-arrow-static');
 if (__fcArrowHolder && !__fcArrowHolder.querySelector('svg')) {
 __fcArrowHolder.innerHTML = '<svg class="fc-arrow-svg toggle-arrow" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>';
@@ -251,7 +223,6 @@ var arrow = header.querySelector('.fc-arrow-svg, .toggle-arrow, svg');
 if (arrow) arrow.style.transform = show ? 'rotate(0deg)' : 'rotate(-90deg)';
 });
 }
-
 fcBindList(list);
 if (header && !header.querySelector('.fc-head-meta')) {
 var __fcKeys = function () {
@@ -299,7 +270,6 @@ card.appendChild(openWrap);
 }
 });
 }
-
 function triggerDownload(url) {
 var a = document.createElement('a');
 a.href = url;
@@ -309,7 +279,6 @@ document.body.appendChild(a);
 a.click();
 document.body.removeChild(a);
 }
-
 function makeVideoFallback(href) {
 var u = href && String(href).trim();
 if (!u) return null;
@@ -325,13 +294,8 @@ vl.textContent = '点击在新窗口播放视频';
 vf.appendChild(vl);
 return vf;
 }
-
-
-
-
 function loadImg(img, src, fallbackSrc) {
 img.dataset.lf = '1';
-
 if (!src) {
 try { img.onerror = null; img.onload = null; } catch (e0) { if (window.__silent) window.__silent(e0); }
 img.src = window.WN_MEDIA_FALLBACK;
@@ -341,30 +305,20 @@ return;
 }
 if (img.getAttribute('src') === src && img.src && img.complete) { img.style.display = 'block'; img.style.opacity = '1'; return; }
 img.decoding = 'async'; img.loading = 'lazy';
-
 img.onerror = function () {
-
 if (fallbackSrc && this.getAttribute('src') !== fallbackSrc) { this.src = fallbackSrc; return; }
 this.onerror = null;
 this.src = window.WN_MEDIA_FALLBACK; if (this && this.classList) { this.classList.add('media-fail'); this.classList.remove('m-loading'); } this.style.opacity = '1';
 this.style.display = 'block';
 };
 img.onload = function () { this.style.display = 'block'; this.style.opacity = '1'; if (this.classList) this.classList.remove('m-loading'); if (!window.__swipeCommitting && !window.__fastNav) this.classList.add('img-in'); };
-
 var __freshImg = !img.getAttribute('src');
 if (img.classList && img.classList.contains('modal-cover')) img.classList.add('m-loading');
 if (!__freshImg) img.style.opacity = '0';
 img.src = src || window.WN_MEDIA_FALLBACK;
-
 if (!src) { img.src = window.WN_MEDIA_FALLBACK; if (img && img.classList) { img.classList.add('media-fail'); img.classList.remove('m-loading'); } img.style.display = 'block'; img.style.opacity = '1'; }
-
 }
-
-
-
-
 function sanitizeHTML(html) { return window.__sanitizeHTML ? window.__sanitizeHTML(html) : ""; }
-
 function track(pid, type) {
 if (window.__pvMode) return;
 if (!usingRemote || !pid) return;
@@ -377,11 +331,7 @@ body: JSON.stringify({ product_id: pid, type: type })
 }).catch(function () { });
 } catch (e) { }
 }
-
-
-
 (function () {
-
 window.__ogDynamic = function (p) {
 try {
 if (!p) return;
@@ -393,7 +343,6 @@ var cover = p.img || (p.coverImages && p.coverImages[0]) || '';
 if (cover) { set('meta[property="og:image"]', cover); set('meta[name="twitter:image"]', cover); }
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 };
-
 var ob = document.createElement('div');
 ob.className = 'offline-banner';
 ob.textContent = '当前离线，正在显示缓存内容';
@@ -401,7 +350,6 @@ ob.style.cssText = 'display:none;position:sticky;top:0;z-index:120;background:#c
 document.body.insertBefore(ob, document.body.firstChild);
 var syncNet = function () { ob.style.display = navigator.onLine ? 'none' : 'block'; };
 window.addEventListener('online', syncNet); window.addEventListener('offline', syncNet); syncNet();
-
 var __a2dPrompt = null;
 var __a2dShownThisVisit = false;
 var __a2dQualified = false;
@@ -421,7 +369,6 @@ var main = document.createElement('span');
 main.textContent = '添加到桌面，点击可直达';
 var never = document.createElement('span');
 never.textContent = '不再提示';
-
 never.style.cssText = 'color:var(--text-light);font-size:12px;opacity:.85;flex:none;padding:0 2px';
 t.appendChild(main); t.appendChild(never);
 t.setAttribute('role', 'button'); t.setAttribute('tabindex', '0');
@@ -455,7 +402,6 @@ window.addEventListener('appinstalled', function () { __a2dPrompt = null; try { 
 try {
 if (a2dInstalled()) return;
 try { if (localStorage.getItem('wnzyq_a2d_never')) return; } catch (eN) {}
-
 if (localStorage.getItem('wnzyq_a2d_ok') && !a2dInstalled()) localStorage.removeItem('wnzyq_a2d_ok');
 if (localStorage.getItem('wnzyq_a2d_ok')) return;
 var v = parseInt(localStorage.getItem('wnzyq_visits') || '0', 10) || 0;
@@ -470,15 +416,10 @@ tryA2D();
 function renderShopInfo() {
 var cfg = (typeof SHOP_CONFIG !== 'undefined') ? SHOP_CONFIG : null;
 var name = DATA.shopName || (cfg && cfg.shopName) || '';
-
 var isDefault = !name || name === '万能资源圈';
-
 shopNameEl.textContent = isDefault ? '万能资源圈・资源' : name;
 document.title = (isDefault ? '万能资源圈' : name) + '・资源';
-
-
 }
-
 function closeAnnModal() {
 var m = document.getElementById('annModal'); if (m) m.classList.remove('open');
 if (window.setBodyLock) setBodyLock(false);
@@ -486,7 +427,6 @@ window.__annShown = false; window.__annDismissed = true;
 var _annSkel = document.getElementById('annSkeleton'); if (_annSkel) _annSkel.style.display = '';
 try { document.querySelectorAll('#annModal video').forEach(function (v) { v.pause(); }); } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
 window.openAnnModal = function () {
 var m = document.getElementById('annModal'); if (!m) return;
 try {
@@ -495,25 +435,37 @@ if (window.setBodyLock) setBodyLock(true);
 window.__annShown = true;
 renderAnnContent();
 showAnnDefault();
-
 if (window.__annMarkActiveRead) window.__annMarkActiveRead();
 } catch (e) { if (window.__silent) window.__silent(e); }
 if (window.__haptic) window.__haptic();
 };
-
+function __annTitleOf(a, plainText) {
+var t = String((a && a.title) || '').replace(/\s+/g, ' ').trim();
+if (t && t !== '公告') return t;
+var p = String(plainText || '').replace(/\s+/g, ' ').trim();
+if (p) return p.slice(0, 20) + (p.length > 20 ? '…' : '');
+return '（无标题公告）';
+}
 window.__annTextOf = function (annId) {
 var list = (DATA && DATA.announcements) || [];
 var id = String(annId == null ? '' : annId);
+if (!id) {
+var _bdNow = document.getElementById('annBody');
+id = String((_bdNow && _bdNow.dataset && _bdNow.dataset.annId) || '');
+}
 var a = null, i;
 for (i = 0; i < list.length; i++) { if (String((list[i] || {}).id) === id) { a = list[i]; break; } }
 if (!a && !id) {
 for (i = 0; i < list.length; i++) { if (Number(list[i] && list[i].level) === 1) { a = list[i]; break; } }
 if (!a) a = list[0] || null;
 }
-if (!a) return { title: '公告', text: __annPlain(String((DATA && DATA.announcement) || '')) };
-return { title: String(a.title || '公告').trim(), text: __annPlain(String(a.content || '')) };
+if (!a) {
+var _legacy = __annPlain(String((DATA && DATA.announcement) || ''));
+return { title: __annTitleOf(null, _legacy), text: _legacy };
+}
+var _body = __annPlain(String(a.content || ''));
+return { title: __annTitleOf(a, _body), text: _body };
 };
-
 function __annPlain(html) {
 var s = String(html || '');
 s = s.replace(/<br\s*\/?>/gi, '\n')
@@ -529,7 +481,6 @@ window.__annOpenById = function (annId) {
 try {
 var id = String(annId == null ? '' : annId);
 if (window.openAnnModal) window.openAnnModal();
-
 var fold = document.getElementById('annTabsFold');
 if (fold && fold.getAttribute('aria-expanded') === 'false' && !fold.hidden) { try { fold.click(); } catch (eF) { if (window.__silent) window.__silent(eF); } }
 var tabs = document.querySelectorAll('#annTabs .ann-tab');
@@ -543,27 +494,23 @@ return true;
 } catch (e) { if (window.__silent) window.__silent(e); return false; }
 };
 function showAnnDefault() {
-
-
 try { var _amOpen = (document.getElementById('annModal') || {}).classList && document.getElementById('annModal').classList.contains('open'); if (_amOpen && window.__annMarkAllRead) window.__annMarkAllRead(); } catch (e0) { if (window.__silent) window.__silent(e0); }
 var l = DATA.announcements || [];
 var d = l.find(function (x) { return x.level === 1; }) || l[0];
 if (!d) return;
 try { var _tt = document.getElementById('annTitleTab'); if (_tt) { _tt.dataset.annId = String(d.id); if (window.__annUnread) window.__annUnread(); } } catch (e0) { if (window.__silent) window.__silent(e0); }
 var bd = document.getElementById('annBody');
+if (bd) { try { bd.dataset.annId = String(d.id); } catch (eD) { if (window.__silent) window.__silent(eD); } }
 if (bd) { var _c3 = sanitizeHTML(d.content || ''); bd.innerHTML = _c3 || '<div class="ann-empty"><div class="ann-empty-icon"><svg viewBox="0 0 24 24" width="48" height="48" fill="currentColor" aria-hidden="true"><path d="M12 2 3 6.8v10.4L12 22l9-4.8V6.8L12 2zm7.5 5.3L12 10.9 4.5 7.3 12 3.3l7.5 4zM5 9l6.2 3.3v8.1L5 17.1V9zm8.8 11.4v-8.1L20 9v8.1l-6.2 3.3z"/></svg></div><div class="ann-empty-title">该公告暂无内容</div></div>'; bindMediaFail(bd); bindLightbox(bd);
 bindQuoteCopyButtons(bd); bindFileCards(bd); }
 var tt = document.getElementById('annTitleTab'); if (tt) tt.classList.add('active');
 document.querySelectorAll('#annTabs .ann-tab').forEach(function (x) { x.classList.remove('active'); });
 }
 function renderAnnContent() {
-
 clearTimeout(window.__annSkelT);
 var _annSkel = document.getElementById('annSkeleton'); if (_annSkel) _annSkel.style.display = 'none';
 var list = DATA.announcements || [];
-
 var _annReal = list.filter(__annHasContent);
-
 if (_annReal.length && _annReal.length < list.length) {
 var _annIdx = {};
 _annReal.forEach(function (x, i2) { _annIdx[String(x.id)] = i2; });
@@ -571,7 +518,6 @@ list = list.map(function (x, i2) { return { x: x, i: i2, has: __annHasContent(x)
 .sort(function (p1, p2) { return p1.has - p2.has || p1.i - p2.i; })
 .map(function (o) { return o.x; });
 }
-
 if (!list.some(function (x) { return x.level === 1; })) {
 var _defA = { id: 'def', title: '公告', content: DATA.announcement || '', hidden: 0, sort: 0, level: 1 };
 if (__annHasContent(_defA)) list = [_defA].concat(list);
@@ -595,11 +541,11 @@ __annTransitioning = true;
 var ts = document.querySelectorAll('#annTabs .ann-tab');
 ts.forEach(function (x) { x.classList.remove('active'); }); var tt = document.getElementById('annTitleTab'); if (tt) tt.classList.remove('active');
 t.classList.add('active');
-
-__centerSelX(t);
+__scrollIntoCenter(t);
 var bd = document.getElementById('annBody');
 if (bd) {
 bd.classList.add('ann-body-fade-out');
+try { bd.dataset.annId = String(a.id); } catch (eD) { if (window.__silent) window.__silent(eD); }
 setTimeout(function () {
 var _c2 = sanitizeHTML(a.content || ''); bd.innerHTML = _c2 || '<div class="ann-empty"><div class="ann-empty-icon"><svg viewBox="0 0 24 24" width="48" height="48" fill="currentColor" aria-hidden="true"><path d="M12 2 3 6.8v10.4L12 22l9-4.8V6.8L12 2zm7.5 5.3L12 10.9 4.5 7.3 12 3.3l7.5 4zM5 9l6.2 3.3v8.1L5 17.1V9zm8.8 11.4v-8.1L20 9v8.1l-6.2 3.3z"/></svg></div><div class="ann-empty-title">该公告暂无内容</div></div>'; bindMediaFail(bd); bindLightbox(bd);
 bindQuoteCopyButtons(bd); bindFileCards(bd);
@@ -616,10 +562,10 @@ tabs.appendChild(t);
 var body = document.getElementById('annBody');
 var defAnn = list.find(function (x) { return x.level === 1; }) || list[0]; var tt = document.getElementById('annTitleTab');
 if (tt && defAnn) { tt.dataset.annId = String(defAnn.id); if (window.__annUnread) window.__annUnread(); }
+if (body) { try { body.dataset.annId = String((defAnn && defAnn.id) || ''); } catch (eD) { if (window.__silent) window.__silent(eD); } }
 if (tt) tt.classList.add('active'); if (body) { var _c = sanitizeHTML((defAnn && defAnn.content) || ''); body.innerHTML = _c || '<div class="ann-empty"><div class="ann-empty-icon"><svg viewBox="0 0 24 24" width="48" height="48" fill="currentColor" aria-hidden="true"><path d="M12 2 3 6.8v10.4L12 22l9-4.8V6.8L12 2zm7.5 5.3L12 10.9 4.5 7.3 12 3.3l7.5 4zM5 9l6.2 3.3v8.1L5 17.1V9zm8.8 11.4v-8.1L20 9v8.1l-6.2 3.3z"/></svg></div><div class="ann-empty-title">该公告暂无内容</div></div>'; bindMediaFail(body); bindLightbox(body);
 bindQuoteCopyButtons(body); bindFileCards(body); }
 }
-
 function __annHasContent(a) {
 if (!a || a.hidden) return false;
 var html = String(a.content || '');
@@ -634,14 +580,10 @@ return false;
 function renderAnnouncement() {
 try { var mask = document.getElementById('annModal');
 if (!mask) return;
-
 if (window.__annReady && mask.classList.contains('open')) return;
 var _annSkel = document.getElementById('annSkeleton');
 if (!(DATA.announcements || []).length && !String(DATA.announcement || '').trim()) {
-
 if (window.__skelPhase) {
-
-
 if (_annSkel) _annSkel.style.display = 'none';
 mask.classList.remove('open');
 return;
@@ -653,11 +595,8 @@ return;
 if (_annSkel) _annSkel.style.display = 'none';
 window.__annReady = true;
 var mode = DATA.announcementMode || 'always';
-
-
 if (window.__pvMode) { if (!window.__annPvShown) mask.classList.remove('open'); if (_annSkel) _annSkel.style.display = 'none'; return; }
 if (mode === 'off') { mask.classList.remove('open'); if (_annSkel) _annSkel.style.display = 'none'; return; }
-
 var _annAll = DATA.announcements || [];
 if (!_annAll.some(function (x) { return x.level === 1; })) {
 var _defB = { id: 'def', title: '公告', content: DATA.announcement || '', hidden: 0, sort: 0, level: 1 };
@@ -666,7 +605,6 @@ if (__annHasContent(_defB)) _annAll = [_defB].concat(_annAll);
 _annAll = _annAll.filter(__annHasContent);
 if (!_annAll.length) { mask.classList.remove('open'); if (_annSkel) _annSkel.style.display = 'none'; return; }
 if (window.__annSilent) { window.__annSilent = false; return; } if (window.__annDismissed) return; if (window.__annShown || mask.classList.contains('open')) { if (mode === 'session') { try { if (!sessionStorage.getItem('wnzyq_ann_session')) sessionStorage.setItem('wnzyq_ann_session', '1'); } catch (e) { if (window.__silent) window.__silent(e); } } else if (mode === 'daily') { try { var _td = new Date().toDateString(); if (localStorage.getItem('wnzyq_ann_date') !== _td) localStorage.setItem('wnzyq_ann_date', _td); } catch (e) { if (window.__silent) window.__silent(e); } }
-
 if (mask.classList.contains('open')) { renderAnnContent(); if (window.__annMarkAllRead) window.__annMarkAllRead(); }
 return; }
 var list = _annAll;
@@ -684,18 +622,15 @@ sessionStorage.setItem('wnzyq_ann_session', '1');
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 window.__annShown = true;
-
 if (!window.__pvMode) return;
 mask.classList.add('open');
 setBodyLock(true);
-
 try {
 renderAnnContent();
 if (window.__annMarkActiveRead) window.__annMarkActiveRead();
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
 function __announceList(name) {
 setTimeout(function () {
 try {
@@ -704,7 +639,6 @@ if (window.__srSay) window.__srSay((name || '') + '，' + n + ' 个资源');
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 }, 700);
 }
-
 function __scrollIntoCenter(el) {
 if (!el || el.nodeType !== 1) return false;
 var box = null, p = el.parentNode;
@@ -732,8 +666,6 @@ return true;
 }
 window.__scrollIntoCenter = __scrollIntoCenter;
 window.__centerSelX = __scrollIntoCenter;
-
-
 function __centerSweep(root) {
 var list = null;
 try {
@@ -744,40 +676,33 @@ try { __scrollIntoCenter(list[i]); } catch (e0) {}
 }
 }
 window.__centerSweep = __centerSweep;
-
 try {
-
 document.addEventListener('click', function (e) {
 var t = e.target && e.target.closest ? e.target.closest(
 '[role="tab"], .tab, .category-tag, .sub-category-tag, .ann-tab, .fav-chip, .recent-chip, .cp-item, .variant-tab, .fav-tab, .view-btn, .time-btn'
 ) : null;
 if (!t) return;
-setTimeout(function () { __scrollIntoCenter(t); }, 0);
+setTimeout(function () { try { __scrollIntoCenter(t); } catch (e0) {} }, 0);
+setTimeout(function () { try { __centerSweep(); } catch (e1) {} }, 320);
 }, false);
-
 __centerSweep();
 setTimeout(function () { __centerSweep(); }, 700);
 setTimeout(function () { __centerSweep(); }, 1800);
 window.addEventListener('resize', function () { __centerSweep(); });
 } catch (eSweep) { if (window.__silent) window.__silent(eSweep); }
-
 function renderCategories() {
 var cats = DATA.categories.slice();
-
 if (!cats.length && !window.__shopEntryDone && !window.__loadFailed && window.location.protocol !== 'file:') return;
 if (!cats.find(function (c) { return Number(c.id) === 0; })) {
 cats.unshift({ id: 0, name: '全部', parent_id: 0 });
 }
 var topCats = cats.filter(function (c) { return !c.parent_id || Number(c.parent_id) === 0; });
-
 categoryBar.innerHTML = '';
 topCats.forEach(function (c) {
 var tag = document.createElement('div');
 tag.className = 'category-tag' + (c.id === currentCat ? ' active' : '');
 tag.textContent = c.name;
-
 tag.setAttribute('data-cid', String(Number(c.id) || 0));
-
 tag.setAttribute('role', 'button');
 tag.tabIndex = 0;
 tag.setAttribute('aria-pressed', c.id === currentCat ? 'true' : 'false');
@@ -792,19 +717,13 @@ __fadeRenderProducts();
 });
 categoryBar.appendChild(tag);
 });
-
-
-
 var act = categoryBar.querySelector('.category-tag.active');
 if (act) {
-
 try {
 if (act.scrollIntoView) act.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 }
-
 renderSubCategories();
-
 setTimeout(function () {
 catIsOverflow = categoryBar.scrollWidth > categoryBar.clientWidth + 5; if (!catIsOverflow) { catExpanded = false; categoryBar.classList.remove('expanded'); catToggle.classList.remove('open'); var ar = catToggle.querySelector('.toggle-arrow'); if (ar) ar.style.transform = 'rotate(-90deg)'; if (window.__fsCatLineUpdate) window.__fsCatLineUpdate(false); return; }
 if (catExpanded) {
@@ -819,7 +738,6 @@ var arrow2 = catToggle.querySelector('.toggle-arrow');
 if (arrow2) arrow2.style.transform = 'rotate(-90deg)';
 }
 if (window.__fsCatLineUpdate) window.__fsCatLineUpdate(false);
-
 try {
 var actNow = categoryBar.querySelector('.category-tag.active');
 if (actNow) {
@@ -829,27 +747,21 @@ actNow.scrollIntoView({ block: 'nearest', inline: isExp ? 'nearest' : 'center', 
 } catch (eAct) { if (window.__silent) window.__silent(eAct); }
 }, 50);
 }
-
 function renderSubCategories() {
 var subWrap = document.getElementById('subCatWrap');
 var subBar = document.getElementById('subCategoryBar');
 if (!subWrap || !subBar) return;
-
 if (currentCat === 0) {
 subWrap.style.display = 'none';
 return;
 }
-
 var subCats = DATA.categories.filter(function (c) { return Number(c.parent_id) === currentCat; });
 if (subCats.length === 0) {
 subWrap.style.display = 'none';
 return;
 }
-
-
 subWrap.style.display = '';
 subBar.innerHTML = '';
-
 var allTag = document.createElement('div');
 allTag.className = 'sub-category-tag' + (currentSubCat === 0 ? ' active' : '');
 allTag.textContent = '全部';
@@ -864,7 +776,6 @@ __announceList('全部');
 __fadeRenderProducts();
 });
 subBar.appendChild(allTag);
-
 subCats.forEach(function (c) {
 var tag = document.createElement('div');
 tag.className = 'sub-category-tag' + (c.id === currentSubCat ? ' active' : '');
@@ -881,9 +792,7 @@ __fadeRenderProducts();
 });
 subBar.appendChild(tag);
 });
-
 subBar.classList.remove('re-in'); void subBar.offsetWidth; subBar.classList.add('re-in');
-
 setTimeout(function () {
 subCatIsOverflow = subBar.scrollWidth > subBar.clientWidth + 5;
 if (subCatExpanded) {
@@ -901,7 +810,6 @@ var arrow2 = subCatToggle.querySelector('.toggle-arrow');
 if (arrow2) arrow2.style.transform = 'rotate(-90deg)';
 }
 }
-
 try {
 var sAct = subBar.querySelector('.sub-category-tag.active');
 if (sAct) {
@@ -911,7 +819,6 @@ sAct.scrollIntoView({ block: 'nearest', inline: sExp ? 'nearest' : 'center', beh
 } catch (eSAct) { if (window.__silent) window.__silent(eSAct); }
 }, 50);
 }
-
 function __productKeyEqual(a, b) {
 if (!a || !b) return false;
 if (a.id !== b.id) return false;
@@ -919,10 +826,7 @@ return a.title === b.title && a.desc === b.desc && a.img === b.img &&
 a.price === b.price && a.is_online === b.is_online &&
 a.is_hidden === b.is_hidden && a.cid === b.cid && a.sort === b.sort;
 }
-
-
 function getFilteredProducts(srcList) {
-
 if (window.__favShareIds && window.__favShareIds.length) {
 var __shSet = {};
 window.__favShareIds.forEach(function (id) { __shSet[Number(id)] = 1; });
@@ -939,7 +843,6 @@ var kw = searchInput.value.trim().toLowerCase();
 var subCatIds = DATA.categories
 .filter(function (c) { return Number(c.parent_id) === currentCat; })
 .map(function (c) { return Number(c.id); });
-
 return base.filter(function (p) {
 if (p.is_online !== true && p.is_online !== 1) return false;
 if (p.is_hidden === true || p.is_hidden === 1) return false;
@@ -954,13 +857,11 @@ if (cid !== currentCat && subCatIds.indexOf(cid) === -1) return false;
 if (kw) {
 var hit = String(p.title || '').toLowerCase().indexOf(kw) !== -1
 || String(p.desc || '').toLowerCase().indexOf(kw) !== -1;
-
 if (!hit) {
 var t = String(p.title || '');
 hit = __smartMatch(kw, t);
 if (!hit) hit = __smartMatch(kw, String(p.desc || '').slice(0, 60));
 }
-
 if (!hit && /\s/.test(kw)) {
 var __words = kw.split(/\s+/).filter(function (w) { return w; });
 if (__words.length > 1) {
@@ -978,8 +879,6 @@ if (!hit) return false;
 return true;
 });
 }
-
-
 var __PY_ANCHORS = '阿八嚓搭蛾发噶哈击喀垃呣拿哦啪期然撒塌挖希压匝';
 var __pyCache = {};
 function __pyInitial(ch) {
@@ -1013,7 +912,6 @@ if (text.toLowerCase().indexOf(kw) !== -1) return true;
 if (kw.length >= 2 && __fuzzy(kw, ini)) return true;
 return false;
 }
-
 var currentPage = 1;
 var __uniPager = null;
 var __pageTurning = false;
@@ -1021,14 +919,10 @@ var __variantTransitioning = false;
 var __annTransitioning = false;
 var PAGE_SIZE = 20;
 var __pendingSearchOpts = null;
-
-
 var SORT_DEF = 'def';
 var SORT_HOT = 'hot';
 var SORT_NEWEST = 'newest';
 var SORT_PRICE = 'price';
-
-
 var __SORT_TYPES = [
 { v: SORT_DEF, t: '默认', dir: false },
 { v: SORT_HOT, t: '热度', dir: true, def: 'desc' },
@@ -1040,29 +934,24 @@ var sortDir = 'desc';
 var __sortCache = null;
 var __sortPromise = null;
 var __sortLoadingKey = '';
-
 function __sortKey() {
 return (Number(currentCat) || 0) + ':' + (Number(currentSubCat) || 0) + ':' + String((searchInput && searchInput.value) || '').trim().toLowerCase();
 }
 function __sortActive() { return sortType !== SORT_DEF; }
-
 function __sortReady() {
 return !!__sortActive() && !!__sortCache && __sortCache.key === __sortKey() && !!__sortCache.list;
 }
-
 function __sortMode() {
 if (sortType === SORT_HOT) return sortDir === 'asc' ? 'hot_asc' : 'hot';
 if (sortType === SORT_NEWEST) return sortDir === 'asc' ? 'newest_asc' : 'newest';
 if (sortType === SORT_PRICE) return sortDir === 'asc' ? 'price' : 'price_desc';
 return SORT_DEF;
 }
-
 function __sortApply(list) {
 var arr = (list || []).slice();
 var mode = __sortMode();
 var priceOf = function (p) { var n = Number(p && p.price); return isFinite(n) ? n : 0; };
 var timeOf = function (p) { return String(p && (p.updated_at || p.created_at) || ''); };
-
 if (mode === 'price') {
 arr.sort(function (a, b) { return priceOf(a) - priceOf(b); });
 } else if (mode === 'price_desc') {
@@ -1081,7 +970,6 @@ var val = function (p) {
 var h = __hotMap && __hotMap[String(p && p.id)];
 if (!h) return 0;
 if (h.hot !== undefined && h.hot !== null) return Number(h.hot) || 0;
-
 return (Number(h.views) || 0) * __HOT_W.view
 + (Number(h.contacts) || 0) * __HOT_W.contact
 + (Number(h.unlocks) || 0) * __HOT_W.unlock
@@ -1093,7 +981,6 @@ return mode === 'hot' ? (val(b) - val(a)) : (val(a) - val(b));
 }
 return arr;
 }
-
 function __sortFetch() {
 var key = __sortKey();
 if (__sortCache && __sortCache.key === key && __sortCache.list) return Promise.resolve(__sortCache.list);
@@ -1121,13 +1008,11 @@ __sortPromise = req.then(function (r) { return r && r.ok ? r.json() : null; })
 .catch(function () { return done(null); });
 return __sortPromise;
 }
-
 function __sortEnsure() {
 if (!__sortActive() || __sortReady() || __sortPromise) return;
 if (__sortCache && __sortCache.key === __sortKey() && !__sortCache.list) return;
 __sortFetch().then(function (list) { if (list && __sortActive()) renderProducts(); });
 }
-
 function __applySort() {
 currentPage = 1;
 __syncSortUI();
@@ -1136,7 +1021,6 @@ __sortCache = null; __sortPromise = null; __sortLoadingKey = '';
 renderProducts();
 return;
 }
-
 var prep = sortType === SORT_HOT && !__hotMap ? __hotFetch() : Promise.resolve(null);
 prep.then(function () {
 if (__sortCache && __sortCache.key === __sortKey() && __sortCache.list) { renderProducts(); return; }
@@ -1146,7 +1030,6 @@ renderProducts();
 });
 });
 }
-
 function __pickSortType(v) {
 var def = null;
 for (var i = 0; i < __SORT_TYPES.length; i++) if (__SORT_TYPES[i].v === v) def = __SORT_TYPES[i];
@@ -1155,14 +1038,12 @@ sortType = v;
 if (def.dir) sortDir = def.def;
 __applySort();
 }
-
 function __sortTypeDef() {
 for (var i = 0; i < __SORT_TYPES.length; i++) if (__SORT_TYPES[i].v === sortType) return __SORT_TYPES[i];
 return __SORT_TYPES[0];
 }
 function __setSortDir(d) {
 var cur = __sortTypeDef();
-
 if (!cur.dir) {
 if (window.showToast) window.showToast('请先选择排序类型，再点击 ⇅', 'info');
 return;
@@ -1171,7 +1052,6 @@ if (sortDir === d) return;
 sortDir = d;
 __applySort();
 }
-
 function __syncSortUI() {
 var cur = __SORT_TYPES[0];
 for (var i = 0; i < __SORT_TYPES.length; i++) if (__SORT_TYPES[i].v === sortType) cur = __SORT_TYPES[i];
@@ -1199,8 +1079,6 @@ el.setAttribute('aria-selected', on ? 'true' : 'false');
 }
 }
 var __sortCloseFn = null;
-
-
 var __HOT_W = { view: 1, contact: 5, unlock: 8, favorite: 10 };
 var __hotMap = null;
 var __hotPromise = null;
@@ -1219,15 +1097,12 @@ __hotMap = map; __hotPromise = null; return map;
 .catch(function () { __hotMap = {}; __hotPromise = null; return __hotMap; });
 return __hotPromise;
 }
-
-
 function __initSortControl() {
 var picker = document.getElementById('sortPicker');
 var disp = document.getElementById('sortDisplay');
 var panel = document.getElementById('sortPanel');
 var dirBtn = document.getElementById('sortDirBtn');
 if (!picker || !disp || !panel) return;
-
 panel.innerHTML = '';
 __SORT_TYPES.forEach(function (o) {
 var it = document.createElement('div');
@@ -1239,9 +1114,7 @@ it.textContent = o.t;
 it.addEventListener('click', function () { if (__sortCloseFn) __sortCloseFn(true); __pickSortType(o.v); });
 panel.appendChild(it);
 });
-
 function items() { return Array.prototype.slice.call(panel.querySelectorAll('.cp-item')); }
-
 function place() {
 var r = disp.getBoundingClientRect();
 var w = Math.max(112, Math.round(r.width + 26));
@@ -1258,7 +1131,6 @@ if (picker.classList.contains('open')) return;
 picker.classList.add('open');
 disp.setAttribute('aria-expanded', 'true');
 place();
-
 setTimeout(function () {
 if (!picker.classList.contains('open')) return;
 var cur = panel.querySelector('.cp-item.selected') || panel.children[0];
@@ -1268,7 +1140,6 @@ if (cur) cur.focus({ preventScroll: true });
 function close(back) {
 picker.classList.remove('open');
 panel.classList.remove('open');
-
 setTimeout(function () {
 if (picker.classList.contains('open')) return;
 panel.style.top = ''; panel.style.left = ''; panel.style.width = '';
@@ -1276,7 +1147,6 @@ panel.style.top = ''; panel.style.left = ''; panel.style.width = '';
 disp.setAttribute('aria-expanded', 'false');
 if (back) disp.focus({ preventScroll: true });
 }
-
 disp.addEventListener('click', function () {
 if (picker.classList.contains('open')) close(false); else open();
 });
@@ -1302,9 +1172,7 @@ close(false);
 });
 window.addEventListener('resize', function () { if (picker.classList.contains('open')) close(false); });
 window.addEventListener('scroll', function () { if (picker.classList.contains('open')) close(false); }, true);
-
 if (dirBtn) {
-
 dirBtn.addEventListener('click', function () {
 __setSortDir(sortDir === 'asc' ? 'desc' : 'asc');
 });
@@ -1314,14 +1182,11 @@ else if (e.key === 'ArrowDown') { e.preventDefault(); __setSortDir('desc'); }
 else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); __setSortDir(sortDir === 'asc' ? 'desc' : 'asc'); }
 });
 }
-
 __sortCloseFn = close;
 __syncSortUI();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', __initSortControl);
 else __initSortControl();
-
-
 function __flushPendingSearch() {
 if (!__pendingSearchOpts) return;
 var _opts = __pendingSearchOpts;
@@ -1329,7 +1194,6 @@ __pendingSearchOpts = null;
 if (_opts.page) __turnToPage(_opts.page);
 else __fadeRenderProducts(_opts.cb);
 }
-
 function __turnToPage(p) {
 if (p === currentPage || __pageTurning) {
 if (__pageTurning && p !== currentPage) __pendingSearchOpts = { page: p };
@@ -1337,7 +1201,6 @@ return;
 }
 __pageTurning = true;
 currentPage = p;
-
 if (usingRemote && DATA._backendPaged && !__sortReady()) {
 fetchRemote({ page: p }).then(function (res) {
 if (res && res.stale) { __pageTurning = false; return; }
@@ -1360,7 +1223,6 @@ try { window.scrollTo({ top: 0, behavior: 'auto' }) ; } catch (e) { try { window
 __flushPendingSearch();
 }
 }
-
 function __fadeRenderProducts(cb) {
 if (__pageTurning) {
 __pendingSearchOpts = { cb: cb };
@@ -1368,7 +1230,6 @@ return;
 }
 __pageTurning = true;
 if (cb) cb();
-
 var _hit = false;
 try {
 var _k0 = __cacheKey(currentPage, currentCat, currentSubCat, (searchInput.value || '').trim());
@@ -1376,7 +1237,6 @@ _hit = !!(__pageCache[_k0] && __pageCache[_k0].products);
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 window.__fastNav = _hit;
 if (usingRemote && DATA._backendPaged) {
-
 var _grid = document.getElementById('productGrid');
 var _oldPager = document.getElementById('pager');
 if (_grid && !_hit) _grid.classList.add('is-switching');
@@ -1410,8 +1270,6 @@ __pageTurning = false;
 __flushPendingSearch();
 }
 }
-
-
 function hlTitle(text, kw) {
 var s = String(text || '');
 if (!kw) return s;
@@ -1424,7 +1282,6 @@ i = hit + k.length;
 }
 return out + esc(s.slice(i));
 }
-
 var __FAV_KEY = 'wnzyq_fav';
 var __FAV_CUR_KEY = 'wnzyq_fav_cur';
 var __FAV_MAX = 300;
@@ -1436,7 +1293,6 @@ var __FAV_OK = (function () {
 try { localStorage.setItem('__fav_probe', '1'); localStorage.removeItem('__fav_probe'); return true; }
 catch (e) { return false; }
 })();
-
 function __favNormItem(x) {
 if (!x) return null;
 var id = Number(x.id != null ? x.id : 0);
@@ -1449,7 +1305,6 @@ cid: Number(x.cid != null ? x.cid : (x.c || 0)) || 0,
 img: String(x.img != null ? x.img : (x.i || '')),
 at: Number(x.at || 0) || Date.now()
 };
-
 var __note = String(x.note == null ? '' : x.note).trim();
 if (__note) __it.note = __note.slice(0, 40);
 return __it;
@@ -1464,7 +1319,6 @@ if (it && !seen[String(it.id)]) { seen[String(it.id)] = 1; out.push(it); }
 }
 return out;
 }
-
 function __favNormStore(raw) {
 var store = { boxes: [], subs: [] };
 if (Array.isArray(raw)) {
@@ -1475,7 +1329,6 @@ if (raw && typeof raw === 'object') {
 var boxes = Array.isArray(raw.boxes) ? raw.boxes : [];
 boxes.forEach(function (b, i) {
 if (!b) return;
-
 store.boxes.push({
 id: String(b.id || ('b_' + i)),
 name: String(b.name || '收藏夹').slice(0, 12),
@@ -1502,7 +1355,6 @@ if (store.boxes.length > __FAV_BOX_MAX) store.boxes = store.boxes.slice(0, __FAV
 if (store.subs.length > __FAV_SUB_MAX) store.subs = store.subs.slice(0, __FAV_SUB_MAX);
 return store;
 }
-
 var __FAV = null;
 var __FAV_IDS = null;
 function __favLoad() {
@@ -1544,7 +1396,6 @@ img: String(p && p.img || ''),
 at: Date.now()
 };
 }
-
 function __favPaint(el, on) {
 if (!el) return;
 var t = el.getAttribute('data-fav-title') || '';
@@ -1553,7 +1404,6 @@ el.setAttribute('aria-label', (on ? '取消收藏 ' : '收藏 ') + t);
 el.title = on ? '取消收藏' : '收藏';
 if (el.classList) { if (on) el.classList.add('is-fav'); else el.classList.remove('is-fav'); }
 }
-
 function __favRefreshUI(id, on) {
 try {
 var nodes = document.querySelectorAll('[data-fav-id]');
@@ -1562,8 +1412,6 @@ if (String(nodes[i].getAttribute('data-fav-id')) === String(id)) __favPaint(node
 }
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
-
 function __favCurIdRead() { try { return localStorage.getItem(__FAV_CUR_KEY) || ''; } catch (e) { return ''; } }
 function __favCurIdWrite(id) { try { localStorage.setItem(__FAV_CUR_KEY, String(id || '')); } catch (e) { if (window.__silent) window.__silent(e); } }
 window.__favCurrentBoxId = function () {
@@ -1588,10 +1436,7 @@ window.__favSubs = function () { return __favLoad().subs; };
 window.__favBoxById = function (id) { var st = __favLoad(); for (var i = 0; i < st.boxes.length; i++) { if (st.boxes[i].id === id) return st.boxes[i]; } return null; };
 window.__favTotal = function () { return Object.keys(__favIds()).length; };
 window.__favSnapFromProduct = __favSnap;
-
-
 window.__favHas = function (id) { var s = __favIds(); return !!s[String(Number(id) || 0)]; };
-
 window.__favAll = function () {
 var b = window.__favCurrentBox();
 if (!b) return [];
@@ -1599,7 +1444,6 @@ var a = (b.items || []).slice();
 a.sort(function (x, y) { return (y.at || 0) - (x.at || 0); });
 return a;
 };
-
 window.__favToggle = function (id, snapshot) {
 var nid = Number(id) || 0;
 if (!nid) return null;
@@ -1622,8 +1466,6 @@ __FAV_IDS = null;
 __favRefreshUI(nid, on);
 return on;
 };
-
-
 window.__favAddBox = function (name) {
 name = String(name || '').trim().slice(0, 12);
 if (!name) { if (window.showToast) window.showToast('夹名不能为空', 'info'); return null; }
@@ -1651,7 +1493,6 @@ return false;
 };
 window.__favDeleteBox = function (id) {
 var st = __favLoad();
-
 for (var q = 0; q < st.boxes.length; q++) {
 if (String(st.boxes[q].id) === String(id) && st.boxes[q].locked) {
 if (window.showToast) window.showToast('该收藏夹已锁定', 'info');
@@ -1673,14 +1514,11 @@ var st = __favLoad();
 for (var i = 0; i < st.boxes.length; i++) { if (st.boxes[i].id === id) { st.boxes[i].shareCode = String(code || ''); __favPersist(); return true; } }
 return false;
 };
-
-
 function __favFindBox(boxId) {
 var st = __favLoad(), id = String(boxId || '');
 for (var i = 0; i < st.boxes.length; i++) { if (String(st.boxes[i].id) === id) return st.boxes[i]; }
 return null;
 }
-
 function __favAfterItemsChange() {
 __FAV_IDS = null;
 var set = __favIds();
@@ -1693,9 +1531,7 @@ __favPaint(nodes[i], !!set[k]);
 } catch (e) { if (window.__silent) window.__silent(e); }
 try { if (window.__favUpdateEntry) window.__favUpdateEntry(); } catch (e2) { if (window.__silent) window.__silent(e2); }
 }
-
 window.__favReload = function () { __favInvalidate(); };
-
 var __FAV_SORT_KEY = 'wnzyq_fav_sort';
 function __favSortModeAll() {
 try { var o = JSON.parse(localStorage.getItem(__FAV_SORT_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; }
@@ -1703,7 +1539,6 @@ catch (e) { return {}; }
 }
 window.__favSortModeGet = function (boxId) {
 var m = __favSortModeAll()[String(boxId || '')];
-
 if (m === 'name') return 'name';
 if (m === 'cat') return 'cat';
 return 'time';
@@ -1715,7 +1550,6 @@ all[String(boxId || '')] = (mode === 'name') ? 'name' : 'time';
 localStorage.setItem(__FAV_SORT_KEY, JSON.stringify(all));
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
 function __favNameCmp(a, b) {
 var x = String((a && a.title) || ''), y = String((b && b.title) || '');
 var r = 0;
@@ -1724,7 +1558,6 @@ if (r !== 0) return r;
 return (Number(b && b.at) || 0) - (Number(a && a.at) || 0);
 }
 window.__favNameCmp = __favNameCmp;
-
 window.__favClearBox = function (boxId) {
 var box = __favFindBox(boxId);
 if (!box) return -1;
@@ -1735,7 +1568,6 @@ if (!__favPersist()) { __favInvalidate(); return -1; }
 __favAfterItemsChange();
 return n;
 };
-
 window.__favSortBoxByTime = function (boxId) {
 var box = __favFindBox(boxId);
 if (!box) return -1;
@@ -1748,7 +1580,6 @@ if (!__favPersist()) { __favInvalidate(); return -1; }
 __favAfterItemsChange();
 return items.length;
 };
-
 window.__favSortBoxByName = function (boxId) {
 var box = __favFindBox(boxId);
 if (!box) return -1;
@@ -1761,8 +1592,6 @@ if (!__favPersist()) { __favInvalidate(); return -1; }
 __favAfterItemsChange();
 return items.length;
 };
-
-
 window.__favSubGet = function (code) {
 var st = __favLoad(), c = String(code || '').toUpperCase();
 for (var i = 0; i < st.subs.length; i++) { if (st.subs[i].code === c) return st.subs[i]; }
@@ -1797,8 +1626,6 @@ if (st.subs.length === n) return false;
 if (!__favPersist()) { __favInvalidate(); return false; }
 return true;
 };
-
-
 try {
 window.addEventListener('storage', function (e) {
 if (!e || e.key !== __FAV_KEY) return;
@@ -1807,12 +1634,9 @@ var set = __favIds();
 var nodes = document.querySelectorAll('[data-fav-id]');
 for (var i = 0; i < nodes.length; i++) __favPaint(nodes[i], !!set[String(nodes[i].getAttribute('data-fav-id'))]);
 __favUpdateEntry();
-
 if (window.__favShareSyncSubBtn) window.__favShareSyncSubBtn();
 });
 } catch (e) { if (window.__silent) window.__silent(e); }
-
-
 function __noCoverColorIdx(p) {
 try {
 var cats = (DATA && DATA.categories) || [];
@@ -1823,12 +1647,10 @@ if (Number(cats[i] && cats[i].id) === cid) return i % 5;
 } catch (e) { if (window.__silent) window.__silent(e); }
 return 0;
 }
-
 function __syncNoCoverHeight(grid) {
 try {
 if (!grid) return;
 if (grid.classList.contains('list-view')) { grid.style.removeProperty('--nc-h'); return; }
-
 var maxH = 0;
 var __ncPx = function (v, dv) { var n = parseFloat(v); return isFinite(n) && n > 0 ? n : (dv || 0); };
 var kids = grid.querySelectorAll('.product-card');
@@ -1839,7 +1661,6 @@ var imgEl = k.querySelector('.card-img');
 var bodyEl = k.querySelector('.card-body');
 var hh = 0;
 if (imgEl && bodyEl) {
-
 var iw = __ncPx(getComputedStyle(imgEl).width, imgEl.offsetWidth);
 var kw = __ncPx(getComputedStyle(k).width, k.offsetWidth);
 if (iw > 0 && kw > 0 && iw >= kw * 0.9) hh = __ncPx(getComputedStyle(imgEl).height, imgEl.offsetHeight) + bodyEl.scrollHeight;
@@ -1848,14 +1669,12 @@ if (!(hh > 0)) hh = k.offsetHeight;
 if (hh > maxH) maxH = hh;
 }
 if (maxH > 0) {
-
 if (maxH < 150) return;
 grid.style.setProperty('--nc-h', maxH.toFixed(1) + 'px');
 } else grid.style.removeProperty('--nc-h');
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 window.__syncNoCoverHeight = __syncNoCoverHeight;
-
 function __ncSyncLater(grid) {
 __syncNoCoverHeight(grid);
 try {
@@ -1868,7 +1687,6 @@ setTimeout(function () { __syncNoCoverHeight(grid); }, d);
 });
 }
 window.__ncSyncLater = __ncSyncLater;
-
 (function () {
 var t = 0;
 var kick = function () {
@@ -1884,7 +1702,6 @@ window.addEventListener('orientationchange', kick);
 window.addEventListener('load', kick);
 } catch (e) { if (window.__silent) window.__silent(e); }
 })();
-
 try {
 var __ncRO = null;
 window.__ncWatch = function (grid) {
@@ -1907,12 +1724,9 @@ __ncRO.observe(grid);
 function buildProductCard(p, __isOffline, __withFav) {
 var card = document.createElement('div');
 card.className = 'product-card'; card.setAttribute('role', 'button'); card.tabIndex = 0;
-
-
 card.setAttribute('aria-label', String(p.title || '').trim() + (Number(p.price || 0) > 0 ? '，' + Number(p.price) + ' 元' : ''));
 card.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openModal(p); } });
 card.setAttribute('data-pid', p.id || 0);
-
 var __orig = p.img || '';
 var __noCover = !__orig;
 var img;
@@ -1928,18 +1742,13 @@ img.className = 'card-img';
 img.decoding = 'async'; img.loading = 'lazy';
 img.alt = p.title || '';
 }
-
-
 var __thumb = (typeof p.thumb === 'string' && p.thumb && p.thumb !== __orig) ? p.thumb : '';
-
 if (!__noCover) {
 if (__thumb) {
 loadImg(img, __thumb, __orig);
 } else {
 loadImg(img, __orig, '');
 }
-
-
 if (__thumb && __orig && __thumb !== __orig && (window.devicePixelRatio || 1) > 1.2) { img.srcset = __thumb + ' 1x, ' + __orig + ' 2x'; img.sizes = '(max-width:600px) 50vw, (max-width:900px) 33vw, 20vw'; }
 }
 var body = document.createElement('div');
@@ -1947,7 +1756,6 @@ body.className = 'card-body';
 var title = document.createElement('div');
 title.className = 'card-title';
 var __kw = (searchInput && searchInput.value || '').trim();
-
 if (__kw) title.innerHTML = hlTitle(p.title || '', __kw);
 else title.textContent = p.title || '';
 title.title = p.title || '';
@@ -1956,8 +1764,6 @@ desc.className = 'card-desc';
 desc.textContent = p.desc || '';
 body.appendChild(title);
 body.appendChild(desc);
-
-
 var _meta = document.createElement('div');
 _meta.className = 'card-meta';
 var _vN = (p.variants || []).length;
@@ -1969,7 +1775,6 @@ if (_cName) _metaParts.push(_cName);
 _meta.textContent = _metaParts.join('，');
 body.appendChild(_meta);
 var _pr = Number(p.price || 0);
-
 var prow = document.createElement('div');
 prow.className = 'card-price-row';
 var pEl = document.createElement('span');
@@ -1983,7 +1788,6 @@ body.appendChild(prow);
 card.appendChild(img);
 card.appendChild(body);
 if (!__isOffline) card.addEventListener('click', function () { if (Date.now() - (window.__ctxShownAt || 0) < 300) return; openModal(p); });
-
 var shell = document.createElement('div');
 shell.className = 'card-shell';
 shell.appendChild(card);
@@ -1996,22 +1800,17 @@ favBtn.setAttribute('data-fav-title', String(p.title || '').slice(0, 40));
 favBtn.innerHTML = '<svg class="fav-star" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6l2.6 5.3 5.9.85-4.3 4.15 1 5.85L12 16.9l-5.2 2.75 1-5.85L3.5 9.75l5.9-.85z"/></svg>';
 __favPaint(favBtn, window.__favHas(p.id));
 favBtn.addEventListener('click', function (ev) {
-
 ev.preventDefault(); ev.stopPropagation();
 var on = window.__favToggle(p.id, p);
 if (on === null) return;
-
 if (on === true) track(p.id, 'favorite');
 if (window.showToast) window.showToast(on ? '已收藏' : '已取消收藏', on ? 'success' : 'info');
 if (window.__favAfterToggle) window.__favAfterToggle();
 });
-
 shell.appendChild(favBtn);
 return shell;
 }
 window.__buildProductCard = buildProductCard;
-
-
 window.__shopEnsurePager = function () {
 try {
 if (window.__skelPhase || window.__loadFailed) return;
@@ -2020,20 +1819,13 @@ if ((DATA.totalPages || 1) > 1 && !document.getElementById('pager') && (getFilte
 };
 window.addEventListener('pageshow', function () { setTimeout(window.__shopEnsurePager, 250); });
 document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(window.__shopEnsurePager, 250); });
-
-
 setTimeout(function () {
 try {
 if (!window.__shopPainted && (DATA.products || []).length && !window.__skelPhase && !document.querySelector('#productGrid .product-card')) renderAll();
 } catch (e) { if (window.__silent) window.__silent(e); }
 }, 2500);
-
-
 function renderProducts() {
-
-
 var __sharing = !!(window.__favShareIds && window.__favShareIds.length);
-
 var __sim = !!(window.__simList && window.__simList.length);
 var __sorted = false;
 var list;
@@ -2046,30 +1838,21 @@ __sorted = __sortReady();
 if (__sortActive() && !__sorted) __sortEnsure();
 list = __sorted ? __sortApply(__sortCache.list) : getFilteredProducts();
 }
-
 if (window.__ctxExclFilter) list = window.__ctxExclFilter(list);
 window.__visibleIds = list.map(function (p) { return p.id; });
-
 if (window.__skelPhase && !list.length) { emptyTip.classList.remove('show'); return; }
 emptyTip.classList.toggle('show', list.length === 0);
 productGrid.classList.toggle('grid-empty', list.length === 0);
-
 var oldPager = document.getElementById('pager');
 if (oldPager) oldPager.parentNode.removeChild(oldPager);
 __uniPager = null;
-
 if (list.length === 0) {
-
 productGrid.innerHTML = '';
 var emptyTitle = document.getElementById('emptyTitle');
 var kw = searchInput.value.trim();
-
 emptyTip.querySelectorAll('.empty-clear-btn, .empty-desc').forEach(function (n) { n.parentNode.removeChild(n); });
-
 if (window.__loadFailed && !kw) {
-
 emptyTitle.textContent = window.__dbBusy ? '系统维护中，稍后刷新即可' : '网络没连上，稍后再试';
-
 emptyTip.classList.toggle('is-maint', !!window.__dbBusy);
 window.__maintBar(!!window.__dbBusy);
 var __retry = document.createElement('button');
@@ -2085,7 +1868,6 @@ fetchRemote({ page: 1, cid: currentCat, subCid: currentSubCat, kw: '', force: tr
 emptyTip.appendChild(__retry);
 return;
 }
-
 var _curCatName = '';
 if (kw && Number(currentCat)) {
 var _cc = (DATA.categories || []).filter(function (x) { return Number(x.id) === Number(currentCat); })[0];
@@ -2094,7 +1876,6 @@ _curCatName = _cc ? String(_cc.name || '') : '';
 emptyTitle.textContent = kw
 ? (_curCatName ? '【' + _curCatName + '】里没有【' + kw + '】' : '未找到相关资源')
 : (Number(currentCat) ? '该分类暂无资源' : '该站点暂无资源');
-
 if (!kw) {
 var __all = document.createElement('button');
 __all.type = 'button'; __all.className = 'empty-clear-btn'; __all.textContent = '查看全部资源';
@@ -2104,7 +1885,6 @@ renderCategories(); fetchRemote({ page: 1, cid: 0, subCid: 0, kw: '' }).then(fun
 });
 emptyTip.appendChild(__all);
 }
-
 if (kw) {
 var __clr = document.createElement('button');
 __clr.type = 'button'; __clr.className = 'empty-clear-btn'; __clr.textContent = '清除搜索';
@@ -2115,8 +1895,6 @@ currentPage = 1;
 renderProducts();
 });
 emptyTip.appendChild(__clr);
-
-
 if (_curCatName) {
 var __allSearch = document.createElement('button');
 __allSearch.type = 'button'; __allSearch.className = 'empty-clear-btn';
@@ -2130,16 +1908,13 @@ fetchRemote({ page: 1, cid: 0, subCid: 0, kw: _kw }).then(function () { renderAl
 emptyTip.appendChild(__allSearch);
 }
 }
-
 return;
 }
-
 window.__loadFailed = false;
 var totalPages = (DATA._backendPaged && !__sorted && !__sharing && !__sim) ? (DATA.totalPages || 1) : Math.ceil(list.length / PAGE_SIZE);
 if (currentPage > totalPages) currentPage = totalPages || 1;
 var start = (currentPage - 1) * PAGE_SIZE;
 var pageList = (DATA._backendPaged && !__sorted && !__sharing && !__sim) ? list : list.slice(start, start + PAGE_SIZE);
-
 try {
 var _skw = '';
 try { _skw = (searchInput.value || '').trim(); } catch (eKw2) { _skw = ''; }
@@ -2149,18 +1924,15 @@ window.__shopSkelPage = currentPage;
 if (DATA._backendPaged && !__sorted && !__sharing) {
 window.__shopTotal = Number(DATA.total) || 0;
 window.__shopTotalCtx = window.__shopSkelCtx;
-
 if (currentPage === 1 && window.__shopTotal > 0) {
 try { localStorage.setItem('wnzyq_skel_hint', JSON.stringify({ k: window.__shopSkelCtx, t: window.__shopTotal, at: Date.now() })); } catch (eH0) { if (window.__silent) window.__silent(eH0); }
 }
 } else { window.__shopTotal = 0; window.__shopTotalCtx = ''; }
 } catch (eSk2) { if (window.__silent) window.__silent(eSk2); }
-
 var existingCards = productGrid.querySelectorAll('.product-card[data-pid]');
 var canDiff = !window.__skelPhase && DATA._backendPaged && !__sorted && !__sharing && !__sim && existingCards.length > 0 &&
 productGrid.querySelectorAll('.card-skeleton').length === 0 && pageList.length > 0;
 if (canDiff) {
-
 var __unitOf = function (c) { try { return (c && c.closest && c.closest('.card-shell')) || c; } catch (eU) { return c; } };
 var existing = {};
 existingCards.forEach(function(c) { existing[c.dataset.pid] = c; });
@@ -2184,11 +1956,9 @@ frag.appendChild(card);
 card.__pData = p;
 });
 for (var id in existing) { var _u1 = __unitOf(existing[id]); if (_u1 && _u1.remove) _u1.remove(); changed = true; }
-
 Array.prototype.slice.call(productGrid.children).forEach(function (n) {
 if (n.classList && n.classList.contains('card-shell') && !n.querySelector('.product-card')) { n.remove(); changed = true; }
 });
-
 productGrid.appendChild(frag);
 var oldPager = document.getElementById('pager');
 if (oldPager) oldPager.parentNode.removeChild(oldPager);
@@ -2209,7 +1979,6 @@ onPage: __turnToPage
 }
 return;
 }
-
 var frag = document.createDocumentFragment();
 pageList.forEach(function (p, i) {
 var card = buildProductCard(p);
@@ -2220,17 +1989,14 @@ card.style.animationDelay = Math.min(i * 20, 180) + 'ms';
 frag.appendChild(card);
 });
 productGrid.replaceChildren(frag);
-
 __ncSyncLater(productGrid); window.__ncWatch(productGrid);
 window.__shopPainted = true;
-
 clearTimeout(window.__idlePfT);
 window.__idlePfT = setTimeout(function () {
 try {
 [1, -1].forEach(function (d) {
 var nb = window.__catSeqTarget && window.__catSeqTarget(d);
 if (!nb || nb.type === 'all') return;
-
 window.__peekCat(nb.type === 'top' ? nb.id : nb.parent, nb.type === 'sub' ? nb.id : 0).then(function (list) {
 (list || []).slice(0, 6).forEach(function (p2) {
 var src = p2 && (p2.img || (p2.coverImages && p2.coverImages[0]));
@@ -2241,7 +2007,6 @@ var im = new Image(); im.src = src;
 });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }, 500);
-
 var pager = document.createElement('div');
 pager.id = 'pager';
 productGrid.parentNode.insertBefore(pager, productGrid.nextSibling);
@@ -2250,7 +2015,6 @@ __uniPager = window.buildUniPager(pager, {
 page: currentPage,
 totalPages: totalPages,
 total: (DATA._backendPaged && !__sorted) ? (DATA.total || 0) : list.length,
-
 onPage: __turnToPage
 });
 } else if (totalPages > 1) {
@@ -2274,14 +2038,9 @@ pager.appendChild(next);
 if (window.__btnFit) { window.__btnFit(); setTimeout(function () { try { window.__btnFit(); } catch (e) { if (window.__silent) window.__silent(e); } }, 130); }
 try { __renderRecent(); } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
-
 function renderCarousel(carouselEl, trackEl, dotsEl, fallbackImgEl, images) {
-
 if (window.__renderCarousel) { window.__renderCarousel(carouselEl, trackEl, dotsEl, fallbackImgEl, images, window.WN_MEDIA_FALLBACK); }
 }
-
-
 function __pushRecent(id) {
 try {
 if (!id) return;
@@ -2305,23 +2064,17 @@ var ob = oldWrap.querySelector('.recent-bar');
 wasExpanded = !!(ob && ob.classList.contains('expanded'));
 if (oldWrap.parentNode) oldWrap.parentNode.removeChild(oldWrap);
 }
-
-
 var wrap = document.createElement('div'); wrap.id = 'recentBarWrap'; wrap.className = 'recent-bar-wrap';
 var bar = document.createElement('div'); bar.id = 'recentBar'; bar.className = 'recent-bar';
 bar.appendChild(__buildFavEntry());
 items.forEach(function (p) {
 var b = document.createElement('button'); b.type = 'button'; b.className = 'recent-chip';
-
 try { b.setAttribute('data-rid', String(Number(p && p.id) || 0)); } catch (eR) { if (window.__silent) window.__silent(eR); }
-
 var _rt = String(p.title || p.name || '资源');
 if (_rt.length > 8) {
 var _cut = _rt.slice(0, 8);
-
 if (/[【（(\[]$/.test(_cut)) _cut = _cut.slice(0, -1);
 b.textContent = _cut + '';
-
 b.title = _rt;
 } else { b.textContent = _rt; b.removeAttribute('title'); }
 b.addEventListener('click', function () { openModal(p); });
@@ -2333,7 +2086,6 @@ tg.innerHTML = '<svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24"
 wrap.appendChild(bar); wrap.appendChild(tg);
 grid.parentNode.insertBefore(wrap, grid);
 var overflow = bar.scrollWidth > bar.clientWidth + 5;
-
 try {
 if (bar.clientWidth && bar.clientWidth < 560) bar.classList.add('is-tight');
 if (!window.__favTightBound) {
@@ -2353,9 +2105,7 @@ tg.addEventListener('click', function () {
 var open = !bar.classList.contains('expanded');
 tg.classList.toggle('open', open);
 try { tg.setAttribute('aria-expanded', open ? 'true' : 'false'); } catch (eA) {}
-
 (function () {
-
 var _line = 0;
 try {
 var _cs = getComputedStyle(bar);
@@ -2377,12 +2127,8 @@ else { bar.classList.toggle('expanded', open); bar.style.maxHeight = open ? 'non
 });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
 var __modalReturnFocus = null;
-
-
 var FAV_STAR_PATH = 'M12 3.6l2.6 5.3 5.9.85-4.3 4.15 1 5.85L12 16.9l-5.2 2.75 1-5.85L3.5 9.75l5.9-.85z';
-
 function __buildFavEntry() {
 var b = document.createElement('button');
 b.type = 'button';
@@ -2407,14 +2153,11 @@ node.setAttribute('aria-label', '收藏夹，共 ' + n + ' 条');
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 window.__favUpdateEntry = __favUpdateEntry;
-
-
 var __favModalBuilt = false;
 var __favView = { mode: 'box' };
 var __favNewMap = {};
 var __favPendingSub = null;
 var __favSyncRunning = false;
-
 function __favEsc(s) {
 try {
 if (window.escapeHtml) return window.escapeHtml(String(s == null ? '' : s));
@@ -2425,8 +2168,6 @@ function __favClosest(el, sel) {
 while (el && el.nodeType === 1) { if (el.matches && el.matches(sel)) return el; el = el.parentNode; }
 return null;
 }
-
-
 var __B62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 function __b62EncodeIds(ids) {
 try {
@@ -2478,8 +2219,6 @@ return out.length ? out : null;
 }
 window.__favB62Encode = __b62EncodeIds;
 window.__favB62Decode = __b62DecodeIds;
-
-
 function __favPrompt(title, placeholder, defaultValue, onOk) {
 try {
 var mask = document.createElement('div');
@@ -2525,18 +2264,13 @@ var x = mask.querySelector('.modal-close-x'); if (x) x.addEventListener('click',
 var okb = mask.querySelector('[data-ok]'); if (okb) okb.addEventListener('click', function () { close(); if (onOk) onOk(); });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
-
 function __favIcon(kind) {
 if (kind === 'share') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 3.9M15.4 6.6L8.6 10.5"/></svg>';
 if (kind === 'qr') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3M20 14v.01M14 20v.01M20 20v.01"/></svg>';
 return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H5a2 2 0 0 0-2 2v4"/><path d="M15 3h4a2 2 0 0 1 2 2v4"/><path d="M9 21H5a2 2 0 0 1-2-2v-4"/><path d="M15 21h4a2 2 0 0 0 2-2v-4"/><path d="M7 12h10"/></svg>';
 }
 var __FAV_X_SVG = '<svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg>';
-
-
 var __FAV_FOLD_KEY = 'wnzyq_fav_fold';
-
 function __favFoldRead() {
 var out = { box: true, sub: true };
 try {
@@ -2563,7 +2297,6 @@ chips: document.getElementById(isSub ? 'favChipsSub' : 'favChips'),
 tg: document.getElementById(isSub ? 'favToggleSub' : 'favToggleBox')
 };
 }
-
 function __favRowArrowInit() {
 var src = document.querySelector('#catToggle .toggle-arrow') || document.querySelector('#subCatToggle .toggle-arrow');
 ['favToggleBox', 'favToggleSub'].forEach(function (id) {
@@ -2571,14 +2304,12 @@ var b = document.getElementById(id);
 if (!b || b.querySelector('.toggle-arrow')) return;
 if (src) {
 var node = src.cloneNode(true);
-
 node.removeAttribute('style');
 node.removeAttribute('id');
 if (node.getAttribute('class') !== 'toggle-arrow') node.setAttribute('class', 'toggle-arrow');
 b.appendChild(node);
 return;
 }
-
 var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 s.setAttribute('class', 'toggle-arrow');
 s.setAttribute('aria-hidden', 'true');
@@ -2590,7 +2321,6 @@ s.appendChild(p);
 b.appendChild(s);
 });
 }
-
 function __favChipFxClear(chips) {
 if (!chips || !chips.children) return;
 var kids = chips.children;
@@ -2600,7 +2330,6 @@ if (!c || !c.style) continue;
 try { c.style.transition = ''; c.style.opacity = ''; c.style.transform = ''; } catch (e0) { if (window.__silent) window.__silent(e0); }
 }
 }
-
 function __favChipFxExtras(chips) {
 var out = [];
 if (!chips || !chips.children) return out;
@@ -2618,16 +2347,13 @@ if (c.offsetTop > base + 1) out.push(c);
 }
 return out;
 }
-
 function __favFoldApply(k) {
 var st = __favFoldRead();
 var e = __favRowEls(k);
 var open = !!st[k];
 if (e.chips) {
-
 __favChipFxClear(e.chips);
 e.chips.classList.toggle('is-wrapped', open);
-
 var _foldH = 22;
 try {
 var _firstChip = e.chips.querySelector('.fav-chip');
@@ -2643,20 +2369,17 @@ e.tg.classList.toggle('open', open);
 try { e.tg.setAttribute('aria-expanded', open ? 'true' : 'false'); } catch (eA) {}
 }
 }
-
 function __favRowOverflow(k) {
 var e = __favRowEls(k);
 if (!e.chips || !e.tg) return;
 e.tg.hidden = true;
 var ovf = false;
 try { ovf = e.chips.scrollWidth > e.chips.clientWidth + 5; } catch (eM) { ovf = false; }
-
 var _nChip = 0;
 try { _nChip = e.chips.querySelectorAll('.fav-chip').length; } catch (eN) { _nChip = 0; }
 e.tg.hidden = !(ovf || _nChip > 1);
 e.chips.classList.toggle('is-clipped', ovf);
 }
-
 function __favRowFold(k, open) {
 var e = __favRowEls(k);
 if (!e.chips) return;
@@ -2668,7 +2391,6 @@ try { e.tg.setAttribute('aria-expanded', open ? 'true' : 'false'); } catch (eA) 
 var chips = e.chips;
 var apply = function () { chips.classList.toggle('is-wrapped', open); };
 var done = function () { __favChipFxClear(chips); };
-
 if (!window.__foldAnim) {
 __favChipFxClear(chips);
 chips.classList.toggle('is-wrapped', open);
@@ -2676,13 +2398,11 @@ chips.style.maxHeight = open ? 'none' : '22px';
 return;
 }
 __favChipFxClear(chips);
-
 chips.__favFxTok = (chips.__favFxTok || 0) + 1;
 var tok = chips.__favFxTok;
 var extras = __favChipFxExtras(chips);
 var i = 0, d = 0, n = extras.length;
 if (open) {
-
 for (i = 0; i < n; i++) {
 extras[i].style.transition = 'none';
 extras[i].style.opacity = '0';
@@ -2690,7 +2410,6 @@ extras[i].style.transform = 'translateY(4px)';
 }
 void chips.offsetHeight;
 window.__foldAnim(chips, true, apply, { dur: 220, onDone: done });
-
 requestAnimationFrame(function () {
 if (chips.__favFxTok !== tok) return;
 var now = __favChipFxExtras(chips);
@@ -2706,7 +2425,6 @@ now[t].style.transform = 'translateY(0)';
 }
 });
 } else {
-
 for (i = 0; i < n; i++) {
 d = Math.min(n - 1 - i, 5) * 10;
 extras[i].style.transition = 'opacity 150ms ease ' + d + 'ms, transform 150ms ease ' + d + 'ms';
@@ -2716,7 +2434,6 @@ for (i = 0; i < n; i++) {
 extras[i].style.opacity = '0';
 extras[i].style.transform = 'translateY(-3px)';
 }
-
 var _rowH = 0;
 try {
 var _fc = chips.querySelector('.fav-chip');
@@ -2726,7 +2443,6 @@ if (!_rowH || _rowH < 16) _rowH = 30;
 window.__foldAnim(chips, false, apply, { dur: 220, closedMaxHeight: _rowH, onDone: done });
 }
 }
-
 function __ensureFavModal() {
 if (__favModalBuilt && document.getElementById('favModal')) return document.getElementById('favModal');
 var mask = document.createElement('div');
@@ -2744,7 +2460,6 @@ mask.innerHTML = '<div class="modal-box fav-box">'
 + '<button type="button" class="modal-close-x" id="favCloseX" aria-label="关闭">' + __FAV_X_SVG + '</button>'
 + '</div>'
 + '</div>'
-
 + '<div class="fav-row" id="favRowBox">'
 + '<button type="button" class="fav-row-label fav-row-add" id="favBoxLabel" data-act="addbox" title="新建收藏夹">+ 收藏 0</button>'
 + '<div class="fav-chips" id="favChips"></div>'
@@ -2759,7 +2474,6 @@ mask.innerHTML = '<div class="modal-box fav-box">'
 + '<div class="fav-empty" id="favEmpty" hidden>'
 + '<svg class="fav-empty-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + FAV_STAR_PATH + '"/></svg>'
 + '<div class="fav-empty-t">该收藏夹暂无内容</div>'
-
 + '</div>'
 + '<div class="fav-foot">收藏保存在本机浏览器，换设备或清除缓存会丢失</div>'
 + '</div></div>';
@@ -2774,7 +2488,6 @@ var chips = mask.querySelector('#favChips'); if (chips) chips.addEventListener('
 var chipsSub = mask.querySelector('#favChipsSub'); if (chipsSub) chipsSub.addEventListener('click', __favChipsClick);
 __favRowArrowInit();
 var tgBox = mask.querySelector('#favToggleBox');
-
 var __lb = mask.querySelector('#favBoxLabel');
 if (__lb) __lb.addEventListener('click', function (ev) { ev.preventDefault(); __favPrompt('新建收藏夹', '夹名（最多 12 字）', '', function (name) { var id = window.__favAddBox(name); if (id) { __favView = { mode: 'box' }; __renderFavModal(); } }); });
 var __ls = mask.querySelector('#favSubLabel');
@@ -2794,7 +2507,6 @@ try {
 var t = __favClosest(ev.target, 'button');
 if (!t || !t.parentNode) return;
 var hostId = String(t.parentNode.id || '');
-
 if (hostId !== 'favChips' && hostId !== 'favChipsSub') return;
 var act = t.getAttribute('data-act');
 if (act === 'subs') {
@@ -2809,9 +2521,7 @@ if (act === 'addsub') { __favSubModal(); return; }
 var boxId = t.getAttribute('data-box');
 if (boxId) {
 var curId = window.__favCurrentBoxId();
-
 try {
-
 } catch (eR) {}
 if (boxId === curId && t.classList.contains('is-active')) { var b = window.__favBoxById(boxId); if (b) __favBoxMenu(b); }
 else { window.__favSetCurrentBoxId(boxId); __favView = { mode: 'box' }; __renderFavModal(); }
@@ -2831,7 +2541,6 @@ function openFavModal() {
 try {
 var mask = __ensureFavModal();
 __favView = { mode: 'box' };
-
 try {
 var __dft = localStorage.getItem('wnzyq_fav_default') || '';
 if (__dft && window.__favSetCurrentBoxId && window.__favSetCurrentBoxId(__dft)) { }
@@ -2840,7 +2549,6 @@ __renderFavModal();
 mask.classList.add('open');
 document.body.classList.add('fav-modal-open');
 if (window.lockBodyScroll) window.lockBodyScroll(true);
-
 __favRowReflow();
 if (!window.__favRowReflowBound) {
 window.__favRowReflowBound = true;
@@ -2861,14 +2569,9 @@ if (window.syncBodyLock) window.syncBodyLock(); else if (window.lockBodyScroll) 
 }
 window.openFavModal = openFavModal;
 window.closeFavModal = closeFavModal;
-
 window.__renderFavModal = __renderFavModal;
-
 window.__favPrompt = __favPrompt;
 window.__favConfirm = __favConfirm;
-
-
-
 function __favShareAll() {
 try {
 var box = window.__favCurrentBox();
@@ -2883,7 +2586,6 @@ mask.setAttribute('role', 'dialog'); mask.setAttribute('aria-modal', 'true');
 mask.innerHTML = '<div class="modal-box" style="max-width:var(--modal-w-sm,480px)">'
 + '<button class="modal-close-x" type="button" aria-label="关闭">' + __FAV_X_SVG + '</button>'
 + '<div class="modal-content"><div class="modal-title-row"><div class="modal-title">分享【' + __favEsc(box.name) + '】</div></div>'
-
 + '<div class="fav-share-sec"><div class="fav-share-head"><div class="fav-share-lab">链接</div>'
 + '<button type="button" class="btn-ghost" id="favShareCopyLink">复制夹链接</button></div>'
 + '<div class="share-link" id="favShareLinkVal" role="button" tabindex="0" aria-label="点击复制链接">正在生成</div></div>'
@@ -2902,25 +2604,20 @@ if (window.lockBodyScroll) window.lockBodyScroll(true);
 function close() { try { document.body.removeChild(mask); } catch (e) {} if (window.syncBodyLock) window.syncBodyLock(); else if (window.lockBodyScroll) window.lockBodyScroll(false); }
 mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
 var x = mask.querySelector('.modal-close-x'); if (x) x.addEventListener('click', close);
-
 var linkVal = mask.querySelector('#favShareLinkVal');
 var codeVal = mask.querySelector('#favShareCodeVal');
 var qrWrap = mask.querySelector('#favShareQrWrap');
-
 function paint(code) {
 var link = __favShareLink(code);
-
 if (linkVal) linkVal.textContent = link;
 if (codeVal) codeVal.textContent = code;
 if (qrWrap) {
 if (!window.__genQrPng) { qrWrap.innerHTML = '<div class="fav-qr-loading">二维码生成失败</div>'; return; }
 window.__genQrPng(link, 180, function (dataUrl) {
-
 qrWrap.innerHTML = dataUrl ? '<img class="fav-qr-img" alt="收藏二维码" data-fav-link="' + __favEsc(link) + '" src="' + dataUrl + '">' : '<div class="fav-qr-loading">二维码生成失败</div>';
 });
 }
 }
-
 if (box.shareCode) { paint(box.shareCode); }
 else {
 __favPostShare(box, function (code) {
@@ -2929,8 +2626,6 @@ window.__favSetBoxShareCode(box.id, code);
 paint(code);
 });
 }
-
-
 function __copyText(txt, okMsg) {
 txt = String(txt || '');
 if (!txt) return;
@@ -2956,10 +2651,8 @@ linkVal.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.ke
 }
 var cc = mask.querySelector('#favShareCopyCode');
 if (cc) cc.addEventListener('click', function () { __copyText(codeVal ? codeVal.textContent : '', '收藏码已复制'); });
-
 var cl = mask.querySelector('#favShareCopyLink');
 if (cl) cl.addEventListener('click', function () { __copyText(linkVal ? linkVal.textContent : '', '夹链接已复制'); });
-
 var cq = mask.querySelector('#favShareCopyQr');
 if (cq) cq.addEventListener('click', function () {
 var img = qrWrap ? qrWrap.querySelector('.fav-qr-img') : null;
@@ -3004,8 +2697,6 @@ if (window.__favDeleteBox(box.id)) { __favView = { mode: 'box' }; __renderFavMod
 });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
-
 function __favLiveOf(id) {
 try {
 var pool = (DATA && DATA.products) || [];
@@ -3017,7 +2708,6 @@ function __renderFavChips() {
 try {
 var el = document.getElementById('favChips');
 var elSub = document.getElementById('favChipsSub');
-
 if (el) {
 el.textContent = '';
 var curId = window.__favCurrentBoxId();
@@ -3030,12 +2720,9 @@ chip.setAttribute('data-box', b.id);
 chip.innerHTML = '<span class="fav-chip-name">' + __favEsc(b.name) + '</span><span class="fav-chip-n">' + (b.items || []).length + '</span>';
 el.appendChild(chip);
 });
-
-
 var labBox = document.getElementById('favBoxLabel');
 if (labBox) labBox.textContent = '+ 收藏 ' + window.__favBoxes().length;
 }
-
 if (elSub) {
 elSub.textContent = '';
 var subs = window.__favSubs();
@@ -3050,22 +2737,18 @@ elSub.appendChild(chip);
 var lab = document.getElementById('favSubLabel');
 if (lab) lab.textContent = '+ 订阅 ' + subs.length;
 }
-
-__centerSelX(el && el.querySelector ? el.querySelector('.fav-chip.is-active') : null);
-__centerSelX(elSub && elSub.querySelector ? elSub.querySelector('.fav-chip.is-active') : null);
-
+__scrollIntoCenter(el && el.querySelector ? el.querySelector('.fav-chip.is-active') : null);
+__scrollIntoCenter(elSub && elSub.querySelector ? elSub.querySelector('.fav-chip.is-active') : null);
 __favRowReflow();
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
 function __favRowReflow() {
 __favFoldApply('box');
 __favFoldApply('sub');
 __favRowOverflow('box');
 __favRowOverflow('sub');
-
-__centerSelX(document.querySelector('#favChips .fav-chip.is-active'));
-__centerSelX(document.querySelector('#favChipsSub .fav-chip.is-active'));
+__scrollIntoCenter(document.querySelector('#favChips .fav-chip.is-active'));
+__scrollIntoCenter(document.querySelector('#favChipsSub .fav-chip.is-active'));
 }
 window.__favRowReflow = __favRowReflow;
 function __renderFavGrid() {
@@ -3086,14 +2769,11 @@ items = box ? (box.items || []).slice() : [];
 source = 'box';
 emptyT = '该收藏夹暂无内容';
 }
-
-
 var __sortMode = 'time';
 if (source === 'box') {
 try { if (window.__favSortModeGet) __sortMode = window.__favSortModeGet(window.__favCurrentBoxId ? window.__favCurrentBoxId() : ''); } catch (eS) { __sortMode = 'time'; }
 }
 if (__sortMode === 'name' && window.__favNameCmp) items.sort(window.__favNameCmp);
-
 else if (__sortMode !== 'cat') items.sort(function (x, y) { return (y.at || 0) - (x.at || 0); });
 if (!items.length) {
 grid.hidden = true;
@@ -3125,7 +2805,6 @@ nb.className = 'fav-new-badge';
 nb.textContent = '新';
 shell.appendChild(nb);
 }
-
 if (fav.note) {
 var nbd = document.createElement('span');
 nbd.className = 'fav-note-badge';
@@ -3152,8 +2831,6 @@ __renderFavChips();
 __renderFavGrid();
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
-
 function __favShareLink(code) { return window.location.origin + '/shop?favcode=' + encodeURIComponent(code); }
 function __favPostShare(box, cb) {
 try {
@@ -3185,8 +2862,6 @@ else if (window.__shareCopyText) { try { window.__shareCopyText(link); } catch (
 });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
-
 function __ensureFavQrModal() {
 var m = document.getElementById('favQrModal');
 if (m) return m;
@@ -3231,11 +2906,7 @@ if (box.shareCode) { __favQrShow(__favShareLink(box.shareCode)); return; }
 __favPostShare(box, function (code) { if (!code) return; window.__favSetBoxShareCode(box.id, code); __favQrShow(__favShareLink(code)); });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
 try { window.__favQrCurrent = __favQrCurrent; } catch (eW) { if (window.__silent) window.__silent(eW); }
-
-
-
 var __FAV_CODE_LEN = 8;
 var __FAV_CODE_LEN_LEGACY = 6;
 function __favCodeValid(code) {
@@ -3245,7 +2916,6 @@ if (v.length === __FAV_CODE_LEN_LEGACY) return /^[A-Z0-9]+$/.test(v);
 return false;
 }
 function __favCodeInputHint() { return '请输入 ' + __FAV_CODE_LEN + ' 位收藏码，查看后可订阅'; }
-
 function __ensureFavCodeModal() {
 var m = document.getElementById('favCodeModal');
 if (m) return m;
@@ -3290,7 +2960,6 @@ return m;
 function __closeFavCodeModal() { var m = document.getElementById('favCodeModal'); if (m) m.classList.remove('open'); }
 function __favCodeTab(tab) {
 var m = document.getElementById('favCodeModal'); if (!m) return;
-
 var titleEl = m.querySelector('#favCodeTitle');
 if (titleEl) titleEl.textContent = (tab === 'in') ? '订阅收藏夹' : '分享收藏夹夹';
 var tabsEl = m.querySelector('.fav-tabs');
@@ -3305,7 +2974,6 @@ var tip = m.querySelector('#favCodeInTip'); if (tip) { tip.textContent = __favCo
 var ii = m.querySelector('#favCodeInInput'); if (ii) { ii.value = ''; setTimeout(function () { try { ii.focus({ preventScroll: true }); } catch (e) { try { ii.focus(); } catch (e2) {} } }, 60); }
 }
 }
-
 function __favSubModal() {
 try {
 var old = document.getElementById('favSubModal');
@@ -3319,7 +2987,6 @@ mask.innerHTML = '<div class="modal-box" style="max-width:var(--modal-w-sm,480px
 + '<div class="modal-content"><div class="modal-title-row"><div class="modal-title">订阅收藏夹</div></div>'
 + '<div class="resource-code-input-row"><input type="text" class="resource-code-input" id="favSubInput" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" placeholder="例如 A7K2M9QC" aria-label="收藏码，8 位字母或数字"><button type="button" class="resource-code-btn" id="favSubGo">查看</button></div>'
 + '<div class="fav-code-in-tip" id="favSubTip">订阅后可查看该收藏夹内的资源</div>'
-
 + '</div></div>';
 document.body.appendChild(mask);
 mask.classList.add('open');
@@ -3375,7 +3042,6 @@ if (window.showToast) window.showToast('链接已复制', 'success');
 }
 function __favCodeLookup(inputEl, tipEl, goEl) {
 try {
-
 var m = document.getElementById('favCodeModal');
 var input = inputEl || (m && m.querySelector('#favCodeInInput'));
 var tip = tipEl || (m && m.querySelector('#favCodeInTip'));
@@ -3383,7 +3049,6 @@ var go = goEl || (m && m.querySelector('#favCodeInGo'));
 if (!input) return;
 var code = String(input.value || '').trim().toUpperCase();
 if (!__favCodeValid(code)) {
-
 var _badChar = /[^A-Z0-9]/.test(code);
 if (tip) { tip.textContent = _badChar ? '收藏码仅支持字母或数字' : ('请输入 ' + __FAV_CODE_LEN + ' 位收藏码'); tip.classList.add('is-error'); }
 return;
@@ -3397,7 +3062,6 @@ var j = res && res.body;
 if (res && res.status === 200 && j && j.ok && Array.isArray(j.ids) && j.ids.length) {
 __favPendingSub = { code: code, name: String(j.name || '订阅').slice(0, 12), ids: j.ids.map(Number).filter(Number) };
 if (tip) { tip.textContent = '【' + __favPendingSub.name + '】共 ' + __favPendingSub.ids.length + ' 条，点下方【订阅】加入'; tip.classList.remove('is-error'); }
-
 if (go) { if (window.__btnIdle) window.__btnIdle(go); go.disabled = false; go.textContent = '订阅'; }
 } else if (res && res.status === 410) { if (tip) { tip.textContent = '收藏码已过期'; tip.classList.add('is-error'); } __favPendingSub = null; }
 else if (res && res.status === 404) { if (tip) { tip.textContent = '收藏码不存在，请核对后重试'; tip.classList.add('is-error'); } __favPendingSub = null; }
@@ -3431,8 +3095,6 @@ if (window.showToast) window.showToast(r.msg || '订阅失败', r.dup ? 'info' :
 });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
-
 function __favFetchSnapshots(ids, done) {
 var need = (ids || []).slice();
 var out = [];
@@ -3496,8 +3158,6 @@ if (mask && mask.classList.contains('open')) __renderFavModal();
 });
 } catch (e) { __favSyncRunning = false; if (window.__silent) window.__silent(e); }
 }
-
-
 function __favShareRenderBar(n) {
 try {
 var old = document.getElementById('favShareBar');
@@ -3521,16 +3181,13 @@ if (sb) sb.addEventListener('click', function (ev) {
 ev.preventDefault();
 var code = String(window.__favShareCode || '').toUpperCase();
 if (!code) return;
-
 if (window.__favSubGet(code)) { __favShareUnsubscribe(code); return; }
 if (__favShareSubPending) return;
 __favSubscribeByCode(code, window.__favShareName, window.__favShareIds);
 });
-
 __favShareSyncSubBtn();
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
 var __favShareSubPending = false;
 function __favShareSyncSubBtn() {
 try {
@@ -3549,7 +3206,6 @@ btn.title = on ? '点击取消订阅' : '';
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 window.__favShareSyncSubBtn = __favShareSyncSubBtn;
-
 function __favShareUnsubscribe(code) {
 var c = String(code || '').toUpperCase();
 if (!c) return;
@@ -3557,7 +3213,6 @@ var sub = window.__favSubGet(c);
 var nm = (sub && sub.name) ? sub.name : String(window.__favShareName || '订阅').slice(0, 12);
 var ok = window.__favSubRemove(c);
 __favShareSyncSubBtn();
-
 try { if (document.getElementById('favChips')) __renderFavChips(); } catch (eC) { if (window.__silent) window.__silent(eC); }
 if (window.showToast) window.showToast(ok ? ('已取消订阅【' + nm + '】') : '取消订阅失败', ok ? 'info' : 'error');
 }
@@ -3570,7 +3225,6 @@ __favFetchSnapshots(ids, function (snaps) {
 __favShareSubPending = false;
 var nm = String(name || '订阅').slice(0, 12);
 var r = window.__favSubAdd({ code: code, name: nm, items: snaps });
-
 __favShareSyncSubBtn();
 try { if (document.getElementById('favChips')) __renderFavChips(); } catch (eC) { if (window.__silent) window.__silent(eC); }
 if (r.ok) { if (window.showToast) window.showToast('已订阅【' + nm + '】', 'success'); }
@@ -3656,7 +3310,6 @@ var q = '', qc = '';
 try { var sp = new URLSearchParams(window.location.search); q = sp.get('fav') || ''; qc = sp.get('favcode') || ''; } catch (e) { q = ''; qc = ''; }
 if (qc) {
 window.__favShareCode = String(qc).toUpperCase();
-
 if (!__favCodeValid(window.__favShareCode)) {
 window.__favShareCode = '';
 window.__favShareIdsReset();
@@ -3694,7 +3347,6 @@ window.__favShareCode = '';
 window.__favShareName = '';
 __favShareRenderBar(ids.length);
 }
-
 window.__favAfterToggle = function () {
 try {
 __favUpdateEntry();
@@ -3702,8 +3354,6 @@ var mask = document.getElementById('favModal');
 if (mask && mask.classList.contains('open')) __renderFavModal();
 } catch (e) { if (window.__silent) window.__silent(e); }
 };
-
-
 function __ensureModalFavBtn() {
 try {
 var box = document.getElementById('modalBox');
@@ -3719,7 +3369,6 @@ var p = currentProduct;
 if (!p || !p.id) return;
 var on = window.__favToggle(p.id, p);
 if (on === null) return;
-
 if (on === true) track(p.id, 'favorite');
 if (window.showToast) window.showToast(on ? '已收藏，可在资源页顶部【收藏】里查看' : '已取消收藏', on ? 'success' : 'info');
 if (window.__favAfterToggle) window.__favAfterToggle();
@@ -3729,9 +3378,7 @@ return b;
 } catch (e) { if (window.__silent) window.__silent(e); return null; }
 }
 function openModal(p) {
-
 if (p && !('detail' in p)) {
-
 var __pid = p.id;
 p.detail = '';
 openModal(p);
@@ -3741,7 +3388,6 @@ __dedupFetch('/api/products?id=' + encodeURIComponent(__pid), { cache: 'no-cache
 var full = (res && res.ok && res.product) ? res.product : null;
 if (!full) return;
 (DATA.products || []).forEach(function (x, i) { if (x && x.id === full.id) DATA.products[i] = full; });
-
 if (!currentProduct || currentProduct.id !== __pid) return;
 if (!document.getElementById('modalMask') || !document.getElementById('modalMask').classList.contains('open')) return;
 currentProduct.detail = full.detail || '';
@@ -3777,22 +3423,16 @@ try { if (window.__ogDynamic) window.__ogDynamic(p); } catch (e) { if (window.__
 try { if (!window.__pvMode) __pushRecent(p.id); } catch (e) { if (window.__silent) window.__silent(e); }
 try { __renderRecent(); } catch (e) { if (window.__silent) window.__silent(e); }
 currentVariant = null;
-
 try { updateContactBtn(); } catch (eC) { if (window.__silent) window.__silent(eC); }
 track(p.id, 'view');
-
-
 try {
 var _ids = window.__visibleIds || [];
 var _mi = _ids.indexOf(Number(p.id));
 window.__modalSeq = { ids: _ids, i: _mi };
 var _mm = document.getElementById('modalMask');
-
 } catch (e0) { if (window.__silent) window.__silent(e0); }
-
 var _mdSkel = document.getElementById('modalSkeleton'); if (_mdSkel) _mdSkel.style.display = 'none';
 var _covArr = Array.isArray(p.coverImages) ? p.coverImages : (p.img ? [p.img] : []);
-
 var _modalBoxEl = document.getElementById('modalBox');
 var _modalCarEl = document.getElementById('modalCarousel');
 if (!_covArr.length) {
@@ -3805,10 +3445,8 @@ try { if (_modalBoxEl) _modalBoxEl.classList.remove('no-cover'); } catch (eMr) {
 renderCarousel(_modalCarEl, document.getElementById('modalCcTrack'), document.getElementById('modalCcDots'), modalCover, _covArr);
 }
 var _mainImg = _covArr[0] || p.img || '';
-
 try { modalCover.alt = (p.title ? p.title + ' 封面图' : '资源封面图'); } catch (eAlt) {}
 if (_covArr.length === 1) {
-
 try {
 if (_mainImg && modalCover.getAttribute('src') && modalCover.getAttribute('src') !== _mainImg) modalCover.removeAttribute('src');
 } catch (eCs) { if (window.__silent) window.__silent(eCs); }
@@ -3819,7 +3457,6 @@ modalCover.onclick = function () { if (_mainImg) window.openLightbox(_mainImg, {
 }
 modalTitle.textContent = p.title || '';
 modalTitle.title = p.title || '';
-
 try {
 var __fbtn = __ensureModalFavBtn();
 if (__fbtn) {
@@ -3829,7 +3466,6 @@ __favPaint(__fbtn, window.__favHas(p.id));
 }
 } catch (eFb) { if (window.__silent) window.__silent(eFb); }
 modalDesc.textContent = p.desc || '';
-
 if (p.detail && p.detail.trim()) {
 modalDetail.innerHTML = sanitizeHTML(p.detail);
 bindQuoteCopyButtons(modalDetail);
@@ -3839,7 +3475,6 @@ modalDetail.style.display = 'block';
 } else {
 modalDetail.style.display = 'none';
 }
-
 modalMedia.innerHTML = '';
 var images = p.detailImages || [];
 var videos = p.detailVideos || [];
@@ -3849,14 +3484,12 @@ var im = document.createElement('img');
 im.decoding = 'async';
 im.alt = '资源详情图';
 im.style.cursor = 'zoom-in';
-
 im.loading = 'lazy';
 im.className = 'm-loading';
 im.onload = function () { this.classList.remove('m-loading'); this.style.opacity = '1'; };
 im.onerror = function () { this.onerror = null; this.src = window.WN_MEDIA_FALLBACK; if (this && this.classList) this.classList.add('media-fail'); this.classList.remove('m-loading'); this.style.opacity = '1'; this.style.display = 'block'; };
 im.src = url;
 im.addEventListener('click', function () {
-
 var srcs = Array.prototype.map.call(modalMedia.querySelectorAll('img, video'), function (x) { return x.currentSrc || x.src; });
 window.openLightbox(url, { list: srcs });
 });
@@ -3870,20 +3503,16 @@ v.src = url;
 v.controls = true;
 v.playsInline = true;
 v.style.background = '#000';
-
 v.style.cursor = 'zoom-in';
 v.addEventListener('click', function () {
 v.pause();
-
 var srcs2 = Array.prototype.map.call(modalMedia.querySelectorAll('img, video'), function (x) { return x.currentSrc || x.src; });
 window.openLightbox(url, { list: srcs2 });
 });
 if (window.mediaStable) window.mediaStable(v, true);
 modalMedia.appendChild(v);
 });
-
 bindMediaFail(modalMedia);
-
 var variants = (p.variants || []).slice().sort(function (a, b) {
 return (a.sort || 0) - (b.sort || 0);
 });
@@ -3939,25 +3568,19 @@ variantTabs.style.display = 'none';
 variantDetail.style.display = 'none';
 currentVariant = null;
 }
-
 updatePrice();
 updateContactBtn();
-
 initResourceCodeSection();
 __tryRefillCode();
-
 modalMask.classList.add('open');
-
 try {
 __modalReturnFocus = document.activeElement;
 var _mb = document.getElementById('modalBox');
 if (_mb) { if (!_mb.hasAttribute('tabindex')) _mb.setAttribute('tabindex', '-1'); _mb.focus({ preventScroll: true }); }
 } catch (eF) { if (window.__silent) window.__silent(eF); }
-
 if (window.__modalScroll) __modalScroll.open(modalMask, p.id);
 setBodyLock(true);
 }
-
 function variantHasCode() {
 if (!currentVariant) return false;
 if (currentVariant.hasCode) return true;
@@ -4023,7 +3646,6 @@ if (res && res.ok && res.content) {
 __saveUnlockCache(pid, vid, res.content);
 var resourceContent = document.getElementById('resourceContent');
 if (resourceContent && resourceContent.style.display === 'none') {
-
 var _fadeRows = function () {
 var rows = [document.getElementById('resourceCodeInputRow'), document.getElementById('resourceDirectRow')];
 rows.forEach(function (r) {
@@ -4054,19 +3676,15 @@ var resourceError = document.getElementById('resourceCodeError');
 var resourceContent = document.getElementById('resourceContent');
 var hasCode = variantHasCode();
 var hasContent = variantHasContent();
-
 if (!hasContent) {
 resourceSection.style.display = 'none';
 return;
 }
-
 resourceSection.style.display = 'block';
 resourceError.style.display = 'none';
 resourceContent.style.display = 'none';
 resourceContent.innerHTML = '';
-
 var _cached = (currentProduct && currentVariant) ? __readUnlockCache(currentProduct.id, currentVariant.id) : null;
-
 if (hasCode) {
 resourceTitle.textContent = '获取专属内容';
 resourceInputRow.style.display = 'flex';
@@ -4080,10 +3698,7 @@ resourceInputRow.style.display = 'none';
 resourceDirectRow.style.display = 'block';
 if (document.getElementById('resourceCodeHint')) document.getElementById('resourceCodeHint').style.display = 'none';
 }
-
-
 }
-
 function unlockResourceContent(content, noTrack) {
 var resourceContent = document.getElementById('resourceContent');
 resourceContent.innerHTML = sanitizeHTML(content || '<p>专属内容</p>');
@@ -4097,12 +3712,10 @@ var variantId = currentVariant ? currentVariant.id : 0;
 track(currentProduct.id, 'resource_unlock', {variant_id: variantId});
 }
 }
-
 function renderVariantDetail() {
 if (!currentVariant) { variantDetail.style.display = 'none'; return; }
 variantDetail.innerHTML = '';
 var hasContent = false;
-
 var header = document.createElement('div');
 header.className = 'variant-header';
 var vName = document.createElement('span');
@@ -4119,7 +3732,6 @@ header.appendChild(vp);
 }
 variantDetail.appendChild(header);
 hasContent = true;
-
 if (currentVariant.desc && currentVariant.desc.trim()) {
 var d = document.createElement('div');
 d.className = 'v-desc';
@@ -4136,7 +3748,6 @@ this.onerror = null;
 this.src = window.WN_MEDIA_FALLBACK; if (this && this.classList) this.classList.add('media-fail'); this.style.display = 'block';
 };
 im.src = currentVariant.img;
-
 if (window.mediaStable) window.mediaStable(im);
 im.alt = '资源详情图';
 im.style.cursor = 'zoom-in';
@@ -4160,7 +3771,6 @@ variantDetail.offsetHeight;
 variantDetail.style.animation = 'fadeInUp 0.20s var(--ease-out, ease)';
 }
 }
-
 function updatePrice() {
 var price = 0;
 if (currentVariant) {
@@ -4179,14 +3789,11 @@ modalPrice.style.display = '';
 modalPrice.style.display = 'none';
 }
 }
-
-
 function updateContactBtn() {
 var url = '';
 if (currentVariant && currentVariant.contactUrl) url = currentVariant.contactUrl;
 else if (currentProduct && currentProduct.contactUrl) url = currentProduct.contactUrl;
 else url = window._globalContact || getDefaultContact();
-
 if (url) {
 btnContact.style.display = '';
 btnContact.onclick = function () {
@@ -4195,18 +3802,15 @@ var _qr = (currentProduct && currentProduct.contactQr) || window.__kefuQrSrc();
 if (window.openContactModal) { window.openContactModal(url, _qr, null, '咨询客服', { green: true }); } else { window.openContactFallback(url, { green: true }); }
 };
 } else {
-
 btnContact.style.display = '';
 btnContact.onclick = function () {
 track(currentProduct ? currentProduct.id : null, 'contact');
-
 var _qr2 = (currentProduct && currentProduct.contactQr) || window.__kefuQrSrc();
 if (window.openContactModal) window.openContactModal('', _qr2, null, '', { green: true });
 else showToast('暂未设置客服链接', 'info');
 };
 }
 }
-
 var __codeDraft = null;
 function __tryRefillCode() {
 if (!__codeDraft || !currentProduct || __codeDraft.pid !== currentProduct.id) return;
@@ -4215,7 +3819,6 @@ if (__codeDraft.vid !== vid) return;
 var ri = document.getElementById('resourceCodeInput');
 if (ri && __codeDraft.code) ri.value = __codeDraft.code;
 }
-
 function closeModalStash() {
 try {
 var ri = document.getElementById('resourceCodeInput');
@@ -4225,8 +3828,6 @@ else __codeDraft = null;
 closeModal();
 }
 function closeModalDiscard() { __codeDraft = null; closeModal(); }
-
-
 window.__modalGo = function (d) {
 var s = window.__modalSeq; if (!s || !s.ids.length) return;
 var ni = s.i + d;
@@ -4239,14 +3840,11 @@ if (_mb) { _mb.classList.remove('modal-swap', 'sl-next', 'sl-prev'); void _mb.of
 openModal(np);
 }
 };
-
 (function () {
 var _mm = document.getElementById('modalMask');
 if (_mm) window.__bindSwipeSwitch(_mm, function (d) { window.__modalGo(d); });
 })();
-
 window.__catSeqTarget = function (d) {
-
 var cats = (DATA.categories || []).filter(function (c) { return Number(c.id) > 0 && (!c.parent_id || Number(c.parent_id) === 0); });
 var tops = cats.slice().sort(function (a, b) { return (a.sort || 0) - (b.sort || 0); });
 var seq = [{ type: 'all' }];
@@ -4270,7 +3868,6 @@ return { type: tgt.type, id: tgt.id, parent: tgt.parent, name: tgt.type === 'all
 window.__swipeCatGo = function (d) {
 var tgt = window.__catSeqTarget(d);
 if (!tgt) return;
-
 window.__swipeCommitting = true;
 clearTimeout(window.__swipeCommittingTimer);
 window.__swipeCommittingTimer = setTimeout(function () { window.__swipeCommitting = false; }, 600);
@@ -4281,7 +3878,6 @@ if (allTag) allTag.click();
 var tg = Array.prototype.find.call(document.querySelectorAll('.category-tag'), function (t) { return (t.textContent || '').trim() === (DATA.categories.find(function (c) { return Number(c.id) === tgt.id; }) || {}).name; });
 if (tg) tg.click();
 } else {
-
 currentCat = Number(tgt.parent);
 currentSubCat = Number(tgt.id);
 currentPage = 1;
@@ -4291,7 +3887,6 @@ renderSubCategories();
 __fadeRenderProducts();
 }
 };
-
 window.__peekCat = function (cid, subCid) {
 var key = __cacheKey(1, cid, subCid, '');
 if (__pageCache[key] && __pageCache[key].products) return Promise.resolve(__pageCache[key].products);
@@ -4308,13 +3903,9 @@ announcement: DATA.announcement, announcementMode: DATA.announcementMode, announ
 return list;
 }).catch(function () { return []; });
 };
-
 try {
 var _ta = document.getElementById('topAnn'); var _am = document.getElementById('annModal');
-
 try {
-
-
 var ANN_READ_KEY = 'wnzyq_ann_read3';
 window.__annFp = function (a) {
 var src = String((a && a.id) || '') + '|' + String((a && a.title) || '') + '|' + String((a && a.content) || '') + '|' + String((a && a.level) || 2);
@@ -4332,7 +3923,6 @@ window.__annIsRead = function (id) {
 var a = window.__annById(id);
 if (!a) return true;
 if (window.__annReadList().indexOf(window.__annFp(a)) >= 0) return true;
-
 if (window.__annReadList().length) return false;
 var idS = String(id);
 try { if ((JSON.parse(localStorage.getItem('wnzyq_ann_read') || '[]') || []).indexOf(idS) >= 0) return false; } catch (e0) {}
@@ -4346,11 +3936,9 @@ var a = window.__annById(id); if (!a) return;
 var fp = window.__annFp(a); var rl = window.__annReadList();
 if (rl.indexOf(fp) < 0) { rl.push(fp); if (rl.length > 200) rl = rl.slice(-200); localStorage.setItem(ANN_READ_KEY, JSON.stringify(rl)); }
 } catch (e0) { if (window.__silent) window.__silent(e0); }
-
 try { var num = parseInt(id) || 0; if (!silent && num > 0 && typeof track === 'function' && usingRemote) track(num, 'ann_read'); } catch (e1) { if (window.__silent) window.__silent(e1); }
 if (window.__annUnread) window.__annUnread();
 };
-
 window.__annMarkAllRead = function () {
 var list = DATA.announcements || [];
 try {
@@ -4361,7 +3949,6 @@ localStorage.setItem(ANN_READ_KEY, JSON.stringify(rl));
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 if (window.__annUnread) window.__annUnread();
 };
-
 window.__annMarkActiveRead = function () {
 try {
 var act = document.querySelector('#annTabs .ann-tab.active');
@@ -4378,7 +3965,6 @@ if (btn) {
 var badge = document.getElementById('annDot') || btn.querySelector('.dot-badge');
 if (badge) { badge.hidden = !anyUnread; if (anyUnread) { badge.classList.remove('wn-pop-out'); badge.classList.add('wn-pop-in'); } }
 }
-
 document.querySelectorAll('#annTabs .ann-tab').forEach(function (t) {
 var id = t.dataset && t.dataset.annId; var d = t.querySelector('.dot-badge');
 if (d && id) d.hidden = window.__annIsRead(id);
@@ -4389,7 +3975,6 @@ if (tt) { var tid = tt.dataset.annId; var td = tt.querySelector('.dot-badge'); i
 } catch (e5) { if (window.__silent) window.__silent(e5); }
 if (_ta && _am && window.MutationObserver) new MutationObserver(function () { _ta.classList.toggle('active', _am.classList.contains('open')); }).observe(_am, { attributes: true, attributeFilter: ['class'] });
 } catch (e) { if (window.__silent) window.__silent(e); }
-
 window.__fsCatLineUpdate = function (anim) {
 var bar = document.querySelector('.category-bar');
 if (!bar) return;
@@ -4423,11 +4008,9 @@ panel: function () { return document.getElementById('productGrid'); },
 neighbor: function (dir) { return window.__catSeqTarget(dir); },
 fill: function (nb, dir, panelB) {
 var _curGrid = document.getElementById('productGrid');
-
 panelB.className = 'product-grid'
 + (_curGrid && _curGrid.classList.contains('list-view') ? ' list-view' : '')
 + (_curGrid && _curGrid.classList.contains('grid-empty') ? ' grid-empty' : '');
-
 panelB.replaceChildren();
 for (var _si = 0; _si < 8; _si++) {
 var _sc = document.createElement('div');
@@ -4440,7 +4023,6 @@ if (!panelB.isConnected) return;
 var _frag = document.createDocumentFragment();
 (list || []).slice(0, 8).forEach(function (p) { try { _frag.appendChild(window.__buildProductCard(p)); } catch (e) { if (window.__silent) window.__silent(e); } });
 if (_frag.children.length) panelB.replaceChildren(_frag);
-
 });
 },
 onProgress: function (p, dir, nb) {
@@ -4456,12 +4038,10 @@ onEnd: function () { window.__fsCatLineUpdate(true); },
 commit: function (dir) { window.__swipeCatGo(dir); },
 isActive: function () {
 var m = document.getElementById('modalMask');
-
 var ob = document.querySelector('.ann-modal.open, .kf-mask.open, .share-mask.open, .cat-picker-panel.open');
 return !(m && m.classList.contains('open')) && !window.__flipAnimating && !ob;
 }
 });
-
 window.addEventListener('popstate', function(e) {
 if (!e.state || !e.state.modal) { var m = document.getElementById('modalMask'); if (m && m.classList.contains('open')) closeModal(); }
 });
@@ -4470,7 +4050,6 @@ var _ccCar = document.getElementById('modalCarousel');
 if (_ccCar && _ccCar.__ccPause) _ccCar.__ccPause();
 modalMask.classList.remove('open');
 setBodyLock(false);
-
 try { if (__modalReturnFocus && __modalReturnFocus.focus) __modalReturnFocus.focus({ preventScroll: true }); } catch (eR) { if (window.__silent) window.__silent(eR); }
 __modalReturnFocus = null;
 currentProduct = null;
@@ -4486,7 +4065,6 @@ if (resourceInputRow) resourceInputRow.style.display = 'flex';
 var resourceDirectRow = document.getElementById('resourceDirectRow');
 if (resourceDirectRow) resourceDirectRow.style.display = 'none';
 }
-
 var modalBox = document.getElementById('modalBox');
 var touchStartX = 0;
 var touchStartY = 0;
@@ -4517,17 +4095,14 @@ tabs[activeIdx - 1].click();
 }
 }, { passive: true });
 }
-
 if (btnCloseModal) btnCloseModal.addEventListener('click', closeModalDiscard);
 modalCloseX.addEventListener('click', closeModalDiscard);
 modalMask.addEventListener('click', function (e) {
 if (e.target === modalMask) closeModalStash();
 });
-
 modalShareX.addEventListener('click', function (e) {
 e.stopPropagation();
 if (!currentProduct || !currentProduct.id) { showToast('该资源暂不能分享', 'info'); return; }
-
 if (window.__pvMode && Number(currentProduct.id) >= 900000001) {
 showToast('资源没保存，不能分享', 'info');
 return;
@@ -4536,19 +4111,16 @@ var url = window.location.origin + window.location.pathname + '?pid=' + currentP
 if (window.showShareLinkModal) window.showShareLinkModal('分享资源链接', url, (currentProduct.title || '') + '，资源链接已复制');
 else { if (window.__shareCopyText) { try { window.__shareCopyText(url); } catch (e) { if (window.__silent) window.__silent(e); } } showToast(window.T('copied'), 'success'); }
 });
-
 var resourceCodeBtn = document.getElementById('resourceCodeBtn');
 var resourceCodeInput = document.getElementById('resourceCodeInput');
 var resourceCodeError = document.getElementById('resourceCodeError');
 var resourceContent = document.getElementById('resourceContent');
 var resourceCodeInputRow = document.getElementById('resourceCodeInputRow');
-
 function verifyResourceCode() {
 if (!currentProduct || !currentVariant) return;
 if (!variantHasCode()) return;
 var input = resourceCodeInput.value.trim();
 if (!input) {
-
 var _ck = __readUnlockCache(currentProduct.id, currentVariant.id);
 if (!_ck) {
 resourceCodeError.textContent = '请输入资源码';
@@ -4565,7 +4137,6 @@ btn.disabled = false;
 if (res === null) return;
 if (res && res.ok && res.content) {
 if (window.__haptic) window.__haptic();
-
 try {
 btn.textContent = '✓ 解锁成功';
 btn.style.background = 'var(--green, #2e7d32)';
@@ -4579,7 +4150,6 @@ resourceCodeError.style.display = 'none';
 } else {
 resourceCodeError.style.display = 'none';
 if (window.showToast) window.showToast((res && res.msg) || '资源码错误，请重试', 'error');
-
 var __otpBox = document.getElementById('resourceCodeOtp');
 var __otpCells = __otpBox ? __otpBox.querySelectorAll('input') : [];
 Array.prototype.forEach.call(__otpCells, function (b) { b.style.borderColor = '#ff4444'; });
@@ -4596,7 +4166,6 @@ resourceCodeInput.addEventListener('keydown', function (e) {
 if (e.key === 'Enter') verifyResourceCode();
 });
 var __lastAutoCode = '';
-
 var __autoCodeTimer = null;
 resourceCodeInput.addEventListener('input', function () {
 var cleaned = this.value.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
@@ -4616,7 +4185,6 @@ setTimeout(function () {
 input.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }, 300);
 });
-
 var resourceDirectBtn = document.getElementById('resourceDirectBtn');
 var resourceDirectRow = document.getElementById('resourceDirectRow');
 if (resourceDirectBtn) {
@@ -4630,7 +4198,6 @@ if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = btnText;
 btn.disabled = false;
 if (res === null) return;
 if (res && res.ok && res.content) {
-
 try {
 btn.textContent = '✓ 已获取';
 btn.style.background = 'var(--green, #2e7d32)';
@@ -4647,10 +4214,8 @@ resourceCodeError.style.display = 'block';
 });
 });
 }
-
 var searchClear = document.getElementById('searchClear');
 var searchTimer = null;
-
 var __searchNow = function () {
 clearTimeout(searchTimer);
 currentPage = 1;
@@ -4661,7 +4226,6 @@ __fadeRenderProducts();
 searchInput.addEventListener('keydown', function (e) {
 if (e.key === 'Enter') { e.preventDefault(); __searchNow(); }
 });
-
 var __searchComposing = false;
 searchInput.addEventListener('compositionstart', function () { __searchComposing = true; });
 searchInput.addEventListener('compositionend', function () {
@@ -4687,13 +4251,10 @@ this.classList.remove('show');
 __fadeRenderProducts();
 try { searchInput.focus({ preventScroll: true }); } catch (e1) { searchInput.focus(); }
 });
-
 (function () {
 var __bindSH = function () { window.bindSearchHist(document.querySelector('.search-box'), searchInput, 'wnzyq_shop_search_hist'); };
 if (window.bindSearchHist) __bindSH(); else window.addEventListener('load', __bindSH);
 })();
-
-
 (function () {
 var __bindCP = function () {
 if (!window.__cpPanel) return;
@@ -4714,7 +4275,6 @@ return c;
 };
 if (window.__cpPanel) __bindCP(); else window.addEventListener('load', __bindCP);
 })();
-
 document.addEventListener('keydown', function (e) {
 var __anyOpen = document.querySelector('.modal-mask.open, .share-mask.open, .kf-mask.open, .lightbox.open');
 if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -4735,23 +4295,16 @@ renderProducts();
 }
 }
 });
-
-
 function showToast(msg, type) { window.uiToast(msg, type); }
-
 window.showToast = showToast;
 window.toast = showToast;
-
 topContactBtn.addEventListener('click', function () {
 var url = window._globalContact || getDefaultContact();
 topContactBtn.classList.add('active');
 if (url) { if (window.openContactModal) { window.openContactModal(url, window.__kefuQrSrc(), null, '咨询客服', { green: true }); } else { window.openContactFallback(url, { green: true }); } }
 else showToast('暂未设置客服链接', 'info');
 });
-
 topShareBtn.addEventListener('click', openShare);
-
-
 var topAnnBtn = document.getElementById('topAnn');
 if (topAnnBtn) topAnnBtn.addEventListener('click', function () { if (window.openAnnModal) window.openAnnModal(); });
 if (topAnnBtn && window.__annUnread) {
@@ -4760,7 +4313,6 @@ document.addEventListener('click', function (e) {
 if (e.target.closest && e.target.closest('#topAnn')) { try { if (window.__annUnread) window.__annUnread(); } catch (e0) {} }
 });
 }
-
 (function () {
 function anyModalOpen() {
 var kf = document.getElementById('kfMask');
@@ -4780,12 +4332,9 @@ if (sh) mo.observe(sh, { attributes: true, attributeFilter: ['class'] });
 observe();
 if (window.openContactModal) {
 var _orig = window.openContactModal;
-
 window.openContactModal = function () { var r = _orig.apply(this, arguments); observe(); return r; };
 }
-
 })();
-
 function openShare() {
 try {
 topShareBtn.classList.add('active');
@@ -4800,15 +4349,12 @@ if (shareLinkText) { try { shareLinkText.classList.add('copy-ok-text'); setTimeo
 showToast(window.T('copied'), 'success');
 if (shareMask) { shareMask.classList.add('open'); setBodyLock(true); }
 } catch (e) {
-
 if (shareMask) { shareMask.classList.add('open'); setBodyLock(true); }
 }
 }
-
 function closeShare() {
 shareMask.classList.remove('open'); setBodyLock(false);
 }
-
 shareClose.addEventListener('click', closeShare);
 if (shareLinkText) {
 shareLinkText.style.cursor = 'pointer';
@@ -4822,11 +4368,9 @@ if (shareLinkText) { try { shareLinkText.classList.add('copy-ok-text'); setTimeo
 showToast(window.T('copied'), 'success');
 });
 }
-
 shareMask.addEventListener('click', function (e) {
 if (e.target === shareMask) closeShare();
 });
-
 function fallbackCopy(url) {
 var ta = document.createElement('textarea');
 ta.value = url;
@@ -4837,13 +4381,10 @@ ta.select();
 try { document.execCommand('copy'); } catch (e) { }
 if (ta.parentNode) ta.parentNode.removeChild(ta);
 }
-
 var __cacheTimer = null, __cachePending = null;
 function __setShopCache(key, obj) {
-
 try { if (obj && typeof obj === 'object') obj.__schema = (window.WN_CONST && window.WN_CONST.CACHE_SCHEMA) || 4; } catch (e) { if (window.__silent) window.__silent(e); }
 try {
-
 var merged = obj || {};
 var old = localStorage.getItem(key);
 if (old) {
@@ -4855,7 +4396,6 @@ for (var k in prev) { if (!(k in merged)) merged[k] = prev[k]; }
 } catch (e2) { if (window.__silent) window.__silent(e2); }
 }
 var json = JSON.stringify(merged);
-
 __cachePending = { key: key, json: json };
 if (__cacheTimer) clearTimeout(__cacheTimer);
 __cacheTimer = setTimeout(function () {
@@ -4863,7 +4403,6 @@ try { var pd = __cachePending; if (pd && localStorage.getItem(pd.key) !== pd.jso
 }, 400);
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
 function loadFallback() {
 var cfg = (typeof SHOP_CONFIG !== 'undefined') ? SHOP_CONFIG : null;
 DATA.categories = cfg && cfg.categories ? cfg.categories.map(function (c) {
@@ -4886,8 +4425,6 @@ is_online: p.is_online, is_hidden: p.is_hidden || 0
 };
 }) : [];
 }
-
-
 var __PV = /[?&]preview=1(?:&|$)/.test(location.search);
 window.__pvMode = __PV;
 if (__PV) {
@@ -4897,7 +4434,6 @@ window.addEventListener('message', function (ev) {
 var d = ev.data || {};
 if (d.type !== 'wnzyq-preview') return;
 var p = d.product || {};
-
 p.id = Number(p.id) || 900000001;
 p.detail = String(p.detail || '');
 p.desc = String(p.desc || '');
@@ -4911,7 +4447,6 @@ p.price = Number(p.price) || 0;
 __pvProduct = p;
 try { openModal(p); } catch (e1) {}
 });
-
 try {
 var _pvMask = document.getElementById('modalMask');
 if (_pvMask && window.MutationObserver) {
@@ -4922,11 +4457,8 @@ try { parent.postMessage({ type: 'wnzyq-preview-closed' }, '*'); } catch (e3) {}
 }).observe(_pvMask, { attributes: true, attributeFilter: ['class'] });
 }
 } catch (e4) {}
-
 try { parent.postMessage({ type: 'wnzyq-preview-ready' }, '*'); } catch (e2) {}
 }
-
-
 var __ANNPV = /[?&]preview=ann(?:&|$)/.test(location.search);
 if (__ANNPV) {
 try { document.documentElement.classList.add('shop-ann-preview'); } catch (e0) {}
@@ -4945,16 +4477,12 @@ try { window.openAnnModal(); } catch (e1) {}
 });
 try { parent.postMessage({ type: 'wnzyq-ann-ready' }, '*'); } catch (e2) {}
 }
-
 function renderAll() {
 renderShopInfo();
 renderAnnouncement();
 renderCategories();
 renderProducts();
 }
-
-
-
 function __skelCount() {
 var ps = PAGE_SIZE;
 var pg = Math.max(1, Number(currentPage) || 1);
@@ -4980,7 +4508,6 @@ return Math.min(ps, Number(window.__shopSkelRows));
 }
 } catch (e3) { if (window.__silent) window.__silent(e3); }
 try {
-
 var hint = JSON.parse(localStorage.getItem('wnzyq_skel_hint') || 'null');
 if (hint && hint.k === ctx && Number(hint.t) > 0 && (Date.now() - (Number(hint.at) || 0)) < 604800000) {
 var n4 = exact(hint.t);
@@ -5004,8 +4531,6 @@ frag.appendChild(sk);
 }
 productGrid.appendChild(frag);
 }
-
-
 window.__shopEntryDone = false;
 function initData() {
 var sharePid = null;
@@ -5019,7 +4544,6 @@ var hasCache = false;
 var cachedVersion = '';
 try {
 var cached = localStorage.getItem('wnzyq_shop_data');
-
 try { if (cached) { var _cs = JSON.parse(cached); if (_cs && _cs.__schema !== ((window.WN_CONST && window.WN_CONST.CACHE_SCHEMA) || 4)) cached = null; } } catch (e) { cached = null; }
 if (cached) {
 var c = JSON.parse(cached);
@@ -5041,7 +4565,6 @@ if (Array.isArray(c.announcements)) { DATA.announcements = c.announcements;
 try { var mx = 0; c.announcements.forEach(function (a) { var v = parseInt(a && a.id) || 0; if (v > mx) mx = v; }); window.__annMaxId = mx; if (window.__annUnread) window.__annUnread(); } catch (e9) { if (window.__silent) window.__silent(e9); }
 }
 if (c.shop_name) DATA.shopName = c.shop_name;
-
 if (c._globalContact) window._globalContact = c._globalContact;
 if (c._contactQr !== undefined) { window.__contactQr = c._contactQr || ''; window.__groupQr = c._groupQr || ''; window.__gzhQr = c._gzhQr || ''; }
 cachedVersion = c._homeVersion || '';
@@ -5055,11 +4578,9 @@ if (window.location.protocol === 'file:') {
 loadFallback();
 } else {
 window.__skelPhase = true;
-
 renderSkeleton();
 }
 }
-
 try { __favShareInit(); } catch (eSh) { if (window.__silent) window.__silent(eSh); }
 renderAll();
 var isFile = window.location.protocol === 'file:';
@@ -5078,8 +4599,6 @@ __failFinish();
 window.__shopEntryDone = true;
 }
 }
-
-
 window.__maintBar = function (on) {
 try {
 var old = document.getElementById('maintBar');
@@ -5096,24 +4615,19 @@ if (anchor.parentNode) anchor.parentNode.insertBefore(bar, anchor.nextSibling);
 else document.body.insertBefore(bar, document.body.firstChild);
 } catch (e) { if (window.__silent) window.__silent(e); }
 };
-
 function loadShopHome(opts) {
 opts = opts || {};
 var cachedVersion = opts.cachedVersion || '';
 var fetchOpts = opts.force ? { cache: 'no-store' } : { cache: 'no-cache' };
 var ts = opts.force ? ('&_t=' + Date.now()) : '';
-
 function __failFinish() {
 window.__loadFailed = true;
 if (window.__skelPhase) { window.__skelPhase = false; if (!DATA.products.length) loadFallback(); }
 renderAll();
 }
-
-
 return __dedupFetch('/api/shop/home?v=' + encodeURIComponent(cachedVersion) + ts, fetchOpts)
 .then(function (r) {
 if (r.ok) return r.json();
-
 if (r.status === 503) {
 return r.clone().json().then(function (j) {
 if (j && j.code === 'DB_BUSY') window.__dbBusy = true;
@@ -5126,7 +4640,6 @@ return null;
 if (!res) { __failFinish(); return; }
 if (res.unchanged === true) {
 window.__lastFetchTime = Date.now();
-
 try {
 var _wc = JSON.parse(localStorage.getItem('wnzyq_shop_data') || 'null');
 if (_wc) {
@@ -5134,18 +4647,14 @@ if (_wc._globalContact) window._globalContact = _wc._globalContact;
 if (_wc._contactQr !== undefined) { window.__contactQr = _wc._contactQr || ''; window.__groupQr = _wc._groupQr || ''; window.__gzhQr = _wc._gzhQr || ''; }
 }
 } catch (eW) { if (window.__silent) window.__silent(eW); }
-
 if (!window.__shopPainted && !(DATA.products || []).length && !opts.force) {
 return loadShopHome({ force: true });
 }
-
 if ((DATA.products || []).length) checkSharePid(true);
-
 try { __favShareAfterLoad(); } catch (eSh) { if (window.__silent) window.__silent(eSh); }
 return;
 }
 if (!res.ok) { __failFinish(); return; }
-
 window.__dbBusy = false;
 window.__maintBar(false);
 if (res.products) {
@@ -5168,7 +4677,6 @@ window._globalContact = res.settings.contact_url || getDefaultContact();
 window.__contactQr = res.settings.contact_qr || ''; window.__groupQr = res.settings.group_qr || ''; window.__gzhQr = res.settings.gzh_qr || '';
 if (window.__kfPreconnect) window.__kfPreconnect(window._globalContact);
 }
-
 try {
 var _mcSeed = window.__shopMetaCache || (window.__shopMetaCache = { cats: null, sets: null, t: 0 });
 if (DATA.categories && DATA.categories.length) _mcSeed.cats = DATA.categories;
@@ -5192,16 +4700,13 @@ var _wasSkel = !!window.__skelPhase;
 if (window.__skelPhase) { window.__skelPhase = false; if (!DATA.products.length) loadFallback(); }
 renderAll();
 checkSharePid(true);
-
 try { __favShareAfterLoad(); } catch (eSh) { if (window.__silent) window.__silent(eSh); }
 }).catch(function () {
-
 if (window.__skelPhase) { window.__skelPhase = false; if (!DATA.products.length) loadFallback(); }
 if (!(DATA.products || []).length) __failFinish(); else renderAll();
 checkSharePid(false);
 });
 }
-
 window.__lastFetchTime = 0;
 function fetchRemote(opts) {
 opts = opts || {};
@@ -5212,15 +4717,12 @@ var subCid = opts.subCid !== undefined ? opts.subCid : currentSubCat;
 var kw = opts.kw !== undefined ? opts.kw : (searchInput.value || '').trim();
 var key = __cacheKey(page, cid, subCid, kw);
 var cached = __pageCache[key];
-
 function doRealFetch() {
 if (__pageCacheLoading[key]) return __pageCacheLoading[key];
 var fetchOpts = opts.force ? { cache: 'no-store' } : { cache: 'no-cache' };
 var ts = opts.force ? ('?_t=' + Date.now()) : '';
 var qs = '?page=' + page + '&page_size=' + pageSize;
-
 qs += '&brief=1';
-
 var _onlyProducts = __catsSettingsCached;
 if (cid > 0) qs += '&cid=' + cid;
 if (subCid > 0) qs += '&sub_cid=' + subCid;
@@ -5233,7 +4735,6 @@ var _oldCategories = JSON.stringify(DATA.categories || []);
 var _oldAnn = DATA.announcement;
 var _oldAnnMode = DATA.announcementMode;
 var _oldShopName = DATA.shopName;
-
 var __mc = window.__shopMetaCache || (window.__shopMetaCache = { cats: null, sets: null, t: 0 });
 var __metaFresh = !!opts.force || !__mc.cats || (Date.now() - (__mc.t || 0) > 60000);
 function __metaFetch(url, key) {
@@ -5247,7 +4748,6 @@ withTimeout(__dedupFetch('/api/products' + qs + (ts ? ts.replace('?', '&') : '')
 __metaFetch('/api/categories', 'cats'),
 __metaFetch('/api/settings', 'sets')
 ]).then(function (res) {
-
 var _stale = __cacheKey(currentPage, currentCat, currentSubCat, (searchInput.value || '').trim()) !== key && !!window.__shopPainted;
 var _changed = false;
 if (_stale) {
@@ -5266,11 +4766,9 @@ _changed: false, _wasSkel: false
 return { changed: false, wasSkel: false, stale: true };
 }
 if (res[0] && res[0].ok && res[1] && res[1].ok) {
-
 var _suspicious = currentPage === 1 && !(res[0].list || []).length && (res[0].total || 0) > 0 && (DATA.products || []).length > 0;
 if (_suspicious) { if (window.showToast) window.showToast('加载异常，已保留内容', 'error'); return { changed: false, wasSkel: false }; }
 DATA.products = res[0].list || [];
-
 var _cl = res[1].list || [];
 if (_cl.length || !(DATA.categories || []).length) { DATA.categories = _cl; try { __mc.cats = DATA.categories; __mc.t = Date.now(); } catch (e) { if (window.__silent) window.__silent(e); } }
 usingRemote = true;
@@ -5306,7 +4804,6 @@ cacheData.announcement = DATA.announcement;
 cacheData.announcement_mode = DATA.announcementMode;
 cacheData.announcements = DATA.announcements;
 if (DATA.shopName) cacheData.shop_name = DATA.shopName;
-
 cacheData._contactQr = window.__contactQr || '';
 cacheData._groupQr = window.__groupQr || '';
 cacheData._gzhQr = window.__gzhQr || '';
@@ -5331,13 +4828,11 @@ void 0;
 return { changed: _changed, wasSkel: _wasSkel };
 }).catch(function (err) {
 if (window.__skelPhase) { window.__skelPhase = false; if (!DATA.products.length) loadFallback(); }
-
 if (__cacheKey(currentPage, currentCat, currentSubCat, (searchInput.value || '').trim()) === key) window.__loadFailed = true;
 throw err;
 });
 return __pageCacheLoading[key];
 }
-
 if (cached && !opts.force) {
 DATA.products = cached.products;
 DATA.categories = cached.categories;
@@ -5358,10 +4853,8 @@ if (curKey === key && res.changed) { renderAll(); }
 }).catch(function () {});
 return Promise.resolve();
 }
-
 return doRealFetch();
 }
-
 var __allProductsForCmd = null;
 var __allCmdState = 'loading';
 function __cmdNotify() { try { if (window.__cpPanelInst && window.__cpPanelInst.refresh) window.__cpPanelInst.refresh(); } catch (e) { if (window.__silent) window.__silent(e); } }
@@ -5381,32 +4874,26 @@ __allCmdState = 'error';
 __cmdNotify();
 }).catch(function () { __allCmdState = 'error'; __cmdNotify(); });
 }
-
 function __preloadCategoryFirstPages() {
-
 var _cats = (DATA.categories || []).filter(function (c) { return (c.parent_id || 0) === 0 && !c.is_hidden; }).slice(0, 3);
 var _run = function () { __preloadReal(_cats); };
 if (window.requestIdleCallback) requestIdleCallback(_run, { timeout: 4000 }); else setTimeout(_run, 2500);
 }
 function __preloadReal(_cats) {
-
 var cats = (Array.isArray(_cats) && _cats.length)
 ? _cats
 : (DATA.categories || []).filter(function (c) { return !c.parent_id || Number(c.parent_id) === 0; });
 var totalItems = (DATA.products || []).length + cats.length;
 if (totalItems > 500) {
-
 return;
 }
 cats.forEach(function (c) {
 if (Number(c.id) === 0) return;
-
 var _pkKey = __cacheKey(1, Number(c.id), 0, '');
 if (__pageCache[_pkKey] || __pageCacheLoading[_pkKey]) return;
 fetchRemote({ page: 1, cid: c.id, subCid: 0, kw: '' }).catch(function () {});
 });
 }
-
 var __pidHandled = false;
 function checkSharePid(fromRemote) {
 if (__pidHandled) return;
@@ -5417,13 +4904,10 @@ var p = (DATA.products || []).find(function (x) { return Number(x.id) === pid; }
 if (p) {
 try { openModal(p); } catch (e) { if (window.__silent) window.__silent(e); }
 } else {
-
 var __fail = function () { showToast('资源已失效', 'error'); };
 if (!fromRemote) {
-
 if ((DATA.products || []).length) __fail();
 } else {
-
 __dedupFetch('/api/products?id=' + encodeURIComponent(pid), { cache: 'no-cache', credentials: 'include' })
 .then(function (r) { return r.ok ? r.json() : null; })
 .then(function (res) {
@@ -5442,24 +4926,19 @@ window.history.replaceState(null, '', u.pathname + (u.searchParams.toString() ? 
 } catch (e) { if (window.__silent) window.__silent(e); }
 window.__sharePid = null;
 }
-
 function updateTopbarHeight() {
 var h = document.querySelector('.topbar').offsetHeight;
 document.documentElement.style.setProperty('--topbar-h', h + 'px');
-
 }
 window.addEventListener('resize', updateTopbarHeight);
 window.addEventListener('resize', function () {
-
 });
-
 var topbarEl = document.querySelector('.topbar');
 window.__pullRefresh = {
 guard: function () { return !!window.__flipAnimating; },
 refresh: function (done) {
 window.__annShown = false; window.__annDismissed = false;
 try { localStorage.removeItem('wnzyq_shop_data'); } catch (e) { if (window.__silent) window.__silent(e); }
-
 __pageCache = {}; __pageCacheLoading = {};
 if (window.location.protocol === 'file:') loadFallback();
 else loadShopHome({ force: true });
@@ -5467,7 +4946,6 @@ renderAll();
 if (done) done();
 }
 };
-
 var backTopBtn = document.getElementById('backTop');
 var lastScrollY = 0;
 var scrollTimer = null;
@@ -5486,10 +4964,7 @@ if (topbarEl.style.transition === 'none') topbarEl.style.transition = '';
 topbarEl.classList.remove('hidden');
 }
 lastScrollY = currentY;
-
-
 }
-
 var __skTicking = false;
 window.addEventListener('scroll', function () {
 if (!__skTicking) { __skTicking = true; requestAnimationFrame(function () { checkScroll(); __skTicking = false; }); }
@@ -5500,13 +4975,11 @@ checkScroll();
 backTopBtn.addEventListener('click', function () {
 window.scrollTo({ top: 0, behavior: 'smooth' });
 });
-
 var catToggle = document.getElementById('catToggle');
 var categoryBar = document.getElementById('categoryBar');
 catToggle.addEventListener('click', function () {
 var _overflow = categoryBar.scrollWidth > categoryBar.clientWidth + 2;
 catExpanded = _overflow ? !catExpanded : false;
-
 if (window.__foldAnim) {
 window.__foldAnim(categoryBar, catExpanded, function () { categoryBar.classList.toggle('expanded', catExpanded); }, { closedMaxHeight: 56, extra: 16, dur: 220 });
 } else {
@@ -5521,21 +4994,17 @@ arrow.style.transform = (!_overflow && !catExpanded) ? 'rotate(0deg)' : (catExpa
 }
 setTimeout(function () { if (window.__fsCatLineUpdate) window.__fsCatLineUpdate(false); }, 50);
 });
-
 var subCatToggle = document.getElementById('subCatToggle');
 var subCategoryBar = document.getElementById('subCategoryBar');
 if (subCatToggle && subCategoryBar) {
 subCatToggle.addEventListener('click', function () {
 var _subOverflow = subCategoryBar.scrollWidth > subCategoryBar.clientWidth + 2;
 subCatExpanded = _subOverflow ? !subCatExpanded : false;
-
 (function () {
-
 var _lh = 0;
 try {
 var _sc = subCategoryBar.querySelector('.sub-category-tag');
 if (_sc) {
-
 var _wasExpanded = subCategoryBar.classList.contains('expanded');
 if (_wasExpanded) subCategoryBar.classList.remove('expanded');
 var _cs2 = getComputedStyle(subCategoryBar);
@@ -5570,7 +5039,6 @@ else arrow.style.transform = subCatExpanded ? 'rotate(0deg)' : 'rotate(-90deg)';
 }
 });
 }
-
 window.addEventListener('DOMContentLoaded', function () {
 var kit = window.__modalKit; if (!kit) return;
 kit.register(modalMask, { discard: closeModalDiscard, stash: closeModalStash });
@@ -5581,8 +5049,6 @@ __am.addEventListener('click', function (e) { if (e.target === __am) closeAnnMod
 }
 kit.register(shareMask, { discard: closeShare, stash: closeShare });
 });
-
-
 var SCROLL_KEY = 'wnzyq_shop_scroll';
 window.addEventListener('beforeunload', function () {
 localStorage.setItem(SCROLL_KEY, window.scrollY);
@@ -5601,29 +5067,56 @@ var savedScroll = parseInt(localStorage.getItem(SCROLL_KEY) || '0', 10);
 if (savedScroll > 0) {
 setTimeout(function () { window.scrollTo(0, savedScroll); }, 100);
 }
-
-
-
 (function () {
-
-
 function setup() {
 var cm = window.__ctxMenu; if (!cm) return;
 function __cp(text, msg) {
 if (window.__shareCopyText && window.__shareCopyText(text)) { showToast(msg, 'success'); var el = window.__ctxMenuLastHit; if (el && el.classList) { el.classList.add('copy-ok-text'); setTimeout(function(){ el.classList.remove('copy-ok-text'); }, 1500); } }
 else { showToast('复制失败', 'error'); }
 }
-
 function __copyQr(src) {
+var __qrFail = function () {
+try { if (window.showToast) window.showToast('复制失败，请长按图片保存', 'error'); } catch (eF) { if (window.__silent) window.__silent(eF); }
+};
+var __qrOk = function () {
+try { if (window.showToast) window.showToast('二维码已复制', 'success'); } catch (eS) { if (window.__silent) window.__silent(eS); }
+};
+function __qrWrite(bl) {
 try {
-fetch(src).then(function (r) { return r.blob(); }).then(function (bl) {
-if (navigator.clipboard && window.ClipboardItem) {
-var o = {}; o[bl.type] = bl;
-navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.showToast) window.showToast('二维码已复制', 'success'); })
-.catch(function () { if (window.showToast) window.showToast('不支持复制图片，请长按保存', 'info'); });
-} else if (window.showToast) { window.showToast('不支持复制图片，请长按保存', 'info'); }
-}).catch(function () {});
-} catch (e) {}
+if (!(navigator.clipboard && window.ClipboardItem && navigator.clipboard.write)) { __qrFail(); return; }
+var o = {}; o[(bl && bl.type) || 'image/png'] = bl;
+navigator.clipboard.write([new ClipboardItem(o)]).then(__qrOk, __qrFail);
+} catch (eW) { __qrFail(); }
+}
+try {
+var s = String(src || '');
+if (!s) { __qrFail(); return; }
+if (/^data:/i.test(s)) {
+var m = /^data:([^;,]*)(;base64)?,([\s\S]*)$/i.exec(s);
+if (!m) { __qrFail(); return; }
+var mime = String(m[1] || '').toLowerCase() || 'image/png';
+var raw = String(m[3] || '');
+var bin = '';
+if (m[2]) {
+try { bin = atob(raw.replace(/\s+/g, '')); } catch (eB64) { __qrFail(); return; }
+} else {
+try { bin = decodeURIComponent(raw); } catch (ePc) { bin = raw; }
+}
+if (!bin) { __qrFail(); return; }
+var u8 = new Uint8Array(bin.length);
+for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i) & 0xFF;
+__qrWrite(new Blob([u8], { type: mime }));
+return;
+}
+if (/^https?:\/\//i.test(s) || s.charAt(0) === '/' || /^blob:/i.test(s)) {
+fetch(s, { credentials: 'omit' }).then(function (r) {
+if (!r || !r.ok) throw new Error('http ' + (r && r.status));
+return r.blob();
+}).then(__qrWrite, __qrFail);
+return;
+}
+__qrFail();
+} catch (e) { __qrFail(); }
 }
 function __shareProdFn(p) {
 return function () {
@@ -5632,16 +5125,13 @@ if (window.showShareLinkModal) window.showShareLinkModal('分享资源链接', u
 else __cp(url, window.T('copied'));
 };
 }
-
 function __saveQrFn(p) {
 return function () { if (window.__savePosterPng) window.__savePosterPng(p.id, null, p.title, '长按图片识别，查看资源'); };
 }
-
 function __isQr(img) {
 if (window.__isQrImg) return window.__isQrImg(img);
 try { return !!(img && img.classList && img.classList.contains('fav-qr-img')); } catch (e) { return false; }
 }
-
 function __dedupe(items) {
 var seen = {}, out = [];
 for (var i = 0; i < items.length; i++) {
@@ -5654,37 +5144,24 @@ function imgItems(img, p) {
 var src = img.currentSrc || img.src || '';
 if (!src) return [];
 var isQr = __isQr(img);
-
 var items = [
 { label: '查看大图', fn: function () { window.openLightbox(src); } },
 { label: '复制链接', fn: function () { __cp(src, '图片地址已复制'); } },
 { label: '新窗口开', fn: function () { window.open(src, '_blank'); } },
-{ label: '复制图片', fn: function () {
-try {
-fetch(src).then(function (r) { return r.blob(); }).then(function (bl) {
-if (navigator.clipboard && window.ClipboardItem) {
-var o = {}; o[bl.type] = bl;
-navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.showToast) window.showToast('图片已复制', 'success'); }).catch(function () {});
-}
-}).catch(function () {});
-} catch (e) {}
-} },
+{ label: '复制图片', fn: function () { __copyQr(src); } },
 { label: isQr ? '存二维码' : '保存图片', fn: function () { window.__saveImage(src); } },
-
 { label: '搜索此图', fn: function () {
 try {
 if (!/^https?:/i.test(src)) { if (window.showToast) window.showToast('本地图片无法搜图', 'info'); return; }
 window.open('https://lens.google.com/uploadbyurl?url=' + encodeURIComponent(src), '_blank');
 } catch (e) { if (window.__silent) window.__silent(e); }
 } },
-
 { label: '复制码图', fn: function () { __copyQr(src); } }
 ];
 if (p) {
 items.push({ label: '分享资源', fn: __shareProdFn(p) });
 items.push({ label: '保存码图', fn: __saveQrFn(p) });
 }
-
 return __dedupe(items);
 }
 function textItems(el, p) {
@@ -5702,22 +5179,17 @@ items.push({ label: '保存码图', fn: __saveQrFn(p) });
 }
 return items;
 }
-
 cm.bind(document, '#productGrid .product-card:not(.card-skeleton)', function (card) {
 var pid = Number(card.getAttribute('data-pid') || 0);
 var p = (DATA.products || []).find(function (x) { return Number(x.id) === pid; });
 if (!p) return [];
-
 var items = [];
 items.push({ label: '查看详情', fn: function () { card.click(); } });
-
-
 items.push({ sep: true });
 items.push({ label: window.__favHas && window.__favHas(p.id) ? '取消收藏' : '收藏资源', fn: function () {
 try { var has = window.__favHas ? window.__favHas(p.id) : false; window.__favToggle(p.id, p); if (showToast) showToast(has ? '已取消收藏' : '已收藏', 'success'); } catch (e) {}
 } });
 if (window.__favHas && window.__favHas(p.id)) {
-
 var _mvBoxes = window.__favBoxes ? window.__favBoxes() : [];
 var _mvCur = window.__favCurrentBoxId ? window.__favCurrentBoxId() : '';
 var _mvKids = [];
@@ -5738,29 +5210,23 @@ label: '移动收藏',
 children: _mvKids.length ? _mvKids : [{ label: '暂无别夹', disabled: true }]
 });
 }
-
 items.push({ sep: true });
 items.push({ label: '复制标题', fn: function () { __cp(p.title || '', '标题已复制'); } });
 items.push({ label: '复制链接', fn: function () { __cp(location.origin + '/shop?pid=' + p.id, '链接已复制'); } });
 items.push({ label: '复制分享', fn: function () {
 if (window.__ctxCopyText) window.__ctxCopyText('【' + String(p.title || '') + '】' + String.fromCharCode(10) + 'https://wnzyq.pages.dev/shop?pid=' + p.id, '分享文案已复制');
 } });
-
 items.push({ label: '复制全文', fn: function () { if (window.__ctxCopyFull) window.__ctxCopyFull(p); } });
 items.push({ label: '分享资源', fn: __shareProdFn(p) });
 items.push({ label: '保存码图', fn: __saveQrFn(p) });
 items.push({ sep: true });
 items.push({ label: '批量选择', fn: function () { if (window.__batchEnter) window.__batchEnter(card); } });
 items.push({ label: '找相似的', fn: function () { if (window.__findSimilar) window.__findSimilar(p); } });
-
 items.push({ label: '加入对比', fn: function () { if (window.__ctxCmpAdd) window.__ctxCmpAdd(p); } });
-
 if ((window.__ctxCmpCount ? window.__ctxCmpCount() : 0) >= 2) items.push({ label: '查看对比', fn: function () { if (window.__ctxCmpShow) window.__ctxCmpShow(); } });
 return items;
 });
-
 cm.bind(modalMask, 'img', function (img) { return imgItems(img, currentProduct); });
-
 cm.bind(document, '.fav-qr-img', function (img) {
 var src = img.currentSrc || img.src || '';
 if (!src) return [];
@@ -5785,16 +5251,11 @@ if (e && e.target && e.target.closest && e.target.closest('button, input, textar
 return textItems(el, currentProduct);
 });
 }
-
 if (window.__ctxMenu) setup(); else window.addEventListener('DOMContentLoaded', setup);
 })();
-
-
-
 renderShopInfo();
 updateTopbarHeight();
 initData();
-
 window.addEventListener('storage', function (e) {
 if (e.key === 'wnzyq_kf_url_updated') {
 __dedupFetch('/api/settings?_t=' + Date.now())
@@ -5809,12 +5270,10 @@ updateContactBtn();
 }).catch(function () {});
 }
 });
-
 var currentView = localStorage.getItem('wnzyq_shop_view') || 'list';
 var _grid = document.getElementById('productGrid');
 if (_grid) _grid.classList.toggle('list-view', currentView === 'list');
 var __shopFlipper = null;
-
 function setShopView(view) {
 currentView = view;
 localStorage.setItem('wnzyq_shop_view', view);
@@ -5834,10 +5293,8 @@ listBtn.classList.remove('active');
 }
 var hasSkel = grid.querySelectorAll('.card-skeleton').length > 0;
 if (hasSkel) renderSkeleton();
-
 __ncSyncLater(grid);
 }
-
 function flipSetShopView(view) {
 window.flipViewSwitch('productGrid', view, {
 btnA: 'viewListBtn', btnB: 'viewGridBtn',
@@ -5850,32 +5307,21 @@ onChange: function (v) {
 currentView = v;
 var hasSkel = productGrid.querySelectorAll('.card-skeleton').length > 0;
 if (hasSkel) renderSkeleton();
-
 __ncSyncLater(productGrid);
 }
 });
 }
-
 document.getElementById('viewGridBtn').addEventListener('click', function () { flipSetShopView('grid'); });
 document.getElementById('viewListBtn').addEventListener('click', function () { flipSetShopView('list'); });
 setShopView(currentView);
-
 setTimeout(function () { document.body.style.opacity = '1'; }, 500);
-
-
-
-
 (function () {
 var grid = document.getElementById('productGrid');
 if (!grid) return;
-
-
 window.__shopProducts = function () { return (DATA && DATA.products) || []; };
 window.__shopCategories = function () { return (DATA && DATA.categories) || []; };
 window.__shopRerender = function () { currentPage = 1; renderProducts(); };
 window.__favPostShareFn = __favPostShare;
-
-
 window.__ctxCopyText = function (text, okMsg) {
 var t = String(text == null ? '' : text);
 if (!t) return;
@@ -5899,7 +5345,6 @@ if (window.showToast) window.showToast('复制失败', 'error');
 }
 };
 try {
-
 if (navigator.clipboard && navigator.clipboard.writeText) {
 navigator.clipboard.writeText(t).then(ok, fail);
 } else {
@@ -5907,12 +5352,9 @@ fail();
 }
 } catch (e0) { fail(); }
 };
-
-
 function cardOf(node) {
 try { return node && node.closest ? node.closest('.product-card') : null; } catch (e) { return null; }
 }
-
 function slotOf(card) {
 try { return (card.closest && card.closest('.card-shell')) || card; } catch (e) { return card; }
 }
@@ -5927,21 +5369,15 @@ d = d || new Date();
 var m = d.getMonth() + 1, day = d.getDate();
 return String(d.getFullYear()) + (m < 10 ? '0' + m : String(m)) + (day < 10 ? '0' + day : String(day));
 }
-
-
 var batch = window.__batch = { on: false, sel: {} };
 var barEl = null;
 var mo = null;
-
 function selCount() { var n = 0; for (var k in batch.sel) { if (batch.sel[k]) n++; } return n; }
-
 function syncBar() {
 if (!barEl) return;
 var n = barEl.querySelector('.batch-num');
 if (n) n.textContent = '已选 ' + selCount();
 }
-
-
 function batchMove(btn) {
 var ids = Object.keys(batch.sel || {}).map(Number).filter(function (x) { return x > 0; });
 if (!ids.length) { if (window.showToast) window.showToast('请先选择资源', 'info'); return; }
@@ -5972,7 +5408,6 @@ window.__ctxMenu.show(Math.round(r.left), Math.round(r.bottom + 4), [
 { label: '批量移到', children: kids.length ? kids : [{ label: '暂无别夹', disabled: true }] }
 ]);
 }
-
 function batchFav() {
 var ids = [];
 for (var k in batch.sel) { if (batch.sel[k]) ids.push(Number(k)); }
@@ -5990,8 +5425,6 @@ if (window.__favAfterToggle) { try { window.__favAfterToggle(); } catch (e2) {} 
 if (window.showToast) window.showToast(added ? ('已收藏 ' + added + ' 个') : '这些已在收藏夹', added ? 'success' : 'info');
 batchExit();
 }
-
-
 function batchUnfav() {
 var ids = [];
 for (var k in batch.sel) { if (batch.sel[k]) ids.push(Number(k)); }
@@ -6008,7 +5441,6 @@ if (window.__favAfterToggle) { try { window.__favAfterToggle(); } catch (e2) {} 
 if (window.showToast) window.showToast(removed ? ('已取消 ' + removed + ' 个') : '这些不在收藏夹里', removed ? 'success' : 'info');
 batchExit();
 }
-
 function buildBar() {
 if (barEl) return barEl;
 barEl = document.createElement('div');
@@ -6020,7 +5452,6 @@ barEl.innerHTML = '<span class="batch-num">已选 0</span>'
 + '<button type="button" class="batch-btn" data-act="fav">批量收藏</button>'
 + '<button type="button" class="batch-btn is-ghost" data-act="move">批量移到</button>'
 + '<button type="button" class="batch-btn is-ghost" data-act="unfav">批量取消</button>';
-
 barEl.addEventListener('click', function (e) {
 var b = e.target && e.target.closest ? e.target.closest('.batch-btn') : null;
 if (!b) return;
@@ -6029,12 +5460,10 @@ if (act === 'fav') batchFav();
 else if (act === 'move') batchMove(b);
 else if (act === 'unfav') batchUnfav();
 });
-
 if (grid.parentNode) grid.parentNode.insertBefore(barEl, grid);
 else document.body.appendChild(barEl);
 return barEl;
 }
-
 function paintBatch() {
 var cards = grid.querySelectorAll('.product-card');
 for (var i = 0; i < cards.length; i++) {
@@ -6055,14 +5484,11 @@ else { c.classList.remove('is-sel'); tick.classList.remove('on'); }
 }
 syncBar();
 }
-
-
 function watchGrid() {
 if (mo || !window.MutationObserver) return;
 mo = new MutationObserver(function () { if (batch.on) paintBatch(); });
 try { mo.observe(grid, { childList: true }); } catch (e) { mo = null; }
 }
-
 window.__batchEnter = function (seedCard) {
 if (batch.on) {
 if (seedCard && pidOf(seedCard) !== '0') { batch.sel[pidOf(seedCard)] = 1; paintBatch(); }
@@ -6077,7 +5503,6 @@ buildBar();
 paintBatch();
 watchGrid();
 };
-
 function batchExit() {
 if (!batch.on) return;
 batch.on = false;
@@ -6095,13 +5520,10 @@ if (barEl && barEl.parentNode) barEl.parentNode.removeChild(barEl);
 barEl = null;
 if (mo) { try { mo.disconnect(); } catch (e) {} mo = null; }
 }
-
-
 grid.addEventListener('click', function (e) {
 if (!batch.on) return;
 var card = cardOf(e.target);
 if (!card) {
-
 batchExit();
 return;
 }
@@ -6113,8 +5535,6 @@ if (!pid || pid === '0') return;
 if (batch.sel[pid]) delete batch.sel[pid]; else batch.sel[pid] = 1;
 paintBatch();
 }, true);
-
-
 grid.addEventListener('keydown', function (e) {
 if (!batch.on) return;
 if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -6124,10 +5544,7 @@ e.preventDefault();
 e.stopPropagation();
 if (card.click) card.click();
 }, true);
-
-
 var simBarEl = null;
-
 function buildSimBar() {
 if (simBarEl) return simBarEl;
 simBarEl = document.createElement('div');
@@ -6145,7 +5562,6 @@ if (grid.parentNode) grid.parentNode.insertBefore(simBarEl, grid);
 else document.body.appendChild(simBarEl);
 return simBarEl;
 }
-
 function syncSimBar() {
 if (!window.__simList || !window.__simList.length) {
 if (simBarEl && simBarEl.parentNode) simBarEl.parentNode.removeChild(simBarEl);
@@ -6156,7 +5572,6 @@ buildSimBar();
 var n = simBarEl.querySelector('.batch-num');
 if (n) n.textContent = '相似筛选 ' + window.__simList.length;
 }
-
 function simClear() {
 if (!window.__simList) return false;
 window.__simList = null;
@@ -6167,12 +5582,10 @@ renderProducts();
 return true;
 }
 window.__simClear = simClear;
-
 window.__findSimilar = function (p) {
 if (!p) return;
 var price = Number(p.price || 0);
 var lo = price * 0.7, hi = price * 1.3;
-
 var url = '/api/products?page=1&page_size=0&brief=1';
 var req;
 try {
@@ -6198,9 +5611,7 @@ if (price > 0) { if (pr < lo || pr > hi) continue; }
 else if (pr !== 0) continue;
 out.push(x);
 }
-
 if (!out.length) out = sameCat;
-
 out.sort(function (a, b) {
 return Math.abs(Number(a.price || 0) - price) - Math.abs(Number(b.price || 0) - price);
 });
@@ -6219,8 +5630,6 @@ try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (eS) { window.scr
 if (window.showToast) window.showToast('网络没连上，稍后再试', 'error');
 });
 };
-
-
 document.addEventListener('click', function (e) {
 if (!window.__simList) return;
 var t = e.target;
@@ -6231,26 +5640,20 @@ if (t.closest('.category-tag, .sub-category-tag')) simClear();
 if (searchInput) {
 searchInput.addEventListener('input', function () { if (window.__simList) simClear(); });
 }
-
-
 document.addEventListener('keydown', function (e) {
 if (e.key !== 'Escape') return;
 if (batch.on) { batchExit(); return; }
 if (window.__simList) simClear();
 }, true);
-
-
 window.__favExportBox = function (boxId) {
 var box = window.__favBoxById ? window.__favBoxById(boxId) : null;
 if (!box) { if (window.showToast) window.showToast('收藏夹不见了', 'info'); return; }
 var items = (box.items || []).slice();
 if (!items.length) { if (window.showToast) window.showToast('该收藏夹暂无内容', 'info'); return; }
-
 items.sort(function (a, b) { return (Number(b.at) || 0) - (Number(a.at) || 0); });
 var lines = [];
 for (var i = 0; i < items.length; i++) {
 var it = items[i] || {};
-
 var title = String(it.title || '');
 var pr = Number(it.price || 0);
 if (!title) {
@@ -6265,7 +5668,6 @@ var text = lines.join('\r\n') + '\r\n';
 var safeName = String(box.name || '未命名').replace(/[\\\/:*?"<>|\r\n\t]/g, '').slice(0, 30) || '未命名';
 var fileName = '收藏夹-' + safeName + '-' + ymd() + '.txt';
 try {
-
 var blob = new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' });
 var url = URL.createObjectURL(blob);
 var a = document.createElement('a');
@@ -6284,17 +5686,13 @@ if (window.showToast) window.showToast('清单已导出（' + items.length + ' �
 if (window.showToast) window.showToast('导出失败，请更换浏览器后重试', 'error');
 }
 };
-
-
 window.__ctxShowOriginal = function (id, el) {
 var pid = Number(id || 0);
-
 if (!pid && el && el.querySelector) {
 var n = el.querySelector('[data-pid]');
 if (n) pid = Number(n.getAttribute('data-pid') || 0);
 }
 try { if (window.closeFavModal) window.closeFavModal(); } catch (e0) {}
-
 setTimeout(function () {
 var target = null;
 var cards = grid.querySelectorAll('.product-card[data-pid]');
@@ -6315,8 +5713,6 @@ setTimeout(function () { target.classList.remove('flash-hit'); }, 2000);
 }, 90);
 };
 })();
-
-
 window.closeModal = typeof closeModal !== 'undefined' ? closeModal : window.closeModal;
 window.closeShare = typeof closeShare !== 'undefined' ? closeShare : window.closeShare;
 window.closeAnnModal = typeof closeAnnModal !== 'undefined' ? closeAnnModal : window.closeAnnModal;
@@ -6324,11 +5720,9 @@ window.showAnnDefault = typeof showAnnDefault !== 'undefined' ? showAnnDefault :
 window.loadImg = typeof loadImg !== 'undefined' ? loadImg : window.loadImg;
 window.__shopGetData = typeof DATA !== 'undefined' ? function () { return DATA; } : null;
 })();
-
 (function () {
 function bindBar(bar, getTags) {
 if (!bar || bar.__edgeSw) return; bar.__edgeSw = 1;
-
 bar.addEventListener('keydown', function (e) {
 var key = e.key;
 var isAct = key === 'Enter' || key === ' ' || key === 'Spacebar';
@@ -6341,7 +5735,6 @@ if (i < 0) return;
 if (isAct) {
 e.preventDefault();
 tags[i].click();
-
 var act0 = bar.querySelector('.active');
 if (act0 && document.activeElement !== act0) { try { act0.focus(); } catch (e0) { if (window.__silent) window.__silent(e0); } }
 return;
@@ -6367,7 +5760,6 @@ if (ni < 0 || ni >= tags.length) return;
 window.__barDir = dx < 0 ? 1 : -1;
 tags[ni].click();
 }, { passive: true });
-
 try {
 var __keyGlow = function (keyId, maskSel) {
 var k = document.getElementById(keyId), m = document.querySelector(maskSel);
@@ -6384,12 +5776,9 @@ var sub = document.querySelector('.sub-category-bar'); if (sub) bindBar(sub, fun
 }
 if (document.readyState !== 'loading') bind(); else document.addEventListener('DOMContentLoaded', bind);
 })();
-
 (function () {
 var M = window.__motion;
 if (!M) return;
-
-
 function bootCasc() {
 var g = document.getElementById('productGrid');
 if (g && !g.__wnCasc) {
@@ -6402,8 +5791,6 @@ mo.observe(g, { childList: true });
 }
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootCasc); else bootCasc();
-
-
 (function () {
 var input = document.getElementById('resourceCodeInput');
 var row = document.getElementById('resourceCodeInputRow');
@@ -6423,14 +5810,12 @@ input.value = v;
 try { input.dispatchEvent(new Event('input', { bubbles: false })); } catch (e) {}
 }
 } else if (v !== box.dataset.otpValue) {
-
 for (var i = 0; i < boxes.length; i++) boxes[i].value = v[i] || '';
 box.dataset.otpValue = v;
 boxes.forEach(function (b) { b.classList.toggle('filled', !!b.value); });
 }
 }
 boxes.forEach(function (b) { b.addEventListener('input', function () { pushToInput('otp'); }); });
-
 (function () {
 var mask = document.getElementById('modalMask');
 if (!mask) return;
@@ -6441,7 +5826,6 @@ if (open && !t) { pushToInput('input'); t = setInterval(function () { pushToInpu
 else if (!open && t) { clearInterval(t); t = null; }
 }).observe(mask, { attributes: true, attributeFilter: ['class'] });
 })();
-
 var errEl = document.getElementById('resourceCodeError');
 function doShake() { M.shake(box); }
 if (errEl) {
@@ -6458,8 +5842,6 @@ if (n.nodeType === 1 && n.classList && n.classList.contains('ui-toast') && /资�
 });
 toastMo.observe(document.body, { childList: true });
 })();
-
-
 (function () {
 var si = document.getElementById('searchInput');
 if (!si || si.__wnSugg) return;
@@ -6484,11 +5866,8 @@ M.suggest(si, getData, function (it) {
 si.value = it.label;
 try { si.dispatchEvent(new Event('input', { bubbles: false })); } catch (e) {}
 });
-
 try { Object.defineProperty(window, '__shopAllProducts', { get: function () { return (typeof DATA !== 'undefined' && DATA.products) || []; }, configurable: true }); } catch (e) {}
 })();
-
-
 (function () {
 var lastFrom = null;
 document.addEventListener('click', function (e) {
@@ -6535,24 +5914,19 @@ setTimeout(function () { target.style.transition = ''; target.style.zIndex = '';
 mo.observe(mask, { attributes: true, attributeFilter: ['class'] });
 })();
 })();
-
-
 (function () {
 var tabs = document.getElementById('annTabs');
 var fold = document.getElementById('annTabsFold');
 var body = document.getElementById('annBody');
 if (!tabs || !fold) return;
 function syncFold() {
-
 var pills = tabs.children;
 var lineH = 0, multi = false;
 if (pills.length) {
 var first = pills[0].getBoundingClientRect();
 lineH = Math.ceil(first.height + 20);
-
 var multi = tabs.scrollWidth > tabs.clientWidth + 2;
 }
-
 fold.hidden = !multi;
 if (!multi) {
 tabs.classList.remove('is-open', 'is-clipped');
@@ -6569,8 +5943,6 @@ fold.addEventListener('click', function () {
 var open = !tabs.classList.contains('is-open');
 fold.classList.toggle('open', open);
 fold.setAttribute('aria-expanded', open ? 'true' : 'false');
-
-
 var _closed = 0;
 try {
 var _tcs = getComputedStyle(tabs);
@@ -6607,12 +5979,9 @@ if (body && window.MutationObserver) {
 try { new MutationObserver(syncCenter).observe(body, { childList: true }); } catch (e) {}
 }
 syncCenter();
-
-
 (function () {
 window.__bizCtxReady = 1;
 var cm = window.__ctxMenu; if (!cm) return;
-
 function cp(t, m) {
 t = String(t || ''); if (!t) return;
 function fb() {
@@ -6628,10 +5997,7 @@ if (navigator.clipboard && navigator.clipboard.writeText) {
 navigator.clipboard.writeText(t).then(function () { if (window.showToast) window.showToast(m, 'success'); }).catch(fb);
 } else fb();
 }
-
-
 cm.bind(document, '.fav-slot', function (slot) {
-
 var card = slot.querySelector('[data-id]') || slot.querySelector('.product-card[data-pid]') || slot;
 var id = Number(card.getAttribute('data-id') || card.getAttribute('data-pid')
 || slot.getAttribute('data-id') || slot.getAttribute('data-pid') || 0);
@@ -6640,22 +6006,16 @@ var title = titleEl ? titleEl.textContent.trim() : '';
 var priceEl = slot.querySelector('.card-price');
 var price = priceEl ? priceEl.textContent.trim() : '';
 var items = [];
-
 items.push({ label: '查看详情', fn: function () { var c = slot.querySelector('.product-card') || slot; c.click(); } });
-
 items.push({ label: '看原资源', fn: function () { if (window.__ctxShowOriginal) window.__ctxShowOriginal(id, slot); } });
-
 items.push({ label: '查看来源', fn: function () { if (window.__ctxFavSource) window.__ctxFavSource(id, window.__favCurrentBoxId ? window.__favCurrentBoxId() : ''); } });
 items.push({ sep: true });
-
 items.push({ label: '置顶此卡', fn: function () { if (window.__ctxFavPin) window.__ctxFavPin(id, window.__favCurrentBoxId ? window.__favCurrentBoxId() : ''); } });
-
 items.push({ label: '编辑备注', fn: function () {
 if (window.__ctxFavNoteEdit) window.__ctxFavNoteEdit(id, window.__favCurrentBoxId ? window.__favCurrentBoxId() : '');
 } });
 items.push({ sep: true });
 if (title) items.push({ label: '复制标题', fn: function () { cp(title, '标题已复制'); } });
-
 items.push({ label: '复制全文', fn: function () {
 if (!window.__ctxCopyFull) return;
 window.__ctxCopyFull({
@@ -6665,7 +6025,6 @@ price: Number(String(price || '').replace(/[^\d.]/g, '')) || 0
 });
 } });
 items.push({ sep: true });
-
 var _fbx = window.__favBoxes ? window.__favBoxes() : [];
 var _fcur = window.__favCurrentBoxId ? window.__favCurrentBoxId() : '';
 var _fk = [];
@@ -6682,13 +6041,10 @@ if (window.__renderFavModal) window.__renderFavModal();
 });
 });
 items.push({ label: '移到别夹', children: _fk.length ? _fk : [{ label: '暂无别夹', disabled: true }] });
-
 items.push({ sep: true });
 items.push({ label: '移出收藏', fn: function () {
 try {
 var box = window.__favCurrentBox();
-
-
 if (box && window.__favRemoveItem) { window.__favRemoveItem(box.id, id); }
 else if (window.__favToggle) { window.__favToggle(id); }
 if (window.showToast) window.showToast('已移出收藏', 'success');
@@ -6697,22 +6053,16 @@ if (window.__renderFavModal) window.__renderFavModal();
 } });
 return items;
 });
-
-
 cm.bind(document, '.fav-chip', function (chip) {
 var boxId = chip.getAttribute('data-box');
 var subCode = chip.getAttribute('data-sub');
 var nameEl = chip.querySelector('.fav-chip-name');
-
 var boxObj = boxId && window.__favBoxById ? window.__favBoxById(boxId) : null;
 var name = (boxObj && boxObj.name) ? String(boxObj.name) : (nameEl ? nameEl.textContent.trim() : chip.textContent.trim());
 if (boxId) {
-
 var __locked = !!(boxObj && boxObj.locked);
 var __isDft = window.__ctxFavIsDefault ? window.__ctxFavIsDefault(boxId) : false;
 return [
-
-
 { label: '切换到它', meta: (window.__favCurrentBoxId && window.__favCurrentBoxId() === boxId) ? '当前' : '', fn: function () {
 if (window.__favCurrentBoxId && window.__favCurrentBoxId() === boxId) {
 if (window.showToast) window.showToast('已经在这里了', 'info');
@@ -6727,24 +6077,17 @@ if (typeof window.__favQrCurrent === 'function') window.__favQrCurrent();
 else if (window.showToast) window.showToast('码图暂时打不开', 'info');
 } catch (e) { if (window.__silent) window.__silent(e); }
 } },
-
 { sep: true },
-
 { label: '复制名称', fn: function () { cp(name, '名称已复制'); } },
-
 { label: '导出清单', fn: function () { if (window.__favExportBox) window.__favExportBox(boxId); } },
-
 { label: '分享卡片', fn: function () { if (window.__ctxFavCard) window.__ctxFavCard(boxId); } },
-
 { sep: true },
-
 { label: '设为默认', fn: function () { if (window.__ctxFavDefault) window.__ctxFavDefault(boxId); } },
 { label: __locked ? '解除锁定' : '锁定此夹', fn: function () {
 if (!window.__ctxFavLockToggle || window.__ctxFavLockToggle(boxId) === null) return;
 if (window.__renderFavModal) window.__renderFavModal();
 } },
 { label: '重排此夹', fn: function () {
-
 if (window.__favSetCurrentBoxId) window.__favSetCurrentBoxId(boxId);
 var n = window.__ctxFavRegroup ? window.__ctxFavRegroup(boxId) : -1;
 if (window.__renderFavModal) window.__renderFavModal();
@@ -6773,7 +6116,6 @@ else if (n === 0) window.showToast('该收藏夹暂无内容', 'info');
 else window.showToast('已按名称排序', 'success');
 } },
 { label: '重命名夹', fn: function () {
-
 var __b0 = window.__favBoxById ? window.__favBoxById(boxId) : null;
 if (!__b0) { if (window.showToast) window.showToast('收藏夹不见了', 'info'); return; }
 if (window.__favCurrentBoxId && window.__favCurrentBoxId() !== boxId && window.__favSetCurrentBoxId) {
@@ -6786,10 +6128,7 @@ if (window.__renderFavModal) window.__renderFavModal();
 if (window.showToast) window.showToast('已改名', 'success');
 });
 } },
-
-
 { sep: true },
-
 { label: '清空此夹', fn: function () {
 var box = window.__favBoxById ? window.__favBoxById(boxId) : null;
 var cnt = box ? (box.items || []).length : 0;
@@ -6808,12 +6147,10 @@ window.__favConfirm('确定清空【' + name + '】里的 ' + cnt + ' 条收藏�
 doClear();
 }
 } },
-
 { label: '删除此夹', fn: function () {
 var _b = window.__favBoxById ? window.__favBoxById(boxId) : null;
 if (_b && _b.locked) { if (window.showToast) window.showToast('该收藏夹已锁定', 'info'); return; }
 if (window.__favConfirm) window.__favConfirm('确定删除【' + name + '】？里面的收藏会一起没。', function () {
-
 var gone = window.__favDeleteBox ? window.__favDeleteBox(boxId) : false;
 if (window.__renderFavModal) window.__renderFavModal();
 if (gone && window.showToast) window.showToast('已删除此夹', 'success');
@@ -6832,11 +6169,8 @@ if (window.__favSubRemove) { window.__favSubRemove(subCode); if (window.showToas
 }
 return [];
 });
-
-
 cm.bind(document, '.category-tag', function (tag) {
 var name = tag.textContent.trim();
-
 var cid = Number(tag.getAttribute('data-cid') || 0);
 if (!cid) {
 var _cats = window.__shopCategories ? window.__shopCategories() : [];
@@ -6844,30 +6178,23 @@ for (var _ci = 0; _ci < _cats.length; _ci++) {
 if (String((_cats[_ci] && _cats[_ci].name) || '').trim() === name) { cid = Number(_cats[_ci].id) || 0; break; }
 }
 }
-
 return [
 { label: '统计数量', fn: function () { if (window.__ctxCatCount) window.__ctxCatCount(cid, name); } },
 { sep: true },
 { label: '只看此类', fn: function () { tag.click(); } },
-
 { label: '排除此类', fn: function () { if (window.__ctxCatExcl) window.__ctxCatExcl(cid, name); } },
 { sep: true },
 { label: '复制名称', fn: function () { cp(name, '名称已复制'); } },
 { sep: true },
-
 { label: '回到全部', fn: function () {
 var all = document.querySelector('.category-tag');
 if (!all) { if (window.showToast) window.showToast('找不到分类栏', 'info'); return; }
 if (all.classList.contains('active')) { if (window.showToast) window.showToast('已经在全部', 'info'); return; }
 all.click();
 } },
-
 { label: '收起全部', fn: function () { if (window.__ctxCollapseAll) window.__ctxCollapseAll(); } }
 ];
 });
-
-
-
 function annItems(idOf) {
 function dataOf() {
 var id = '';
@@ -6897,27 +6224,25 @@ else if (window.showToast) window.showToast('这条公告暂无内容', 'info');
 cm.bind(document, '#topAnn, #annTitleTab, #annTabs .ann-tab', function (hit) {
 if (!hit) return [];
 return annItems(function () {
-
 if (hit.id === 'topAnn') return '';
 var d = hit.dataset || {};
 return d.annId || '';
 });
 });
 cm.bind(document, '#annBody, #annModal .ann-body', function (el) {
-
 if (el && el.closest && el.closest('img, video, button, a, input')) return [];
 return annItems(function () {
-var tt = document.getElementById('annTitleTab');
+var bd = el && el.closest ? el.closest('#annBody, .ann-body') : null;
+var own = String((bd && bd.dataset && bd.dataset.annId) || '');
+if (own) return own;
 var act = document.querySelector('#annTabs .ann-tab.active');
-if (act && act.dataset) return String(act.dataset.annId || '');
+if (act && act.dataset) { var _id = String(act.dataset.annId || ''); if (_id) return _id; }
+var tt = document.getElementById('annTitleTab');
 return String((tt && tt.dataset && tt.dataset.annId) || '');
 });
 });
-
-
 cm.bind(document, '.recent-chip:not(.fav-chip)', function (chip) {
 var name = chip.textContent.trim();
-
 var rid = Number(chip.getAttribute('data-rid') || 0);
 if (rid) {
 var pool = window.__shopProducts ? window.__shopProducts() : [];
@@ -6931,10 +6256,6 @@ return [
 ];
 });
 })();
-
-
-
-
 function __ctxPad2(n) { n = Number(n) || 0; return n < 10 ? '0' + n : String(n); }
 function __ctxYmd(t) {
 var d = t ? new Date(Number(t)) : new Date();
@@ -6943,18 +6264,15 @@ return d.getFullYear() + '-' + __ctxPad2(d.getMonth() + 1) + '-' + __ctxPad2(d.g
 function __ctxToast2(msg, type) {
 try { if (window.showToast) window.showToast(msg, type || 'success'); } catch (e) { if (window.__silent) window.__silent(e); }
 }
-
 function __ctxEsc(s) {
 if (typeof window.escapeHtml === 'function') { try { return window.escapeHtml(String(s == null ? '' : s)); } catch (e) { if (window.__silent) window.__silent(e); } }
 return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
 return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
 });
 }
-
 function __ctxFavLink(code) {
 return window.location.origin + '/shop?favcode=' + encodeURIComponent(String(code || ''));
 }
-
 function __ctxCatName(cid) {
 var c = Number(cid) || 0;
 if (!c) return '未分类';
@@ -6964,8 +6282,6 @@ if (Number(cats[i] && cats[i].id) === c) return String(cats[i].name || '未分�
 }
 return '未分类';
 }
-
-
 function __ctxFavStoreSave() {
 try {
 var st = window.__favStore ? window.__favStore() : null;
@@ -6977,7 +6293,6 @@ return true;
 function __ctxFavBoxOf(boxId) {
 try { return window.__favBoxById ? window.__favBoxById(boxId) : null; } catch (e) { return null; }
 }
-
 function __ctxFavSortModeWrite(boxId, mode) {
 try {
 var k = 'wnzyq_fav_sort';
@@ -6988,7 +6303,6 @@ localStorage.setItem(k, JSON.stringify(all));
 return true;
 } catch (e) { if (window.__silent) window.__silent(e); return false; }
 }
-
 function __ctxFavFindItem(itemId, boxId) {
 var nid = Number(itemId) || 0;
 if (!nid) return null;
@@ -6996,7 +6310,6 @@ try {
 var st = window.__favStore ? window.__favStore() : null;
 if (!st) return null;
 var boxes = st.boxes || [], subs = st.subs || [];
-
 var i, j, arr;
 for (i = 0; i < boxes.length; i++) {
 if (boxId && String(boxes[i].id) !== String(boxId)) continue;
@@ -7014,15 +6327,12 @@ for (j = 0; j < arr.length; j++) { if (Number(arr[j].id) === nid) return { item:
 } catch (e) { if (window.__silent) window.__silent(e); }
 return null;
 }
-
 function __ctxLiveProduct(id) {
 var pool = window.__shopProducts ? window.__shopProducts() : [];
 var nid = Number(id) || 0;
 for (var i = 0; i < pool.length; i++) { if (Number(pool[i] && pool[i].id) === nid) return pool[i]; }
 return null;
 }
-
-
 var __CMP_KEY = 'wnzyq_cmp';
 var __CMP_MAX = 3;
 function __ctxCmpRead() {
@@ -7038,7 +6348,6 @@ catch (e) { if (window.__silent) window.__silent(e); return false; }
 }
 function __ctxCmpCount() { return __ctxCmpRead().length; }
 window.__ctxCmpCount = __ctxCmpCount;
-
 function __ctxCmpAdd(p) {
 var id = Number(p && p.id || 0);
 if (!id) { __ctxToast2('这条拿不到', 'info'); return; }
@@ -7052,7 +6361,6 @@ __ctxCmpWrite(list);
 __ctxToast2('已加入对比（' + list.length + '/' + __CMP_MAX + '）', 'success');
 }
 window.__ctxCmpAdd = function (p) { __ctxCmpAdd(p); };
-
 function __ctxCmpShow() {
 var list = __ctxCmpRead();
 if (list.length < 2) { __ctxToast2('至少对比 2 个', 'info'); return; }
@@ -7089,7 +6397,6 @@ try { if (mask.parentNode) mask.parentNode.removeChild(mask); } catch (e) { if (
 if (window.syncBodyLock) window.syncBodyLock(); else if (window.lockBodyScroll) window.lockBodyScroll(false);
 }
 function repaint() {
-
 close();
 if (__ctxCmpCount() >= 2) __ctxCmpShow();
 else __ctxToast2('对比已清空', 'info');
@@ -7114,9 +6421,6 @@ __ctxToast2('对比已清空', 'info');
 });
 }
 window.__ctxCmpShow = __ctxCmpShow;
-
-
-
 function __ctxCopyFull(p, desc) {
 var id = Number(p && p.id || 0);
 if (!id) { __ctxToast2('这条拿不到', 'info'); return; }
@@ -7133,9 +6437,6 @@ if (window.__ctxCopyText) window.__ctxCopyText(text, '全文已复制');
 else __ctxToast2('复制失败', 'error');
 }
 window.__ctxCopyFull = __ctxCopyFull;
-
-
-
 function __ctxFavDefault(boxId) {
 var box = __ctxFavBoxOf(boxId);
 if (!box) { __ctxToast2('收藏夹不见了', 'info'); return false; }
@@ -7150,9 +6451,6 @@ function __ctxFavIsDefault(boxId) {
 try { return String(localStorage.getItem('wnzyq_fav_default') || '') === String(boxId || ''); } catch (e) { return false; }
 }
 window.__ctxFavIsDefault = __ctxFavIsDefault;
-
-
-
 function __ctxFavLockToggle(boxId) {
 var box = __ctxFavBoxOf(boxId);
 if (!box) { __ctxToast2('收藏夹不见了', 'info'); return null; }
@@ -7163,8 +6461,6 @@ __ctxToast2(next ? '已锁定此夹' : '已解除锁定', 'success');
 return next;
 }
 window.__ctxFavLockToggle = __ctxFavLockToggle;
-
-
 var __CARD_W = 640, __CARD_H = 780;
 function __ctxFavCardPaint(box, items, link) {
 var cv = document.createElement('canvas');
@@ -7175,10 +6471,8 @@ function draw(qrImg) {
 try {
 var C = __CARD_W;
 g.fillStyle = '#ffffff'; g.fillRect(0, 0, __CARD_W, __CARD_H);
-
 g.fillStyle = '#1976D2'; g.fillRect(0, 0, C, 8);
 g.textAlign = 'center'; g.textBaseline = 'middle';
-
 var nm = String(box.name || '收藏夹');
 if (nm.length > 14) nm = nm.slice(0, 14) + '…';
 g.fillStyle = '#1f2b3a';
@@ -7187,10 +6481,8 @@ g.fillText('【' + nm + '】', C / 2, 84);
 g.fillStyle = '#6b7684';
 g.font = '20px system-ui, "Microsoft YaHei", sans-serif';
 g.fillText('共 ' + items.length + ' 条收藏', C / 2, 132);
-
 g.strokeStyle = '#e6ecf3'; g.lineWidth = 2;
 g.beginPath(); g.moveTo(48, 168); g.lineTo(C - 48, 168); g.stroke();
-
 g.textAlign = 'left';
 g.font = '22px system-ui, "Microsoft YaHei", sans-serif';
 var topN = items.slice(0, 3);
@@ -7245,7 +6537,6 @@ var box = __ctxFavBoxOf(boxId);
 if (!box) { __ctxToast2('收藏夹不见了', 'info'); return; }
 var items = (box.items || []).slice().sort(function (a, b) { return (Number(b.at) || 0) - (Number(a.at) || 0); });
 if (!items.length) { __ctxToast2('该收藏夹暂无内容', 'info'); return; }
-
 if (box.shareCode) { __ctxFavCardPaint(box, items, __ctxFavLink(box.shareCode)); return; }
 if (!window.__favPostShareFn) { __ctxFavCardPaint(box, items, ''); return; }
 window.__favPostShareFn(box, function (code) {
@@ -7255,9 +6546,6 @@ __ctxFavCardPaint(box, items, __ctxFavLink(code));
 });
 }
 window.__ctxFavCard = __ctxFavCard;
-
-
-
 function __ctxFavStat(boxId) {
 var box = __ctxFavBoxOf(boxId);
 if (!box) { __ctxToast2('收藏夹不见了', 'info'); return; }
@@ -7275,9 +6563,6 @@ if (t > 0) { if (!min || t < min) min = t; if (t > max) max = t; }
 __ctxToast2('共 ' + n + ' 条 ・ ' + m + ' 个分类 ・ 最早 ' + __ctxYmd(min) + ' ・ 最新 ' + __ctxYmd(max), 'info');
 }
 window.__ctxFavStat = __ctxFavStat;
-
-
-
 function __ctxFavRegroup(boxId) {
 var box = __ctxFavBoxOf(boxId);
 if (!box) { __ctxToast2('收藏夹不见了', 'info'); return -1; }
@@ -7306,9 +6591,6 @@ if (window.__renderFavModal) window.__renderFavModal();
 return out.length;
 }
 window.__ctxFavRegroup = __ctxFavRegroup;
-
-
-
 function __ctxFavPin(itemId, boxId) {
 var hit = __ctxFavFindItem(itemId, boxId);
 if (!hit) { __ctxToast2('这条不在收藏里', 'info'); return false; }
@@ -7332,9 +6614,6 @@ __ctxToast2('已置顶', 'success');
 return true;
 }
 window.__ctxFavPin = __ctxFavPin;
-
-
-
 function __ctxFavNoteSave(itemId, boxId, note) {
 var hit = __ctxFavFindItem(itemId, boxId);
 if (!hit) { __ctxToast2('这条不在收藏里', 'info'); return false; }
@@ -7348,7 +6627,6 @@ return true;
 }
 window.__ctxFavNoteSave = __ctxFavNoteSave;
 function __ctxFavNoteEdit(itemId, boxId, cur) {
-
 if (cur == null || cur === '') {
 var hit0 = __ctxFavFindItem(itemId, boxId);
 cur = (hit0 && hit0.item && hit0.item.note) ? hit0.item.note : '';
@@ -7388,8 +6666,6 @@ else if (e.key === 'Escape') { e.preventDefault(); close(); }
 });
 }
 window.__ctxFavNoteEdit = __ctxFavNoteEdit;
-
-
 function __ctxFavSource(itemId, boxId) {
 var hit = __ctxFavFindItem(itemId, boxId);
 var cid = 0;
@@ -7401,9 +6677,6 @@ if (live) cid = Number(live.cid) || 0;
 __ctxToast2('来自分类：' + __ctxCatName(cid), 'info');
 }
 window.__ctxFavSource = __ctxFavSource;
-
-
-
 function __ctxExclIdsOf(cid) {
 var out = {}, c = Number(cid) || 0, i;
 if (!c) return out;
@@ -7420,7 +6693,6 @@ if (id && !out[String(id)] && out[String(pid)]) { out[String(id)] = 1; changed =
 }
 return out;
 }
-
 function __ctxExclFilter(list) {
 var ex = window.__exCats;
 if (!ex || !list || !list.length) return list;
@@ -7436,7 +6708,6 @@ var ex = window.__exCats || {}, keys = [], k;
 for (k in ex) { if (ex[k]) keys.push(k); }
 return keys;
 }
-
 function __ctxExclSyncBar() {
 var keys = __ctxExclKeys();
 if (!keys.length) {
@@ -7464,7 +6735,6 @@ else document.body.appendChild(__exBarEl);
 }
 var n = __exBarEl.querySelector('.batch-num');
 if (n) {
-
 var names = (window.__exCatNames || []).map(function (x) { return '【' + x.name + '】'; });
 n.textContent = !names.length ? ('已排除 ' + keys.length + ' 类')
 : (names.length === 1 ? ('已排除' + names[0]) : ('已排除' + names[0] + '等 ' + names.length + ' 类'));
@@ -7484,7 +6754,6 @@ if (!c) { __ctxToast2('【全部】不能排除', 'info'); return false; }
 var ids = __ctxExclIdsOf(c), k;
 window.__exCats = window.__exCats || {};
 for (k in ids) { if (ids[k]) window.__exCats[k] = 1; }
-
 var list = window.__exCatNames || (window.__exCatNames = []);
 var dup = false;
 for (var li = 0; li < list.length; li++) { if (Number(list[li].cid) === c) { dup = true; break; } }
@@ -7495,9 +6764,6 @@ __ctxToast2('已排除【' + String(name || __ctxCatName(c)) + '】', 'success')
 return true;
 }
 window.__ctxCatExcl = __ctxCatExcl;
-
-
-
 function __ctxCatCount(cid, name) {
 var c = Number(cid) || 0;
 var pool = window.__shopProducts ? window.__shopProducts() : [];
@@ -7510,9 +6776,6 @@ for (i = 0; i < pool.length; i++) { if (ids[String(Number(pool[i] && pool[i].cid
 __ctxToast2('【' + String(name || __ctxCatName(c)) + '】共 ' + n + ' 个资源', 'info');
 }
 window.__ctxCatCount = __ctxCatCount;
-
-
-
 function __ctxCollapseAll() {
 var done = 0;
 function fold(barId, togId, flagName) {
@@ -7527,11 +6790,7 @@ fold('categoryBar', 'catToggle');
 __ctxToast2(done ? '已收起分类栏' : '分类都已收起', 'info');
 }
 window.__ctxCollapseAll = __ctxCollapseAll;
-
 })();
-
-
-
 window.__favMoveItem = function (itemId, toBoxId) {
 try {
 var key = 'wnzyq_fav';
@@ -7556,8 +6815,6 @@ if (window.__favReload) window.__favReload();
 return true;
 } catch (e) { if (window.__silent) window.__silent(e); return false; }
 };
-
-
 window.__favRemoveItem = function (boxId, itemId) {
 try {
 var key = 'wnzyq_fav';
