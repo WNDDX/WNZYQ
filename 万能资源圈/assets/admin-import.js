@@ -266,7 +266,7 @@ return out;
 }
 function buildTemplate() {
 var opts = catOptions().filter(Boolean);
-if (!opts.length) opts = ['（请先到后台分类管理新增分类）'];
+if (!opts.length) opts = ['（请先在「分类管理」中新增分类）'];
 var lastOpt = opts.length + 1;
 var CAT_DV = '分类选项';
 var LV_DV = '分类级别选项';
@@ -1059,7 +1059,7 @@ if (e.target === mask || e.target.closest('[data-x]')) { mask.classList.remove('
 }
 function gotoEditProduct(pid) {
 if (!pid) return;
-if (typeof window.__openEdit !== 'function') { if (window.showToast) window.showToast('稍等一下再点', 'error'); return; }
+if (typeof window.__openEdit !== 'function') { if (window.showToast) window.showToast('请稍后重试', 'error'); return; }
 fetch('/api/admin/products/' + encodeURIComponent(pid), { credentials: 'include' })
 .then(function (r) { return r.json(); })
 .then(function (j) {
@@ -1135,7 +1135,7 @@ var warn = (subtree > 0)
 ? '该账号下有 <b>' + subtree + '</b> 个下级账号，删除后它们会<b>上移到当前账号名下</b>，照常可以登录（不会失效）。'
 : '删除后该账号立即无法登录，其新增的内容按分类范围保留。';
 usAsk('删除账号', '确认删除「' + esc(u.username) + '」？<br>' + warn +
-'<br>账号会进入<b>回收站点</b>保留 60 天，期间可以恢复。', { okText: '删除' }, function (v, done, fail) {
+'<br>账号会进入<b>回收站</b>保留 60 天，期间可以恢复。', { okText: '删除' }, function (v, done, fail) {
 usersCall('DELETE', null, function () { if (window.showToast) window.showToast('已移入回收站，可恢复', 'success'); done(); renderUsersList(); }, fail, '/api/admin/users?id=' + u.id);
 });
 }
@@ -1265,7 +1265,7 @@ __roleTitle = '这个账号没有任何权限\n登录后看不到任何功能\n�
 }
 var __acctTag = '', __acctWhy = '';
 if (__pm.n === 0) {
-if (Number(u.parentId || 0)) { __acctTag = '无权限，看不到功能'; __acctWhy = '这个账号一个权限都没勾，登录进去看不到任何功能，请联系管理员开通'; }
+if (Number(u.parentId || 0)) { __acctTag = '无权限，看不到功能'; __acctWhy = '该账号未勾选任何权限，登录后无法使用任何功能，请联系管理员开通'; }
 } else {
 var __hasUsers = false;
 __pm.items.forEach(function (it) { if (it.key === 'users') __hasUsers = true; });
@@ -1371,7 +1371,16 @@ var clipped = !(box && box.classList.contains('is-clipped'));
 this.classList.toggle('open', !clipped);
 this.setAttribute('aria-expanded', clipped ? 'false' : 'true');
 if (tg && window.__foldAnim) {
-window.__foldAnim(tg, !clipped, function () { if (box) box.classList.toggle('is-clipped', clipped); }, { dur: 220, closedMaxHeight: 22 });
+var _tagCloseH = 0;
+try {
+var _tcs2 = getComputedStyle(tg);
+var _tmt2 = parseFloat(_tcs2.marginTop) || 0;
+var _tfc2 = tg.querySelector('.u-tag');
+var _tfh2 = _tfc2 ? _tfc2.getBoundingClientRect().height : 0;
+if (_tfh2 > 0) _tagCloseH = Math.round(_tmt2 + _tfh2);
+} catch (eTH) { _tagCloseH = 0; }
+if (!_tagCloseH || _tagCloseH < 12) _tagCloseH = 25;
+window.__foldAnim(tg, !clipped, function () { if (box) box.classList.toggle('is-clipped', clipped); }, { dur: 220, closedMaxHeight: _tagCloseH });
 } else if (box) {
 box.classList.toggle('is-clipped', clipped);
 }
@@ -1399,8 +1408,8 @@ var PM_GROUPS = [
 { t: '资源管理', k: 'products', items: [['view', '查看资源'], ['add', '新增资源'], ['del', '删除资源'], ['edit', '编辑资源', [['price', '修改价格'], ['online', '显示/隐藏'], ['moveCat', '移动分类']]], ['restore', '恢复回收站'], ['purge', '彻底删除'], ['code', '资源码与发码'], ['bind', '绑定设备']] },
 { t: '分类管理', k: 'cats', items: [['view', '查看分类'], ['add', '新增分类'], ['del', '删除分类'], ['edit', '编辑分类', [['sort', '拖动排序']]]] },
 { t: '公告', k: 'ann', items: [['view', '查看公告'], ['add', '发布公告'], ['del', '删除公告'], ['edit', '编辑公告', [['hide', '显示与隐藏']]]] },
-{ t: '批量操作', k: 'batch', items: [['import', '批量导入'], ['price', '批量改价'], ['online', '批量隐藏/显示'], ['del', '批量删除']] },
-{ t: '数据统计', k: 'data', items: [['export', '导出数据'], ['stats', '查看总量', [['detail', '查看明细'], ['ip', '查看访客IP']]]] },
+{ t: '批量操作', k: 'batch', items: [['import', '批量导入'], ['price', '批量修改价格'], ['online', '批量显示与隐藏'], ['del', '批量删除']] },
+{ t: '数据统计', k: 'data', items: [['export', '导出统计数据'], ['stats', '查看总量', [['detail', '查查看明细'], ['ip', '查看访客IP']]]] },
 { t: '资源采集', k: 'external', items: [['view', '打开采集'], ['add', '添加平台'], ['edit', '编辑资源与平台'], ['del', '删除资源与平台'], ['fetch', '采集与发布'], ['probe', '试采地址'], ['platform', '平台设置']] },
 { t: '账号管理', k: 'account', items: [['view', '查看账号'], ['add', '新增账号'], ['edit', '编辑账号与权限'], ['pwd', '重置密码'], ['status', '停用与启用'], ['sub', '管理下级'], ['del', '删除账号']] },
 { t: '系统维护', k: 'system', items: [['logs', '操作日志'], ['vitals', '性能实测'], ['err', '前端报错']] },
@@ -1473,7 +1482,7 @@ return '<label class="pm-catrow is-kid"><input type="checkbox" data-cat="' + k.i
 var tplHtml = '';
 var scopeHtml = '<div class="pm-sec"><div class="pm-sec-hd"><b>数据范围（能碰哪些分类）</b></div>'
 + '<div class="pm-grid" style="grid-template-columns:1fr">'
-+ '<label class="pm-chk"><input type="radio" name="ufScope" value="all"' + (catsScope === 'all' ? ' checked' : '') + '><span>全部分类（勾这个就不用往下选）</span></label>'
++ '<label class="pm-chk"><input type="radio" name="ufScope" value="all"' + (catsScope === 'all' ? ' checked' : '') + '><span>全部分类（勾选此项后无需再选择下级）</span></label>'
 + '<label class="pm-chk"><input type="radio" name="ufScope" value="pick"' + (catsScope !== 'all' ? ' checked' : '') + '><span>只给下面勾选的分类（别的分类看不见也动不了）</span></label>'
 + '</div><div class="pm-chips" id="ufCatChips">' + catHtml + '</div></div>';
 var codeHtml = '<div class="pm-sec"><div class="pm-sec-hd"><b>资源码可见</b></div><div class="pm-grid" style="grid-template-columns:1fr">'
@@ -1573,7 +1582,7 @@ Array.prototype.forEach.call(chips.querySelectorAll('.pm-chip, .pm-catrow'), fun
 lab.classList.toggle('is-off', isAll);
 });
 chips.setAttribute('aria-disabled', isAll ? 'true' : 'false');
-if (isAll) chips.setAttribute('title', '当前选的是「全部」，下面这些勾选框不生效');
+if (isAll) chips.setAttribute('title', '当前已选择「全部」，下方勾选框不再生效');
 else chips.removeAttribute('title');
 Array.prototype.forEach.call(chips.querySelectorAll('input[type="checkbox"]'), function (c) {
 c.disabled = isAll;
@@ -1681,8 +1690,8 @@ function openRecycle() {
 var old = document.getElementById('recycleMask'); if (old) old.remove();
 var mask = document.createElement('div');
 mask.className = 'modal-mask'; mask.id = 'recycleMask';
-mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="回收站点">' +
-(window.__frag ? window.__frag.modalHead('回收站点') : '<button class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16"><use href="#wn-ico-x"/></svg></button><h2 class="modal-title">回收站点</h2>') +
+mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="回收站">' +
+(window.__frag ? window.__frag.modalHead('回收站') : '<button class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16"><use href="#wn-ico-x"/></svg></button><h2 class="modal-title">回收站</h2>') +
 '<div class="rc-tools"><label class="rc-all"><input type="checkbox" id="rcAll" aria-label="全选"> 全选</label><input class="input" id="rcQ" type="search" autocomplete="off" placeholder="搜索资源、分类或公告的名称"></div>' +
 '<div class="batch-bar" id="rcBar"><span class="batch-count-label">已选 <b id="rcCount">0</b> 项</span>' +
 '<div class="batch-group"><button type="button" class="batch-btn" id="rcRestoreAll">恢复选中</button>' +
@@ -1748,13 +1757,13 @@ if (RC.onlyExpiring && _daysLeft(it.t) > 7) return false;
 return !q || String(it.name).toLowerCase().indexOf(q) >= 0;
 });
 var notice = soonN
-? '<div class="rc-soon"><span>有 <b>' + soonN + '</b> 项将在 7 天内彻底删除，到期就找不回来了</span>' +
+? '<div class="rc-soon"><span>有 <b>' + soonN + '</b> 项将于 7 天内被彻底删除，到期后无法找回</span>' +
 '<button type="button" class="row-btn" id="rcSoonBtn">' + (RC.onlyExpiring ? '看全部' : '只看这些') + '</button></div>'
 : '';
 if (!list.length) {
 bodyEl.innerHTML = lead + notice + (window.__adminEmpty
-? window.__adminEmpty('没找到相关内容', '换个筛选条件试试')
-: '<div class="extc-loading">' + (q ? '该搜索暂无内容，换个词试试' : '该条件暂无内容') + '</div>');
+? window.__adminEmpty('未找到相关内容', '请更换筛选条件')
+: '<div class="extc-loading">' + (q ? '未找到相关内容，请更换关键词' : '该条件暂无内容') + '</div>');
 var _sb0 = bodyEl.querySelector('#rcSoonBtn');
 if (_sb0) _sb0.addEventListener('click', function () { RC.onlyExpiring = !RC.onlyExpiring; RC.page = 1; RC.render(); });
 return;
@@ -1942,9 +1951,9 @@ mask.innerHTML = '<div class="modal-box modal-wide" role="dialog" aria-modal="tr
 '有人访问过才会有数据</p>' +
 '<div class="logs-range" id="vitalsRange">' +
 '<span class="logs-range-t">时间范围</span>' +
-'<button type="button" class="logs-rbtn on" data-days="1">1天</button>' +
-'<button type="button" class="logs-rbtn" data-days="7">7天</button>' +
-'<button type="button" class="logs-rbtn" data-days="30">30天</button>' +
+'<button type="button" class="logs-rbtn on" data-days="1">1 天</button>' +
+'<button type="button" class="logs-rbtn" data-days="7">7 天</button>' +
+'<button type="button" class="logs-rbtn" data-days="30">30 天</button>' +
 '</div>' +
 '<div class="logs-body" id="vitalsBody"><div class="extc-loading">正在读取</div></div>' +
 '</div>';
@@ -2045,9 +2054,9 @@ mask.innerHTML = '<div class="modal-box modal-wide" role="dialog" aria-modal="tr
 (window.__frag ? window.__frag.modalHead('前端报错') : '<button type="button" class="modal-close-x" aria-label="关闭" data-x="1"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button><div class="modal-title">前端报错</div>') +
 '<div class="logs-range" id="errRange">' +
 '<span class="logs-range-t">时间范围</span>' +
-'<button type="button" class="logs-rbtn on" data-days="1">1天</button>' +
-'<button type="button" class="logs-rbtn" data-days="7">7天</button>' +
-'<button type="button" class="logs-rbtn" data-days="30">30天</button>' +
+'<button type="button" class="logs-rbtn on" data-days="1">1 天</button>' +
+'<button type="button" class="logs-rbtn" data-days="7">7 天</button>' +
+'<button type="button" class="logs-rbtn" data-days="30">30 天</button>' +
 '<button type="button" class="row-btn" id="errClear" style="margin-left:auto">清空记录</button>' +
 '</div>' +
 '<div class="logs-daily" id="errSum"><div class="logs-d-empty">正在读取</div></div>' +
@@ -2188,9 +2197,9 @@ mask.innerHTML = '<div class="modal-box modal-wide" role="dialog" aria-modal="tr
 '<p class="imp-lead"></p>' +
 '<div class="logs-range" id="logsRange">' +
 '<span class="logs-range-t">时间范围</span>' +
-'<button type="button" class="logs-rbtn on" data-days="1">1天</button>' +
-'<button type="button" class="logs-rbtn" data-days="7">7天</button>' +
-'<button type="button" class="logs-rbtn" data-days="30">30天</button>' +
+'<button type="button" class="logs-rbtn on" data-days="1">1 天</button>' +
+'<button type="button" class="logs-rbtn" data-days="7">7 天</button>' +
+'<button type="button" class="logs-rbtn" data-days="30">30 天</button>' +
 '<button type="button" class="logs-exp export-btn" id="logsExport">导出表格</button>' +
 '</div>' +
 '<div class="logs-daily" id="logsDaily"><div class="logs-d-empty">正在统计</div></div>' +
@@ -2269,7 +2278,7 @@ if (!emp) { emp = document.createElement('div'); emp.id = 'logsFilterEmpty'; emp
 emp.textContent = '本页没有「' + (actF || dayF) + '」的记录，翻页或换时间范围再试';
 } else if (emp) emp.remove();
 }
-var RANGE_TXT = { 1: '1天', 7: '7天', 30: '30天' };
+var RANGE_TXT = { 1: '1 天', 7: '7 天', 30: '30 天' };
 function bjTime(v) {
 var d = new Date(String(v || '').replace(' ', 'T') + 'Z');
 if (isNaN(d.getTime())) return String(v || '');
@@ -2312,10 +2321,10 @@ var list = (d && d.list) || [];
 if (!list.length) {
 body.innerHTML = window.__adminEmpty
 ? window.__adminEmpty(
-q ? '没找到相关记录' : (who ? '这个账号在这段时间没有操作' : '暂无操作记录'),
-q ? '换个词或换个时间范围试试' : (who ? '换个时间范围，或看全部账号' : '改一次设置、删一个资源，这里就会出现记录')
+q ? '未找到相关记录' : (who ? '该账号在该时间段内无操作记录' : '暂无操作记录'),
+q ? '请更换关键词或调整时间范围' : (who ? '请调整时间范围，或选择全部账号' : '修改一次设置或删除一条资源后，此处将生成记录')
 )
-: '<div class="extc-loading">' + (q ? '该搜索暂无记录，换个词试试'
+: '<div class="extc-loading">' + (q ? '未找到相关记录，请更换关键词'
 : (who ? '该账号在这段时间没有操作记录' : '该列表暂无操作记录。改一次设置或删一个资源，这里就会出现。')) + '</div>';
 } else {
 body.innerHTML = '<div class="log-head" aria-hidden="true"><span>时间</span><span>账号</span><span>做了什么</span><span>对象</span></div>' + list.map(function (r) {
@@ -2525,9 +2534,9 @@ var moreClean = (typeof d.remain === 'number') ? d.remain : 0;
 var failedN = (typeof d.failed === 'number') ? d.failed : 0;
 if (failedN > 0) {
 var names = (d.failedSample || []).map(function (k) { return String(k || '').split('/').pop(); }).join('、');
-setMsg('已清理 ' + (d.deleted || 0) + ' 个，但还有 ' + failedN + ' 个没删掉'
+setMsg('已清理 ' + (d.deleted || 0) + ' 个，但还有 ' + failedN + ' 个未删除'
 + (names ? '（' + names + (failedN > (d.failedSample || []).length ? ' 等' : '') + '）' : '')
-+ '。这几个文件仍在存储里，可再点一次重试', true);
++ '。上述文件仍在存储中，可再次点击重试', true);
 reset(); return;
 }
 if (cmsg) cmsg.className = 'imp-lead';
@@ -2567,7 +2576,7 @@ renderList(d.sample, pending);
 mask.querySelector('#rsBackup').addEventListener('click', function () {
 var eb = document.getElementById('exportBtn');
 if (eb) { eb.click(); if (window.showToast) window.showToast('导出中，稍后确认清空', 'info'); }
-else if (window.showToast) window.showToast('请到统计页导出', 'error');
+else if (window.showToast) window.showToast('请前往「数据统计」页导出', 'error');
 });
 go.addEventListener('click', function () {
 if (String(inp.value).length < 6) return;
@@ -2609,7 +2618,7 @@ return g;
 mkGroup('内容管理',
 row('资源采集', btnHtml('openExtCollectBtn', '资源采集', ' data-perm="external.view"'))
 + row('批量导入', '<button type="button" class="export-btn" id="batchImportBtn" data-perm="batch.import">批量导入</button>')
-+ row('回收站点', btnHtml('recycleBtn', '回收站点', ' data-perm="danger.recycle"'))
++ row('回收站', btnHtml('recycleBtn', '回收站', ' data-perm="danger.recycle"'))
 );
 mkGroup('系统维护',
 row('系统体检', btnHtml('imgCheckBtn', '系统体检', '', 1))
@@ -2617,7 +2626,7 @@ row('系统体检', btnHtml('imgCheckBtn', '系统体检', '', 1))
 + row('性能实测', btnHtml('vitalsBtn', '性能实测', ' data-perm="system.vitals"'))
 + row('清空测试数据', btnHtml('resetBtn', '清空数据', ' data-perm="danger.clear"')));
 var accGrp = mkGroup('账号安全', row('子账号权限与冻结', btnHtml('usersBtn', '账号管理', ' data-perm="users"', 1))
-+ row('谁改了什么（保留 60 天）', btnHtml('logsBtn', '操作日志', ' data-perm="system.logs"')));
++ row('操作日志（保留 60 天）', btnHtml('logsBtn', '操作日志', ' data-perm="system.logs"')));
 var grp = accGrp;
 try {
 var pwdGrp = document.getElementById('pwdGroup');

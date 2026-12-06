@@ -398,7 +398,7 @@ var confirmCancelCallback = null;
 
 window.showConfirm = showConfirm;
 function showConfirm(title, msg, callback, cancelCallback) {
-document.getElementById('confirmTitle').textContent = title || '确认操作';
+document.getElementById('confirmTitle').textContent = title || '操作确认';
 document.getElementById('confirmMsg').textContent = msg || '';
 confirmCallback = callback;
 confirmCancelCallback = cancelCallback || null;
@@ -613,7 +613,7 @@ __adminProductCacheLoading = {};
 }
 
 function __issueCode(vObj, redraw) {
-if (!vObj || !vObj.id) { toast('请先选资源类型', 'error'); if (redraw) { try { redraw(); } catch (e) { if (window.__silent) window.__silent(e); } } return; }
+if (!vObj || !vObj.id) { toast('请先选择资源类型', 'error'); if (redraw) { try { redraw(); } catch (e) { if (window.__silent) window.__silent(e); } } return; }
 if (window.__issueInFlight) return;
 window.__issueInFlight = true;
 api('admin/issue-code', { method: 'POST', body: JSON.stringify({ variantId: vObj.id }) }).then(function (res) {
@@ -1129,20 +1129,20 @@ window.__permLabel = {
 'external.probe': '试采地址', 'external.platform': '平台设置',
 'cats.view': '查看分类', 'cats.add': '新增分类', 'cats.edit': '编辑分类', 'cats.del': '删除分类',
 'ann.view': '查看公告', 'ann.add': '新增公告', 'ann.edit': '编辑公告', 'ann.del': '删除公告',
-'batch.import': '批量导入', 'batch.price': '批量改价', 'batch.online': '批量隐藏/显示', 'batch.del': '批量删除',
-'data.stats': '看统计', 'data.detail': '看明细', 'data.ip': '看访客 IP', 'data.export': '导出数据',
-'info.view': '看联系方式', 'users': '账号管理',
-'external.view': '看外部台账', 'external.add': '登记台账', 'external.edit': '改台账',
-'external.del': '删台账', 'external.fetch': '采集', 'external.export': '导出台账',
+'batch.import': '批量导入', 'batch.price': '批量修改价格', 'batch.online': '批量显示与隐藏', 'batch.del': '批量删除',
+'data.stats': '查看统计', 'data.detail': '查看明细', 'data.ip': '查看访客 IP', 'data.export': '导出数据',
+'info.view': '查看联系方式', 'users': '账号管理',
+'external.view': '查看外部台账', 'external.add': '登记台账', 'external.edit': '修改台账',
+'external.del': '删除台账', 'external.fetch': '采集', 'external.export': '导出台账',
 
-'account.view': '看下级账号', 'account.add': '新增下级账号', 'account.edit': '改下级权限',
-'account.pwd': '改下级密码', 'account.status': '冻结/解冻下级', 'account.sub': '下级再建下级',
+'account.view': '查看下级账号', 'account.add': '新增下级账号', 'account.edit': '修改下级权限',
+'account.pwd': '修改下级密码', 'account.status': '冻结/解冻下级', 'account.sub': '下级再建下级',
 'account.del': '删除下级账号',
 'settings.ann': '公告设置', 'settings.contact': '客服码设置', 'settings.mode': '模式设置',
 'settings.bindlimit': '绑定上限设置', 'settings.write': '店铺信息与风格',
 'system.logs': '操作日志', 'system.err': '前端报错', 'system.vitals': '性能实测',
-'system.cache': '清缓存', 'system.file': '无用文件清理',
-'danger.recycle': '回收站点', 'danger.clear': '清空数据', 'danger.backup': '备份', 'danger.restore': '还原',
+'system.cache': '清除缓存', 'system.file': '无用文件清理',
+'danger.recycle': '回收站', 'danger.clear': '清空数据', 'danger.backup': '备份', 'danger.restore': '还原',
 'products.copy': '复制资源', 'ann.preview': '预览公告', 'ann.hide': '隐藏公告',
 'external.auto': '自动采集', 'external.autohide': '采集后自动隐藏'
 };

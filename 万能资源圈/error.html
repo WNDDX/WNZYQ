@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>万能资源圈・错误</title>
+<title>万能资源圈·错误</title>
 <meta name="description" content="万能资源圈错误提示页。">
 <!-- v295（用户 10-04 02:52）：分享 meta 补齐——与资源页统一描述+logo -->
-<meta property="og:title" content="万能资源圈・错误">
+<meta property="og:title" content="万能资源圈·错误">
 <meta property="og:description" content="优质资源聚合平台">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="万能资源圈">
@@ -15,7 +15,7 @@
 <meta property="og:image:width" content="512">
 <meta property="og:image:height" content="512">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="万能资源圈・错误">
+<meta name="twitter:title" content="万能资源圈·错误">
 <meta name="twitter:description" content="优质资源聚合平台">
 <meta name="twitter:image" content="https://wnzyq.pages.dev/assets/images/logo.png">
 <meta name="robots" content="noindex,nofollow">
@@ -106,9 +106,9 @@ html,body{overscroll-behavior:none;}@media (hover:hover) and (pointer:fine){html
 <body><a class="skip-link" href="#mainContent">跳到主要内容</a>
 <div class="box" id="mainContent" role="main"><!-- v346 条70/67：skip-link 目标 + 主区语义 -->
  <div class="logo"><!-- R51：logo 去掉链接纯展示（跳转由下方「导航页」按钮承担） --><img id="errLogo" alt="万能资源圈" decoding="async" style="opacity:0" onload="this.style.opacity='1';var p=this.parentNode;p.style.opacity='1';if(p&&!p.classList.contains('logo-enter'))p.classList.add('logo-enter');"></div>
- <div class="code" id="errorCode" role="heading" aria-level="1">万能资源圈・错误</div>
+ <div class="code" id="errorCode" role="heading" aria-level="1">万能资源圈·错误</div>
  <div class="title" id="errorTitle">页面访问异常</div>
- <div class="desc" id="errorDesc">抱歉，页面出现异常<br><ul class="err-reasons"><li>①地址有误</li><li>②页面已删除</li><li>③服务暂不可用</li></ul>可点击【导航页】或【资源页】继续浏览</div>
+ <div class="desc" id="errorDesc">可能的原因如下：<br><ul class="err-reasons"><li>①地址有误</li><li>②页面已删除</li><li>③服务暂不可用</li></ul>可点击「导航页」或「资源页」继续浏览</div>
 <div class="err-actions"><!-- v400 条10：按钮间距由内联 margin-left:14px 改弹性布局统一 gap（窄窗口不挤压变形；隐藏键不留空隙，行为与原先一致） -->
  <a href="index" class="btn" id="errBack" aria-label="返回导航页" onclick="event.preventDefault();window.jumpTo(this.getAttribute('href'))">导航页</a>
  <!-- R50：右按钮「资源页」样式完全复用左侧导航页按钮（白底蓝字+同款hover），仅保留间距 -->
@@ -137,7 +137,7 @@ var errorMap = {
  '400': { title: '请求错误', desc: '请求格式不正确，请重试' },
  '401': { title: '未授权访问', desc: '无权限访问此页面，请先登录' },
  '403': { title: '禁止访问', desc: '服务器拒绝了访问请求' },
- '404': { title: '页面访问异常', desc: '抱歉，页面出现异常<br><ul class="err-reasons"><li>①地址有误</li><li>②页面已删除</li><li>③服务暂不可用</li></ul>可点击【导航页】或【资源页】继续浏览' },
+ '404': { title: '页面访问异常', desc: '可能的原因如下：<br><ul class="err-reasons"><li>①地址有误</li><li>②页面已删除</li><li>③服务暂不可用</li></ul>可点击「导航页」或「资源页」继续浏览' },
  '500': { title: '服务器错误', desc: '服务器内部出现错误，请重试' },
  '502': { title: '网关错误', desc: '服务器暂时不可用，请重试' },
  '503': { title: '服务不可用', desc: '服务器正在维护中，请重试' }
@@ -146,7 +146,7 @@ var errorMap = {
 // 任何错误都只显示通用内容，客户无法区分是地址错了还是服务器坏了）
 if (code && errorMap[code]) {
  var info = errorMap[code];
- /* R19：不再显示错误码数字——所有错误都统一导向本错误页，大字固定「万能资源圈・错误」；错误标题和说明保留 */
+ /* R19：不再显示错误码数字——所有错误都统一导向本错误页，大字固定「万能资源圈·错误」；错误标题和说明保留 */
  document.getElementById('errorTitle').textContent = info.title;
  document.getElementById('errorDesc').innerHTML = info.desc;
  /* v336 条169：错误页从终点变中转站——服务器类错误给“重新加载”，登录过期给“去登录” */

@@ -37,7 +37,7 @@ export async function onRequestGet(context) {
   const { catScopeSQL, parsePerms, can } = await import('../../_perms.js');
   const _pObj = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
   const _sc = catScopeSQL(auth.role, _pObj);
-  /* v666：面板上「查看总量」和「查看明细」两个勾，实际只有第一个在拦。
+  /* v666：面板上「查看总量」和「查查看明细」两个勾，实际只有第一个在拦。
      现在拆开：data.stats 管概览/趋势，data.detail 管三张明细表（资源明细 / 分类统计 / 浏览记录）。
      ⚠ recent（浏览记录）里只拆"有没有这张表"，不动访客 IP 打码（那是 data.ip 的事，别串）。 */
   const hasDetail = can('data.detail', auth.role, _pObj);
@@ -308,7 +308,7 @@ export async function onRequestGet(context) {
       id: r.id, type: r.type, created_at: r.created_at,
       title: r.title || '（已删除）', img: r.img || '',
     })) : [],
-    detail: hasDetail, /* v666：false = 这个账号没有「看明细」，前端三张表显示"没有「看明细」权限" */
+    detail: hasDetail, /* v666：false = 这个账号没有「查看明细」，前端三张表显示"没有「查看明细」权限" */
   };
   __memoSet(__memoKey, __payload); /* v616：同一份参数 60 秒内不再重算 */
   return new Response(JSON.stringify(__payload), {

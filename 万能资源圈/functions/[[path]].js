@@ -59,7 +59,7 @@ async function serveError(context) {
     /* 忽略，走内置兜底 */
   }
   return new Response(
-    '<meta charset="utf-8"><title>万能资源圈，错误</title><body style="text-align:center;padding-top:80px;font-family:sans-serif;color:#333;"><h2>页面访问异常</h2><p>抱歉！你访问的页面出现了问题</p><p>①地址有误　②页面已删除　③服务暂不可用</p><p><a href="/">返回导航</a></p></body>',
+    '<meta charset="utf-8"><title>万能资源圈·错误</title><body style="text-align:center;padding-top:80px;font-family:sans-serif;color:#333;"><h2>页面访问异常</h2><p>抱歉，该页面暂时无法访问</p><p>①地址有误；②页面已删除；③服务暂不可用</p><p><a href="/">导航页</a></p></body>',
     { status: 404, headers: HTML_HEADERS }
   );
 }
@@ -112,7 +112,7 @@ async function servePage(context, file) {
 
 /* ===== v632b（老板 22:38「改一个成本中等的体验项」）：分享卡片动态化 =====
    现状：客户把某个资源转发出去（/shop?pid=123），微信/QQ/微博抓到的还是 shop.html 里写死的
-   「万能资源圈・资源 + 店铺图标」——朋友看到的是店铺名，不是那个资源，点击率差一大截。
+   「万能资源圈·资源 + 店铺图标」——朋友看到的是店铺名，不是那个资源，点击率差一大截。
    做法：只在「/shop 且带 pid」这一条路径上，按 id 查一条资源，把 title / description / og:*
    换成真实标题、简介、封面；其它任何路径（含不带 pid 的 /shop）仍走原来的 servePage，零影响。
    失败一律降级成原页面（分享卡片退回店铺信息），绝不因为查库失败让页面打不开。 */

@@ -48,7 +48,7 @@ export async function onRequestPost(context) {
   const body = await readJSON(request);
   const pid = Number(body.product_id);
   const type = VALID_TRACK_TYPES.indexOf(body.type) !== -1 ? body.type : 'view';
-  if (!pid) return json({ ok: false, msg: '缺少 product_id' }, 400);
+  if (!pid) return json({ ok: false, msg: '缺少资源 ID' }, 400);
 
   // R168-②：管理员自己浏览前台不计入——带管理会话 Cookie 的请求直接跳过（普通访客无此 Cookie，零额外开销）
   const tok = getCookie(request, 'wnzyq_token');

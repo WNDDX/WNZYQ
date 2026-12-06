@@ -90,9 +90,9 @@ function judgeStatus(text) {
 /* ===== 链接形态：是不是「商品详情页」（只提示不拦，老板说判不准别卡他） ===== */
 function urlShape(url) {
   const raw = String(url || '').trim();
-  if (!raw) return { ok: 0, msg: '还没填商品链接' };
+  if (!raw) return { ok: 0, msg: '请先填写商品链接' };
   let u;
-  try { u = new URL(raw); } catch (e) { return { ok: 0, msg: '填完整网址' }; }
+  try { u = new URL(raw); } catch (e) { return { ok: 0, msg: '请填写完整网址' }; }
   if (!/^https?:$/.test(u.protocol)) return { ok: 0, msg: '只支持网页链接' };
   /* v463：实测号卡商城的商品页是 hash 路由 —— https://ck.nxqingxian.cn/shop#/pages/goods/index?goodsId=2163&promoCode=xxx
      pathname 只有 /shop，参数全在 # 后面，原来既读不到 goodsId、又被路径里的 /index 误判成列表页。
@@ -104,13 +104,13 @@ function urlShape(url) {
   const badPaths = ['/list', '/search', '/category', '/cate', '/shoplist', '/result'];
   for (const b of badPaths) {
     if (full.indexOf(b) >= 0) {
-      return { ok: 0, msg: '请打开具体商品页' };
+      return { ok: 0, msg: '请打开商品详情页' };
     }
   }
   for (const g of ['/item', '/goods', '/product', '/detail', '/p/']) {
     if (full.indexOf(g) >= 0) return { ok: 1, msg: '' };
   }
-  return { ok: 0, msg: '请确认是商品页' };
+  return { ok: 0, msg: '请确认已打开商品详情页' };
 }
 
 /* 从域名猜平台名（只有平台档案里没匹配上时才用） */
@@ -279,9 +279,9 @@ export async function onRequestPost(context) {
       }
       if (op === 'platform.del') {
         const id = Number(b.id || 0) || 0;
-        if (!id) return json({ ok: false, msg: '缺少平台 id' }, 400);
+        if (!id) return json({ ok: false, msg: '缺少平台 ID' }, 400);
         const used = await env.DB.prepare('SELECT COUNT(*) AS n FROM external_links WHERE platform_id=? AND deleted_at IS NULL').bind(id).first();
-        if (used && used.n > 0) return json({ ok: false, msg: '这个平台下还有 ' + used.n + ' 条链接，先删链接再删平台' }, 400);
+        if (used && used.n > 0) return json({ ok: false, msg: '该平台下仍有 ' + used.n + ' 条链接，先删链接再删平台' }, 400);
         await env.DB.prepare('DELETE FROM external_platforms WHERE id=?').bind(id).run();
         try { await audit(env, request, '删除采集平台', '#' + id); } catch (eA3) {}
         /* v476：删平台时，它采来的商品会变成「孤儿」——platform_id 指向不存在的平台，
@@ -312,9 +312,9 @@ export async function onRequestPost(context) {
       const platformId = Number(b.platform_id || 0) || 0;
       const rawUrl = String(b.url || '').trim().slice(0, 1200);
       if (!rawUrl) return json({ ok: false, msg: '商品链接不能为空' }, 400);
-      if (!/^https?:\/\//i.test(rawUrl)) return json({ ok: false, msg: '填完整网址' }, 400);
+      if (!/^https?:\/\//i.test(rawUrl)) return json({ ok: false, msg: '请填写完整网址' }, 400);
       let host = '';
-      try { host = new URL(rawUrl).host; } catch (e) { return json({ ok: false, msg: '链接格式不对' }, 400); }
+      try { host = new URL(rawUrl).host; } catch (e) { return json({ ok: false, msg: '链接格式不正确' }, 400); }
 
       let platformName = String(b.platform || '').trim().slice(0, 40);
       if (!platformName && platformId) {
@@ -341,8 +341,8 @@ export async function onRequestPost(context) {
 
       if (id) {
         const old = await env.DB.prepare('SELECT id, created_by FROM external_links WHERE id=? AND deleted_at IS NULL').bind(id).first();
-        if (!old) return json({ ok: false, msg: '这条链接不在了' }, 404);
-        if (!isSuper && String(old.created_by) !== String(auth.username)) return json({ ok: false, msg: '只能改自己登记的' }, 403);
+        if (!old) return json({ ok: false, msg: '该链接已失效' }, 404);
+        if (!isSuper && String(old.created_by) !== String(auth.username)) return json({ ok: false, msg: '仅可修改本人登记的平台' }, 403);
         await env.DB.prepare(`UPDATE external_links SET platform_id=?, platform=?, url=?, url_backup=?, title=?, cover=?,
           desc_text=?, desc_media=?, note=?, status=?, url_ok=?, url_msg=? WHERE id=?`).bind(...payload, id).run();
         return json({ ok: true, id, url_warn: shape.ok ? '' : shape.msg });
@@ -369,10 +369,10 @@ export async function onRequestPost(context) {
 
     if (op === 'link.del') {
       const id = Number(b.id || 0) || 0;
-      if (!id) return json({ ok: false, msg: '缺少 id' }, 400);
+      if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
       const old = await env.DB.prepare('SELECT id, created_by FROM external_links WHERE id=? AND deleted_at IS NULL').bind(id).first();
       if (!old) return json({ ok: true });
-      if (!isSuper && String(old.created_by) !== String(auth.username)) return json({ ok: false, msg: '只能删自己登记的' }, 403);
+      if (!isSuper && String(old.created_by) !== String(auth.username)) return json({ ok: false, msg: '仅可删除本人登记的平台' }, 403);
       await env.DB.prepare("UPDATE external_links SET deleted_at = datetime('now') WHERE id=?").bind(id).run();
       return json({ ok: true });
     }
@@ -385,7 +385,7 @@ export async function onRequestPost(context) {
       const authP = await requirePerm(env, request, 'external.probe');
       if (authP instanceof Response) return authP;
       const one = String(b.url || '').trim().slice(0, 1200);
-      if (!/^https?:\/\//i.test(one)) return json({ ok: false, msg: '填完整网址' }, 400);
+      if (!/^https?:\/\//i.test(one)) return json({ ok: false, msg: '请填写完整网址' }, 400);
       const out = { ok: true, url: one, via: '', count: 0, samples: [], bytes: 0 };
       let ha = null;
       try { ha = await tryHaokaWeb(one); } catch (eH) {}
@@ -396,7 +396,7 @@ export async function onRequestPost(context) {
       }
       const pg = await fetchPage(one, 15000);
       out.bytes = (pg.text || '').length;
-      if (!pg.ok) return json({ ok: false, msg: '打不开（HTTP ' + pg.status + '）', url: one, bytes: out.bytes }, 200);
+      if (!pg.ok) return json({ ok: false, msg: '无法访问（HTTP ' + pg.status + '）', url: one, bytes: out.bytes }, 200);
       const list = parseGoodsList(pg.text, one);
       out.via = 'html'; out.count = list.length;
       out.gone = list.filter(function (x) { return x.gone; }).length;
@@ -413,9 +413,9 @@ export async function onRequestPost(context) {
       if (op === 'find.one') {
         /* 粘一条商品链接来解析（抓不到列表的站用这个兜底） */
         const one = String(b.url || '').trim().slice(0, 1200);
-        if (!/^https?:\/\//i.test(one)) return json({ ok: false, msg: '填完整网址' }, 400);
+        if (!/^https?:\/\//i.test(one)) return json({ ok: false, msg: '请填写完整网址' }, 400);
         const pg = await fetchPage(one, 15000);
-        if (!pg.ok) return json({ ok: false, msg: '打不开这条链接（HTTP ' + pg.status + '）' }, 400);
+        if (!pg.ok) return json({ ok: false, msg: '无法访问该链接（HTTP ' + pg.status + '）' }, 400);
         let title = plainText((pg.text.match(/<title[^>]*>([\s\S]{0,300}?)<\/title>/i) || [])[1] || '');
         /* 有些站 title 是「加载中」或站点名，退一步用正文里像商品的标题 */
         if (!title || title.length < 5 || /^(加载中|首页|商城|号卡|登录)$/.test(title)) {
@@ -527,32 +527,32 @@ export async function onRequestPost(context) {
         try { _path = new URL(one).pathname || '/'; } catch (e0) {}
         const isSiteRoot = (_path === '/' || _path === '' || /^\/(index|home)\.(html?|php|aspx?)$/i.test(_path));
         if (isSiteRoot) {
-          return json({ ok: false, home: true, msg: '请点进具体商品再复制' }, 200);
+          return json({ ok: false, home: true, msg: '请进入商品详情页后再复制链接' }, 200);
         }
         const junkTitle = /(Sina Visitor System|访客系统|安全验证|滑动验证|人机验证|访问验证|验证码|无法查看|已下架|商品不存在|宝贝不存在|页面不存在|创作你的创作)/i.test(title)
           || new RegExp('^(' + SITE_RE + ')\s*(?:[-－|｜:：,，]|\s|$)', 'i').test(String(title).trim());
         if (junkTitle) {
-          return json({ ok: false, junk: true, msg: '抓不到，请粘贴整页' }, 200);
+          return json({ ok: false, junk: true, msg: '未抓取到内容，请粘贴完整页面' }, 200);
         }
         if (!imgs.length && (!desc || desc.length < 40)) {
-          return json({ ok: false, weak: true, msg: '只抓到标题，请粘贴整页' }, 200);
+          return json({ ok: false, weak: true, msg: '仅抓取到标题，请粘贴完整页面' }, 200);
         }
         return json({ ok: true, title: title.slice(0, 90), cover: imgs[0] || '', media: imgs, desc: desc.slice(0, 1000), buy_url: buyHref, weak: weak });
       }
 
       const pid = Number(b.platform_id || 0) || 0;
       const p = await env.DB.prepare('SELECT * FROM external_platforms WHERE id=?').bind(pid).first();
-      if (!p) return json({ ok: false, msg: '先选一个平台' }, 400);
+      if (!p) return json({ ok: false, msg: '请先选择平台' }, 400);
       const mall = String(b.url || p.mall_url || '').trim();
-      if (!mall) return json({ ok: false, msg: '这个平台还没填「商城地址」' }, 400);
-      if (!/^https?:\/\//i.test(mall)) return json({ ok: false, msg: '商城填完整网址' }, 400);
+      if (!mall) return json({ ok: false, msg: '该平台尚未填写「商城地址」' }, 400);
+      if (!/^https?:\/\//i.test(mall)) return json({ ok: false, msg: '请填写完整的商城网址' }, 400);
 
       let pg;
       try { pg = await fetchPage(mall, 15000); }
       catch (e) { return json({ ok: false, msg: '抓取超时，请稍后再试' }, 200); }
       if (!pg.ok) {
         return json({ ok: false, msg: pg.status >= 500
-          ? '对方站点拒绝了服务器抓取（HTTP ' + pg.status + '）——这类站常按机房 IP 拦，只能开浏览器点「打开平台」看，或用「粘贴」'
+          ? '源站拒绝了服务器抓取（HTTP ' + pg.status + '）——这类站常按机房 IP 拦，只能开浏览器点「打开平台」看，或用「粘贴」'
           : (pg.status === 0 ? '连不上这个商城（超时或被直接断开）——换「打开平台」用浏览器看，或用「粘贴」' : '打不开这个商城（HTTP ' + pg.status + '）') }, 200);
       }
 
@@ -649,10 +649,10 @@ export async function onRequestPost(context) {
           ok: false, zero: true, shell: shell,
           bytes: pg.text.length,
           msg: shell
-            ? '这个地址是首页壳（资源要靠浏览器里的 JS 才加载出来，服务端抓不到），同域的常见列表页也没探到。两个办法：①去对方平台翻到真正的资源列表页，把那条地址换上再采集 ②用「粘贴」一条条加'
+            ? '这个地址是首页壳（资源要靠浏览器里的 JS 才加载出来，服务端抓不到），同域的常见列表页也没探到。两个办法：①请前往源站找到真正的资源列表页，替换地址后重新采集 ②用「粘贴」一条条加'
             : '页面能打开（' + pg.text.length + ' 字节），但这种排版我没见过，解析不出。用「粘贴」兜底，或把商城地址发我，我针对它调规则。',
           tip: !haokaCodes(mall).length
-            ? '这个地址不带渠道码（店铺首页）：把它换成分享出来的 /s/xxxx 那种链接再采，接口就能出数据'
+            ? '这个地址不带渠道码（店铺首页）：把它换成分享出来的 /s/xxxx 那种链接再采，接口即可返回数据'
             : (shell ? '首页壳 → 换列表页地址或用粘贴' : '排版没见过 → 用粘贴兜底')
         }, 200);
       }
@@ -841,7 +841,7 @@ export async function onRequestPost(context) {
       const dup1 = pid
         ? await env.DB.prepare('SELECT id FROM external_goods WHERE platform_id=? AND title=?').bind(pid, title).first()
         : await env.DB.prepare('SELECT id FROM external_goods WHERE title=? AND src_url=?').bind(title, srcUrl).first();
-      if (dup1) return json({ ok: true, id: dup1.id, dup: true, msg: '商品池里已经有了' });
+      if (dup1) return json({ ok: true, id: dup1.id, dup: true, msg: '该商品已存在于商品池' });
       const descrAdd = String(b.descr || '').slice(0, 1200);
       const buyAdd = String(b.buy_url || '').slice(0, 1200);
       try {
@@ -849,7 +849,7 @@ export async function onRequestPost(context) {
           .bind(pid, pfName, srcUrl, title, cover, descrAdd, buyAdd || srcUrl, detailHtml, JSON.stringify(media), auth0.username, reqId2).run();
         return json({ ok: true, id: (r.meta && r.meta.last_row_id) || 0 });
       } catch (eAdd) {
-        return json({ ok: false, msg: '存不进去：' + (eAdd && eAdd.message || '') }, 500);
+        return json({ ok: false, msg: '保存失败：' + (eAdd && eAdd.message || '') }, 500);
       }
     }
 
@@ -858,7 +858,7 @@ export async function onRequestPost(context) {
       const authUp = await requirePerm(env, request, 'external.edit');
       if (authUp instanceof Response) return authUp;
       const id = Number(b.id || 0) || 0;
-      if (!id) return json({ ok: false, msg: '缺少 id' }, 400);
+      if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
       const sets = [], binds = [];
       if (b.title != null) { sets.push('title=?'); binds.push(String(b.title).trim().slice(0, 90)); }
       if (b.cover != null) { sets.push('cover=?'); binds.push(String(b.cover).trim().slice(0, 800)); }
@@ -870,7 +870,7 @@ export async function onRequestPost(context) {
         sets.push('detail_media=?');
         binds.push(JSON.stringify(b.media.slice(0, 30).map(function (u) { return String(u).slice(0, 800); })));
       }
-      if (!sets.length) return json({ ok: false, msg: '没有要改的字段' }, 400);
+      if (!sets.length) return json({ ok: false, msg: '未提供需修改的字段' }, 400);
       binds.push(id);
       await env.DB.prepare('UPDATE external_goods SET ' + sets.join(', ') + ' WHERE id=?').bind(...binds).run();
       return json({ ok: true });
@@ -925,7 +925,7 @@ export async function onRequestPost(context) {
       const authD = await requirePerm(env, request, 'external.del');
       if (authD instanceof Response) return authD;
       const id = Number(b.id || 0) || 0;
-      if (!id) return json({ ok: false, msg: '缺少 id' }, 400);
+      if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
       await env.DB.prepare('DELETE FROM external_goods WHERE id=?').bind(id).run();
       try { await audit(env, request, '删除采集资源', '#' + id); } catch (eA4) {}
       return json({ ok: true });
@@ -950,7 +950,7 @@ export async function onRequestPost(context) {
       if (authU instanceof Response) return authU;
       const id = Number(b.id || 0) || 0;
       const pitemId = Number(b.product_id || 0) || 0;
-      if (!id) return json({ ok: false, msg: '缺少 id' }, 400);
+      if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
       await env.DB.prepare("UPDATE external_goods SET status='used', used_product_id=? WHERE id=?").bind(pitemId, id).run();
       return json({ ok: true });
     }
@@ -958,7 +958,7 @@ export async function onRequestPost(context) {
     /* 点「打开」= 我看过了：只刷新巡检时间，不改状态（判断要真看到页面内容才做） */
     if (op === 'link.touch') {
       const id = Number(b.id || 0) || 0;
-      if (!id) return json({ ok: false, msg: '缺少 id' }, 400);
+      if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
       await env.DB.prepare("UPDATE external_links SET last_checked = datetime('now') WHERE id=? AND deleted_at IS NULL").bind(id).run();
       return json({ ok: true });
     }
@@ -966,12 +966,12 @@ export async function onRequestPost(context) {
     /* 状态判定：前端把粘贴到的文字/巡检文本交上来，后端按关键词表判并写备注 */
     if (op === 'link.check') {
       const id = Number(b.id || 0) || 0;
-      if (!id) return json({ ok: false, msg: '缺少 id' }, 400);
+      if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
       const text = String(b.text || '').slice(0, 20000);
       const j = judgeStatus(text);
       const when = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
       const row = await env.DB.prepare('SELECT note, status, status_hit FROM external_links WHERE id=? AND deleted_at IS NULL').bind(id).first();
-      if (!row) return json({ ok: false, msg: '这条链接不在了' }, 404);
+      if (!row) return json({ ok: false, msg: '该链接已失效' }, 404);
       let noteLine;
       if (j.status) noteLine = when + ' 巡检：命中「' + j.hit + '」→ ' + j.label;
       else noteLine = when + ' 巡检：这次没看出状态（保持原样）';
@@ -997,10 +997,10 @@ export async function onRequestDelete(context) {
     const auth = await requirePerm(env, request, 'external.del');
     if (auth instanceof Response) return auth;
     const id = Number(new URL(request.url).searchParams.get('id') || 0) || 0;
-    if (!id) return json({ ok: false, msg: '缺少 id' }, 400);
+    if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
     const old = await env.DB.prepare('SELECT id, created_by FROM external_links WHERE id=? AND deleted_at IS NULL').bind(id).first();
     if (!old) return json({ ok: true });
-    if (auth.role !== 'super' && String(old.created_by) !== String(auth.username)) return json({ ok: false, msg: '只能删自己登记的' }, 403);
+    if (auth.role !== 'super' && String(old.created_by) !== String(auth.username)) return json({ ok: false, msg: '仅可删除本人登记的平台' }, 403);
     await env.DB.prepare("UPDATE external_links SET deleted_at = datetime('now') WHERE id=?").bind(id).run();
     return json({ ok: true });
   } catch (e) {

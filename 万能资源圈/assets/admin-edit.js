@@ -221,7 +221,7 @@ panelEl.appendChild(all);
 if (!tops.length) {
 var empty = document.createElement('div');
 empty.className = 'cp-empty';
-empty.innerHTML = window.__adminEmpty('暂无分类', '先到分类管理添加分类');
+empty.innerHTML = window.__adminEmpty('暂无分类', '请先在「分类管理」中添加分类');
 panelEl.appendChild(empty);
 }
 tops.forEach(function (top) {
@@ -834,7 +834,7 @@ codeBtn.type = 'button';
 codeBtn.className = 'row-btn code-slot';
 codeBtn.style.cssText = 'font-family:monospace;letter-spacing:1px;font-weight:600;background:var(--blue1);color:#fff;border-color:var(--blue1);';
 codeBtn.textContent = v.resourceCode;
-codeBtn.title = v.resourceCode + '（点击复制并发新码）';
+codeBtn.title = v.resourceCode + '（点击复制并生成新码）';
 (function (cvObj, cBtn) {
 
 if (window.__permCan && !window.__permCan('products.code')) {
@@ -1201,7 +1201,7 @@ if (!__imgDelBtn) {
 __imgDelBtn = document.createElement('button');
 __imgDelBtn.type = 'button';
 __imgDelBtn.className = 'rte-img-del';
-__imgDelBtn.title = '删除这个媒体';
+__imgDelBtn.title = '删除该媒体文件';
 __imgDelBtn.setAttribute('contenteditable', 'false');
 __imgDelBtn.innerHTML = '<svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg>';
 __imgDelBtn.addEventListener('click', function (ev) {
@@ -1759,7 +1759,7 @@ var td = el && el.closest ? el.closest('td,th') : null;
 return (td && at.table.contains(td)) ? td : null;
 }
 var aTd = cellOf(sel.anchorNode), fTd = cellOf(sel.focusNode);
-if (!aTd || !fTd) { toast('先选中要合并的格子', 'info'); return; }
+if (!aTd || !fTd) { toast('请先选中要合并的单元格', 'info'); return; }
 var g = rteTblGrid(at.table);
 function posOf(td) {
 for (var r = 0; r < g.rows; r++) if (g.grid[r]) {
@@ -1790,7 +1790,7 @@ if (span.c0 < cmin) { cmin = span.c0; changed = true; }
 if (span.c1 > cmax) { cmax = span.c1; changed = true; }
 }
 }
-if (picked.length < 2) { toast('先选中要合并的格子', 'info'); return; }
+if (picked.length < 2) { toast('请先选中要合并的单元格', 'info'); return; }
 var first = g.grid[rmin][cmin];
 var parts = [];
 for (var r2 = rmin; r2 <= rmax; r2++) {
@@ -1815,7 +1815,7 @@ sel.addRange(nr);
 function rteTblSplit(editor) {
 var at = rteTblAt(editor); if (!at) return;
 var td = at.td, cs = td.colSpan || 1, rs = td.rowSpan || 1;
-if (cs === 1 && rs === 1) { toast('这个格子没合并过', 'info'); return; }
+if (cs === 1 && rs === 1) { toast('该单元格未合并', 'info'); return; }
 var g = rteTblGrid(at.table);
 var r0 = 0, c0 = 0;
 outer2: for (var r = 0; r < g.rows; r++) { if (g.grid[r]) { var ci = g.grid[r].indexOf(td); if (ci !== -1) { r0 = r; c0 = ci; break outer2; } } }
@@ -2070,7 +2070,7 @@ detailBrushStyle = rteReadBrushStyle();
 brushBtn.classList.add('active');
 toast('格式已复制', 'success');
 } else {
-toast('先选中内容', 'error');
+toast('请先选中内容', 'error');
 }
 } else {
 var sel2 = window.getSelection();
@@ -2079,7 +2079,7 @@ rteApplyBrushStyle(detailBrushStyle);
 rteFocusStay(rteEditor);
 toast('格式已应用', 'success');
 } else {
-toast('先选中内容', 'error');
+toast('请先选中内容', 'error');
 }
 detailBrushStyle = null;
 brushBtn.classList.remove('active');
@@ -2146,7 +2146,7 @@ __edContactRefresh();
 });
 if (net) net.addEventListener('change', function () {
 var v = (net.value || '').trim();
-if (v && !/^https?:\/\//i.test(v)) { toast('填完整网址', 'error'); return; }
+if (v && !/^https?:\/\//i.test(v)) { toast('请填写完整网址', 'error'); return; }
 document.getElementById('fContactQr').value = v;
 __edContactRefresh();
 if (v) { toast('图片已生成', 'info'); if (window.__haptic) window.__haptic(); }

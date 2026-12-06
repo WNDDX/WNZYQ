@@ -159,8 +159,8 @@ if (!hide) __kfHiddenVideos = [];
 }
 window.__kfTipText = function () {
 try {
-return '长按图片识别-添加人工客服';
-} catch (e) { return '长按图片识别-添加人工客服'; }
+return '长按图片识别，添加人工客服';
+} catch (e) { return '长按图片识别，添加人工客服'; }
 };
 function ensureKfModal() {
 if (document.getElementById('kfMask')) return;
@@ -175,7 +175,7 @@ m.innerHTML =
 '<div class="kf-qr"><img id="kfQrImg" alt="二维码" /></div>' +
 '<div class="kf-tip" id="kfTip">' + window.__kfTipText() + '</div>' +
 '<div class="kf-actions">' +
-'<button class="kf-jump" id="kfJumpBtn" type="button">跳转-咨询在线客服</button>' +
+'<button class="kf-jump" id="kfJumpBtn" type="button">咨询客服</button>' +
 '<button class="kf-close" id="kfCloseBtn" type="button">关闭</button>' +
 '</div>' +
 '</div>';
@@ -300,7 +300,7 @@ m.className = 'kf-mask';
 m.setAttribute('role', 'dialog');
 m.innerHTML =
 '<div class="kf-box">' +
-'<button class="kf-jump" type="button" data-u="" onclick="var u=this.getAttribute(\'data-u\');if(u){var n=Date.now();if(n-(window.__kfJumpAt||0)<1200)return;window.__kfJumpAt=n;window.open(u,\'_blank\');}">跳转-咨询在线客服</button>' +
+'<button class="kf-jump" type="button" data-u="" onclick="var u=this.getAttribute(\'data-u\');if(u){var n=Date.now();if(n-(window.__kfJumpAt||0)<1200)return;window.__kfJumpAt=n;window.open(u,\'_blank\');}">咨询客服</button>' +
 '<div class="kf-title">咨询客服</div>' +
 '<div class="kf-qr"><img id="kfFallbackImg" alt="客服二维码" /></div>' +
 '<div class="kf-tip">' + window.__kfTipText() + '</div>' +
@@ -1345,6 +1345,17 @@ var quotes = container.querySelectorAll('blockquote');
 quotes.forEach(function (q) {
 if (q.querySelector('.quote-copy-btn')) return;
 var ROW_H = 134, NEED = 160;
+try {
+var _lhpx = parseFloat(getComputedStyle(q).lineHeight);
+if (!isFinite(_lhpx) || _lhpx < 12) {
+var _fsq = parseFloat(getComputedStyle(q).fontSize);
+if (isFinite(_fsq) && _fsq > 8) _lhpx = _fsq * 1.6;
+}
+if (isFinite(_lhpx) && _lhpx >= 12) {
+ROW_H = Math.round(_lhpx * 6 * 10) / 10;
+NEED = Math.round((ROW_H + 26) * 10) / 10;
+}
+} catch (eRH) { }
 var tools = document.createElement('div');
 tools.className = 'quote-tools';
 var btn = document.createElement('button');
@@ -1354,7 +1365,7 @@ btn.textContent = '复制';
 var foldBtn = document.createElement('button');
 foldBtn.type = 'button';
 foldBtn.className = 'quote-fold-btn';
-foldBtn.setAttribute('data-tip', '展开/收起引用全文');
+foldBtn.setAttribute('data-tip', '展开或收起引用全文');
 foldBtn.setAttribute('aria-label', '展开或收起引用全文');
 foldBtn.setAttribute('aria-expanded', 'false');
 foldBtn.innerHTML = '<svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>';
@@ -1623,7 +1634,7 @@ return;
 b.addEventListener('click', function (e) { e.stopPropagation(); hide(); try { it.fn(); } catch (err) { if (window.__silent) window.__silent(err); } });
 m.appendChild(b);
 });
-m.style.maxHeight = Math.min(window.innerHeight - 24, 720) + 'px';
+m.style.maxHeight = 'none';
 m.style.overflowY = 'auto';
 m.style.display = 'block';
 m.style.left = '0px';
@@ -1631,16 +1642,11 @@ m.style.top = '0px';
 var r = m.getBoundingClientRect();
 var px = Math.min(Math.max(8, x), window.innerWidth - r.width - 8);
 var py = (y + r.height > window.innerHeight - 8) ? Math.max(8, window.innerHeight - r.height - 8) : y;
-m.style.left = px + 'px';
-m.style.top = py + 'px';
-requestAnimationFrame(function () {
-try {
-var r2 = m.getBoundingClientRect();
-if (!r2 || !r2.height) return;
-var py2 = (y + r2.height > window.innerHeight - 8) ? Math.max(8, window.innerHeight - r2.height - 8) : y;
-if (py2 !== py) m.style.top = Math.round(py2) + 'px';
-} catch (e2) { if (window.__silent) window.__silent(e2); }
-});
+py = Math.max(8, Math.min(py, window.innerHeight - 8));
+m.style.left = Math.round(px) + 'px';
+m.style.top = Math.round(py) + 'px';
+var _availH = Math.max(120, window.innerHeight - Math.round(py) - 8);
+m.style.maxHeight = Math.min(_availH, 720) + 'px';
 try {
 m.style.setProperty('--ctx-origin', (x > window.innerWidth - r.width - 40 ? 'right top' : 'left top'));
 m.classList.remove('ctx-anim'); void m.offsetWidth; m.classList.add('ctx-anim');
@@ -1806,7 +1812,7 @@ si.dispatchEvent(new Event('keydown', { bubbles: true, key: 'Enter', keyCode: 13
 if (sc) sc.classList.add('show');
 window.scrollTo({ top: 0, behavior: 'smooth' });
 if (window.showToast) window.showToast('已搜索「' + t1 + '」', 'success');
-} else if (window.showToast) { window.showToast('这个页面没有搜索框', 'info'); }
+} else if (window.showToast) { window.showToast('当前页面无搜索框', 'info'); }
 } catch (e) {}
 } });
 }

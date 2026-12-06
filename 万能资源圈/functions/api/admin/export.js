@@ -115,7 +115,7 @@ export async function onRequestGet(context) {
        GROUP BY day, type ORDER BY day ASC`
     ).bind(..._sp).all(),
     // 按资源统计：全量口径
-    // v442 修复（老板反馈「导出数据统计错误」）：原 SQL 把 LEFT JOIN 写在 WHERE 之后（FROM→WHERE→JOIN 非法顺序），
+    // v442 修复（老板反馈「导出统计数据统计错误」）：原 SQL 把 LEFT JOIN 写在 WHERE 之后（FROM→WHERE→JOIN 非法顺序），
     // 该工作表一导就报 near "LEFT": syntax error。改为标准顺序 FROM→LEFT JOIN→WHERE。
     DB.prepare(
       `SELECT p.id, p.title,

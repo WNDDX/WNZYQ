@@ -193,7 +193,7 @@ if (head && kids) {
 
 if (!head.querySelector('.fc-arrow')) {
 var ar = document.createElement('button');
-ar.type = 'button'; ar.className = 'fc-arrow'; ar.title = '展开/收起';
+ar.type = 'button'; ar.className = 'fc-arrow'; ar.title = '展开或收起';
 ar.setAttribute('aria-label', '展开或收起此文件夹');
 ar.innerHTML = '<svg class="fc-arrow-svg toggle-arrow" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>';
 ar.addEventListener('click', function (e) {
@@ -407,7 +407,7 @@ t.style.pointerEvents = 'auto';
 t.style.cursor = 'pointer';
 t.style.gap = '10px';
 var main = document.createElement('span');
-main.textContent = '添加到桌面-点击可直达';
+main.textContent = '添加到桌面，点击可直达';
 var never = document.createElement('span');
 never.textContent = '不再提示';
 
@@ -462,8 +462,8 @@ var name = DATA.shopName || (cfg && cfg.shopName) || '';
 
 var isDefault = !name || name === '万能资源圈';
 
-shopNameEl.textContent = isDefault ? '万能资源圈・资源' : name;
-document.title = (isDefault ? '万能资源圈' : name) + '・资源';
+shopNameEl.textContent = isDefault ? '万能资源圈·资源' : name;
+document.title = (isDefault ? '万能资源圈' : name) + '·资源';
 
 
 }
@@ -1052,7 +1052,7 @@ function __setSortDir(d) {
 var cur = __sortTypeDef();
 
 if (!cur.dir) {
-if (window.showToast) window.showToast('先选排序类型再点 ⇅', 'info');
+if (window.showToast) window.showToast('请先选择排序类型，再点击 ⇅', 'info');
 return;
 }
 if (sortDir === d) return;
@@ -1074,8 +1074,8 @@ dirBtn.classList.toggle('none', !usable);
 dirBtn.setAttribute('aria-disabled', usable ? 'false' : 'true');
 dirBtn.setAttribute('aria-label', usable
 ? ('排序方向：上箭头＝从低到高/从旧到新，下箭头＝从高到低/从新到旧，当前' + (sortDir === 'asc' ? '上箭头（升序）' : '下箭头（降序）'))
-: '排序方向：默认档按后台顺序，未点亮');
-dirBtn.title = usable ? '点上半根：从低到高 / 从旧到新；点下半根：从高到低 / 从新到旧' : '「默认」按后台顺序，没有升降序';
+: '排序方向：当前为默认，按后台顺序排列');
+dirBtn.title = usable ? '点击上箭头：升序（从低到高 / 从旧到新）；点击下箭头：降序（从高到低 / 从新到旧）' : '「默认」按后台顺序排列，无升降序';
 }
 var panel = document.getElementById('sortPanel');
 if (panel) {
@@ -1356,7 +1356,7 @@ return out;
 function __favNormStore(raw) {
 var store = { boxes: [], subs: [] };
 if (Array.isArray(raw)) {
-store.boxes = [{ id: __FAV_DEFAULT_ID, name: '我的收藏', items: __favNormItems(raw), createdAt: Date.now(), shareCode: '' }];
+store.boxes = [{ id: __FAV_DEFAULT_ID, name: '收藏夹', items: __favNormItems(raw), createdAt: Date.now(), shareCode: '' }];
 return store;
 }
 if (raw && typeof raw === 'object') {
@@ -1385,7 +1385,7 @@ hasNew: !!s.hasNew
 });
 });
 }
-if (!store.boxes.length) store.boxes.push({ id: __FAV_DEFAULT_ID, name: '我的收藏', items: [], createdAt: Date.now(), shareCode: '' });
+if (!store.boxes.length) store.boxes.push({ id: __FAV_DEFAULT_ID, name: '收藏夹', items: [], createdAt: Date.now(), shareCode: '' });
 if (store.boxes.length > __FAV_BOX_MAX) store.boxes = store.boxes.slice(0, __FAV_BOX_MAX);
 if (store.subs.length > __FAV_SUB_MAX) store.subs = store.subs.slice(0, __FAV_SUB_MAX);
 return store;
@@ -1418,7 +1418,7 @@ localStorage.setItem(__FAV_KEY, JSON.stringify(__FAV));
 return true;
 } catch (e) {
 var quota = !!(e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014));
-if (window.showToast) window.showToast(quota ? '浏览器存储已满，收藏没能保存' : '这台设备无法保存收藏（浏览器限制了本地存储）', 'error');
+if (window.showToast) window.showToast(quota ? '浏览器存储空间不足，收藏保存失败' : '这台设备无法保存收藏（浏览器限制了本地存储）', 'error');
 return false;
 }
 }
@@ -1542,7 +1542,7 @@ var st = __favLoad();
 
 for (var q = 0; q < st.boxes.length; q++) {
 if (String(st.boxes[q].id) === String(id) && st.boxes[q].locked) {
-if (window.showToast) window.showToast('这个夹已锁定', 'info');
+if (window.showToast) window.showToast('该收藏夹已锁定', 'info');
 return false;
 }
 }
@@ -1661,7 +1661,7 @@ sub = sub || {};
 var code = String(sub.code || '').toUpperCase();
 if (!__favCodeValid(code)) return { ok: false, msg: '收藏码格式不正确' };
 var st = __favLoad();
-if (window.__favSubGet(code)) return { ok: false, msg: '已经订阅过这个收藏夹了', dup: true, code: code };
+if (window.__favSubGet(code)) return { ok: false, msg: '已订阅该收藏夹', dup: true, code: code };
 if (st.subs.length >= __FAV_SUB_MAX) return { ok: false, msg: '最多订阅 ' + __FAV_SUB_MAX + ' 个收藏夹' };
 st.subs.push({ code: code, name: String(sub.name || '订阅').slice(0, 12), items: __favNormItems(sub.items), lastSync: Date.now(), hasNew: false });
 if (!__favPersist()) { __favInvalidate(); return { ok: false, msg: '保存失败' }; }
@@ -1980,7 +1980,7 @@ var _cc = (DATA.categories || []).filter(function (x) { return Number(x.id) === 
 _curCatName = _cc ? String(_cc.name || '') : '';
 }
 emptyTitle.textContent = kw
-? (_curCatName ? '「' + _curCatName + '」里没有「' + kw + '」' : '没找到相关资源')
+? (_curCatName ? '「' + _curCatName + '」里没有「' + kw + '」' : '未找到相关资源')
 : '该分类暂无资源';
 
 if (!kw) {
@@ -2214,7 +2214,7 @@ b.addEventListener('click', function () { openModal(p); });
 bar.appendChild(b);
 });
 var tg = document.createElement('button'); tg.type = 'button'; tg.className = 'recent-toggle'; tg.id = 'recentToggle';
-tg.title = '展开/收起'; tg.setAttribute('aria-label', '展开或收起资源快捷入口');
+tg.title = '展开或收起'; tg.setAttribute('aria-label', '展开或收起资源快捷入口');
 tg.innerHTML = '<svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>';
 wrap.appendChild(bar); wrap.appendChild(tg);
 grid.parentNode.insertBefore(wrap, grid);
@@ -2274,7 +2274,7 @@ var b = document.createElement('button');
 b.type = 'button';
 b.className = 'fav-entry';
 b.id = 'favEntry';
-b.setAttribute('aria-label', '我的收藏');
+b.setAttribute('aria-label', '收藏夹');
 b.innerHTML = '<svg class="fav-entry-star" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + FAV_STAR_PATH + '"/></svg>'
 + '<span class="fav-entry-label">收藏</span><span class="fav-entry-num" id="favEntryNum">0</span>';
 b.addEventListener('click', function (ev) { ev.preventDefault(); openFavModal(); });
@@ -2289,7 +2289,7 @@ var n = window.__favTotal();
 var num = node.querySelector('.fav-entry-num') || document.getElementById('favEntryNum');
 if (num) num.textContent = String(n);
 node.classList.toggle('is-empty', n === 0);
-node.setAttribute('aria-label', '我的收藏，共 ' + n + ' 条');
+node.setAttribute('aria-label', '收藏夹，共 ' + n + ' 条');
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 window.__favUpdateEntry = __favUpdateEntry;
@@ -2513,7 +2513,16 @@ if (e.chips) {
 
 __favChipFxClear(e.chips);
 e.chips.classList.toggle('is-wrapped', open);
-e.chips.style.maxHeight = open ? 'none' : '22px';
+
+var _foldH = 22;
+try {
+var _firstChip = e.chips.querySelector('.fav-chip');
+if (_firstChip) {
+var _fcH = Math.round(_firstChip.getBoundingClientRect().height);
+if (_fcH >= 16) _foldH = _fcH;
+}
+} catch (eFH) { _foldH = 22; }
+e.chips.style.maxHeight = open ? 'none' : _foldH + 'px';
 }
 if (e.tg) {
 e.tg.classList.toggle('open', open);
@@ -2593,6 +2602,7 @@ for (i = 0; i < n; i++) {
 extras[i].style.opacity = '0';
 extras[i].style.transform = 'translateY(-3px)';
 }
+
 var _rowH = 0;
 try {
 var _fc = chips.querySelector('.fav-chip');
@@ -2614,9 +2624,9 @@ mask.setAttribute('aria-labelledby', 'favTitle');
 mask.innerHTML = '<div class="modal-box fav-box">'
 + '<div class="modal-content fav-content">'
 + '<div class="modal-title-row fav-title-row">'
-+ '<div class="modal-title" id="favTitle">我的收藏</div>'
++ '<div class="modal-title" id="favTitle">收藏夹</div>'
 + '<div class="fav-topkeys">'
-+ '<button type="button" class="modal-share-x" id="favKeyShare" aria-label="分享这个收藏夹" aria-haspopup="menu">' + __favIcon('share') + '</button>'
++ '<button type="button" class="modal-share-x" id="favKeyShare" aria-label="分享该收藏夹" aria-haspopup="menu">' + __favIcon('share') + '</button>'
 + '<button type="button" class="modal-close-x" id="favCloseX" aria-label="关闭">' + __FAV_X_SVG + '</button>'
 + '</div>'
 + '</div>'
@@ -2624,21 +2634,21 @@ mask.innerHTML = '<div class="modal-box fav-box">'
 + '<div class="fav-row" id="favRowBox">'
 + '<button type="button" class="fav-row-label fav-row-add" id="favBoxLabel" data-act="addbox" title="新建收藏夹">+ 收藏 0</button>'
 + '<div class="fav-chips" id="favChips"></div>'
-+ '<button type="button" class="fav-row-toggle" id="favToggleBox" title="展开/收起收藏" aria-label="展开或收起收藏夹列表" aria-expanded="true" aria-controls="favChips" hidden></button>'
++ '<button type="button" class="fav-row-toggle" id="favToggleBox" title="展开或收起收藏" aria-label="展开或收起收藏夹列表" aria-expanded="true" aria-controls="favChips" hidden></button>'
 + '</div>'
 + '<div class="fav-row" id="favRowSub">'
 + '<button type="button" class="fav-row-label fav-row-add" id="favSubLabel" data-act="addsub" title="订阅收藏夹">+ 订阅 0</button>'
 + '<div class="fav-chips" id="favChipsSub"></div>'
-+ '<button type="button" class="fav-row-toggle" id="favToggleSub" title="展开/收起订阅" aria-label="展开或收起订阅列表" aria-expanded="true" aria-controls="favChipsSub" hidden></button>'
++ '<button type="button" class="fav-row-toggle" id="favToggleSub" title="展开或收起订阅" aria-label="展开或收起订阅列表" aria-expanded="true" aria-controls="favChipsSub" hidden></button>'
 + '</div>'
 + '<div class="fav-grid" id="favGrid"></div>'
 + '<div class="fav-empty" id="favEmpty" hidden>'
 + '<svg class="fav-empty-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + FAV_STAR_PATH + '"/></svg>'
-+ '<div class="fav-empty-t">这个夹子还空着</div>'
-+ '<div class="fav-empty-d">在资源上点星就能收藏到这里</div>'
++ '<div class="fav-empty-t">该收藏夹暂无内容</div>'
++ '<div class="fav-empty-d">点击资源卡片上的星标即可收藏至此处</div>'
 
 + '</div>'
-+ '<div class="fav-foot">收藏保存在本机浏览器，换设备或清缓存会丢失</div>'
++ '<div class="fav-foot">收藏保存在本机浏览器，换设备或清除缓存会丢失</div>'
 + '</div></div>';
 document.body.appendChild(mask);
 mask.addEventListener('click', function (ev) { if (ev.target === mask) closeFavModal(); });
@@ -2750,7 +2760,7 @@ function __favShareAll() {
 try {
 var box = window.__favCurrentBox();
 if (!box) return;
-if (!(box.items || []).length) { if (window.showToast) window.showToast('夹子还空着，先收藏', 'info'); return; }
+if (!(box.items || []).length) { if (window.showToast) window.showToast('收藏夹暂无内容，请先收藏', 'info'); return; }
 var old = document.getElementById('favShareModal');
 if (old && old.parentNode) old.parentNode.removeChild(old);
 var mask = document.createElement('div');
@@ -2950,14 +2960,14 @@ if (__favView.mode === 'subs') {
 var sub = window.__favSubGet(__favView.code || '');
 items = sub ? (sub.items || []).slice() : [];
 source = 'sub';
-emptyT = window.__favSubs().length ? '这个订阅还空着' : '还没有订阅任何收藏夹';
+emptyT = window.__favSubs().length ? '该订阅暂无内容' : '还没有订阅任何收藏夹';
 emptyD = window.__favSubs().length ? '该收藏夹暂无内容' : '点右上角「码」输入收藏码';
 } else {
 var box = window.__favCurrentBox();
 items = box ? (box.items || []).slice() : [];
 source = 'box';
-emptyT = '这个夹子还空着';
-emptyD = '在资源上点星就能收藏到这里';
+emptyT = '该收藏夹暂无内容';
+emptyD = '点击资源卡片上的星标即可收藏至此处';
 }
 
 var __sortMode = 'time';
@@ -2990,7 +3000,7 @@ var tag = document.createElement('div');
 tag.className = 'fav-offline-tag';
 tag.textContent = '该资源已下架';
 shell.appendChild(tag);
-shell.addEventListener('click', function () { if (window.showToast) window.showToast('已下架，点星标可移除', 'info'); });
+shell.addEventListener('click', function () { if (window.showToast) window.showToast('已下架，点击星标可取消收藏', 'info'); });
 }
 if (source === 'sub' && newSet[String(fav.id)]) {
 var nb = document.createElement('span');
@@ -3019,7 +3029,7 @@ if (__favView.mode === 'subs') {
 if (title) title.textContent = '订阅收藏夹（' + window.__favSubs().length + '）';
 } else {
 var box = window.__favCurrentBox();
-if (title) title.textContent = (box ? box.name : '我的收藏') + '（' + (box ? (box.items || []).length : 0) + '）';
+if (title) title.textContent = (box ? box.name : '收藏夹') + '（' + (box ? (box.items || []).length : 0) + '）';
 }
 __renderFavChips();
 __renderFavGrid();
@@ -3048,7 +3058,7 @@ function __favShareCurrent() {
 try {
 var box = window.__favCurrentBox();
 if (!box) return;
-if (!(box.items || []).length) { if (window.showToast) window.showToast('夹子还空着，先收藏', 'info'); return; }
+if (!(box.items || []).length) { if (window.showToast) window.showToast('收藏夹暂无内容，请先收藏', 'info'); return; }
 __favPostShare(box, function (code) {
 if (!code) return;
 window.__favSetBoxShareCode(box.id, code);
@@ -3072,7 +3082,7 @@ m.innerHTML = '<div class="modal-box fav-box fav-qr-box">'
 + '<div class="modal-content fav-content">'
 + '<div class="modal-title-row"><div class="modal-title" id="favQrTitle">收藏二维码</div></div>'
 + '<div class="fav-qr-wrap" id="favQrWrap"><div class="fav-qr-loading">二维码生成中</div></div>'
-+ '<div class="fav-qr-tip">用手机扫码，打开后可订阅这个收藏夹</div>'
++ '<div class="fav-qr-tip">用手机扫码，打开后可订阅该收藏夹</div>'
 + '</div></div>';
 document.body.appendChild(m);
 m.addEventListener('click', function (ev) { if (ev.target === m) __closeFavQrModal(); });
@@ -3099,11 +3109,12 @@ function __favQrCurrent() {
 try {
 var box = window.__favCurrentBox();
 if (!box) return;
-if (!(box.items || []).length) { if (window.showToast) window.showToast('夹子还空着', 'info'); return; }
+if (!(box.items || []).length) { if (window.showToast) window.showToast('收藏夹暂无内容', 'info'); return; }
 if (box.shareCode) { __favQrShow(__favShareLink(box.shareCode)); return; }
 __favPostShare(box, function (code) { if (!code) return; window.__favSetBoxShareCode(box.id, code); __favQrShow(__favShareLink(code)); });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
+
 try { window.__favQrCurrent = __favQrCurrent; } catch (eW) { if (window.__silent) window.__silent(eW); }
 
 
@@ -3116,7 +3127,7 @@ if (v.length === __FAV_CODE_LEN) return /^[A-Z0-9]+$/.test(v);
 if (v.length === __FAV_CODE_LEN_LEGACY) return /^[A-Z0-9]+$/.test(v);
 return false;
 }
-function __favCodeInputHint() { return '输入收藏码 ' + __FAV_CODE_LEN + ' 位收藏码，查看后可订阅'; }
+function __favCodeInputHint() { return '请输入 ' + __FAV_CODE_LEN + ' 位收藏码，查看后可订阅'; }
 
 function __ensureFavCodeModal() {
 var m = document.getElementById('favCodeModal');
@@ -3130,8 +3141,8 @@ m.innerHTML = '<div class="modal-box fav-box fav-code-box">'
 + '<div class="modal-content fav-content">'
 + '<div class="modal-title-row"><div class="modal-title" id="favCodeTitle">收藏码</div></div>'
 + '<div class="fav-tabs">'
-+ '<button type="button" class="fav-tab is-active" data-tab="gen">生成我的码</button>'
-+ '<button type="button" class="fav-tab" data-tab="in">输入别人的码</button>'
++ '<button type="button" class="fav-tab is-active" data-tab="gen">生成收藏码</button>'
++ '<button type="button" class="fav-tab" data-tab="in">输入收藏码</button>'
 + '</div>'
 + '<div class="fav-panel" id="favPanelGen">'
 + '<div class="fav-code-value" id="favCodeValue">--------</div>'
@@ -3164,7 +3175,7 @@ function __favCodeTab(tab) {
 var m = document.getElementById('favCodeModal'); if (!m) return;
 
 var titleEl = m.querySelector('#favCodeTitle');
-if (titleEl) titleEl.textContent = (tab === 'in') ? '订阅收藏夹' : '分享我的收藏夹';
+if (titleEl) titleEl.textContent = (tab === 'in') ? '订阅收藏夹' : '分享收藏夹夹';
 var tabsEl = m.querySelector('.fav-tabs');
 if (tabsEl) tabsEl.hidden = true;
 m.querySelectorAll('.fav-tab').forEach(function (tb) { tb.classList.toggle('is-active', tb.getAttribute('data-tab') === tab); });
@@ -3225,7 +3236,7 @@ try {
 var box = window.__favCurrentBox();
 var m = document.getElementById('favCodeModal'); if (!m) return;
 var val = m.querySelector('#favCodeValue'); var tip = m.querySelector('#favCodeTip');
-if (!box || !(box.items || []).length) { if (val) val.textContent = '--------'; if (tip) tip.textContent = '夹子还空着，先收藏几条'; return; }
+if (!box || !(box.items || []).length) { if (val) val.textContent = '--------'; if (tip) tip.textContent = '收藏夹暂无内容，请先收藏'; return; }
 if (box.shareCode && !reShare) { if (val) val.textContent = box.shareCode; if (tip) tip.textContent = '分享此码即可订阅；修改内容后需重新分享'; return; }
 if (tip) tip.textContent = '正在生成';
 __favPostShare(box, function (code) {
@@ -3257,7 +3268,7 @@ var code = String(input.value || '').trim().toUpperCase();
 if (!__favCodeValid(code)) {
 
 var _badChar = /[^A-Z0-9]/.test(code);
-if (tip) { tip.textContent = _badChar ? '收藏码只能字母或数字' : ('请输入 ' + __FAV_CODE_LEN + ' 位收藏码'); tip.classList.add('is-error'); }
+if (tip) { tip.textContent = _badChar ? '收藏码仅支持字母或数字' : ('请输入 ' + __FAV_CODE_LEN + ' 位收藏码'); tip.classList.add('is-error'); }
 return;
 }
 if (tip) { tip.textContent = '正在查询'; tip.classList.remove('is-error'); }
@@ -3381,8 +3392,8 @@ bar.setAttribute('role', 'status');
 var namePart = window.__favShareName ? ('「' + __favEsc(window.__favShareName) + '」') : '';
 bar.innerHTML = '<span class="fav-share-bar-text">' + namePart + '分享的收藏（' + Number(n || 0) + ' 条）</span>'
 + '<span class="fav-share-bar-actions">'
-+ (window.__favShareCode ? '<button type="button" class="fav-share-bar-back fav-share-bar-sub" id="favShareSubBtn">订阅这个夹</button>' : '')
-+ '<button type="button" class="fav-share-bar-back" id="favShareBackBtn">返回我的收藏</button>'
++ (window.__favShareCode ? '<button type="button" class="fav-share-bar-back fav-share-bar-sub" id="favShareSubBtn">订阅该收藏夹</button>' : '')
++ '<button type="button" class="fav-share-bar-back" id="favShareBackBtn">返回收藏夹</button>'
 + '</span>';
 var anchor = (typeof productGrid !== 'undefined' && productGrid && productGrid.parentNode) ? productGrid : null;
 if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(bar, anchor);
@@ -3414,10 +3425,10 @@ var on = !!window.__favSubGet(code);
 btn.hidden = false;
 if (btn.classList) { btn.classList.toggle('is-on', on); btn.classList.remove('is-busy'); }
 btn.removeAttribute('aria-busy');
-btn.innerHTML = on ? '已订阅<span class="fav-share-sub-tick" aria-hidden="true">✓</span>' : '订阅这个夹';
+btn.innerHTML = on ? '已订阅<span class="fav-share-sub-tick" aria-hidden="true">✓</span>' : '订阅该收藏夹';
 btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-btn.setAttribute('aria-label', on ? '已订阅，点一下取消订阅' : '订阅这个收藏夹');
-btn.title = on ? '点一下取消订阅' : '';
+btn.setAttribute('aria-label', on ? '已订阅，点击取消订阅' : '订阅该收藏夹');
+btn.title = on ? '点击取消订阅' : '';
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 window.__favShareSyncSubBtn = __favShareSyncSubBtn;
@@ -4058,7 +4069,7 @@ btnContact.style.display = '';
 btnContact.onclick = function () {
 track(currentProduct ? currentProduct.id : null, 'contact');
 var _qr = (currentProduct && currentProduct.contactQr) || window.__kefuQrSrc();
-if (window.openContactModal) { window.openContactModal(url, _qr, null, '跳转-咨询在线客服', { green: true }); } else { window.openContactFallback(url, { green: true }); }
+if (window.openContactModal) { window.openContactModal(url, _qr, null, '咨询客服', { green: true }); } else { window.openContactFallback(url, { green: true }); }
 };
 } else {
 
@@ -4611,7 +4622,7 @@ window.toast = showToast;
 topContactBtn.addEventListener('click', function () {
 var url = window._globalContact || getDefaultContact();
 topContactBtn.classList.add('active');
-if (url) { if (window.openContactModal) { window.openContactModal(url, window.__kefuQrSrc(), null, '跳转-咨询在线客服', { green: true }); } else { window.openContactFallback(url, { green: true }); } }
+if (url) { if (window.openContactModal) { window.openContactModal(url, window.__kefuQrSrc(), null, '咨询客服', { green: true }); } else { window.openContactFallback(url, { green: true }); } }
 else showToast('暂未设置客服链接', 'info');
 });
 
@@ -5396,10 +5407,30 @@ var _subOverflow = subCategoryBar.scrollWidth > subCategoryBar.clientWidth + 2;
 subCatExpanded = _subOverflow ? !subCatExpanded : false;
 
 (function () {
+
 var _lh = 0;
 try {
 var _sc = subCategoryBar.querySelector('.sub-category-tag');
-if (_sc) { var _cr2 = _sc.getBoundingClientRect(), _br2 = subCategoryBar.getBoundingClientRect(); _lh = Math.ceil(_cr2.bottom - _br2.top + 4); }
+if (_sc) {
+
+var _wasExpanded = subCategoryBar.classList.contains('expanded');
+if (_wasExpanded) subCategoryBar.classList.remove('expanded');
+var _cs2 = getComputedStyle(subCategoryBar);
+var _pad2 = (parseFloat(_cs2.paddingTop) || 0) + (parseFloat(_cs2.paddingBottom) || 0);
+var _cr2 = _sc.getBoundingClientRect();
+var _row2 = _cr2.height;
+var _tops2 = _cr2.top;
+var _kids2 = subCategoryBar.children;
+for (var _j2 = 0; _j2 < _kids2.length; _j2++) {
+var _kj2 = _kids2[_j2];
+var _kjs2 = getComputedStyle(_kj2);
+if (_kjs2.display === 'none' || _kjs2.position === 'absolute') continue;
+var _kjr2 = _kj2.getBoundingClientRect();
+if ((_kjr2.top - _tops2) < 1 && _kjr2.height > _row2) _row2 = _kjr2.height;
+}
+_lh = Math.ceil(_pad2 + _row2);
+if (_wasExpanded) subCategoryBar.classList.add('expanded');
+}
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 if (!_lh) _lh = 36;
 if (window.__foldAnim) window.__foldAnim(subCategoryBar, subCatExpanded, function () { subCategoryBar.classList.toggle('expanded', subCatExpanded); }, { closedMaxHeight: _lh, extra: 12, dur: 220 });
@@ -5516,6 +5547,7 @@ navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.
 } catch (e) {}
 } },
 { label: isQr ? '存二维码' : '保存图片', fn: function () { window.__saveImage(src); } },
+
 { label: '搜索此图', fn: function () {
 try {
 if (!/^https?:/i.test(src)) { if (window.showToast) window.showToast('本地图片无法搜图', 'info'); return; }
@@ -5538,7 +5570,7 @@ var items = [{ label: '复制选中', fn: function () {
 var sel = '';
 try { sel = String(window.getSelection ? window.getSelection() : ''); } catch (e) { if (window.__silent) window.__silent(e); }
 if (sel) __cp(sel, '选中内容已复制');
-else showToast('先选中文字', 'info');
+else showToast('请先选中文字', 'info');
 } }];
 if (full) items.push({ label: '复制全文', fn: function () { __cp(full, '内容已复制'); } });
 if (p) {
@@ -5793,7 +5825,7 @@ if (n) n.textContent = '已选 ' + selCount();
 
 function batchMove(btn) {
 var ids = Object.keys(batch.sel || {}).map(Number).filter(function (x) { return x > 0; });
-if (!ids.length) { if (window.showToast) window.showToast('先选资源', 'info'); return; }
+if (!ids.length) { if (window.showToast) window.showToast('请先选择资源', 'info'); return; }
 var boxes = window.__favBoxes ? window.__favBoxes() : [];
 var cur = window.__favCurrentBoxId ? window.__favCurrentBoxId() : '';
 var kids = [];
@@ -5825,7 +5857,7 @@ window.__ctxMenu.show(Math.round(r.left), Math.round(r.bottom + 4), [
 function batchFav() {
 var ids = [];
 for (var k in batch.sel) { if (batch.sel[k]) ids.push(Number(k)); }
-if (!ids.length) { if (window.showToast) window.showToast('先选几个资源', 'info'); return; }
+if (!ids.length) { if (window.showToast) window.showToast('请先选择资源', 'info'); return; }
 var added = 0;
 for (var i = 0; i < ids.length; i++) {
 var id = ids[i];
@@ -5844,7 +5876,7 @@ batchExit();
 function batchUnfav() {
 var ids = [];
 for (var k in batch.sel) { if (batch.sel[k]) ids.push(Number(k)); }
-if (!ids.length) { if (window.showToast) window.showToast('先选几个资源', 'info'); return; }
+if (!ids.length) { if (window.showToast) window.showToast('请先选择资源', 'info'); return; }
 var removed = 0;
 for (var i = 0; i < ids.length; i++) {
 var id = ids[i];
@@ -6089,7 +6121,7 @@ window.__favExportBox = function (boxId) {
 var box = window.__favBoxById ? window.__favBoxById(boxId) : null;
 if (!box) { if (window.showToast) window.showToast('收藏夹不见了', 'info'); return; }
 var items = (box.items || []).slice();
-if (!items.length) { if (window.showToast) window.showToast('这个夹还是空的', 'info'); return; }
+if (!items.length) { if (window.showToast) window.showToast('该收藏夹暂无内容', 'info'); return; }
 
 items.sort(function (a, b) { return (Number(b.at) || 0) - (Number(a.at) || 0); });
 var lines = [];
@@ -6126,7 +6158,7 @@ try { URL.revokeObjectURL(url); } catch (e2) {}
 }, 400);
 if (window.showToast) window.showToast('清单已导出（' + items.length + ' 条）', 'success');
 } catch (e) {
-if (window.showToast) window.showToast('导出失败，请换个浏览器', 'error');
+if (window.showToast) window.showToast('导出失败，请更换浏览器后重试', 'error');
 }
 };
 
@@ -6588,7 +6620,7 @@ var n = window.__ctxFavRegroup ? window.__ctxFavRegroup(boxId) : -1;
 if (window.__renderFavModal) window.__renderFavModal();
 if (!window.showToast) return;
 if (n < 0) window.showToast('排序失败，请重试', 'error');
-else if (n === 0) window.showToast('这个夹是空的', 'info');
+else if (n === 0) window.showToast('该收藏夹暂无内容', 'info');
 else window.showToast('已按分类重排', 'success');
 } },
 { label: '统计概览', fn: function () { if (window.__ctxFavStat) window.__ctxFavStat(boxId); } },
@@ -6598,7 +6630,7 @@ var n = window.__favSortBoxByTime ? window.__favSortBoxByTime(boxId) : -1;
 if (window.__renderFavModal) window.__renderFavModal();
 if (!window.showToast) return;
 if (n < 0) window.showToast('排序失败，请重试', 'error');
-else if (n === 0) window.showToast('这个夹是空的', 'info');
+else if (n === 0) window.showToast('该收藏夹暂无内容', 'info');
 else window.showToast('已按时间排序', 'success');
 } },
 { label: '按名称排', fn: function () {
@@ -6607,7 +6639,7 @@ var n = window.__favSortBoxByName ? window.__favSortBoxByName(boxId) : -1;
 if (window.__renderFavModal) window.__renderFavModal();
 if (!window.showToast) return;
 if (n < 0) window.showToast('排序失败，请重试', 'error');
-else if (n === 0) window.showToast('这个夹是空的', 'info');
+else if (n === 0) window.showToast('该收藏夹暂无内容', 'info');
 else window.showToast('已按名称排序', 'success');
 } },
 { label: '重命名夹', fn: function () {
@@ -6624,7 +6656,7 @@ if (b && window.__favPrompt) window.__favPrompt('改名', '新夹名（最多 12
 { label: '清空此夹', fn: function () {
 var box = window.__favBoxById ? window.__favBoxById(boxId) : null;
 var cnt = box ? (box.items || []).length : 0;
-if (!cnt) { if (window.showToast) window.showToast('这个夹是空的', 'info'); return; }
+if (!cnt) { if (window.showToast) window.showToast('该收藏夹暂无内容', 'info'); return; }
 var doClear = function () {
 if (window.__favSetCurrentBoxId) window.__favSetCurrentBoxId(boxId);
 var gone = window.__favClearBox ? window.__favClearBox(boxId) : -1;
@@ -6642,7 +6674,7 @@ doClear();
 
 { label: '删除此夹', fn: function () {
 var _b = window.__favBoxById ? window.__favBoxById(boxId) : null;
-if (_b && _b.locked) { if (window.showToast) window.showToast('这个夹已锁定', 'info'); return; }
+if (_b && _b.locked) { if (window.showToast) window.showToast('该收藏夹已锁定', 'info'); return; }
 if (window.__favConfirm) window.__favConfirm('确定删除「' + name + '」？里面的收藏会一起没。', function () {
 if (window.__favDeleteBox) window.__favDeleteBox(boxId);
 if (window.__renderFavModal) window.__renderFavModal();
@@ -7021,7 +7053,7 @@ function __ctxFavCard(boxId) {
 var box = __ctxFavBoxOf(boxId);
 if (!box) { __ctxToast2('收藏夹不见了', 'info'); return; }
 var items = (box.items || []).slice().sort(function (a, b) { return (Number(b.at) || 0) - (Number(a.at) || 0); });
-if (!items.length) { __ctxToast2('这个夹是空的', 'info'); return; }
+if (!items.length) { __ctxToast2('该收藏夹暂无内容', 'info'); return; }
 
 if (box.shareCode) { __ctxFavCardPaint(box, items, __ctxFavLink(box.shareCode)); return; }
 if (!window.__favPostShareFn) { __ctxFavCardPaint(box, items, ''); return; }
@@ -7039,7 +7071,7 @@ function __ctxFavStat(boxId) {
 var box = __ctxFavBoxOf(boxId);
 if (!box) { __ctxToast2('收藏夹不见了', 'info'); return; }
 var items = box.items || [];
-if (!items.length) { __ctxToast2('这个夹是空的', 'info'); return; }
+if (!items.length) { __ctxToast2('该收藏夹暂无内容', 'info'); return; }
 var n = 0, min = 0, max = 0, cats = {}, m = 0, k;
 for (var i = 0; i < items.length; i++) {
 var it = items[i] || {};

@@ -7,9 +7,9 @@ function __getAdminEmptyText() {
 var __kw = (document.getElementById('adminSearch').value || '').trim();
 var __fc = document.getElementById('filterCat').value;
 var __fs = document.getElementById('filterStatus').value;
-if (__kw) return '没找到相关资源';
-if (__fc && __fc !== '0') return '这个分类下暂无资源';
-if (__fs) return '这个状态下暂无资源';
+if (__kw) return '未找到相关资源';
+if (__fc && __fc !== '0') return '该分类下暂无资源';
+if (__fs) return '该状态下暂无资源';
 return '暂无资源';
 }
 function __adminCatSig(list) {
@@ -638,7 +638,7 @@ var copyBtn = document.createElement('button');
 copyBtn.className = 'row-btn';
 copyBtn.textContent = '复制';
 copyBtn.setAttribute('data-perm', 'products.add');
-copyBtn.title = '复制此资源为新资源';
+copyBtn.title = '复制该资源为新资源';
 if (window.__decorateBtn) window.__decorateBtn(copyBtn, 'copy', 3);
 copyBtn.addEventListener('click', function () { copyProduct(p); });
 var delBtn = document.createElement('button');
@@ -676,7 +676,7 @@ codePicker.appendChild(cpDisp); codePicker.appendChild(cpPanel);
 function renderCodePanel(variants) {
 cpPanel.innerHTML = '';
 if (!variants || !variants.length) {
-cpPanel.innerHTML = window.__adminEmpty('暂无类型', '先到类型管理新增类型');
+cpPanel.innerHTML = window.__adminEmpty('暂无类型', '请先在「类型管理」中新增类型');
 return;
 }
 variants.forEach(function (v) {
@@ -708,7 +708,7 @@ cd.style.cssText = 'font-family:monospace;letter-spacing:1px;font-weight:600;bac
 cd.textContent = v.resourceCode;
 
 try { if (window.__decorateBtn) window.__decorateBtn(cd, 'key', 5); } catch (e2) { if (window.__silent) window.__silent(e2); }
-cd.title = v.resourceCode + '（点击复制并发新码）';
+cd.title = v.resourceCode + '（点击复制并生成新码）';
 item.appendChild(cd);
 (function (cvObj, cdEl) {
 
@@ -942,7 +942,7 @@ if (q && !dropQueue) { try { reorderProducts(q[0], q[1]); } catch (eQ) { if (win
 };
 if (_conflict > 0) {
 
-toast('顺序已被他人改动', 'warning');
+toast('排序已被其他账号修改', 'warning');
 try { if (typeof window.__reloadAdminProducts === 'function') window.__reloadAdminProducts(); else __syncProductsNow(); } catch (eR) { if (window.__silent) window.__silent(eR); }
 renderProducts();
 try { if (_flip) _flip(); } catch (e) { if (window.__silent) window.__silent(e); }
@@ -1004,11 +1004,11 @@ if (__inflight[action]) return; __inflight[action] = true;
 var __preSnapshot = JSON.stringify(state.products || []);
 if (action === 'clearSel') { state.prodSelected = {}; document.querySelectorAll('.row-check').forEach(function (cb) { cb.checked = false; }); var _sa = document.getElementById('selectAll'); if (_sa) _sa.checked = false; updateBatchBar(); __bDone(action); return; } var ids = Array.from(document.querySelectorAll('.row-check:checked')).map(function (cb) { return Number(cb.dataset.id); });
 if (ids.length === 0) { __bDone(action); return; }
-var actionNames = { online: '批量显示', offline: '批量隐藏', delete: '批量删除', changeCat: '批量改分类', changePrice: '批量改价格' };
+var actionNames = { online: '批量显示', offline: '批量隐藏', delete: '批量删除', changeCat: '批量修改分类', changePrice: '批量修改价格格' };
 var msgs = {
 online: '共 ' + ids.length + ' 个资源，显示后重新出现',
 offline: '共 ' + ids.length + ' 个资源，隐藏后不再显示',
-delete: '确定删除选中的 ' + ids.length + ' 个资源？其类型和统计数据也会一并删除；删除后进「回收站点」保留 60 天，可恢复。'
+delete: '确定删除选中的 ' + ids.length + ' 个资源？其类型和统计数据也会一并删除；删除后进「回收站」保留 60 天，可恢复。'
 };
 
 if (action === 'changeCat') {
@@ -1024,7 +1024,7 @@ var newCid = Number(select.value);
 if (isNaN(newCid)) { toast('请选择资源分类', 'error'); return; }
 document.getElementById('batchCatMask').classList.remove('open');
 var _catText = document.querySelector('#batchCatDisplay .cpd-text').textContent;
-showConfirm('批量改分类', '共 ' + ids.length + ' 个资源，改完立即生效', function (closeConfirm) {
+showConfirm('批量修改分类', '共 ' + ids.length + ' 个资源，改完立即生效', function (closeConfirm) {
 api('admin/batch', { method: 'POST', body: JSON.stringify({ ids: ids, action: 'changeCat', cid: newCid }) }).then(function (res) {
 closeConfirm();
 if (res && res.ok) {
@@ -1040,11 +1040,11 @@ return;
 
 if (action === 'changePrice') {
 __bDone(action);
-showInput('批量改价格', '输入新价格（数字，0表示免费）', '请输入新价格', function (priceInput) {
+showInput('批量修改价格格', '输入新价格（数字，0表示免费）', '请输入新价格', function (priceInput) {
 if (priceInput === null || priceInput === '') return;
 var newPrice = Number(priceInput);
 if (isNaN(newPrice) || newPrice < 0) { toast('请输入有效的价格', 'error'); return; }
-showConfirm('批量改价格', '共 ' + ids.length + ' 个资源，改完立即生效', function (closeConfirm) {
+showConfirm('批量修改价格格', '共 ' + ids.length + ' 个资源，改完立即生效', function (closeConfirm) {
 api('admin/batch', { method: 'POST', body: JSON.stringify({ ids: ids, action: 'changePrice', price: newPrice }) }).then(function (res) {
 closeConfirm();
 if (res && res.ok) {
@@ -1079,7 +1079,7 @@ api('admin/batch', { method: 'POST', body: JSON.stringify({ ids: ids, action: ac
 if (res && res.ok) {
 clearCache();
 __undoable(
-'已删除 ' + ids.length + ' 个资源，回收站点可找回',
+'已删除 ' + ids.length + ' 个资源，回收站可找回',
 function () { silentSyncProducts(); },
 function () {
 
@@ -1103,7 +1103,7 @@ state.products = (state.products || []).filter(function (x) { return String(x.id
 });
 try { refreshCatCnts(); } catch (e1) { if (window.__silent) window.__silent(e1); }
 renderProducts();
-toast('有 ' + _failIds.length + ' 个资源恢复失败，请到回收站点手动恢复', 'error');
+toast('有 ' + _failIds.length + ' 个资源恢复失败，请前往「回收站」手动恢复', 'error');
 } else {
 toast('已恢复 ' + ids.length + ' 个资源', 'success');
 }
@@ -1284,7 +1284,7 @@ api('admin/products/' + id, { method: 'DELETE' }).then(function (res) {
 if (res && res.ok) {
 clearCache();
 __undoable(
-'已删除「' + (p.title || '未命名') + '」，回收站点可找回',
+'已删除「' + (p.title || '未命名') + '」，回收站可找回',
 function () { silentSyncProducts(); },
 function () {
 

@@ -119,7 +119,7 @@ export async function onRequestPut(context) {
   for (const k of ['contact_url', 'group_url']) {
     if (b && typeof b[k] === 'string') {
       const v = b[k].trim();
-      if (v && !/^https?:\/\//i.test(v)) return json({ ok: false, msg: '跳转填完整网址' }, 400);
+      if (v && !/^https?:\/\//i.test(v)) return json({ ok: false, msg: '请填写完整的跳转网址' }, 400);
       b[k] = v;
     }
   }

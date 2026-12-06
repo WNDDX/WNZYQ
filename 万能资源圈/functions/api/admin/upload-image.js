@@ -45,19 +45,19 @@ export async function onRequestPost(context) {
     }
   }
   /* v432 #39：上传写接口防刷（30 次/分钟） */
-  if (!rateLimit(request, 'upload', 60)) return json({ ok: false, msg: '操作太频繁，请一分钟后再试' }, 429);
+  if (!rateLimit(request, 'upload', 60)) return json({ ok: false, msg: '操作过于频繁，请于一分钟后重试' }, 429);
 
   const bucket = env.IMAGE_BUCKET;
   if (!bucket) {
-    return json({ ok: false, msg: '图仓还没接上（两步即可，全程免费不用绑卡）：① Cloudflare 控制台 → 存储和数据库 → KV → 创建命名空间；② Pages 项目 → 设置 → 函数 → KV 命名空间绑定，变量名填 IMAGE_BUCKET，保存后重新部署，再回来上传' }, 400);
+    return json({ ok: false, msg: '图床尚未配置（两步即可完成，全程免费，无需绑定支付方式）：① Cloudflare 控制台 → 存储和数据库 → KV → 创建命名空间；② Pages 项目 → 设置 → 函数 → KV 命名空间绑定，变量名填 IMAGE_BUCKET，保存后重新部署，再回来上传' }, 400);
   }
 
   let form;
   try { form = await request.formData(); } catch (e) {
-    return json({ ok: false, msg: '请用上传按钮选图片' }, 400);
+    return json({ ok: false, msg: '请通过上传按钮选择图片' }, 400);
   }
   const file = form.get('file');
-  if (!file || typeof file === 'string') return json({ ok: false, msg: '没收到图片文件' }, 400);
+  if (!file || typeof file === 'string') return json({ ok: false, msg: '未接收到图片文件' }, 400);
 
   /* R304 P18（用户 09-30 02:00「列表和管理页用小图」）：mode=thumb 存量补生成——
      管理页后台首次访问发现小图 404 时，前端 canvas 生成 webp 小图补传到原图同目录。
@@ -65,9 +65,9 @@ export async function onRequestPost(context) {
   const THUMB_BASE_RE = /^images\/\d{4}\/\d{2}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|gif)$/i;
   if (String(form.get('mode') || '') === 'thumb') {
     const base = String(form.get('base') || '');
-    if (!THUMB_BASE_RE.test(base)) return json({ ok: false, msg: 'base 不合法' }, 400);
-    if (file.type !== 'image/webp') return json({ ok: false, msg: '小图只支持 webp' }, 400);
-    if (file.size > 2 * 1024 * 1024) return json({ ok: false, msg: '小图超过 2MB' }, 400);
+    if (!THUMB_BASE_RE.test(base)) return json({ ok: false, msg: 'base 参数不合法' }, 400);
+    if (file.type !== 'image/webp') return json({ ok: false, msg: '小图仅支持 webp 格式' }, 400);
+    if (file.size > 2 * 1024 * 1024) return json({ ok: false, msg: '小图体积超过 2MB' }, 400);
     const tkey = base.replace(/\.(png|jpe?g|webp|gif)$/i, '_t.webp');
     if (isKVBucket(bucket)) {
       await bucket.put(tkey, await file.arrayBuffer(), { metadata: { contentType: 'image/webp' } });
@@ -83,9 +83,9 @@ export async function onRequestPost(context) {
 
   const type = String(file.type || '').toLowerCase();
   const ext = ALLOWED_TYPES[type];
-  if (!ext) return json({ ok: false, msg: '不支持这种格式' }, 400);
+  if (!ext) return json({ ok: false, msg: '不支持该格式' }, 400);
   /* v432 #38：文件头魔数校验——声明类型与真实内容不符即拒（防伪装） */
-  if (!(await sniffMatchesType(file, type))) return json({ ok: false, msg: '文件格式不符' }, 400);
+  if (!(await sniffMatchesType(file, type))) return json({ ok: false, msg: '文件格式不符合要求' }, 400);
   /* R307 U6/U7（用户 09-30 拍板「全系统图片和视频都不做这种限制，取消检查」）：
      后端图片 10MB 硬性拒绝已移除。图片「超 10MB 先压缩」由前端 canvas 链处理
      （admin.js needCompress：非 PNG >1.5MB / PNG >8MB 自动压缩后再传），后端不再拦截。

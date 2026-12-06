@@ -240,14 +240,14 @@ export async function onRequestPost(context) {
   /* v736（老板 13 条 第 7 条：「删除失败必须明确报错，不能静默」）：
      三种返回口径，前端据此必须给出不同的话：
        · 全成功 → ok:true, failed:0
-       · 部分失败 → ok:true + failed:N + failedSample（前端必须把「N 个没删掉」说出来，不能只报成功数）
+       · 部分失败 → ok:true + failed:N + failedSample（前端必须把「N 个未删除」说出来，不能只报成功数）
        · 一个都没删掉（batch 非空却 0 成功）→ **ok:false + msg**，走错误通道（红字 + error toast），
          绝不返回 ok:true 让界面显示「已清理 0 个」蒙混过去 */
   const remain = Math.max(0, toDelete.length - deleted);
   if (batch.length && deleted === 0) {
     return json({
       ok: false,
-      msg: '一个都没删掉：存储侧拒绝了删除请求（' + batch.length + ' 个文件仍在）。请稍后重试；反复失败请检查图仓绑定与配额',
+      msg: '未能删除任何文件：存储侧拒绝了删除请求（' + batch.length + ' 个文件仍在）。请稍后重试；反复失败请检查图仓绑定与配额',
       scanned: cand.length, deleted: 0, failed: batch.length, remain: remain,
       failedSample: failed.slice(0, 3)
     }, 500);

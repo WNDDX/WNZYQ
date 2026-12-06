@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>万能资源圈・导航</title>
-<meta name="description" content="万能资源圈・导航，优质虚拟资源导航站，汇聚学习资源、软件工具、设计资源，一键获取。">
+<title>万能资源圈·导航</title>
+<meta name="description" content="万能资源圈·导航：优质虚拟资源导航平台，汇聚学习资源、软件工具与设计资源，可便捷获取。">
 <meta name="keywords" content="万能资源圈,资源导航,虚拟资源,学习资源,软件工具">
-<meta property="og:title" content="万能资源圈・导航">
+<meta property="og:title" content="万能资源圈·导航">
 <meta property="og:description" content="优质资源聚合平台"> <!-- v295（用户 10-04 02:52）：分享描述统一→优质资源聚合平台 -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="万能资源圈">
@@ -16,7 +16,7 @@
 <meta property="og:image:width" content="512">
 <meta property="og:image:height" content="512">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="万能资源圈・导航">
+<meta name="twitter:title" content="万能资源圈·导航">
 <meta name="twitter:description" content="优质资源聚合平台"> <!-- v295（用户 10-04 02:52）：分享描述统一→优质资源聚合平台 -->
 <meta name="twitter:image" content="https://wnzyq.pages.dev/assets/images/logo.png">
  <link rel="stylesheet" href="/assets/ui-common.css">
@@ -167,7 +167,7 @@ body{
  v701（老板 11-26 拍板）：四色按钮的文字也不许改色——「导航页四色按钮为老板 v327 拍板的原配色，
  仅豁免按钮文字，按钮以外文字照旧严查」。所以在扫描真正命中的 .btn-txt 上挂
  data-contrast-skip="nav-brand-4color"（值不复用 brand-orange，免得以后误以为这三处都是橙）。
- 只挂实测不达标的三处（获取资源 3.07 / 咨询客服 3.17 / 公众号讯 4.09）；蓝键「交流群聊」4.60 本来达标，
+ 只挂实测不达标的三处（获取资源 3.07 / 咨询客服 3.17 / 公众号 4.09）；蓝键「交流群聊」4.60 本来达标，
   **故意不挂**——它哪天掉下去必须还能被抓出来，这是这条豁免不放水的自证。 */
 .btn-orange{background-color: var(--brand-orange, #F06C00);}
 .btn-green{background-color: var(--brand-green);}
@@ -244,7 +244,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
  </div>
  </div>
  </div>
- <h1 class="page-title" style="margin-top:0;text-shadow:0 1px 6px rgba(21,80,150,0.45);">万能资源圈・导航</h1>
+ <h1 class="page-title" style="margin-top:0;text-shadow:0 1px 6px rgba(21,80,150,0.45);">万能资源圈·导航</h1>
 
  <button class="btn-item btn-orange" onclick="openResource()">
  <!-- R232（用户 09-22 11:18）：条9 老板验收不通过，恢复原填充图标（v230 原文逐字符还原）；v327 用户拍板：恢复原四色按钮 -->
@@ -275,13 +275,13 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
  <svg class="icon-svg" viewBox="0 0 24 24" fill="white" aria-hidden="true">
  <path d="M12 2A10 10 0 1 0 22 12 10 10 0 0 0 12 2zm0 18A8 8 0 1 1 20 12 8 8 0 0 1 12 20zm4.25-11.25a1 1 0 0 1-1.41 0l-1.84-1.84-1.84 1.84a1 1 0 0 1-1.41-1.41l1.84-1.84-1.84-1.84a1 1 0 0 1 1.41-1.41l1.84 1.84 1.84-1.84a1 1 0 0 1 1.41 1.41l-1.84 1.84 1.84 1.84a1 1 0 0 1 0 1.41z"/>
  </svg>
- <span class="btn-txt" data-contrast-skip="nav-brand-4color">公众号讯</span>
+ <span class="btn-txt" data-contrast-skip="nav-brand-4color">公众号</span>
  </button>
 
  <!-- v297（用户 10-04 17:48）：撤回 v295 超范围改动→恢复三页无分享按钮 -->
 </div>
 
-<!-- v402 条7：本页三键弹窗（咨询客服/交流群聊/公众号讯）已并入 ui-common kf-box 唯一源（openContactModal 三页共用），本地弹窗结构/样式/JS 整体删除 -->
+<!-- v402 条7：本页三键弹窗（咨询客服/交流群聊/公众号）已并入 ui-common kf-box 唯一源（openContactModal 三页共用），本地弹窗结构/样式/JS 整体删除 -->
 
 
 <script>
@@ -295,9 +295,9 @@ const CONFIG = {
  serviceQrImg: "",
  groupQrImg: "",
  gzhImg: "",
- tipService: "长按图片识别-添加人工客服",
- tipGroup: "长按图片识别-加入交流群聊",
- tipGzh: "长按图片识别-关注公众号讯",
+ tipService: "长按图片识别，添加人工客服",
+ tipGroup: "长按图片识别，加入交流群聊",
+ tipGzh: "长按图片识别，关注公众号",
  maxRetry: 3,
  retryDelay: 1000
 };
@@ -388,9 +388,9 @@ function showModal(title, imgSrc, tipText, jumpUrl = null, btnText = null, green
 
 //页面按钮事件
 function openResource() { /* R233 条13：跳转接入 View Transitions（window.jumpTo 统一方案） */ window.jumpTo(CONFIG.resourceUrl); }
-function openService() { showModal("咨询客服", CONFIG.serviceQrImg, CONFIG.tipService, CONFIG.serviceWeixinUrl, "跳转-咨询在线客服", true); } /* v633：按钮文案与资源页/后台统一「去咨询」 */ /* v415 条1：咨询客服跳转键绿（第 6 参 green）；v402 注释作废 */
-function openGroup() {showModal("交流群聊", CONFIG.groupQrImg, CONFIG.tipGroup, CONFIG.groupWeixinUrl, "跳转-加入交流群聊");}
-function openGzh() {showModal("公众号讯", CONFIG.gzhImg, CONFIG.tipGzh, null, "", false);} /* v633：显式传空按钮文案——之前落到默认值，公众号弹窗多出一个「跳转-咨询在线客服」键；后台同类配置 btn 为空，两边要一致 */
+function openService() { showModal("咨询客服", CONFIG.serviceQrImg, CONFIG.tipService, CONFIG.serviceWeixinUrl, "咨询客服", true); } /* v633：按钮文案与资源页/后台统一「去咨询」 */ /* v415 条1：咨询客服跳转键绿（第 6 参 green）；v402 注释作废 */
+function openGroup() {showModal("交流群聊", CONFIG.groupQrImg, CONFIG.tipGroup, CONFIG.groupWeixinUrl, "加入群聊");}
+function openGzh() {showModal("公众号", CONFIG.gzhImg, CONFIG.tipGzh, null, "", false);} /* v633：显式传空按钮文案——之前落到默认值，公众号弹窗多出一个「咨询客服」键；后台同类配置 btn 为空，两边要一致 */
 // v297（用户 10-04 17:48）：撤回 v295 超范围改动→恢复三页无分享按钮
 // v392-4：下拉刷新手势与胶囊 UI 收归 motion.js 四页唯一源，本页只留刷新动作（重拉 logo 保鲜） 
 window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage, CONFIG.logoImg); } catch (e) { if (window.__silent) window.__silent(e); } if (done) done(); } };
@@ -440,7 +440,7 @@ window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage,
  })();
  </script>
 
- <!-- v331 条30（用户 10-09 05:11 拍板）：只有「获取资源」保留副标题，咨询客服/交流群聊/公众号讯
+ <!-- v331 条30（用户 10-09 05:11 拍板）：只有「获取资源」保留副标题，咨询客服/交流群聊/公众号
  三键下不放副标题（已撤）。「获取资源」副标题拉总数：成功→「共 N 个资源」数字滚动上涨（v387 A7）；
  失败/超时→留空（v387 用户指令：去掉「优质资源聚合平台」加载文案）；6 秒超时兜底保留 -->
  <script>

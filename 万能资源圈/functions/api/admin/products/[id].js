@@ -24,7 +24,7 @@ export async function onRequestGet(context) {
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);
-  if (!id) return json({ ok: false, msg: '缺少资源 id' }, 400);
+  if (!id) return json({ ok: false, msg: '缺少资源 ID' }, 400);
 
   const row = await env.DB.prepare('SELECT * FROM products WHERE id = ? AND deleted_at IS NULL').bind(id).first();
   if (!row) return json({ ok: false, msg: '资源不存在' }, 404);
@@ -78,7 +78,7 @@ export async function onRequestPut(context) {
   }
 
   const id = Number(params.id);
-  if (!id) return json({ ok: false, msg: '缺少资源 id' }, 400);
+  if (!id) return json({ ok: false, msg: '缺少资源 ID' }, 400);
 
   /* v667：body 已在上面（判权限时）读过一次——readJSON 只能读一次，这里不能重复读 */
   /* v633：客服链接不许是图片地址。但只在「这次真的改了」时才判——
@@ -206,7 +206,7 @@ export async function onRequestPut(context) {
     _sets.push(col + '=?');
     _binds.push(def[1](b[k]));
   }
-  if (!_sets.length) return json({ ok: false, msg: '没有要更新的字段' }, 400);
+  if (!_sets.length) return json({ ok: false, msg: '未提供需更新的字段' }, 400);
 
   /* 标题：只有「传了标题」才校验非空；没传就保持原值（不能因为一个定时任务请求就被拒） */
   if (_doneCols['title'] && !String(b.title || '').trim()) {
@@ -236,7 +236,7 @@ export async function onRequestDelete(context) {
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);
-  if (!id) return json({ ok: false, msg: '缺少资源 id' }, 400);
+  if (!id) return json({ ok: false, msg: '缺少资源 ID' }, 400);
 
   // R31-#7：删除资源前先取出图片字段，删除后联动清理图仓里的自有图片（外链图不归我们管，跳过）
   // R36：清理范围扩到详情视频 + 类型（desc/img/video/resource_code 之外的富文本字段）

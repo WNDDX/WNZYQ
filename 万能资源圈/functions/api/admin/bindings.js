@@ -148,7 +148,7 @@ export async function onRequestGet(context) {
     return json({ ok: true, map });
   }
 
-  if (!variantId) return json({ ok: false, msg: '缺少 variant_id' }, 400);
+  if (!variantId) return json({ ok: false, msg: '缺少类型 ID' }, 400);
   /* #116：范围锁——只能看授权范围内类型的绑定明细 */
   try {
     const _vrow = await env.DB.prepare('SELECT product_id FROM product_variants WHERE id = ?').bind(variantId).first();

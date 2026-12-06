@@ -76,7 +76,7 @@ var codeVal = document.getElementById('bindingsCodeVal');
 var codeCopy = document.getElementById('bindingsCodeCopy');
 if (res.code) {
 codeVal.textContent = res.code;
-codeVal.title = '点击复制并发新码';
+codeVal.title = '点击复制并生成新码';
 codeBox.style.display = 'flex';
 var _copyCode = function (ev) {
 if (ev && ev.target) ev.stopPropagation();
@@ -641,10 +641,10 @@ state.statsTrendAllPrev = res.trend_prev || [];
 }
 function __updateStatTitles(startDate, endDate) {
 var _s0 = String(startDate || '').slice(0, 10), _e0 = String(endDate || '').slice(0, 10), _lbl;
-if (_s0 && _s0 === _e0) _lbl = '今天';
+if (_s0 && _s0 === _e0) _lbl = '今日';
 else if (_s0 && _e0) {
 var _span = Math.round((Date.parse(_e0 + 'T00:00:00Z') - Date.parse(_s0 + 'T00:00:00Z')) / 86400000) + 1;
-_lbl = (_span === 7 || _span === 30) ? '近' + _span + '天' : (_s0 + ' ~ ' + _e0);
+_lbl = (_span === 7 || _span === 30) ? '近 ' + _span + ' 天' : (_s0 + ' 至 ' + _e0);
 }
 if (_lbl) {
 var _h3p = document.getElementById('statH3Product'); if (_h3p) _h3p.textContent = '资源明细（' + _lbl + '）';
@@ -926,7 +926,7 @@ var tbody = document.getElementById(d.tbodyId);
 var pager = document.getElementById(d.pagerId);
 if (!tbody || !pager) return;
 if (window.__statsDetailDenied) {
-tbody.innerHTML = '<tr><td colspan="9" style="color:var(--text-faint);text-align:center;padding:18px 0">没有「看明细」权限，请联系管理员开通</td></tr>';
+tbody.innerHTML = '<tr><td colspan="9" style="color:var(--text-faint);text-align:center;padding:18px 0">没有「查看明细」权限，请联系管理员开通</td></tr>';
 pager.innerHTML = '';
 return;
 }
@@ -1085,7 +1085,7 @@ list.forEach(function (c) { if (String(c.name || '').toLowerCase().indexOf(__q) 
 list = list.filter(function (c) { return __hit[c.id] || __hit[c.parent_id]; });
 if (!list.length) {
 box.style.minHeight = '';
-box.innerHTML = window.__adminEmpty ? window.__adminEmpty('没找到相关分类', '换个词，或清空搜索框') : '该搜索暂无分类';
+box.innerHTML = window.__adminEmpty ? window.__adminEmpty('未找到相关分类', '请更换关键词或清空搜索条件') : '未找到相关分类';
 return;
 }
 }
@@ -1095,7 +1095,7 @@ if ((window.__catSkelP || __stillLoading) && !list.length) return;
 if (!list.length) {
 box.style.minHeight = '';
 box.innerHTML = window.__adminEmpty
-? window.__adminEmpty('暂无分类', '点右上角新增，可拖动排序')
+? window.__adminEmpty('暂无分类', '点击右上角「新增分类」，可拖动排序')
 : '<div style="padding:28px 0;text-align:center;color:var(--text-light)">暂无分类</div>';
 return;
 }
@@ -1313,7 +1313,7 @@ document.querySelectorAll('#catList .cat-row').forEach(function (r) { if (_delId
 setTimeout(function () { renderCategories(state.categories); refreshCatCnts(); renderProducts(); initFilterCatPicker(); }, 120);
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 __undoable(
-'已删除分类「' + (c.name || '未命名') + '」，回收站点可找回',
+'已删除分类「' + (c.name || '未命名') + '」，回收站可找回',
 function () { silentSyncCategories(); },
 function () {
 var _seqC = Promise.resolve();
@@ -2044,8 +2044,8 @@ if (!url) url = fContactUrl.value.trim();
 if (!url && window.__infoContactUrl) url = window.__infoContactUrl;
 var qr = fContactQr.value.trim();
 if (!qr) qr = window.__kefuQrSrc();
-if (url || qr) { if (window.openContactModal) { window.openContactModal(url, qr, null, '跳转-咨询在线客服', { green: true }); } else { window.openContactFallback(url, { green: true }); } }
-else toast('还没填客服链接', 'warn');
+if (url || qr) { if (window.openContactModal) { window.openContactModal(url, qr, null, '咨询客服', { green: true }); } else { window.openContactFallback(url, { green: true }); } }
+else toast('尚未填写客服链接', 'warn');
 });
 document.querySelector('.preview-close-btn').addEventListener('click', function () {
 __stopPreviewCarousel();
@@ -2443,7 +2443,7 @@ for (var i = 0; i < rows.length && i < MAX; i++) {
 var r0 = rows[i];
 html += '<div>' + __esc(__bjTime(r0.at)) + ' · ' + __esc(r0.action || '') + '</div>';
 }
-if (rows.length > MAX) html += '<div class="imp-log-sum">另有 ' + (rows.length - MAX) + ' 条，请到「操作日志」查看</div>';
+if (rows.length > MAX) html += '<div class="imp-log-sum">另有 ' + (rows.length - MAX) + ' 条，请前往「操作日志」查看</div>';
 listEl.innerHTML = html;
 })
 .catch(function (e) {
@@ -2472,7 +2472,7 @@ var items = [{ label: '复制选中', fn: function () {
 var sel = '';
 try { sel = String(window.getSelection ? window.getSelection() : ''); } catch (e) { if (window.__silent) window.__silent(e); }
 if (sel) __cp(sel, '选中内容已复制');
-else if (typeof toast === 'function') toast('先选中文字', 'info');
+else if (typeof toast === 'function') toast('请先选中文字', 'info');
 } }];
 if (full) items.push({ label: '复制全文', fn: function () { __cp(full, '内容已复制'); } });
 if (pid) {
@@ -2502,7 +2502,7 @@ var items = [];
 items.push({ label: '编辑资源', fn: function () { if (!hit(['编辑'])) row.click(); } });
 items.push({ label: '前台预览', fn: function () {
 var isOff = !(p.is_online && !p.is_hidden);
-if (isOff && window.toast) window.toast('这是下架资源，游客看不到', 'info');
+if (isOff && window.toast) window.toast('该资源已下架，游客端不可见', 'info');
 try { window.open(__makeAdminShareUrl(p.id), '_blank'); }
 catch (eO) { if (window.__silent) window.__silent(eO); }
 } });
@@ -2565,7 +2565,7 @@ return {
 label: String(c.name || '未命名').slice(0, 12),
 meta: Number(p.cid) === Number(c.id) ? '当前' : '',
 fn: function () {
-if (Number(p.cid) === Number(c.id)) { if (window.toast) window.toast('已经在这个分类里了', 'info'); return; }
+if (Number(p.cid) === Number(c.id)) { if (window.toast) window.toast('该资源已在此分类中', 'info'); return; }
 fetch('/api/admin/products/' + p.id, {
 method: 'PUT', credentials: 'include',
 headers: { 'Content-Type': 'application/json' },

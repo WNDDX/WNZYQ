@@ -171,14 +171,14 @@ m.innerHTML = '<div class="modal-box extc-box" role="dialog" aria-modal="true">'
 '<h2 class="modal-title">资源采集</h2>' +
 '<div class="extc-bar">' +
 '<select id="extcPf" class="extc-sel-input"></select>' +
-'<button type="button" class="btn-blue btn-inline" id="extcOpenPf" title="打开这个平台">打开平台</button>' +
+'<button type="button" class="btn-blue btn-inline" id="extcOpenPf" title="打开该平台">打开平台</button>' +
 '<button type="button" class="btn-blue btn-inline" id="extcRun" title="按商城地址抓一批">采集</button>' +
 '<button type="button" class="btn-blue btn-inline" id="extcPaste" title="粘一条链接，或粘整页内容">粘贴</button>' +
 '<span class="extc-hint" id="extcHint"></span>' +
 '</div>' +
 '<div class="extc-tabs">' +
 '<button type="button" class="extc-tab on" data-tab="goods">采集到的资源 <i id="extcNGoods">0</i></button>' +
-'<button type="button" class="extc-tab" data-tab="pf">我的平台 <i id="extcNPf">0</i></button>' +
+'<button type="button" class="extc-tab" data-tab="pf">平台台账 <i id="extcNPf">0</i></button>' +
 '<button type="button" class="extc-tab" data-tab="runs">采集记录 <i id="extcNRuns2">0</i></button>' +
 
 '<button type="button" class="row-btn extc-addpf" id="extcAddPf" title="添加一个平台档案">添加平台</button>' +
@@ -247,7 +247,7 @@ api('admin/external', { method: 'POST', body: { op: 'goods.list' } }).catch(func
 if (r[0] && r[0].ok) {
 S.platforms = r[0].platforms || [];
 S.me = r[0].me || null;
-if (!S.platforms.length) S.hint = '先点右上「+ 添加平台」，填平台名和商城地址';
+if (!S.platforms.length) S.hint = '请点击右上角「+ 添加平台」，填写平台名称与商城地址';
 else if (S.curPf && !S.platforms.some(function (p) { return Number(p.id) === Number(S.curPf); })) S.curPf = 0;
 }
 if (r[1] && r[1].ok) S.goods = r[1].goods || [];
@@ -297,7 +297,7 @@ if (lab) lab.textContent = label + ' ' + n;
 else btn.textContent = label + ' ' + n;
 };
 __setTab('goods', '采集到的资源', S.goods.length);
-__setTab('pf', '我的平台', S.platforms.length);
+__setTab('pf', '平台台账', S.platforms.length);
 __setTab('runs', '采集记录', S.runs.length);
 var nR = m.querySelector('#extcNRuns'); if (nR) nR.textContent = S.runs.length;
 var hint = m.querySelector('#extcHint');
@@ -398,7 +398,7 @@ return empty('该列表暂无采集到的资源', '选一个平台点「采集�
 }
 
 if (!list.length) {
-return empty('没有符合条件的资源', '换个平台、清掉搜索词或把状态切回「全部」再试');
+return empty('暂无符合条件的资源', '请更换平台、清空关键词，或将状态切回「全部」后重试');
 }
 var n = selIds().length;
 var cur = S.platforms.filter(function (p) { return Number(p.id) === Number(S.curPf); })[0];
@@ -464,9 +464,9 @@ return pfNote + head + '<div class="extc-grid">' + cards + '</div>' + pager;
 function reasonOf(msg) {
 var m = String(msg || '');
 if (/登录|登入|未登录|密码|账号/.test(m)) return { k: 'login', t: '需要登录', tip: '点「打开」登录一次再采' };
-if (/404|不存在|下架|已删除|失效|找不到/.test(m)) return { k: 'dead', t: '地址失效', tip: '去「我的平台 → 编辑」换商城地址' };
+if (/404|不存在|下架|已删除|失效|找不到/.test(m)) return { k: 'dead', t: '地址失效', tip: '去「平台台账 → 编辑」换商城地址' };
 if (/频率|频繁|限流|too many|429|稍后/.test(m)) return { k: 'limit', t: '被限流', tip: '过半小时再采一次' };
-if (/超时|timeout|网络|fetch|EOF/.test(m)) return { k: 'net', t: '网络不稳', tip: '换个时间再试' };
+if (/超时|timeout|网络|fetch|EOF/.test(m)) return { k: 'net', t: '网络异常', tip: '请稍后重试' };
 return { k: 'other', t: '没采到', tip: '点此行「打开」查看源站页面状态' };
 }
 window.__extcReason = reasonOf;
@@ -510,7 +510,7 @@ meta.push('<span class="' + (last.ok ? 'is-ok' : 'is-bad') + '">上次手动：'
 }
 return '<div class="extc-prow" data-pid="' + p.id + '">' +
 '<div class="extc-pmain"><b>' + esc(p.name) + ' <i class="extc-cnt">' + cnt + ' 个资源</i></b>' +
-'<span class="extc-plink">' + esc(p.mall_url || '（没填商城地址，采集不了）') + '</span>' +
+'<span class="extc-plink">' + esc(p.mall_url || '（未填写商城地址，无法采集）') + '</span>' +
 (meta.length ? '<span class="extc-pmeta">' + meta.join('') + '</span>' : '') +
 '</div>' +
 '<div class="extc-pops">' +
@@ -560,7 +560,7 @@ window.showConfirm('删除资源', '删除后不影响源站', function (done) {
 done();
 api('admin/external', { method: 'POST', body: { op: 'goods.del', id: id } }).then(function (r) {
 if (r && r.ok) { delete S.sel[id]; S.goods = S.goods.filter(function (g) { return Number(g.id) !== id; }); render(); }
-else toast((r && r.msg) || '没删掉，请重试', 'error');
+else toast((r && r.msg) || '未成功删除，请重试', 'error');
 });
 });
 return;
@@ -582,9 +582,9 @@ render(); toast('已删除 ' + ids.length + ' 条', 'success');
 } else if (okIds.length) {
 
 S.goods = S.goods.filter(function (g) { return okIds.indexOf(Number(g.id)) < 0; });
-render(); toast('已删除 ' + okIds.length + ' 条，' + failN + ' 条没删掉', 'error');
+render(); toast('已删除 ' + okIds.length + ' 条，' + failN + ' 条未删除', 'error');
 } else {
-render(); toast('一条都没删掉，请重试', 'error');
+render(); toast('未能删除任何条目，请重试', 'error');
 }
 }).catch(function () {
 
@@ -618,7 +618,7 @@ var p = S.platforms.filter(function (x) { return Number(x.id) === pid; })[0];
 if (!p) return;
 if (act === 'gopf') {
 var u = p.login_url || p.mall_url;
-if (!u) { toast('这个平台还没填地址', 'error'); return; }
+if (!u) { toast('该平台尚未填写地址', 'error'); return; }
 window.open(u, '_blank', 'noopener');
 } else if (act === 'runpf') {
 S.curPf = pid; S.page = 1;
@@ -635,7 +635,7 @@ if (r && r.ok) {
 S.platforms = S.platforms.filter(function (x) { return Number(x.id) !== Number(p.id); });
 if (Number(S.curPf) === Number(p.id)) S.curPf = 0;
 loadGoods(); toast('已删除', 'success');
-} else toast((r && r.msg) || '没删掉，请重试', 'error');
+} else toast((r && r.msg) || '未成功删除，请重试', 'error');
 }).catch(function () {
 
 toast(window.T('netFail'), 'error');
@@ -756,9 +756,9 @@ step();
 
 function openPlatform() {
 var p = S.platforms.filter(function (x) { return Number(x.id) === Number(S.curPf); })[0];
-if (!p) { toast('先选一个平台', 'error'); return; }
+if (!p) { toast('请先选择平台', 'error'); return; }
 var u = p.login_url || p.mall_url;
-if (!u) { toast('这个平台还没填地址', 'error'); return; }
+if (!u) { toast('该平台尚未填写地址', 'error'); return; }
 window.open(u, '_blank', 'noopener');
 }
 
@@ -832,7 +832,7 @@ goEdit(g, html);
 
 function useBatch(ids) {
 ids = (ids || []).filter(Boolean);
-if (!ids.length) { toast('先选资源', 'error'); return; }
+if (!ids.length) { toast('请先选择资源', 'error'); return; }
 if (ids.length > 1) toast('批量会逐条打开', 'info');
 var g = S.goods.filter(function (x) { return Number(x.id) === Number(ids[0]); })[0];
 if (g) useGoods(Number(g.id));
@@ -911,7 +911,7 @@ var pfId = Number(m.querySelector('#paPf').value) || 0;
 var tip = m.querySelector('#paTip');
 if (tab === 'link') {
 var url = m.querySelector('#paUrl').value.trim();
-if (!/^https?:\/\//i.test(url)) { toast('填完整网址', 'error'); return; }
+if (!/^https?:\/\//i.test(url)) { toast('请填写完整网址', 'error'); return; }
 btn.disabled = true; if (window.__btnBusy) window.__btnBusy(btn, '抓取中'); else btn.textContent = '抓取中';
 tip.textContent = '正在抓这一条';
 api('admin/external', { method: 'POST', body: { op: 'find.one', url: url } }).then(function (r) {
@@ -930,7 +930,7 @@ else toast((r2 && r2.msg) || '保存失败', 'error');
 });
 } else {
 var got2 = P.lastClip;
-if (!got2 || (!got2.title && !got2.media.length)) { tip.textContent = '先在上面的框里 Ctrl+V 粘一下内容'; return; }
+if (!got2 || (!got2.title && !got2.media.length)) { tip.textContent = '请先在上方输入框内粘贴内容（Ctrl+V）'; return; }
 btn.disabled = true; if (window.__btnBusy) window.__btnBusy(btn, '保存中'); else btn.textContent = '保存中';
 api('admin/external', { method: 'POST', body: { op: 'goods.add', platform_id: pfId, title: got2.title || '（未命名资源）', cover: got2.media[0] || '', src_url: '', media: got2.media.slice(1) } }).then(function (r2) {
 btn.disabled = false; if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = '加进资源池';
@@ -1083,17 +1083,17 @@ var m = mkModal('extcPfMask', isEdit ? '编辑平台：' + esc(p.name) : '添加
 '<label>平台名（必填）</label><input class="input" id="epName" maxlength="40" value="' + esc(isEdit ? p.name : '') + '" placeholder="比如 五湖通信">' +
 '<label>商城地址（源站后台的「在线商城」项）</label><input class="input" id="epMall" maxlength="600" value="' + esc(isEdit ? (p.mall_url || '') : '') + '" placeholder="点「在线商城」复制的地址">' +
 '<div class="extc-formhint">只填商城链接，填错会自动纠正</div>' +
-'<div class="extc-probe-row"><button type="button" class="row-btn" id="epProbe">试采地址</button><span class="extc-probe-tip" id="epProbeTip">不确定能不能采？先点这里试一下（不会入库）</span></div>' +
+'<div class="extc-probe-row"><button type="button" class="row-btn" id="epProbe">试采地址</button><span class="extc-probe-tip" id="epProbeTip">如需验证是否可采集，可先点击此处试采（不会写入数据库）</span></div>' +
 '<label>登录地址（源站后台的「手机登录」项）</label><input class="input" id="epAdmin" maxlength="600" value="' + esc(isEdit ? (p.login_url || '') : '') + '" placeholder="点「手机登录」复制的地址">' +
 '<div class="extc-formhint">只填登录链接，不填就跳商城</div>' +
 
 '<label>自动采集 / 自动隐藏</label>' +
 '<div class="extc-sw-row">' +
 '<label class="extc-sw"><input type="checkbox" id="epAutoCollect"' + (!isEdit || Number(p.auto_collect) ? ' checked' : '') + '><i><b></b></i><span>每天自动采集</span></label>' +
-'<label class="extc-sw"><input type="checkbox" id="epAutoHide"' + (!isEdit || Number(p.auto_hide) ? ' checked' : '') + '><i><b></b></i><span>源站移除时自动隐藏本店资源</span></label>' +
+'<label class="extc-sw"><input type="checkbox" id="epAutoHide"' + (!isEdit || Number(p.auto_hide) ? ' checked' : '') + '><i><b></b></i><span>源站下架时自动隐藏本店资源</span></label>' +
 '</div>' +
 '<div class="extc-formhint">' +
-'源站移除时，本店同款自动隐藏</div>' +
+'源站下架时，本店同款自动隐藏</div>' +
 '<label>我的说明</label>' +
 '<div id="epNoteHost"></div>' +
 '<div class="extc-formhint">只给自己看的备注</div>',
@@ -1117,7 +1117,7 @@ if (r && r.ok && Number(r.count) > 0) {
 tip.textContent = '能采：这次拿到 ' + r.count + ' 条' + (r.via ? '（' + (r.via === 'api' ? '源站接口' : '页面解析') + '）' : '') + (r.samples && r.samples[0] ? '，比如「' + r.samples[0] + '」' : '');
 tip.className = 'extc-probe-tip is-ok';
 } else {
-tip.textContent = '采不到：' + ((r && r.msg) || '这个地址解析不出资源，换列表页地址，或用「粘贴」兜底');
+tip.textContent = '采不到：' + ((r && r.msg) || '该地址无法解析出资源，请改用列表页地址，或使用「粘贴」方式导入');
 tip.className = 'extc-probe-tip is-bad';
 }
 }).catch(function () { pb.disabled = false; if (window.__btnIdle) window.__btnIdle(pb); else pb.textContent = old; tip.textContent = '试采失败，检查网络后重试'; tip.className = 'extc-probe-tip is-bad'; });

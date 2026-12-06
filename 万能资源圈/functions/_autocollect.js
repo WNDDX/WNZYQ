@@ -62,7 +62,7 @@ async function lockFresh(env) {
 /* 采一个平台：接口优先 → 页面解析 → 入库（按标题去重）。与 cron/collect.js 原来那段一字不差 */
 export async function collectOne(env, p) {
   const mall = String(p.mall_url || '').trim();
-  if (!mall) return { id: p.id, name: p.name, ok: false, msg: '没填商城地址' };
+  if (!mall) return { id: p.id, name: p.name, ok: false, msg: '未填写商城地址' };
 
   let list = [];
   let via = 'api';
@@ -79,7 +79,7 @@ export async function collectOne(env, p) {
   }
   if (!list.length) {
     try { await env.DB.prepare("UPDATE external_platforms SET last_auto_at = datetime('now') WHERE id=?").bind(p.id).run(); } catch (e) {}
-    return { id: p.id, name: p.name, ok: false, msg: '这次没抓到资源（对方改版或被拦）', found: 0 };
+    return { id: p.id, name: p.name, ok: false, msg: '本次未采集到资源（源站改版或访问被拦截）', found: 0 };
   }
 
   let added = 0, dup = 0;
@@ -140,7 +140,7 @@ export async function runAutoCollect(env, opt) {
     /* 至少采一个，之后按预算收手，剩下的下次访问接着来 */
     if (i > from && Date.now() - t0 > budget) break;
     try { detail.push(await collectOne(env, rows[i])); }
-    catch (e) { detail.push({ id: rows[i].id, name: rows[i].name, ok: false, msg: '采集出错：' + ((e && e.message) || '') }); }
+    catch (e) { detail.push({ id: rows[i].id, name: rows[i].name, ok: false, msg: '采集失败：' + ((e && e.message) || '') }); }
     i++;
   }
 

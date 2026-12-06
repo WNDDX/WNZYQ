@@ -36,11 +36,11 @@ async function transferOwnedToSuper(env, username) {
   try {
     const r1 = await env.DB.prepare('UPDATE products SET created_by = ? WHERE created_by = ?').bind(out.to, name).run();
     out.products = Number(r1 && r1.meta && r1.meta.changes) || 0;
-  } catch (e) { console.error('彻底删除账号-转资源归属失败:', e && e.message); }
+  } catch (e) { console.error('彻底删除账号：转移资源归属失败:', e && e.message); }
   try {
     const r2 = await env.DB.prepare('UPDATE categories SET created_by = ? WHERE created_by = ?').bind(out.to, name).run();
     out.categories = Number(r2 && r2.meta && r2.meta.changes) || 0;
-  } catch (e) { console.error('彻底删除账号-转分类归属失败:', e && e.message); }
+  } catch (e) { console.error('彻底删除账号：转移分类归属失败:', e && e.message); }
   return out;
 }
 
@@ -138,7 +138,7 @@ export async function onRequestPost(context) {
   if (auth instanceof Response) return auth;
   await ensureSoftDelete(env);
   /* v687：`admin_users` 的列迁移（`deleted_at` / `status_before`）统一走 ensureAdminUsers。
-     这里必须显式调一次——本文件的 GET/POST 都不经过 users.js，而「只被回收站点访问过的 isolate」
+     这里必须显式调一次——本文件的 GET/POST 都不经过 users.js，而「只被回收站访问过的 isolate」
      如果缺这一列，下面恢复账号的 UPDATE 会 `no such column: status_before` → 恢复直接 500。
      （v684 就因为只在一个入口建列，线上踩过「子账号整个后台 500 且报错指不到真因」。） */
   await ensureAdminUsers(env);
@@ -182,8 +182,8 @@ export async function onRequestPost(context) {
          绑定设备（resource_bindings）和发码记录（code_issues）留成永远查不到资源的孤儿行：
          后台绑定清单里出现"标题为空"的设备、发码台账里挂着已不存在的资源，而且白占表空间。
          track.js 的 60 天自动清理本来就会删这两张，手动"彻底删除"必须同一口径。 */
-      try { await env.DB.prepare('DELETE FROM resource_bindings WHERE product_id = ?').bind(id).run(); } catch (e1) { console.error('彻底删除-清绑定失败:', e1 && e1.message); }
-      try { await env.DB.prepare('DELETE FROM code_issues WHERE product_id = ?').bind(id).run(); } catch (e2) { console.error('彻底删除-清发码失败:', e2 && e2.message); }
+      try { await env.DB.prepare('DELETE FROM resource_bindings WHERE product_id = ?').bind(id).run(); } catch (e1) { console.error('彻底删除：清除绑定失败:', e1 && e1.message); }
+      try { await env.DB.prepare('DELETE FROM code_issues WHERE product_id = ?').bind(id).run(); } catch (e2) { console.error('彻底删除：清除发码失败:', e2 && e2.message); }
       const sources = [];
       if (row) sources.push(row.img, row.detail, row.detail_images, row.detail_videos);
       if (sources.length) await deleteBucketImages(env, sources);
@@ -204,7 +204,7 @@ export async function onRequestPost(context) {
     if (!t) return json({ ok: false, msg: '账号不存在' }, 404);
     if (t.role === 'super') return json({ ok: false, msg: '超级管理员账号不能从这里删除或恢复' }, 403);
     if (op === 'restore') {
-      if (!t.deleted_at) return json({ ok: false, msg: '该账号不在回收站里' }, 400);
+      if (!t.deleted_at) return json({ ok: false, msg: '该账号不在回收站中' }, 400);
       /* 用户名可能已被新账号占用（删了又建同名），恢复前先查重 */
       const dup = await env.DB.prepare('SELECT id FROM admin_users WHERE username = ? AND deleted_at IS NULL AND id <> ?').bind(t.username, id).first();
       if (dup) return json({ ok: false, msg: '已有同名账号在使用，无法恢复（可改名或彻底删除旧账号）' }, 400);
@@ -222,7 +222,7 @@ export async function onRequestPost(context) {
     } else if (op === 'purge') {
       /* v684（复查阻断 #3）：原来不校验 deleted_at —— 拿一个「活跃账号」的 id 直接 POST 就能物理删掉它，
          删完它的下级 parent_id 指向不存在的行：列表里查不到、却照样能登录，成了幽灵账号。 */
-      if (!t.deleted_at) return json({ ok: false, msg: '该账号不在回收站里，不能从回收站点彻底删除' }, 400);
+      if (!t.deleted_at) return json({ ok: false, msg: '该账号不在回收站中，无法从回收站彻底删除' }, 400);
       /* v687（老板 11-21 04:10）：**先转归属、再上移下级、最后删账号** —— 这个顺序是主控指定的硬要求。
          理由：资源/分类的 `created_by` 存的是用户名，账号一旦 DELETE 就查不到名字了，转不出去；
          所以「转」必须发生在「删」之前，一步都不能后置。只改 `created_by`，

@@ -109,7 +109,7 @@ export async function onRequestPost(context) {
   const ids = __cleanIds(body && body.ids);
   const name = __cleanName(body && body.name);
   const wantCode = String((body && body.code) || '').trim().toUpperCase();
-  if (!ids.length) return json({ ok: false, msg: '没有可分享的收藏' }, 400);
+  if (!ids.length) return json({ ok: false, msg: '暂无可分享的收藏' }, 400);
 
   await ensureFavSharesTable(env);
   await __purgeExpired(env);

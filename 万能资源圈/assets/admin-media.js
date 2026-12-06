@@ -86,7 +86,7 @@ function uploadVideoToBucket(file, cb, opts) {
 if (!file) return;
 var MAX_VIDEO_SIZE = 25 * 1024 * 1024;
 if (file.size > MAX_VIDEO_SIZE) {
-toast('视频太大，请压缩', 'error');
+toast('视频体积过大，请压缩后重试', 'error');
 return;
 }
 var fd = new FormData();
@@ -388,7 +388,7 @@ var size = fmtFileSize(data.size || 0);
 var typeToggle = data.isLink ? '<button type="button" class="file-card-type-toggle" title="切换为文件夹链接" data-action="toggle-link-type">文</button>' : '';
 return '<div class="file-card-wrap" data-file-id="' + id + '" data-file-type="file" contenteditable="false">' +
 '<div class="file-card-header">' + (data.isLink ? fcLinkIconSvg() : fcFileIconSvg(data.name)) +
-'<span class="file-card-name" data-action="rename" title="点一下改名">' + escapeHtml(data.name || '未命名') + '</span>' +
+'<span class="file-card-name" data-action="rename" title="点击以重命名">' + escapeHtml(data.name || '未命名') + '</span>' +
 '<span class="file-card-size">' + size + '</span>' + typeToggle +
 '<span class="fc-admin-only">' +
 '<button type="button" class="fc-btn" data-action="copy-link" title="复制链接">复制</button>' +
@@ -403,9 +403,9 @@ var linkHidden = isLink ? '<a href="' + escapeHtml(data.url || '') + '" target="
 var inner = isLink ? '' : fcKidsHTML(data.items || [], 0);
 return '<div class="file-card-wrap" data-file-id="' + id + '" data-file-type="folder" contenteditable="false">' +
 '<div class="file-card-header" data-action="toggle-folder">' + (isLink ? fcLinkIconSvg() : fcFolderIconSvg()) +
-'<span class="file-card-name" data-action="rename" title="点一下改名">' + escapeHtml(data.name || '未命名') + '</span>' + typeToggle2 +
+'<span class="file-card-name" data-action="rename" title="点击以重命名">' + escapeHtml(data.name || '未命名') + '</span>' + typeToggle2 +
 '<button type="button" class="file-card-del fc-admin-only" title="删除" data-action="del-card">' + fcXSvg() + '</button>' +
-'<span class="fc-arrow fc-arrow-static" title="展开/收起">' + fcArrowSvg() + '</span></div>' +
+'<span class="fc-arrow fc-arrow-static" title="展开或收起">' + fcArrowSvg() + '</span></div>' +
 inner + linkHidden + '</div>';
 }
 
@@ -433,14 +433,14 @@ kidsHtml = '<div class="fc-empty fc-admin-only">空文件夹，点右上「＋�
 }
 return '<div class="file-folder-item is-folder" data-ftype="folder">' +
 '<div class="fc-row-head">' + fcFolderIconSvg() +
-'<span class="fname" data-action="rename" title="点一下改名">' + escapeHtml(node.name || '未命名') + '</span>' +
+'<span class="fname" data-action="rename" title="点击以重命名">' + escapeHtml(node.name || '未命名') + '</span>' +
 '<span class="fmeta">' + stats.n + ' 项' + (stats.total ? '，' + fmtFileSize(stats.total) : '') + '</span>' +
 '<span class="fc-admin-only">' +
 '<button type="button" class="fc-btn" data-action="add-file-here" title="往这个文件夹里加文件">＋文</button>' +
 '<button type="button" class="fc-btn" data-action="add-folder-here" title="在这个文件夹里补个子文件夹">＋夹</button>' +
 '</span>' +
 '<button type="button" class="fremove fc-admin-only" title="删除" data-action="del-item">' + fcXSvg() + '</button>' +
-'<button type="button" class="fc-arrow" data-action="toggle-kids" title="展开/收起">' + fcArrowSvg() + '</button>' +
+'<button type="button" class="fc-arrow" data-action="toggle-kids" title="展开或收起">' + fcArrowSvg() + '</button>' +
 '</div>' +
 '<div class="file-folder-list fc-kids" style="display:none">' + kidsHtml +
 '<div class="fc-actions fc-admin-only">' +
@@ -824,14 +824,14 @@ wrap.className = 'file-folder-item is-folder';
 wrap.setAttribute('data-ftype', 'folder');
 wrap.innerHTML =
 '<div class="fc-row-head">' + fcFolderIconSvg() +
-'<span class="fname" data-action="rename" title="点一下改名">' + escapeHtml(name) + '</span>' +
+'<span class="fname" data-action="rename" title="点击以重命名">' + escapeHtml(name) + '</span>' +
 '<span class="fmeta">0 项</span>' +
 '<span class="fc-admin-only">' +
 '<button type="button" class="fc-btn" data-action="add-file-here" title="往这个文件夹里加文件">＋文</button>' +
 '<button type="button" class="fc-btn" data-action="add-folder-here" title="在这个文件夹里补个子文件夹">＋夹</button>' +
 '</span>' +
 '<button type="button" class="fremove fc-admin-only" title="删除" data-action="del-item">' + fcXSvg() + '</button>' +
-'<button type="button" class="fc-arrow" data-action="toggle-kids" title="展开/收起">' + fcArrowSvg() + '</button>' +
+'<button type="button" class="fc-arrow" data-action="toggle-kids" title="展开或收起">' + fcArrowSvg() + '</button>' +
 '</div>' +
 '<div class="file-folder-list fc-kids" style="display:none">' +
 '<div class="fc-empty fc-admin-only">空文件夹，点右上「＋文件」放东西进来</div>' +
@@ -1529,7 +1529,7 @@ toast('上传成功', 'success');
 toast(res.msg || '上传失败', 'error');
 }
 })
-.catch(function () { toast('上传失败，请换个文件', 'error'); });
+.catch(function () { toast('上传失败，请更换文件', 'error'); });
 };
 input.click();
 }
@@ -1638,7 +1638,7 @@ var delBtn = document.createElement('button'); delBtn.className = 'row-btn dange
 if (window.__decorateBtn) window.__decorateBtn(delBtn, 'del', 6);
 delBtn.addEventListener('click', function (e) {
 e.stopPropagation();
-showConfirm('删除公告', '删除后可到回收站点中找回', function (closeConfirm) {
+showConfirm('删除公告', '删除后可到回收站中找回', function (closeConfirm) {
 closeConfirm();
 
 a.deleted = 1; a.deletedAt = new Date().toISOString();
@@ -1677,7 +1677,7 @@ _agAct.appendChild(annStatusBtn); _agAct.appendChild(pvBtn); _agAct.appendChild(
 item.appendChild(handle); item.appendChild(_agMain); item.appendChild(_agAct);
 
 var fold = document.createElement('button');
-fold.type = 'button'; fold.className = 'cat-fold'; fold.title = '展开/收起操作'; fold.setAttribute('aria-label', '展开/收起操作');
+fold.type = 'button'; fold.className = 'cat-fold'; fold.title = '展开或收起操作'; fold.setAttribute('aria-label', '展开或收起操作');
 fold.innerHTML = '<svg class="toggle-arrow" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>';
 fold.addEventListener('click', function (e) {
 e.stopPropagation();
@@ -1853,14 +1853,14 @@ var box = document.getElementById('annModeHint');
 if (!sel || !box) return;
 var v = sel.value || 'always';
 if (v === 'always') {
-box.innerHTML = '现在选的是「每次进来都弹」：老客户一天进三次就被挡三次。' +
-'<button type="button" class="row-btn ann-hint-btn" id="annToDaily">改成每天一次</button>';
+box.innerHTML = '当前设置：每次进入资源页均弹出公告，同一访客一日内进入三次将被拦截三次。' +
+'<button type="button" class="row-btn ann-hint-btn" id="annToDaily">改为每日一次</button>';
 } else if (v === 'daily') {
-box.textContent = '现在选的是「每天只弹一次」：同一天第二次进来不再打扰；没看过的公告，资源页顶栏「公告」键上仍有红点。';
+box.textContent = '当前设置：每日仅弹出一次，同一访客当日第二次进入不再弹出；未查看的公告，资源页顶栏「公告」按钮仍显示红点。';
 } else if (v === 'session') {
-box.textContent = '现在选的是「一次浏览只弹一次」：刷新页面或重开浏览器会再弹一次。';
+box.textContent = '当前设置：每次打开仅弹出一次，刷新页面或重新打开浏览器后将再次弹出。';
 } else {
-box.textContent = '现在选的是「不自动弹」：客户只能自己点资源页顶栏「公告」键查看。';
+box.textContent = '当前设置：不自动弹出。访客需点击资源页顶栏「公告」按钮查看。';
 }
 }
 window.__annModeHint = annModeHint;
@@ -1936,7 +1936,7 @@ e.stopPropagation();
 var inp = document.getElementById(b.getAttribute('data-test'));
 var u = inp ? String(inp.value || '').trim() : '';
 if (!u) { if (window.showToast) window.showToast('先填链接再测', 'info'); return; }
-if (!/^https?:\/\//i.test(u)) { if (window.showToast) window.showToast('填完整网址', 'error'); return; }
+if (!/^https?:\/\//i.test(u)) { if (window.showToast) window.showToast('请填写完整网址', 'error'); return; }
 var w = window.open(u, '_blank', 'noopener');
 if (!w && window.showToast) window.showToast('请允许弹出窗口', 'info');
 });
@@ -1998,7 +1998,7 @@ var _thumb = qr;
 if (/^https?:\/\//i.test(_thumb) && _thumb.indexOf('/api/img-proxy') < 0) _thumb = '/api/img-proxy?u=' + encodeURIComponent(_thumb);
 img.src = _thumb; img.style.display = ''; if (_tip) _tip.remove();
 }
-else { img.removeAttribute('src'); img.style.display = 'none'; if (!_tip && img.parentNode) { _tip = document.createElement('div'); _tip.id = 'infoQrTip' + C; _tip.style.cssText = 'font-size:12px;color:var(--text-light);padding:10px 0;line-height:1.7'; _tip.textContent = '该行暂无二维码——点上方「上传二维码」添加，访客长按图片即可识别'; img.parentNode.appendChild(_tip); } }
+else { img.removeAttribute('src'); img.style.display = 'none'; if (!_tip && img.parentNode) { _tip = document.createElement('div'); _tip.id = 'infoQrTip' + C; _tip.style.cssText = 'font-size:12px;color:var(--text-light);padding:10px 0;line-height:1.7'; _tip.textContent = '该行暂无二维码。请在上方「上传二维码」中添加，访客长按图片即可识别'; img.parentNode.appendChild(_tip); } }
 }
 if (del) del.style.display = qr ? '' : 'none';
 if (add) add.style.display = qr ? 'none' : '';
@@ -2008,9 +2008,9 @@ if (window.__syncInfoSave) window.__syncInfoSave(k);
 function __infoPreview(k) {
 var c = __infoCfg[k], C = __infoCap(k);
 var meta = {
-contact: { title: '咨询客服', tip: '长按图片识别-添加人工客服', btn: '跳转-咨询在线客服', green: true },
-group: { title: '交流群聊', tip: '长按图片识别-加入交流群聊', btn: '跳转-加入交流群聊' },
-gzh: { title: '公众号讯', tip: '长按图片识别-关注公众号讯', btn: '' }
+contact: { title: '咨询客服', tip: '长按图片识别，添加人工客服', btn: '咨询客服', green: true },
+group: { title: '交流群聊', tip: '长按图片识别，加入交流群聊', btn: '加入群聊' },
+gzh: { title: '公众号', tip: '长按图片识别，关注公众号', btn: '' }
 }[k];
 var _pend2 = __infoPending[k];
 var qr = (_pend2 === null) ? '' : (_pend2 || (window.__infoSettings[c.qrKey] || ''));
@@ -2038,7 +2038,7 @@ var own = __edContactOwn();
 var url = own.url || window.__infoContactUrl || '';
 var qr = own.qr || window.__kefuQrSrc() || '';
 if (window.openContactModal) {
-window.openContactModal(url, qr || undefined, '长按图片识别-添加人工客服', url ? '跳转-咨询在线客服' : '', { title: '咨询客服', green: true });
+window.openContactModal(url, qr || undefined, '长按图片识别，添加人工客服', url ? '咨询客服' : '', { title: '咨询客服', green: true });
 if (window.__haptic) window.__haptic();
 }
 }
@@ -2156,7 +2156,7 @@ var net = document.getElementById('infoNet' + C);
 if (net) {
 net.addEventListener('change', function () {
 var v = (net.value || '').trim();
-if (v && !/^https?:\/\//i.test(v)) { toast('填完整网址', 'error'); return; }
+if (v && !/^https?:\/\//i.test(v)) { toast('请填写完整网址', 'error'); return; }
 __infoPending[k] = v;
 __infoRefreshPanel(k);
 if (v) { toast('图片已生成', 'info'); if (window.__haptic) window.__haptic(); }
@@ -2173,7 +2173,7 @@ var inp = document.getElementById('infoUrl' + C);
 body[c.urlKey] = (inp ? inp.value : '').trim();
 
 if (body[c.urlKey] && !/^https?:\/\//i.test(body[c.urlKey])) {
-toast('跳转填完整网址', 'error');
+toast('请填写完整的跳转网址', 'error');
 var _bad = document.getElementById('infoUrl' + C); if (_bad) { try { _bad.focus(); } catch (eF) {} }
 return;
 }
@@ -2279,7 +2279,7 @@ annBrushStyle = rteReadBrushStyle();
 brushBtn.classList.add('active');
 toast('格式已复制', 'success');
 } else {
-toast('先选中内容', 'error');
+toast('请先选中内容', 'error');
 }
 } else {
 var sel2 = window.getSelection();
@@ -2288,7 +2288,7 @@ rteApplyBrushStyle(annBrushStyle);
 rteFocusStay(annEditor);
 toast('格式已应用', 'success');
 } else {
-toast('先选中内容', 'error');
+toast('请先选中内容', 'error');
 }
 annBrushStyle = null;
 brushBtn.classList.remove('active');
@@ -2439,7 +2439,7 @@ formatBrushStyle = rteReadBrushStyle();
 brushBtn.classList.add('active');
 toast('格式已复制', 'success');
 } else {
-toast('先选中内容', 'error');
+toast('请先选中内容', 'error');
 }
 } else {
 var sel2 = window.getSelection();
@@ -2448,7 +2448,7 @@ rteApplyBrushStyle(formatBrushStyle);
 rteFocusStay(editor);
 toast('格式已应用', 'success');
 } else {
-toast('先选中内容', 'error');
+toast('请先选中内容', 'error');
 }
 formatBrushStyle = null;
 brushBtn.classList.remove('active');

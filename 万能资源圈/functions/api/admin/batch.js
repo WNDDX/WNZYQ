@@ -6,8 +6,8 @@
  *   offline     批量隐藏（资源页不显示）
  *   hide/show   旧版动作，保留兼容（前端现已统一走 online/offline 两态）
  *   delete      批量删除（同时删类型和统计）
- *   changeCat   批量改分类（需 cid）
- *   changePrice 批量改价格（需 price）
+ *   changeCat   批量修改分类（需 cid）
+ *   changePrice 批量修改价格格（需 price）
  */
 import { deleteBucketImages, ensureSoftDelete, json, productScopeOk, readJSON, requireAuth, requirePerm } from '../../_utils.js';
 import { parsePerms, can } from '../../_perms.js';
@@ -58,7 +58,7 @@ export async function onRequestPost(context) {
 
     /* import.variant：类型跟着资源走，先过范围锁（资源必须在授权分类内） */
     const productId = Number(b.productId || b.product_id) || 0;
-    if (!productId) return json({ ok: false, msg: '缺少资源 id' }, 400);
+    if (!productId) return json({ ok: false, msg: '缺少资源 ID' }, 400);
     const sc = await productScopeOk(env, auth, productId);
     if (sc.missing) return json({ ok: false, msg: '资源不存在或已删除' }, 404);
     if (!sc.ok) return json({ ok: false, msg: '该功能未开放' }, 403);
@@ -129,7 +129,7 @@ export async function onRequestPost(context) {
     }
   } else if (action === 'changeCat') {
     const cid = Number(b.cid);
-    if (isNaN(cid)) return json({ ok: false, msg: '请提供分类ID' }, 400);
+    if (isNaN(cid)) return json({ ok: false, msg: '请提供分类 ID' }, 400);
     for (const c of chunks) {
       await env.DB.prepare(
         `UPDATE products SET cid = ?, updated_at = datetime('now') WHERE id IN (${ph(c)}) AND deleted_at IS NULL`
@@ -169,12 +169,12 @@ export async function onRequestPost(context) {
 
   /* v440：批量动作留痕（#64 口径补全） */
   try {
-    const LABEL = { online: '批量上架', offline: '批量下架', hide: '批量隐藏', show: '批量显示', delete: '批量删除（进回收站）', changeCat: '批量挪分类', changePrice: '批量改价' };
+    const LABEL = { online: '批量上架', offline: '批量下架', hide: '批量隐藏', show: '批量显示', delete: '批量删除（进回收站）', changeCat: '批量挪分类', changePrice: '批量修改价格' };
     const { audit } = await import('../../_utils.js');
     await audit(env, request, LABEL[action] || ('批量' + action), ids.length + ' 个资源' + (action === 'changeCat' ? (' → 分类#' + b.cid) : action === 'changePrice' ? (' → ' + b.price) : ''));
   } catch (e) {}
   /* v633：批量操作也要清公开缓存。
-     单条编辑/删除一直都清，唯独批量没清——于是「批量改价/批量上下架」之后前台最多 20 秒还是旧数据，
+     单条编辑/删除一直都清，唯独批量没清——于是「批量修改价格/批量上下架」之后前台最多 20 秒还是旧数据，
      用户改完刷新发现没变，会以为批量根本没生效。现在与单条同口径。 */
   try { const { clearPublicCache } = await import('../../_utils.js'); await clearPublicCache(request); } catch (eC) {}
   return json({ ok: true, count: ids.length });

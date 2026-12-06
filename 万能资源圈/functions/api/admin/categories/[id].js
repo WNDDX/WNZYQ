@@ -38,7 +38,7 @@ export async function onRequestPut(context) {
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);
-  if (!id) return json({ ok: false, msg: '缺少分类 id' }, 400); // 「全部」(id=0) 不可改
+  if (!id) return json({ ok: false, msg: '缺少分类 ID' }, 400); // 「全部」(id=0) 不可改
   const _sc = await catScopeOk(env, auth, id, true);
   if (!_sc.ok) return json({ ok: false, msg: '该功能未开放' }, 403);
 
@@ -64,7 +64,7 @@ export async function onRequestPut(context) {
   }
   if (b.is_hidden !== undefined && ALLOWED_CAT_FIELDS.includes('is_hidden')) { sets.push('is_hidden=?'); vals.push(b.is_hidden ? 1 : 0); }
 
-  if (!sets.length) return json({ ok: false, msg: '没有要更新的字段' }, 400);
+  if (!sets.length) return json({ ok: false, msg: '未提供需更新的字段' }, 400);
   vals.push(id);
   await env.DB.prepare(`UPDATE categories SET ${sets.join(', ')} WHERE id=?`).bind(...vals).run();
 
@@ -82,7 +82,7 @@ export async function onRequestDelete(context) {
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);
-  if (!id) return json({ ok: false, msg: '缺少分类 id' }, 400); // 「全部」(id=0) 不可删
+  if (!id) return json({ ok: false, msg: '缺少分类 ID' }, 400); // 「全部」(id=0) 不可删
   const _sc = await catScopeOk(env, auth, id, false);
   if (!_sc.ok) return json({ ok: false, msg: '该功能未开放' }, 403);
 

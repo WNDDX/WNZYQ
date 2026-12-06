@@ -27,30 +27,30 @@ export async function onRequestPost(context) {
     }
   }
   /* v432 #39：上传写接口防刷（30 次/分钟） */
-  if (!rateLimit(request, 'upload', 60)) return json({ ok: false, msg: '操作太频繁，请一分钟后再试' }, 429);
+  if (!rateLimit(request, 'upload', 60)) return json({ ok: false, msg: '操作过于频繁，请于一分钟后重试' }, 429);
 
   const bucket = env.IMAGE_BUCKET;
   if (!bucket) {
-    return json({ ok: false, msg: '图仓还没接上（两步即可，全程免费不用绑卡）：① Cloudflare 控制台 → 存储和数据库 → KV → 创建命名空间；② Pages 项目 → 设置 → 函数 → KV 命名空间绑定，变量名填 IMAGE_BUCKET，保存后重新部署，再回来上传' }, 400);
+    return json({ ok: false, msg: '图床尚未配置（两步即可完成，全程免费，无需绑定支付方式）：① Cloudflare 控制台 → 存储和数据库 → KV → 创建命名空间；② Pages 项目 → 设置 → 函数 → KV 命名空间绑定，变量名填 IMAGE_BUCKET，保存后重新部署，再回来上传' }, 400);
   }
 
   let form;
   try { form = await request.formData(); } catch (e) {
-    return json({ ok: false, msg: '请用上传按钮选视频' }, 400);
+    return json({ ok: false, msg: '请通过上传按钮选择视频' }, 400);
   }
   const file = form.get('file');
-  if (!file || typeof file === 'string') return json({ ok: false, msg: '没收到视频文件' }, 400);
+  if (!file || typeof file === 'string') return json({ ok: false, msg: '未接收到视频文件' }, 400);
 
   const type = String(file.type || '').toLowerCase();
   const ext = ALLOWED_TYPES[type];
-  if (!ext) return json({ ok: false, msg: '不支持这种格式' }, 400);
+  if (!ext) return json({ ok: false, msg: '不支持该格式' }, 400);
   /* v432 #38：文件头魔数校验（防伪装） */
-  if (!(await sniffMatchesType(file, type))) return json({ ok: false, msg: '文件格式不符' }, 400);
+  if (!(await sniffMatchesType(file, type))) return json({ ok: false, msg: '文件格式不符合要求' }, 400);
 
   // R308：老板拍板视频硬限 25MB（KV 平台硬上限，前端已秒拒，后端双保险防绕过）
   const MAX_VIDEO_SIZE = 25 * 1024 * 1024;
   if (file.size > MAX_VIDEO_SIZE) {
-    return json({ ok: false, msg: '视频太大，请压缩' }, 413);
+    return json({ ok: false, msg: '视频体积过大，请压缩后重试' }, 413);
   }
 
   const now = new Date();
