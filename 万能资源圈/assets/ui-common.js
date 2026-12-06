@@ -1169,7 +1169,14 @@ var hit = nearestClipped(el) || el.closest(PICKSEL);
 if (hit && ((leafText(hit) && clipped(hit)) || clippedX(hit))) { __rAFshow(hit); return; }
 hide();
 });
-window.addEventListener('scroll', function () { if (Date.now() - __showAt < 400) return; hide(); }, true);
+window.addEventListener('scroll', function (e) {
+if (Date.now() - __showAt < 400) return;
+try {
+var t = e && e.target;
+if (t && t.nodeType === 1 && t.closest && t.closest('.ctx-menu')) return;
+} catch (eS) {}
+hide();
+}, true);
 window.addEventListener('resize', function () { if (Date.now() - __showAt < 400) return; hide(); });
 })();
 window.__haptic = function () {

@@ -2593,7 +2593,13 @@ for (i = 0; i < n; i++) {
 extras[i].style.opacity = '0';
 extras[i].style.transform = 'translateY(-3px)';
 }
-window.__foldAnim(chips, false, apply, { dur: 220, closedMaxHeight: 22, onDone: done });
+var _rowH = 0;
+try {
+var _fc = chips.querySelector('.fav-chip');
+if (_fc) _rowH = Math.round(_fc.getBoundingClientRect().height);
+} catch (eRH) { _rowH = 0; }
+if (!_rowH || _rowH < 16) _rowH = 30;
+window.__foldAnim(chips, false, apply, { dur: 220, closedMaxHeight: _rowH, onDone: done });
 }
 }
 
