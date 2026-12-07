@@ -1835,7 +1835,7 @@ navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.
 }).catch(function () {});
 } catch (e) {}
 } });
-items.push({ label: '放大查看', fn: function () { if (window.__openLightbox) window.__openLightbox(src); else window.open(src, '_blank'); } });
+items.push({ label: '查看大图', fn: function () { if (window.__openLightbox) window.__openLightbox(src); else window.open(src, '_blank'); } });
 return items;
 }
 items.push({ label: '查看大图', fn: function () { if (window.__openLightbox) window.__openLightbox(src); else window.open(src, '_blank'); } });

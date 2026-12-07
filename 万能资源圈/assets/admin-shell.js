@@ -1670,7 +1670,6 @@ if (b) { b.click(); return; }
 tk('这条分类没有编辑键', 'info');
 } },
 { label: '添加子类', fn: function () { addSubCategory(cid, name, pid); } },
-{ label: '复制名称', fn: function () { cp(name, '名称已复制'); } },
 { label: '隐藏分类', fn: function () {
 var c = catOf();
 if (c && Number(c.is_hidden) === 1) { tk('该分类已是隐藏状态', 'info'); return; }
@@ -1678,6 +1677,18 @@ var b = row.querySelector('.status-btn');
 if (!b) { tk('这条分类没有显示开关', 'info'); return; }
 b.click();
 } },
+{ sep: true },
+{ label: '批量勾选', fn: function () {
+if (typeof window.__wnCatBatchSel !== 'function') { tk('分类列表还没加载好，请重开分类', 'info'); return; }
+window.__wnCatBatchSel(cid);
+} },
+{ sep: true },
+{ label: '复制名称', fn: function () { cp(name, '名称已复制'); } },
+{ label: '复制链接', fn: function () {
+if (!cid) { tk('这条分类没有编号', 'info'); return; }
+cp(location.origin + '/shop?cid=' + cid, '链接已复制');
+} },
+{ sep: true },
 { label: '删除分类', fn: function () {
 var b = row.querySelector('.row-btn.danger');
 if (b) { b.click(); return; }
@@ -1732,6 +1743,134 @@ tk('这条公告没有删除键', 'info');
 } }
 ];
 }, 10);
+var acctSel = {};
+function acctBarEl() {
+var box = document.getElementById('usBody');
+if (!box) return null;
+var bar = document.getElementById('wnAcctBatchBar');
+if (bar && box.contains(bar)) return bar;
+bar = document.createElement('div');
+bar.className = 'batch-bar btn-fit-group';
+bar.id = 'wnAcctBatchBar';
+bar.innerHTML = '<span class="batch-count-label">已选 <b id="wnAcctCount" aria-live="polite" aria-atomic="true">0</b> 项</span>' +
+'<div class="batch-group">' +
+'<button type="button" class="batch-btn" id="wnAcctFreeze" data-pri="3" title="批量冻结">批量冻结</button>' +
+'<button type="button" class="batch-btn" id="wnAcctUnfreeze" data-pri="4" title="批量解冻">批量解冻</button>' +
+'<button type="button" class="batch-btn danger" id="wnAcctDel" data-pri="2" title="批量删除" data-perm="account.del">批量删除</button>' +
+'<button type="button" class="batch-btn" id="wnAcctCancel" data-pri="1" title="取消选中">取消选中</button>' +
+'</div>';
+var tree = box.querySelector('.u-tree');
+if (tree && tree.parentNode === box) box.insertBefore(bar, tree);
+else box.insertBefore(bar, box.firstChild);
+bar.querySelector('#wnAcctFreeze').addEventListener('click', function () { acctRun('freeze'); });
+bar.querySelector('#wnAcctUnfreeze').addEventListener('click', function () { acctRun('unfreeze'); });
+bar.querySelector('#wnAcctDel').addEventListener('click', function () { acctRun('del'); });
+bar.querySelector('#wnAcctCancel').addEventListener('click', function () { acctExit(true); tk('已退出批量', 'info'); });
+return bar;
+}
+function acctSync() {
+var n = 0;
+for (var k in acctSel) { if (Object.prototype.hasOwnProperty.call(acctSel, k) && acctSel[k]) n++; }
+var bar = acctBarEl();
+var b = document.getElementById('wnAcctCount');
+if (b) b.textContent = String(n);
+if (bar && window.__setBatchBar) window.__setBatchBar(bar, n > 0);
+return n;
+}
+function acctEnsureChecks() {
+var rows = document.querySelectorAll('#usBody .u-row');
+for (var i = 0; i < rows.length; i++) {
+var r = rows[i];
+var uid = String(r.getAttribute('data-uid') || '');
+if (!uid) continue;
+var cb = r.querySelector('.u-check');
+if (!cb) {
+cb = document.createElement('input');
+cb.type = 'checkbox';
+cb.className = 'u-check';
+cb.setAttribute('data-uid', uid);
+cb.setAttribute('aria-label', '选择账号：' + (String((r.querySelector('.u-name b') || {}).textContent || '').trim() || uid));
+cb.style.cssText = 'width:20px;height:20px;cursor:pointer;flex:0 0 auto;accent-color:var(--blue1);';
+cb.addEventListener('change', function () {
+var id = String(this.getAttribute('data-uid') || '');
+if (!id) return;
+if (this.checked) acctSel[id] = true; else { try { delete acctSel[id]; } catch (e0) { acctSel[id] = false; } }
+acctSync();
+});
+r.insertBefore(cb, r.firstChild);
+}
+cb.checked = !!acctSel[uid];
+}
+return rows.length;
+}
+function acctExit(clearSel) {
+if (clearSel) acctSel = {};
+var box = document.getElementById('usBody');
+if (box) {
+var cbs = box.querySelectorAll('.u-check');
+for (var i = 0; i < cbs.length; i++) { if (cbs[i].parentNode) cbs[i].parentNode.removeChild(cbs[i]); }
+}
+var bar = document.getElementById('wnAcctBatchBar');
+if (bar) {
+if (window.__setBatchBar) window.__setBatchBar(bar, false);
+setTimeout(function () { if (bar.parentNode) bar.parentNode.removeChild(bar); }, 280);
+}
+}
+function acctSelfName() { try { return String((window.__me && window.__me.username) || ''); } catch (e) { return ''; } }
+function acctRowName(id) {
+var r = document.querySelector('#usBody .u-row[data-uid="' + Number(id) + '"]');
+var n = r ? r.querySelector('.u-name b') : null;
+return n ? String(n.textContent || '').trim() : '';
+}
+function acctPick() {
+var ids = [];
+for (var k in acctSel) { if (Object.prototype.hasOwnProperty.call(acctSel, k) && acctSel[k]) ids.push(Number(k)); }
+var self = acctSelfName();
+return ids.filter(function (id) {
+if (!id) return false;
+if (self && acctRowName(id) === self) return false;
+return true;
+});
+}
+function acctRun(kind) {
+var ids = acctPick();
+if (!ids.length) { tk('先勾选账号（不能选自己）', 'info'); return; }
+var perm = kind === 'del' ? 'account.del' : 'account.status';
+if (window.__permCan && !window.__permCan(perm)) {
+tk(window.__permWhy ? window.__permWhy(perm) : '该功能未开放', 'info');
+return;
+}
+var word = kind === 'del' ? '删除' : (kind === 'unfreeze' ? '解冻' : '冻结');
+var go = function () {
+var done = 0, fail = 0;
+var one = function (id) {
+if (kind === 'del') return fetch('/api/admin/users?id=' + id, { method: 'DELETE', credentials: 'include' }).then(function (r) { return r.json(); });
+return fetch('/api/admin/users', {
+method: 'PUT', credentials: 'include',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ id: id, op: 'status', status: kind === 'unfreeze' ? 1 : 0 })
+}).then(function (r) { return r.json(); });
+};
+var next = function (i) {
+if (i >= ids.length) {
+tk(done ? ('已' + word + ' ' + done + ' 个账号' + (fail ? ('，' + fail + ' 个失败') : '')) : (word + '失败，请重试'), done ? (fail ? 'info' : 'success') : 'error');
+acctExit(true);
+if (typeof window.__usReload === 'function') { try { window.__usReload(); } catch (eR) { if (window.__silent) window.__silent(eR); } }
+return;
+}
+one(ids[i]).then(function (j) { if (j && j.ok) done++; else fail++; })
+.catch(function () { fail++; })
+.then(function () { next(i + 1); });
+};
+next(0);
+};
+if (kind === 'del') {
+if (typeof window.showConfirm !== 'function') { go(); return; }
+window.showConfirm('批量删除', '共 ' + ids.length + ' 个账号，删除后进入回收站点，保留 60 天可恢复。', function (close) { close(); go(); });
+return;
+}
+go();
+}
 cm.bind(document, '.u-row', function (row) {
 var nameEl = row.querySelector('.u-name b') || row.querySelector('.u-name');
 var name = nameEl ? String(nameEl.textContent || '').trim() : String(row.getAttribute('data-uid') || '');
@@ -1739,19 +1878,93 @@ function btnOf(ua) { return row.querySelector('[data-ua="' + ua + '"]'); }
 return [
 { label: '编辑账号', fn: function () { var b = btnOf('edit'); if (b) b.click(); else tk('这个账号没有编辑键', 'info'); } },
 { label: '重置密码', fn: function () { var b = btnOf('pwd'); if (b) b.click(); else tk('这个账号没有改密键', 'info'); } },
-{ label: '复制账号', fn: function () { cp(name, '账号已复制'); } },
 { label: '停用账号', fn: function () {
 var b = btnOf('status');
 if (!b) { tk('这个账号没有停用键', 'info'); return; }
 if (String(b.getAttribute('data-st') || '0') === '1') { tk('该账号已是停用状态', 'info'); return; }
 b.click();
 } },
+{ sep: true },
+{ label: '批量勾选', fn: function () {
+if (!document.getElementById('usBody')) { tk('先打开账号管理', 'info'); return; }
+var uid = String(row.getAttribute('data-uid') || '');
+if (!uid) { tk('这个账号没有编号', 'info'); return; }
+if (!document.getElementById('wnAcctBatchBar')) acctSel = {};
+acctEnsureChecks();
+var cb = row.querySelector('.u-check');
+if (cb && !cb.checked) { cb.checked = true; acctSel[uid] = true; }
+acctSync();
+tk('已进入批量', 'success');
+} },
+{ sep: true },
+{ label: '复制账号', fn: function () { cp(name, '账号已复制'); } },
+{ sep: true },
 { label: '删除账号', fn: function () { var b = btnOf('del'); if (b) b.click(); else tk('这个账号没有删除键', 'info'); } }
 ];
 }, 10);
+function logsReadyBody() {
+var body = document.getElementById('logsBody');
+if (!body) return false;
+return body.querySelectorAll('.log-row').length > 0 && body.querySelectorAll('.log-skel').length === 0;
+}
+function openLogsByObject(kw, hitRow) {
+kw = String(kw || '').replace(/\s+/g, ' ').trim();
+if (!kw) { tk('这条日志没记对象', 'info'); return; }
+var mask = document.getElementById('logsMask');
+if (!mask || !mask.classList.contains('open')) {
+var entry = document.getElementById('logsBtn');
+if (!entry) {
+var btns = document.querySelectorAll('button');
+for (var bi = 0; bi < btns.length; bi++) {
+var bt = String(btns[bi].textContent || '').replace(/\s+/g, '');
+if (bt && bt.indexOf('操作日志') >= 0) { entry = btns[bi]; break; }
+}
+}
+if (!entry) { tk('暂时找不到日志入口', 'info'); return; }
+try { entry.click(); } catch (eC) { if (window.__silent) window.__silent(eC); }
+}
+var tries = 0;
+var fill = function () {
+tries++;
+var qEl = document.getElementById('logsQ');
+if (!qEl) {
+if (tries < 25) { setTimeout(fill, 120); return; }
+tk('暂时找不到日志入口', 'info');
+return;
+}
+var wc = document.getElementById('logsWhoClear');
+if (wc && wc.offsetParent !== null) { try { wc.click(); } catch (eW) { if (window.__silent) window.__silent(eW); } }
+var wide = document.querySelector('#logsRange .logs-rbtn[data-days="30"]');
+if (wide && !wide.classList.contains('on')) { try { wide.click(); } catch (eD) { if (window.__silent) window.__silent(eD); } }
+var wait = 0;
+var thenSearch = function () {
+wait++;
+if (!logsReadyBody() && wait < 25) { setTimeout(thenSearch, 150); return; }
+var q2 = document.getElementById('logsQ');
+if (!q2) return;
+try { q2.value = kw; q2.dispatchEvent(new Event('input', { bubbles: true })); } catch (eI) { q2.value = kw; }
+var go = document.getElementById('logsGo');
+if (go) { try { go.click(); } catch (eG) { if (window.__silent) window.__silent(eG); } }
+else {
+try { q2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); } catch (eK) { if (window.__silent) window.__silent(eK); }
+}
+tk('已按对象筛选', 'success');
+};
+setTimeout(thenSearch, 160);
+};
+setTimeout(fill, 80);
+}
 cm.bind(document, '#logsBody .log-row:not(.log-skel)', function (row) {
 return [
 { label: '展开全文', fn: function () { row.click(); } },
+{ label: '对象日志', fn: function () {
+var t = resourceTitleOf(row);
+if (!t) {
+var g = row.querySelector('.log-g');
+t = g ? String(g.getAttribute('title') || g.textContent || '').trim() : '';
+}
+openLogsByObject(t, row);
+} },
 { sep: true },
 { label: '定位资源', fn: function () {
 var pid = resourceIdOf(row);
@@ -1902,7 +2115,7 @@ else go();
 } }
 ];
 }, 10);
-cm.bind(document, '.file-card-wrap', function (card) {
+cm.bind(document, '.file-card-wrap', function (card, e) {
 var fid = card.getAttribute('data-file-id') || '';
 var nameEl = card.querySelector('.file-card-name');
 var name = nameEl ? String(nameEl.textContent || '').trim() : fid;
@@ -1910,6 +2123,26 @@ function urlOf() {
 var a = card.querySelector('a[data-dl][href]') || card.querySelector('a[href]');
 var img = card.querySelector('img');
 return String((a && a.getAttribute('href')) || card.getAttribute('data-url') || (img && (img.currentSrc || img.src)) || '');
+}
+function hitRow() {
+try { return e && e.target && e.target.closest ? e.target.closest('.file-folder-item') : null; } catch (e0) { return null; }
+}
+function targetOf() {
+var r = hitRow();
+if (r && !r.classList.contains('is-folder')) {
+var key = String(r.getAttribute('data-key') || '');
+if (key) {
+var fnameEl = r.querySelector('.fname');
+return { url: location.origin + '/files/' + key, name: fnameEl ? String(fnameEl.textContent || '').trim() : name };
+}
+}
+return { url: urlOf(), name: name || fid };
+}
+function absOf(u) {
+u = String(u || '').trim();
+if (!u) return '';
+if (/^(?:https?:)?\/\//i.test(u) || u.indexOf('data:') === 0 || u.indexOf('blob:') === 0) return u;
+return location.origin + (u.charAt(0) === '/' ? u : '/' + u);
 }
 return [
 { label: '插入正文', fn: function () {
@@ -1924,12 +2157,29 @@ try { ok = document.execCommand('insertHTML', false, html); } catch (e1) { ok = 
 if (ok) { tk('已插入正文', 'success'); return; }
 try { host.insertAdjacentHTML('beforeend', html); tk('已插到正文末尾', 'success'); } catch (e2) { cp(url, '已复制链接，粘贴到正文即可'); }
 } },
-{ label: '复制链接', fn: function () {
-var url = urlOf();
+{ label: '下载文件', fn: function () {
+var d = targetOf();
+var url = absOf(d.url);
 if (!url) { tk('这个文件没有地址', 'info'); return; }
-cp(url, '地址已复制');
+try {
+var a = document.createElement('a');
+a.href = url;
+if (d.name) a.download = String(d.name).replace(/[\\/:*?"<>|]/g, '_');
+a.rel = 'noopener';
+a.style.display = 'none';
+document.body.appendChild(a);
+a.click();
+document.body.removeChild(a);
+} catch (eDl) { if (window.__silent) window.__silent(eDl); tk('下载失败，请复制链接后手动打开', 'error'); return; }
+tk('开始下载', 'success');
+} },
+{ label: '复制链接', fn: function () {
+var url = absOf(targetOf().url);
+if (!url) { tk('这个文件没有地址', 'info'); return; }
+cp(url, '链接已复制');
 } },
 { label: '复制名称', fn: function () { cp(name || fid, '名称已复制'); } },
+{ sep: true },
 { label: '删除文件', fn: function () {
 var b = card.querySelector('.file-card-del') || card.querySelector('[data-action="del-card"]');
 if (b) { b.click(); return; }

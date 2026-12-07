@@ -1585,6 +1585,27 @@ document.getElementById('catBatchCount').textContent = count; var allBox = docum
 bar.classList.toggle('show', count > 0);
 window.__setBatchBar(bar, count > 0);
 }
+
+window.__wnCatBatchSel = function (cid) {
+var id = Number(cid) || 0;
+
+var say = function (m, k) {
+try { if (window.showToast) window.showToast(m, k || 'info'); } catch (e2) { if (window.__silent) window.__silent(e2); }
+};
+if (!id) { say('默认分类不能批量选', 'info'); return false; }
+var row = document.querySelector('#catList .cat-row[data-id="' + id + '"]');
+var cb = row ? row.querySelector('.cat-check') : null;
+if (!cb) { say('这条分类没有勾选框', 'info'); return false; }
+if (!cb.checked) {
+cb.checked = true;
+try { cb.dispatchEvent(new Event('change', { bubbles: true })); }
+catch (e0) { try { state.catSelected[id] = true; updateCatBatchBar(); } catch (e1) { if (window.__silent) window.__silent(e1); } }
+} else {
+updateCatBatchBar();
+}
+say('已进入批量', 'success');
+return true;
+};
 document.getElementById('catBatchHide').addEventListener('click', function () {
 var ids = Array.from(document.querySelectorAll('.cat-check:checked')).map(function (cb) { return Number(cb.dataset.id); }).filter(function (id) { return !isNaN(id); });
 if (ids.length === 0) return;
@@ -2616,7 +2637,8 @@ wrap.appendChild(mk('批量上架', function () { __batchRun('online'); }, '5'))
 wrap.appendChild(mk('批量下架', function () { __batchRun('offline'); }, '6'));
 bar.appendChild(wrap);
 }
-function __batchOn() {
+
+function __batchOn(quiet) {
 window.__wnBatchMode = true;
 __batchBits();
 var cbs = document.querySelectorAll('#productList .row-check');
@@ -2630,7 +2652,27 @@ var show = function () { if (bar && window.__setBatchBar) window.__setBatchBar(b
 show();
 
 setTimeout(function () { if (window.__wnBatchMode) show(); }, 320);
-__toast('批量选择模式：勾选资源后可批量上架/下架', 'info');
+if (!quiet) __toast('批量选择模式：勾选资源后可批量上架/下架', 'info');
+}
+
+function __batchSel(pid) {
+var id = Number(pid) || 0;
+var row = __prodRow(id);
+var cb = row ? row.querySelector('.row-check') : null;
+if (!cb) { __toast('这条资源没有勾选框', 'info'); return; }
+if (!window.__wnBatchMode) { __batchWatch(); __batchOn(true); }
+cb.style.display = 'inline-block';
+cb.style.visibility = 'visible';
+cb.style.opacity = '1';
+if (!cb.checked) {
+cb.checked = true;
+try { cb.dispatchEvent(new Event('change', { bubbles: true })); }
+catch (eC) { try { state.prodSelected[id] = true; } catch (eD) { if (window.__silent) window.__silent(eD); } }
+}
+
+var bar = document.getElementById('batchBar');
+if (bar && window.__setBatchBar) setTimeout(function () { window.__setBatchBar(bar, true); }, 40);
+__toast('已进入批量', 'success');
 }
 
 function __batchOff(keepSel) {
@@ -2741,18 +2783,65 @@ listEl.innerHTML = '<div class="imp-log-sum">' + __esc(e && e.message ? e.messag
 __unbusy();
 });
 }
+
+function __setAsCover(url) {
+url = String(url || '').trim();
+if (!url) { __toast('这张图没有地址', 'info'); return; }
+if (typeof window.__coverImages !== 'function' || typeof window.__setCoverImages !== 'function') {
+
+var f = document.getElementById('fImg');
+if (!f) { __toast('封面设置还没准备好', 'info'); return; }
+if (String(f.value || '').trim() === url) { __toast('这张已经是封面', 'info'); return; }
+f.value = url;
+try { f.dispatchEvent(new Event('input', { bubbles: true })); } catch (e0) { if (window.__silent) window.__silent(e0); }
+__toast('已设为封面', 'success');
+return;
+}
+var arr = (window.__coverImages() || []).slice();
+if (arr[0] === url) { __toast('这张已经是封面', 'info'); return; }
+var idx = arr.indexOf(url);
+if (idx > 0) arr.splice(idx, 1);
+arr.unshift(url);
+window.__setCoverImages(arr);
+__toast('已设为封面', 'success');
+}
 function imgItemsAdmin(img) {
-var src = img.currentSrc || img.src || '';
+
+var holder = img;
+if (holder && holder.tagName !== 'IMG') {
+var inner = holder.querySelector ? holder.querySelector('img') : null;
+if (!inner) return [];
+holder = inner;
+}
+var src = holder.currentSrc || holder.src || '';
 if (!src) return [];
 var pid = state && state.editingId ? state.editingId : null;
+
+var inEdit = !!(img.closest && img.closest('#editMask'));
 var items = [
-{ label: __isQrImgAdmin(img) ? '存二维码' : '保存图片', fn: function () { window.__saveImage(src); } },
 { label: '预览大图', fn: function () { if (window.openLightbox) window.openLightbox(src); } }
 ];
+
+if (inEdit) {
+items.push({ label: '设为封面', fn: function () {
+
+var use = src;
+try {
+var cg = img.closest('.cg-item');
+if (cg && cg.getAttribute('data-idx') != null) {
+var cgArr = (window.__coverImages ? window.__coverImages() : null) || [];
+var real = cgArr[Number(cg.getAttribute('data-idx'))];
+if (real) use = real;
+}
+} catch (eC) { if (window.__silent) window.__silent(eC); }
+__setAsCover(use);
+} });
+}
+items.push({ label: __isQrImgAdmin(holder) ? '存二维码' : '保存图片', fn: function () { window.__saveImage(src); } });
 if (pid) {
 items.push({ label: '分享资源', fn: __shareAdminFn(pid) });
 
-if (!__isQrImgAdmin(img)) items.push({ label: '保存码图', fn: __saveQrAdminFn(pid) });
+if (!__isQrImgAdmin(holder)) items.push({ label: '保存码图', fn: __saveQrAdminFn(pid) });
 }
 return items;
 }
@@ -2903,6 +2992,8 @@ items.push({ label: '复制全文', fn: function () { __copyAllFn(p); } });
 
 items.push({ sep: true });
 
+
+items.push({ label: '批量勾选', fn: function () { __batchSel(pid); } });
 items.push({ label: '批量操作', fn: function () { __batchWatch(); __batchOn(); } });
 items.push({ sep: true });
 
@@ -2919,17 +3010,18 @@ __doDel();
 return items;
 });
 }
-if (editMask) { cm.bind(editMask, 'img', imgItemsAdmin); }
+
+if (editMask) { cm.bind(editMask, 'img, .cg-item', imgItemsAdmin); }
 if (previewMask) { cm.bind(previewMask, 'img', imgItemsAdmin); }
 if (editMask) {
 cm.bind(editMask, '.modal-box', function (el, e) {
-if (e && e.target && e.target.closest && e.target.closest('button, input, textarea, a, select, img, video')) return [];
+if (e && e.target && e.target.closest && e.target.closest('button, input, textarea, a, select, img, video, .cg-item')) return [];
 return textItemsAdmin(el);
 });
 }
 if (previewMask) {
 cm.bind(previewMask, '.modal-box', function (el, e) {
-if (e && e.target && e.target.closest && e.target.closest('button, input, textarea, a, select, img, video')) return [];
+if (e && e.target && e.target.closest && e.target.closest('button, input, textarea, a, select, img, video, .cg-item')) return [];
 return textItemsAdmin(el);
 });
 }

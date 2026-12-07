@@ -1371,6 +1371,8 @@ scopes.push('— 资源码：' + (p.codeScope === 'all' ? '全部可见' : '授�
 }
 return { n: items.length, items: items, scopes: scopes };
 }
+
+try { window.__usReload = renderUsersList; } catch (eReloadUs) {}
 function renderUsersList() {
 var body = document.getElementById('usBody'); if (!body) return;
 fetch('/api/admin/users', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (x) {
