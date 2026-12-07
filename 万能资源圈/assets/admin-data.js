@@ -2890,7 +2890,7 @@ if (isOff && window.toast) window.toast('该资源已下架，游客端不可见
 try { window.open(__makeAdminShareUrl(p.id), '_blank'); }
 catch (eO) { if (window.__silent) window.__silent(eO); }
 } });
-items.push({ label: '查看日志', fn: function () {
+items.push({ label: '对象日志', fn: function () {
 var entry = null;
 try {
 entry = document.getElementById('logsBtn');
