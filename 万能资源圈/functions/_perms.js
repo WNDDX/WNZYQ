@@ -125,6 +125,33 @@ export function visibleCode(code, role, perms, createdBy, meUsername, productCat
   return '●●●●'; /* 掩码 */
 }
 
+/* ===== 信息锁：整份资源列表统一打码（唯一源） ===== */
+/* v7xx（权限审计 H1）：后台资源列表（products.js）与首屏聚合（dashboard.js）必须走**同一份**打码规则。
+   两处各写一份必然漂移——dashboard 当初就是漏了这一步，把别人的明文资源码直发给了只有「数据统计」权限的账号。
+   auth: requirePerm 返回的登录态（role/perms/username）；
+   list: cleanProduct() 之后的资源数组（含 variants）；
+   返回同一批对象（就地改写）：非本人可见的码 → '●●●●'，专属内容一并清空。 */
+export function maskProductList(auth, list) {
+  if (!auth || !Array.isArray(list)) return list || [];
+  if (auth.role === 'super') return list;
+  const perms = parsePerms(typeof auth.perms === 'string' ? auth.perms : JSON.stringify(auth.perms || {}));
+  const canInfo = !!(perms.info && perms.info.view);
+  return list.map((p) => {
+    p.code = visibleCode(p.code, auth.role, perms, p.created_by, auth.username, p.cid);
+    if (Array.isArray(p.variants)) {
+      p.variants = p.variants.map((v) => {
+        if (!canInfo) { v.resourceCode = ''; v.resourceContent = ''; v.hasContent = false; return v; }
+        const raw = String(v.resourceCode || '');
+        if (!raw) return v;
+        const shown = visibleCode(raw, auth.role, perms, p.created_by, auth.username, p.cid);
+        if (shown !== raw) { v.resourceCode = shown; v.resourceContent = ''; v.hasContent = false; }
+        return v;
+      });
+    }
+    return p;
+  });
+}
+
 /* ===== 授权校验：授出的权限必须是自己的子集（层级不限但权限只能缩） ===== */
 /* childPermsRaw/grantorPermsRaw 都是原始 JSON/对象；返回 { ok, violations:[...] } */
 /* v661（安全修复）：原来只遍历 6 组，漏了 external / account / system / danger / settings。
@@ -160,6 +187,30 @@ export function validateGrant(childRaw, grantorRole, grantorPermsRaw) {
   /* 信息锁子集 */
   if (child.codeScope === 'all' && mine.codeScope !== 'all') violations.push('codeScope=all');
   if (child.codeScope === 'scoped' && mine.codeScope === 'own') violations.push('codeScope=scoped');
+  /* v7xx（权限审计 H3-B：公告范围锁可被越授）：annScope 原来**完全不在校验里**。
+     复现：A 有 users + account.add + ann.edit 且 annScope=['1']；A 建 B 时给
+     `perms:{ann:{edit:true},annScope:'all'}` → 旧代码只看 ann.edit（A 有）→ 放行 →
+     B 能改全站公告，比 A 自己的权限还大（违反「权限只能缩不能涨」）。
+     做法与上面 catsScope 完全同构：子的范围必须是授者范围的子集。
+     ⚠ 只在【子账号真的有公告权限】时才判 annScope：parsePerms 把"没写 annScope"兜底成 'all'，
+       一个完全没有 ann.* 权限的账号带 annScope:'all' 是无害的（他一条公告也动不了），
+       若也判就会把「用脚本建号没带 annScope」这种正常调用误拒。 */
+  const childHasAnn = Object.keys(child.ann || {}).some((k) => child.ann[k]);
+  if (childHasAnn) {
+    if (child.annScope !== 'all' && Array.isArray(child.annScope)) {
+      if (mine.annScope === 'all') { /* 授者全范围 → 任意子集合法 */ }
+      else if (Array.isArray(mine.annScope)) {
+        for (const id of child.annScope) {
+          if (mine.annScope.indexOf(String(id)) === -1) violations.push('annScope#' + id);
+        }
+      } else {
+        /* 授者的 annScope 形态异常（非 'all' 非数组）：按最小权限处理，不给任何子范围 */
+        if (child.annScope.length) violations.push('annScope');
+      }
+    } else if (child.annScope === 'all' && mine.annScope !== 'all') {
+      violations.push('annScope=all');
+    }
+  }
   return { ok: violations.length === 0, violations };
 }
 

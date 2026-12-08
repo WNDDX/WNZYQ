@@ -178,11 +178,29 @@ export async function getAuthAdmin(env, request) {
       try { await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(auth).run(); } catch (e) {}
       return null;
     }
+    /* v7xx（权限审计 H4：应急冻结有 12 个旁路）——冻结判定必须在**会话层**做，一处覆盖全部旁路。
+       原来 `sub_freeze` 只写在 requirePerm 内部 + login.js（拦新登录）⇒ 所有
+       「requireAuth + 自己手写 can()」的端点（users.js 4 个方法 / batch.js / recycle.js POST /
+       bindings/[id].js DELETE / upload-image|video|file / settings GET …）对**已存在的 token 完全不设防**：
+       子账号被盗 → 超管点【应急冻结】→ 旧 token 继续批量删资源、建新号、彻底删除（purge 不可逆）。
+       现在在这里统一判一次，冻结则标记 frozen=true，由 requireAuth 直接回 403。
+       ⚠ 为什么这里不删会话：冻结是**可逆**的止血开关，删会话会让解冻后所有人都得重新登录、
+         连"我只是想暂停一下"也会造成一次全员掉线。要收回被盗凭据的正确动作是
+         users.js 的 resetpwd（会清会话）+ 解冻前确认。
+       ⚠ 只对子账号查（超管永远不受 sub_freeze 影响）；查询失败一律按【未冻结】处理，
+         绝不因为一次 D1 抖动把全部子账号锁死。 */
+    let frozen = false;
+    if ((u.role || 'sub') !== 'super') {
+      try {
+        const fr = await env.DB.prepare("SELECT value FROM settings WHERE key = 'sub_freeze'").first();
+        frozen = !!(fr && fr.value === '1');
+      } catch (e) { frozen = false; }
+    }
     try { await env.DB.prepare("UPDATE admin_users SET last_seen = datetime('now') WHERE id = ?").bind(u.id).run(); } catch (e) {}
-    return { id: row.id, utype: 'u', username: u.username, role: u.role || 'sub', perms: u.perms || '{}', note: u.note || '' };
+    return { id: row.id, utype: 'u', username: u.username, role: u.role || 'sub', perms: u.perms || '{}', note: u.note || '', frozen };
   }
   try { await env.DB.prepare("UPDATE admins SET last_login = datetime('now') WHERE id = ?").bind(row.id).run(); } catch (e) {}
-  return { id: row.id, utype: 'a', username: row.username, role: 'super', perms: '{}', note: '' };
+  return { id: row.id, utype: 'a', username: row.username, role: 'super', perms: '{}', note: '', frozen: false };
 }
 
 // 管理接口鉴权：返回管理员对象；未登录返回 401 Response（调用方需判断 instanceof Response）
@@ -200,6 +218,10 @@ export async function requireAuth(env, request) {
 
   const admin = await getAuthAdmin(env, request);
   if (!admin) return json({ ok: false, msg: '未登录或登录已过期' }, 401);
+  /* v7xx（权限审计 H4）：应急冻结期间，子账号的**任何**请求（含冻结前签发的旧 token）一律拒绝。
+     放在这里而不是各端点里，是因为全部 12 条旁路都先过 requireAuth——一处收口，不会再漏。
+     文案与「没有该权限」保持一致，不额外告诉对方"你被冻结了"（少给一点侦察信息）。 */
+  if (admin.frozen === true) return json({ ok: false, msg: '该功能未开放' }, 403);
   return admin;
 }
 
@@ -231,16 +253,11 @@ export async function ensureAdminUsers(env) {
 export async function requirePerm(env, request, action) {
   const me = await requireAuth(env, request);
   if (me instanceof Response) return me;
-  const { can, frozenDenied, DENY_MSG, parsePerms } = await import('./_perms.js');
-  let freezeOn = false;
-  if (me.role !== 'super') {
-    try {
-      const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'sub_freeze'").first();
-      freezeOn = r && r.value === '1';
-    } catch (e) {}
-  }
+  const { can, DENY_MSG, parsePerms } = await import('./_perms.js');
   const perms = typeof me.perms === 'string' ? parsePerms(me.perms) : (me.perms || null);
-  if (frozenDenied(me.role, freezeOn) || !can(action, me.role, perms)) {
+  /* v7xx（权限审计 H4）：冻结判定已上移到 getAuthAdmin → requireAuth（一处覆盖全部旁路），
+     这里不再重复读一次 settings —— 顺手省掉每个子账号请求一次 D1 往返（冻结中的请求根本到不了这里）。 */
+  if (!can(action, me.role, perms)) {
     return json({ ok: false, msg: DENY_MSG }, 403);
   }
   return me;
@@ -726,13 +743,20 @@ export async function putToBucket(env, filename, body, opts) {
   throw new Error('未绑定存储桶');
 }
 
-// ===== v336 条36：鉴权样板唯一源——新接口写 export const onRequestPost = withAuth(async (...) => {...) 即自动带锁 =====
-// v346 条2：修正参数顺序（requireAuth 的定义是 (env, request)，原写反，一旦启用即失效）
+// ===== v336 条36：鉴权样板 =====
+// ⚠ 它只是【登录门】，**不是权限门**：动作级权限仍要 handler 自己 requirePerm / can() 判。
+// v346 条2：修正参数顺序（requireAuth 的定义是 (env, request)，原写反）
 export function withAuth(handler) {
   return async function (context) {
     const gate = await requireAuth(context.env, context.request);
-    if (gate) return gate; // 未登录：requireAuth 已返回 401 响应
-    return handler(context);
+    /* v7xx（fix-perm 落地 + audit-perm 复核）：这里原来是 `if (gate) return gate` ——
+       requireAuth **成功时返回的是 admin 对象（真值）**，于是这个对象被当成 Response 直接 return，
+       下面的 handler 永远执行不到（鉴权过了却返回一个账号对象，看起来还像"权限问题"）。
+       之所以一直没人发现：全仓 0 个调用方 ⇒ 0 次执行。
+       正确口径是判 Response（未登录 / 已冻结），与全仓其余 40+ 处完全一致。
+       第二个参数把登录态直接交给 handler，省掉它再查一次会话（多余参数对老写法无害）。 */
+    if (gate instanceof Response) return gate;
+    return handler(context, gate);
   };
 }
 
@@ -984,7 +1008,12 @@ export async function ensureAuditIndexes(env) {
 }
 
 /* #64 数据变更留痕（audit_log 表，60 天自动清理覆盖） */
-export async function audit(env, request, action, target) {
+/* v789（audit-usage 实测）：第 5 个参数 whoOverride —— 登录接口不能从 cookie 取账号。
+   原因：新 token 的 cookie 是在【响应】里才下发的，登录那一刻请求里带的是
+        旧账号的 cookie（换号登录）或者根本没有 cookie（首次登录）。
+   后果（修 H5 之前就存在）：首次登录 who 落成 'admin'（不存在的账号），
+        超管登着再登子账号 → 登录记录挂到超管头上。 */
+export async function audit(env, request, action, target, whoOverride) {
   try {
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL DEFAULT (datetime('now')), admin TEXT NOT NULL DEFAULT 'admin', action TEXT NOT NULL, target TEXT NOT NULL DEFAULT '')").run();
     /* v530（老板要【谁在什么时候改了设置/删了资源】）：
@@ -992,13 +1021,19 @@ export async function audit(env, request, action, target) {
        这里统一从登录态取真实账号——20 多个调用点一行都不用改，一处改造全站生效。
        登录接口本身也能取到（session 刚写入）；真取不到才退回 'admin'。 */
     let who = 'admin';
-    try {
-      const me = await getAuthAdmin(env, request);
-      if (me && me.username) who = String(me.username);
-    } catch (e) {}
+    if (whoOverride) {
+      who = String(whoOverride);   /* v789：登录等场景由调用方直接给真实账号 */
+    } else {
+      try {
+        const me = await getAuthAdmin(env, request);
+        if (me && me.username) who = String(me.username);
+      } catch (e) {}
+    }
     await env.DB.prepare("INSERT INTO audit_log (admin, action, target) VALUES (?, ?, ?)")
       .bind(who.slice(0, 40), String(action || '').slice(0, 60), String(target || '').slice(0, 200)).run();
-  } catch (e) { /* 审计失败不阻塞业务 */ }
+  } catch (e) { /* v789：审计是安全能力，静默失败等于没有 —— 至少喊一声，别让失败无声无息 */
+    console.error('[audit] 写审计日志失败:', e && e.message);
+  }
 }
 
 /* #68 公告软删：公开端下发 announcements 时摘掉带 deleted 标记的条目（回收站可见，60 天后随清理摘除） */
@@ -1023,12 +1058,18 @@ export function describeDevice(ua) {
 }
 
 /* #63 登录记录（admin_logins 表，60 天自动清理覆盖） */
-export async function recordAdminLogin(env, request) {
+/* v789（audit-usage 实测）：加 who 参数 + admin 列。
+   原来只写 device/ip/ua —— admin_logins 永远回答不了「哪个账号登录」，
+   新设备登录告警、登录明细全都分不清是谁。 */
+export async function recordAdminLogin(env, request, who) {
   try {
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_logins (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL DEFAULT (datetime('now')), device TEXT NOT NULL DEFAULT '', ip TEXT NOT NULL DEFAULT '', ua TEXT NOT NULL DEFAULT '')").run();
+    /* v789：老库补列（没有就加，有就抛错被吞） */
+    try { await env.DB.prepare("ALTER TABLE admin_logins ADD COLUMN admin TEXT NOT NULL DEFAULT ''").run(); } catch (eCol) {}
     var ua = request.headers.get('User-Agent') || '';
     var ip = request.headers.get('CF-Connecting-IP') || (request.headers.get('X-Forwarded-For') || '').split(',')[0] || '';
-    await env.DB.prepare('INSERT INTO admin_logins (device, ip, ua) VALUES (?, ?, ?)').bind(describeDevice(ua), ip, String(ua).slice(0, 300)).run();
+    await env.DB.prepare('INSERT INTO admin_logins (admin, device, ip, ua) VALUES (?, ?, ?, ?)')
+      .bind(String(who || '').slice(0, 40), describeDevice(ua), ip, String(ua).slice(0, 300)).run();
   } catch (e) { /* 记录失败不阻塞登录 */ }
 }
 
@@ -1069,6 +1110,139 @@ export function checkContactUrl(v) {
      把这里改成直比列，只改这一处即可。 */
 export function scheduleSql(col) {
   return "datetime(replace(" + col + ",'T',' '))";
+}
+
+/* ---- ③ 定时上下架的【执行】也收成唯一源（v789，修三个数据一致性洞里的最严重那个）-------
+   历史 bug（两道拷贝各写一份 UPDATE，各自演化，谁都没修）：
+     · 两条 UPDATE 触发后 **不清 schedule_on / schedule_off** —— 定时像"永不停机的闹钟"，
+       每次前台请求都重新触发一遍。后果是【双向永久压制】：
+         ① schedule_on 已过期 → 管理员手动下架 → 下一次请求又自动上架（还顺手 is_hidden=0）；
+         ② 镜像：schedule_off 已过期 → 手动上架 → 下一次请求立刻被重新下架；
+         ③ 最坏：on 与 off 都过期 → 每次请求 0→1（show）→ 立刻 0（hide），每请求两次写库，
+            updated_at 每秒都变，而 versionToken 用的是 MAX(updated_at) → 版本号永久抖动，
+            全体客户端"未变化短路"彻底失效，每次都全量重拉。
+   修法：
+     · **消费即作废**——定时一旦到点就以同一条 UPDATE 把对应列置 NULL，只生效一次；
+     · on 与 off 都过期时，按时间**较晚的那个**决定最终状态（较晚的意图覆盖较早的），
+       且一次只写一条 UPDATE（不再 0→1→0），从根上掐掉版本抖动；
+     · on 与 off 各自比较各自的列（on 对 on、off 对 off，绝不写反）。
+   返回 { ok, changed }：changed = 本次实际写了几条（稳态为 0，调用方可按需记日志）。
+   调用方：/api/products 与 /api/shop/home 两处都只调这一个函数，别再手写 UPDATE。 */
+function schedNowSql() {
+  return "datetime('now', '+8 hours')"; /* 与 scheduleSql 同一时区口径：北京墙钟 */
+}
+/* 预检（可并行发起）：一眼看出"有没有任何一条资源的定时已到点"。
+   绝大多数请求是空操作 → 只付这条 EXISTS 的代价（与改前完全一致）。
+   注意：这里**去掉了 is_online 条件**——过期但残留的定时也必须被消费掉，
+   否则它会在管理员手动改状态后再次作祟（就是"下架了又自己上来"那个洞）。 */
+function schedulePreSql() {
+  const now = schedNowSql();
+  return `SELECT
+    EXISTS(SELECT 1 FROM products WHERE schedule_on IS NOT NULL AND ${scheduleSql('schedule_on')} <= ${now} AND deleted_at IS NULL) AS need_show,
+    EXISTS(SELECT 1 FROM products WHERE schedule_off IS NOT NULL AND ${scheduleSql('schedule_off')} <= ${now} AND deleted_at IS NULL) AS need_hide`;
+}
+/* 取出所有"有定时已到点"的资源行（含 on/off 各自是否到点） */
+function scheduleDueSql() {
+  const now = schedNowSql();
+  return `SELECT id, is_online, is_hidden, schedule_on, schedule_off,
+    (schedule_on IS NOT NULL AND ${scheduleSql('schedule_on')} <= ${now}) AS on_due,
+    (schedule_off IS NOT NULL AND ${scheduleSql('schedule_off')} <= ${now}) AS off_due
+    FROM products
+    WHERE deleted_at IS NULL AND (
+      (schedule_on IS NOT NULL AND ${scheduleSql('schedule_on')} <= ${now})
+      OR (schedule_off IS NOT NULL AND ${scheduleSql('schedule_off')} <= ${now})
+    )`;
+}
+/* 单条时间串（'YYYY-MM-DDTHH:MM'）→ 可比较的毫秒值。两边同一格式、同一解析口径，
+   绝对时区在"比两个定时谁更晚"这件事上会互相抵消，不影响相对次序。解析失败按 0。 */
+function schedMs(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return 0;
+  const t = Date.parse(s.replace(' ', 'T'));
+  return isFinite(t) ? t : 0;
+}
+
+/* 预检：供调用方放进 Promise.all 并行发起，拿到结果后传给 applySchedule(env, pre) 复用，
+   避免重复打一次库。失败返回 null（applySchedule 会自己再查一次兜底）。 */
+export async function schedulePrecheck(env) {
+  try {
+    return await env.DB.prepare(schedulePreSql()).first();
+  } catch (e) {
+    return null;
+  }
+}
+
+/* 执行定时上下架（唯一实现）。pre 可选=调用方已并行预检的结果，传进来省一次查询。 */
+export async function applySchedule(env, pre) {
+  const out = { ok: true, changed: 0 };
+  let p = pre;
+  if (!p) {
+    try {
+      p = await env.DB.prepare(schedulePreSql()).first();
+    } catch (e) {
+      return { ok: false, changed: 0, reason: 'precheck: ' + (e && e.message || '') };
+    }
+  }
+  if (!p || (!p.need_show && !p.need_hide)) return out; /* 空操作：稳态命中这条 */
+
+  let rows;
+  try {
+    rows = ((await env.DB.prepare(scheduleDueSql()).all()).results) || [];
+  } catch (e) {
+    return { ok: false, changed: 0, reason: 'select: ' + (e && e.message || '') };
+  }
+  if (!rows.length) return out;
+
+  const stmts = [];
+  for (const r of rows) {
+    const onDue = !!r.on_due;
+    const offDue = !!r.off_due;
+    if (!onDue && !offDue) continue; /* 理论不可达（SELECT 已过滤），防御性跳过 */
+
+    let targetOnline = Number(r.is_online) || 0;
+    let targetHidden = Number(r.is_hidden) || 0;
+    let clearOn = false;
+    let clearOff = false;
+
+    if (onDue && offDue) {
+      /* 两个都到点：较晚发生的那个意图生效。较晚的是 show → 上线；较晚的是 hide → 下线。
+         必须一次定终态，绝不能先 show 再 hide（那样每请求两写 → 版本永久抖动）。 */
+      if (schedMs(r.schedule_off) >= schedMs(r.schedule_on)) {
+        targetOnline = 0; /* hide 更晚 → 最终下架 */
+      } else {
+        targetOnline = 1; targetHidden = 0; /* show 更晚 → 最终上架 */
+      }
+      clearOn = true; clearOff = true; /* 两个都消费掉 */
+    } else if (onDue) {
+      targetOnline = 1; targetHidden = 0; /* show：上线并取消隐藏 */
+      clearOn = true;
+    } else { /* offDue */
+      targetOnline = 0; /* hide：下架（不动 is_hidden） */
+      clearOff = true;
+    }
+
+    const sets = ['is_online = ?', 'is_hidden = ?', "updated_at = datetime('now')"];
+    const vals = [targetOnline, targetHidden];
+    if (clearOn) sets.push('schedule_on = NULL');
+    if (clearOff) sets.push('schedule_off = NULL');
+    stmts.push(env.DB.prepare('UPDATE products SET ' + sets.join(', ') + ' WHERE id = ?').bind(...vals, r.id));
+  }
+  if (!stmts.length) return out;
+
+  /* D1 没有交互式事务，batch 是唯一原子手段。行数极多时按 50 条一批（batch 有语句数上限）。 */
+  try {
+    if (typeof env.DB.batch === 'function') {
+      for (let i = 0; i < stmts.length; i += 50) {
+        await env.DB.batch(stmts.slice(i, i + 50));
+      }
+    } else {
+      for (const s of stmts) await s.run();
+    }
+    out.changed = stmts.length;
+  } catch (e) {
+    return { ok: false, changed: 0, reason: 'apply: ' + (e && e.message || '') };
+  }
+  return out;
 }
 
 /* ---- ② 数据版本串（唯一源） ----------------------------------------------

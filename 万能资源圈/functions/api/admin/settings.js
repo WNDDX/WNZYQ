@@ -39,10 +39,23 @@ export async function onRequestPut(context) {
   const { env, request } = context;
   await ensureAdminUsers(env); /* v440 修复：移到解构后 */
   /* #116：平台设置仅超级管理员；但子账号有公告权限时可保存公告相关键（功能锁落地） */
-  const ANN_KEYS = ['announcement', 'announcement_mode', 'announcements'];
   const b = await readJSON(request);
   const bodyKeys = Object.keys(b || {});
-  const onlyAnn = bodyKeys.length > 0 && bodyKeys.every(k => ANN_KEYS.indexOf(k) !== -1);
+  /* v7xx（权限审计 H3-A）：`announcements` 归一化成 JSON 字符串再往下走。
+     前端历来传的是 JSON 字符串，但只要有调用方直接传数组，`String(array)` 会变成 "[object Object]"：
+       · 上面 v666 的 diff 段解析失败 → 当成"所有真实公告都被删了" → 误判需要 ann.del；
+       · 下面 annScope 范围合并段解析失败 → 当成"范围内的公告全被删了" → **真的把数据删掉**。
+     两种都是误伤，先在入口统一形态。
+     另外：非空但解析不出来的串一律 400 —— 放它进去的后果是把 settings.announcements 写成
+     一段坏 JSON，前台公告面板直接打不开（比删数据更难查）。空串是合法的（= 清空）。 */
+  if (b && Array.isArray(b.announcements)) {
+    try { b.announcements = JSON.stringify(b.announcements); } catch (e) { b.announcements = '[]'; }
+  }
+  if (b && typeof b.announcements === 'string' && b.announcements.trim() !== '') {
+    let _okAnn = false;
+    try { _okAnn = Array.isArray(JSON.parse(b.announcements)); } catch (eA) { _okAnn = false; }
+    if (!_okAnn) return json({ ok: false, msg: '公告数据格式不正确，请刷新后台后重试' }, 400);
+  }
   /* v675（老板：【公告设置/公告显示方式/绑定上限 下级可以自己设置自己的】）：
      整份设置不再一律要 settings.write，改成**按提交的字段分流**——
        店铺名/Logo/客服码/群码/公众号码/页面风格 → settings.write（超级管理员独占，不变）
@@ -51,7 +64,10 @@ export async function onRequestPut(context) {
        公告内容 announcement/announcements      → 先过 ann.edit（后面还有 v666 的 diff 细判 del/hide/add/edit）
      混合提交：缺任何一个都 403，且**点名缺哪项**（不用笼统的【该功能未开放】）。 */
   {
-    const WRITE_KEYS = ['shop_name', 'shop_logo', 'logo', 'style', 'theme', 'ann_anchor', 'shop_slogan', 'sub_freeze', 'resource_bind_limit']; /* v676：绑定上限全局默认值后台**没有入口**，归 settings.write 兜底，不再单设权限项 */
+    const WRITE_KEYS = ['shop_name', 'shop_logo', 'logo', 'style', 'theme', 'ann_anchor', 'shop_slogan', 'resource_bind_limit']; /* v676：绑定上限全局默认值后台**没有入口**，归 settings.write 兜底，不再单设权限项。
+       ⚠ v7xx（权限审计 H4 反向）：`sub_freeze` 已从这里**摘掉**——它是【应急冻结】总闸，
+         放进来等于「持有 settings.write 的子账号可以自己解冻全站」，止血开关反被被止血的人打开。
+         现在只允许超级管理员通过下面的显式判断改它。 */
     const CONTACT_KEYS = ['contact_url', 'contact_qr', 'group_url', 'group_qr', 'gzh_qr'];
     const hasWrite = bodyKeys.some((k) => WRITE_KEYS.indexOf(k) !== -1);
     const hasContact = bodyKeys.some((k) => CONTACT_KEYS.indexOf(k) !== -1); /* v676：客服/群/三张码 → settings.contact */
@@ -75,6 +91,13 @@ export async function onRequestPut(context) {
     var auth = __auth;
   }
   if (auth instanceof Response) return auth;
+
+  /* v7xx（权限审计 H4 反向：冻结总闸不得被子账号自己打开）：
+     sub_freeze 已从 WRITE_KEYS 摘出，这里再显式拦一道——哪怕以后有人把它加回去，
+     也仍然只有超级管理员能改。子账号发 sub_freeze → 直接 403（不写库、不留半截状态）。 */
+  if (auth.role !== 'super' && bodyKeys.indexOf('sub_freeze') !== -1) {
+    return json({ ok: false, msg: '该功能未开放' }, 403);
+  }
 
   /* v666（老板：公告删除/隐藏要单独授权）：公告没有独立接口，整份数组一次 PUT，
      光看请求分不清这次是"改文字"还是"删了一条"还是"只是点了隐藏"——所以这里对
@@ -128,8 +151,15 @@ export async function onRequestPut(context) {
   let __oldSettings = '';
   try { const { results } = await env.DB.prepare('SELECT value FROM settings').all(); for (const r of (results || [])) __oldSettings += (r.value || '') + '\n'; } catch (e) {}
 
-  /* v454：公告范围锁——子账号只能在授权的公告 id 上改/删，范围外的公告原样保留（老板：可以只让他改某一个公告） */
-  if (onlyAnn && auth.role !== 'super' && ('announcements' in b)) {
+  /* v454：公告范围锁——子账号只能在授权的公告 id 上改/删，范围外的公告原样保留（老板：可以只让他改某一个公告）
+     v7xx（权限审计 H3-A：公告范围锁可绕过）：
+       原条件 `if (onlyAnn && ...)` —— onlyAnn = 「body 里恰好只有 3 个公告键」。
+       于是攻击者只要混一个无害字段进请求体（`contact_url` 填库里的原值、`announcement_mode` 原值、
+       `ann_anchor` 都行），onlyAnn 立刻变 false → **整段范围合并被跳过** → 下面第 156 行的
+       ALLOWED_KEYS 循环把原始数组原样写库 → 全站公告（含别人的）随便改。
+       修法：去掉 onlyAnn —— 合并逻辑本身只依赖 announcements 与 annScope，与"还带了什么别的键"无关，
+       所以只要这次请求带了 announcements 就必须过范围过滤，去掉条件不会误伤任何正常保存。 */
+  if (auth.role !== 'super' && b && ('announcements' in b)) {
     try {
       const perms = parsePerms(typeof auth.perms === 'string' ? auth.perms : JSON.stringify(auth.perms || {}));
       const scope = perms.annScope;
@@ -137,18 +167,25 @@ export async function onRequestPut(context) {
         const allowed = new Set(scope.map(String));
         const cur = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind('announcements').first();
         let curArr = []; try { curArr = JSON.parse((cur && cur.value) || '[]') || []; } catch (e) { curArr = []; }
-        let inArr = []; try { inArr = JSON.parse(String(b.announcements || '[]')) || []; } catch (e) { inArr = []; }
-        const inMap = new Map((Array.isArray(inArr) ? inArr : []).map(x => [String(x && x.id), x]));
-        const merged = (Array.isArray(curArr) ? curArr : []).map(a => {
-          const id = String(a && a.id);
-          if (!allowed.has(id)) return a;                 /* 不在范围内：一个字都不许动 */
-          return inMap.has(id) ? inMap.get(id) : null;    /* 在范围内：可改，也可删（提交里没有=删） */
-        }).filter(Boolean);
-        (Array.isArray(inArr) ? inArr : []).forEach(x => {
-          const id = String(x && x.id);
-          if (!(curArr || []).some(a => String(a && a.id) === id) && allowed.has(id)) merged.push(x);
-        });
-        b.announcements = JSON.stringify(merged);
+        /* v7xx：空串 / 未传 = 空数组（"清空公告"也要过范围锁——否则 annScope 只填 '1' 的账号
+           发 `announcements:''` 就能把全站公告一次清空，等于范围锁不存在）。
+           解析失败（理论上进不来，入口已 400）时**一个字都不动**，绝不当成"全删"。 */
+        let inArr = null;
+        const _rawIn = (b.announcements == null || String(b.announcements).trim() === '') ? '[]' : String(b.announcements);
+        try { inArr = JSON.parse(_rawIn); } catch (eI) { inArr = null; }
+        if (Array.isArray(inArr)) {
+          const inMap = new Map(inArr.map(x => [String(x && x.id), x]));
+          const merged = (Array.isArray(curArr) ? curArr : []).map(a => {
+            const id = String(a && a.id);
+            if (!allowed.has(id)) return a;                 /* 不在范围内：一个字都不许动 */
+            return inMap.has(id) ? inMap.get(id) : null;    /* 在范围内：可改，也可删（提交里没有=删） */
+          }).filter(Boolean);
+          inArr.forEach(x => {
+            const id = String(x && x.id);
+            if (!(curArr || []).some(a => String(a && a.id) === id) && allowed.has(id)) merged.push(x);
+          });
+          b.announcements = JSON.stringify(merged);
+        }
       }
     } catch (e) { /* 解析失败按原样保存，交给上面的权限锁兜底 */ }
   }
@@ -167,7 +204,8 @@ export async function onRequestPut(context) {
 
   try { await sweepDroppedKeys(env, __oldSettings, JSON.stringify(b)); } catch (e) {} /* v354：换掉的图/删掉的公告里的文件自动追删 */
   /* v439 #64：设置变更留痕（60 天自动清理覆盖） */
-  try { const { audit } = await import('../_utils.js'); const keys = Object.keys(b).filter(function (k) { return ALLOWED_KEYS.indexOf(k) >= 0; }); await audit(env, request, '更新设置', keys.join('、')); } catch (e1) {}
+  /* v789 修 H5：路径少一层 ../ → 更新设置审计从来没执行过。catch 也不能空吞，审计是安全能力，静默失败等于没有。 */
+  try { const { audit } = await import('../../_utils.js'); const keys = Object.keys(b).filter(function (k) { return ALLOWED_KEYS.indexOf(k) >= 0; }); await audit(env, request, '更新设置', keys.join('、')); } catch (e1) { console.error('[audit] 更新设置留痕失败:', e1 && e1.message); }
   try { const { clearPublicCache } = await import('../../_utils.js'); await clearPublicCache(request); } catch (e6) {} /* v633：改完设置立刻失效公开缓存 */
   return json({ ok: true, msg: '设置已保存' });
 }
@@ -209,7 +247,8 @@ export async function onRequestPost(context) {
   else await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').bind('announcements', val).run();
   /* 同步旧的 announcement 聚合字段（前台旧口径兜底） */
   try { await env.DB.prepare("UPDATE settings SET value = '' WHERE key = 'announcement'").run(); } catch (e3) {}
-  try { const { audit } = await import('../_utils.js'); await audit(env, request, '导入公告', String(item.title || '').trim()); } catch (e4) {}
+  /* v789 修 H5：同上，路径少一层 ../ → 导入公告审计从来没执行过。 */
+  try { const { audit } = await import('../../_utils.js'); await audit(env, request, '导入公告', String(item.title || '').trim()); } catch (e4) { console.error('[audit] 导入公告留痕失败:', e4 && e4.message); }
   try { const { clearPublicCache } = await import('../../_utils.js'); await clearPublicCache(request); } catch (e5) {} /* v633：公开设置现在有 60 秒缓存，写完必须清 */
   return json({ ok: true, id: nextId });
 }

@@ -3,7 +3,7 @@
  * 前台首页聚合接口（R308）：一次返回首屏全部数据
  * 带版本号：客户端传 ?v=lastVersion，没变则返回 { unchanged: true }
  */
-import { PUBLIC_SETTING_KEYS, cleanProduct, cleanVariantPublic, ensureProductColumns, ensureSoftDelete, ensureThumbOk, ensureVariantColumns, json, publicAnnouncements, scheduleSql, versionToken } from '../../_utils.js'; // v299（用户 10-04 23:11）：修复引用层级错误致 Cloudflare 构建失败；v7xx：版本串与定时谓词改走 _utils 唯一源
+import { PUBLIC_SETTING_KEYS, applySchedule, cleanProduct, cleanVariantPublic, ensureProductColumns, ensureSoftDelete, ensureThumbOk, ensureVariantColumns, json, publicAnnouncements, schedulePrecheck, versionToken } from '../../_utils.js'; // v299（用户 10-04 23:11）：修复引用层级错误致 Cloudflare 构建失败；v7xx：版本串与定时谓词改走 _utils 唯一源；v789：定时执行改走 applySchedule 唯一源
 
 // v317（用户 10-05 18:40）：根因→老板拍板规则1/2/3/4+优化2/3/4，v315全量返回需改回首屏只拿第一页，翻页/切分类/搜索点到才拉；修法→恢复20条分页，首屏一趟拿第一页+分类+设置，其余前端按需拉取。
 /* v383：+ group_url/contact_qr/group_qr/gzh_qr——客服/群聊链接与三张二维码全量走设置值 */
@@ -89,20 +89,13 @@ export async function onRequestGet(context) {
   }
 
   // 第 1 轮（并行）：版本指纹 + 定时预检 + 列迁移 + 分类 + 设置
-  /* v7xx：定时预检的 4 处谓词统一走 scheduleSql()（唯一源）。
-     原来是手写 `schedule_on <= datetime('now','+8 hours')`——而写入侧 normScheduleTime() 存的是
-     "YYYY-MM-DDTHH:MM"（带 T），字符串比大小第 10 位 'T'(84) > ' '(32) ⇒【同一天内】的定时永远判不到点，
-     要等到次日 0 点才生效（＝首页的定时上下架一直比 /api/products 晚一整天的元凶）。
-     need_show / need_hide 的对称性：show 用 【已下架且 schedule_on 到点】、改成上线；
-                                   hide 用 【已上线且 schedule_off 到点】、改成下架。
-     两半各自都用自己那列（on 对 on、off 对 off），没有写反。 */
+  /* v7xx：定时预检的 4 处谓词统一走 scheduleSql()（唯一源）；v789：定时【执行】统一走
+     _utils.applySchedule()（唯一源）。原来 on/off 两条 UPDATE 触发后不清 schedule_*，
+     导致手动下架又自己上架、两个都过期时版本号永久抖动。现在过点即消费 NULL，
+     两个都过期按较晚者一次定终态（不再 0→1→0）。预检在这里并行发起，结果留给第 2 轮复用。 */
   const [version, pre, , catRes, setRes] = await Promise.all([
     computeVersion(env),
-    env.DB.prepare(
-      `SELECT
-         EXISTS(SELECT 1 FROM products WHERE is_online = 0 AND schedule_on IS NOT NULL AND ${scheduleSql('schedule_on')} <= datetime('now', '+8 hours') AND deleted_at IS NULL) AS need_show,
-         EXISTS(SELECT 1 FROM products WHERE is_online = 1 AND schedule_off IS NOT NULL AND ${scheduleSql('schedule_off')} <= datetime('now', '+8 hours') AND deleted_at IS NULL) AS need_hide`
-    ).first().catch(() => null),
+    schedulePrecheck(env),
     (async () => { await ensureProductColumns(env); await ensureVariantColumns(env); })().catch(() => {}),
     env.DB.prepare('SELECT id, name, sort, parent_id, is_hidden FROM categories WHERE is_hidden = 0 AND deleted_at IS NULL ORDER BY sort ASC, id ASC').all().catch(() => ({ results: [] })),
     env.DB.prepare('SELECT key, value FROM settings').all().catch(() => ({ results: [] })),
@@ -114,18 +107,7 @@ export async function onRequestGet(context) {
 
   // 第 2 轮：定时显示/隐藏（绝大多数请求是空操作，有需要才写库）
   try {
-    if (pre && pre.need_show) {
-      await env.DB.prepare(
-        `UPDATE products SET is_online = 1, is_hidden = 0, updated_at = datetime('now')
-         WHERE is_online = 0 AND schedule_on IS NOT NULL AND ${scheduleSql('schedule_on')} <= datetime('now', '+8 hours') AND deleted_at IS NULL` /* v440：定时上线不碰数据缓存中的资源 */
-      ).run();
-    }
-    if (pre && pre.need_hide) {
-      await env.DB.prepare(
-        `UPDATE products SET is_online = 0, updated_at = datetime('now')
-         WHERE is_online = 1 AND schedule_off IS NOT NULL AND ${scheduleSql('schedule_off')} <= datetime('now', '+8 hours') AND deleted_at IS NULL`
-      ).run();
-    }
+    await applySchedule(env, pre);
   } catch (e) {}
 
   // 第 3 轮（并行）：总数 + 第一页资源

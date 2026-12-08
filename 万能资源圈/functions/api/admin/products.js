@@ -5,7 +5,7 @@
  * R303（09-30）：GET 支持分页按页拉取（page + page_size），支持筛选（kw / cid / status）
  */
 import { cleanProduct, cleanVariant, clearPublicCache, ensureAdminUsers, ensureBindingsTable, ensureCodeIssuesTable, ensureProductColumns, ensureSoftDelete, ensureUpdatedBy, ensureVariantColumns, json, readJSON, normScheduleTime, requireAuth, requirePerm, checkContactUrl } from '../../_utils.js';
-import { catScopeSQL, catAllowed, visibleCode, parsePerms } from '../../_perms.js';
+import { catScopeSQL, catAllowed, parsePerms, maskProductList } from '../../_perms.js';
 
 // 给资源列表批量挂上各自的类型（后台需要看到类型/资源码状态、导出资源类型表）
 async function attachVariants(env, list) {
@@ -139,26 +139,11 @@ export async function onRequestGet(context) {
 
 /* #116 信息锁：非本人资源的码打码（super 透传）
    v452 修：原来只对 p.code 打码——可产品的码根本不在 p.code 上，而在 variants[].resourceCode，
-   等于没打码。实测零权限范围=own 的子账号能在列表里直接看到别人资源的明文码。 */
-function maskList(auth, list) {
-  if (auth.role === 'super') return list;
-  const perms = parsePerms(typeof auth.perms === 'string' ? auth.perms : JSON.stringify(auth.perms || {}));
-  const canInfo = !!(perms.info && perms.info.view);
-  return list.map(p => {
-    p.code = visibleCode(p.code, auth.role, perms, p.created_by, auth.username, p.cid);
-    if (Array.isArray(p.variants)) {
-      p.variants = p.variants.map(v => {
-        if (!canInfo) { v.resourceCode = ''; v.resourceContent = ''; v.hasContent = false; return v; }
-        const raw = String(v.resourceCode || '');
-        if (!raw) return v;
-        const shown = visibleCode(raw, auth.role, perms, p.created_by, auth.username, p.cid);
-        if (shown !== raw) { v.resourceCode = shown; v.resourceContent = ''; v.hasContent = false; }
-        return v;
-      });
-    }
-    return p;
-  });
-}
+   等于没打码。实测零权限范围=own 的子账号能在列表里直接看到别人资源的明文码。
+   v7xx（权限审计 H1）：实现收敛到 `_perms.js` 的 `maskProductList` —— 首屏聚合 dashboard 必须用
+   **同一份**规则，两处各写一份必然漂移（dashboard 当初就是漏了这一步）。
+   这里保留本地名 maskList，两个调用点不动。 */
+const maskList = maskProductList;
 
 export async function onRequestPost(context) {
   try { /* v441b：错误自曝壳——线上任何异常直接返回具体错误，不再 500 黑盒 */

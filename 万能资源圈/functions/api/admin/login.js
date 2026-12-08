@@ -118,9 +118,11 @@ export async function onRequestPost(context) {
     ].join('; ');
     /* v439 #63：新设备登录记录（详细设备信息）+ 审计 */
     try {
-      const { recordAdminLogin, audit } = await import('../_utils.js');
-      await recordAdminLogin(env, request);
-      await audit(env, request, '登录', '管理后台');
+      const { recordAdminLogin, audit } = await import('../../_utils.js'); /* v789 修 H5：原来少一层 ../ —— _utils.js 在 functions/ 顶层，admin/ 下必须 ../../。
+         路径解析失败 → 登录审计和 recordAdminLogin 从来没执行过（且被 catch 静默吞掉），
+         导致「谁什么时候登录过后台」完全无留痕、新设备登录告警整体失效。 */
+      await recordAdminLogin(env, request, row.username); /* v789：传真实账号（登录请求里没有新 cookie，反查会落成 admin） */
+      await audit(env, request, '登录', '管理后台', row.username);
     } catch (e0) {}
     return json({ ok: true, username: row.username }, 200, { 'Set-Cookie': cookie });
   } catch (e) {

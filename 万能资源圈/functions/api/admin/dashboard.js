@@ -6,6 +6,7 @@
  * 带版本号：客户端传 ?v=lastVersion，没变则返回 { unchanged: true }
  */
 import { cleanProduct, cleanVariant, ensureBindingsTable, ensureProductColumns, ensureSoftDelete, ensureVariantColumns, json, requirePerm, versionSuffix, versionToken } from '../../_utils.js';
+import { can, catScopeSQL, maskProductList, parsePerms } from '../../_perms.js';
 
 // v317（用户 10-05 18:40）：根因→老板拍板规则1/2/3/4+优化2/3/4，v316全量返回需改回首屏只拿第一页，翻页/搜索/筛选点到才拉；修法→恢复20条分页，首屏一趟拿第一页+分类+设置+统计概览，其余前端按需拉取。
 const ADMIN_PAGE_SIZE = 20;
@@ -98,6 +99,39 @@ async function count(db, sql, params) {
   return r ? r.n : 0;
 }
 
+/* v7xx（权限审计 H1-③）：首屏 settings 白名单——只给「这个账号真能用到」的键。
+   口径与 settings.js 的**写**权限分流一一对应，避免「读得到的比能改的多」造成信息泄露：
+     · 任何能进后台的人：店铺名 / Logo（这两个本来就对全体访客公开，后台顶栏也在用）
+     · settings.write：整份运维键（但**永远不含 sub_freeze**——冻结总闸不给子账号看）
+     · settings.contact：客服链接/群链接/三张二维码（设置信息面板要用）
+     · ann.*：公告内容与弹出方式（公告面板要用）
+     · batch.import：设备绑定上限（导入模板里要回填默认值）
+   返回 null = 不限（超级管理员）。 */
+const DASH_SETTING_PUBLIC = ['shop_name', 'shop_logo'];
+const DASH_SETTING_CONTACT = ['contact_url', 'contact_qr', 'group_url', 'group_qr', 'gzh_qr'];
+const DASH_SETTING_ANN = ['announcement', 'announcement_mode', 'announcements'];
+const DASH_SETTING_OPS = ['resource_bind_limit'];
+function dashSettingKeys(auth, perms) {
+  if (!auth || auth.role === 'super') return null;
+  const keys = new Set(DASH_SETTING_PUBLIC);
+  if (can('settings.write', auth.role, perms)) {
+    /* settings.write 在面板上是超管独占，但代码层不假设这一点：给了就按"能改就能读"放行，
+       唯独 sub_freeze 例外——它只允许超管通过专用判断读改。 */
+    DASH_SETTING_PUBLIC.concat(DASH_SETTING_CONTACT, DASH_SETTING_ANN, DASH_SETTING_OPS)
+      .forEach((k) => keys.add(k));
+    return keys;
+  }
+  if (can('settings.contact', auth.role, perms)) DASH_SETTING_CONTACT.forEach((k) => keys.add(k));
+  if (can('ann.view', auth.role, perms) || can('ann.add', auth.role, perms) || can('ann.edit', auth.role, perms) || can('ann.del', auth.role, perms) || can('ann.hide', auth.role, perms)) {
+    DASH_SETTING_ANN.forEach((k) => keys.add(k));
+  }
+  if (can('batch.import', auth.role, perms)) DASH_SETTING_OPS.forEach((k) => keys.add(k));
+  /* 只有「公告显示方式」权限的账号（settings.mode，不含 ann.*）也要能回显这一项：
+     后台 panel 的下拉框读的就是 settings.announcement_mode。 */
+  if (can('settings.mode', auth.role, perms)) keys.add('announcement_mode');
+  return keys;
+}
+
 export async function onRequestGet(context) {
   try { /* v440 自诊断壳 */
   const { env, request } = context;
@@ -106,38 +140,68 @@ export async function onRequestGet(context) {
   const auth = await requirePerm(env, request, 'data.stats');
   if (auth instanceof Response) return auth;
 
-  const version = await computeVersion(env);
+  /* ===== v7xx（权限审计 H1：首屏聚合「一把梭」）=====
+     原来这个接口只有一道功能锁（data.stats），范围锁 / 信息锁 / 设置白名单**一个都没有**：
+       · 资源 / 分类 / 统计三条 SQL 没有任何 cid 过滤 → 只勾了「数据统计」的账号能拿到全站资源；
+       · 类型走 cleanVariant 原样下发 → 别人的**明文资源码**（码=钱）直接泄露；
+       · 整张 settings 表塞进响应 → 客服码 / 群码 / 公告原文全给。
+     下面按 products.js / stats.js / export.js 同一套口径把三把锁补齐：
+       ① 范围锁 catScopeSQL（资源 / 分类 / 统计 / 绑定数全部按授权分类过滤）
+       ② 信息锁 maskProductList（与后台资源列表**同一份**打码规则，含资源码与专属内容）
+       ③ 设置白名单 dashSettingKeys（只给这个账号真能用到的那几把钥匙） */
+  const myPerms = typeof auth.perms === 'string' ? parsePerms(auth.perms) : (auth.perms || null);
+  const _scope = catScopeSQL(auth.role, myPerms);
+  const scopeIds = _scope ? _scope.ids : null;
+  const canInfo = can('info.view', auth.role, myPerms);
+  /* ⚠ 缓存键 / 客户端版本串必须带上【这个账号看得见什么】（范围 + 码范围 + 明细权限 + 账号 id）。
+     原键只有 `版本|role`，所有 sub 共用一份缓存 —— 一旦响应改成按范围出数据，
+     两个范围不同的账号就会互相读到对方那一份（审计 L6 说的就是这个坑）。 */
+  const __scopeKey = (auth.utype === 'u' ? 'u' + auth.id : 'a')
+    + '|' + (scopeIds ? scopeIds.slice().sort((x, y) => x - y).join(',') : 'all')
+    + '|' + String((myPerms && myPerms.codeScope) || 'own')
+    + '|' + (canInfo ? 'i' : '-');
+  /* 版本串也带上范围：授权范围一被改动，客户端 sessionStorage 里的旧 v 立刻对不上 → 强制重拉一次，
+     不会出现「范围已经收窄、首屏还显示旧的全站数据」。 */
+  const version = (await computeVersion(env)) + versionSuffix('s', __scopeKey);
   const url = new URL(request.url);
   const clientV = url.searchParams.get('v') || '';
   if (clientV && clientV === version) {
     return json({ ok: true, unchanged: true, version });
   }
-  const __dashKey = 'dash|' + version + '|' + (auth.role || '');
+  const __dashKey = 'dash|' + version + '|' + __scopeKey;
   const __dashHit = __dashGet(__dashKey);
   if (__dashHit) return json(__dashHit);
 
   await ensureProductColumns(env);
   await ensureVariantColumns(env);
 
-  const pageSize = ADMIN_PAGE_SIZE;
   const bjOffsetMs = 8 * 3600 * 1000;
   const todayBJ = new Date(Date.now() + bjOffsetMs).toISOString().slice(0, 10);
+  /* 范围片段（super 时全部为空串，SQL 与既有口径一字不差） */
+  const _sp = scopeIds || [];
+  const pIn = scopeIds ? ' AND cid IN (' + scopeIds.map(() => '?').join(',') + ')' : '';
+  const cIn = scopeIds ? ' AND c.id IN (' + scopeIds.map(() => '?').join(',') + ')' : '';
+  /* 统计 / 绑定计数只算「属于授权分类的资源」的行（与 stats.js 的 scopeJoin 同口径）。
+     ⚠ 两条片段不能混用：statIn 以 ` AND ` 开头（接在已有的 WHERE 后面），
+     bindWhere 是 ` WHERE `（resource_bindings 那条原来没有 WHERE 子句）。 */
+  const statIn = scopeIds ? ' AND product_id IN (SELECT id FROM products WHERE deleted_at IS NULL AND cid IN (' + scopeIds.map(() => '?').join(',') + '))' : '';
+  const bindWhere = scopeIds ? ' WHERE product_id IN (SELECT id FROM products WHERE deleted_at IS NULL AND cid IN (' + scopeIds.map(() => '?').join(',') + '))' : '';
 
   // v313：全部子查询并行——只保留首屏真正需要的轻量数据
   // stats 仅保留 overview COUNT（六卡数字），去掉 byProduct/trend/recent/hourly 等重查询
   const [countRes, { results: prodRows }, { results: catRows }, { results: setRows },
     oProducts, oOnline, oHidden, oViews, oContacts, oUnlocks, oBindings, oFavorites] = await Promise.all([
-    env.DB.prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').first(),
-    env.DB.prepare('SELECT * FROM products WHERE deleted_at IS NULL ORDER BY sort ASC, id DESC LIMIT ? OFFSET ?').bind(ADMIN_PAGE_SIZE, 0).all(), // v317：首屏只拿第一页
+    env.DB.prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL' + pIn).bind(..._sp).first(),
+    env.DB.prepare('SELECT * FROM products WHERE deleted_at IS NULL' + pIn + ' ORDER BY sort ASC, id DESC LIMIT ? OFFSET ?').bind(..._sp, ADMIN_PAGE_SIZE, 0).all(), // v317：首屏只拿第一页
     env.DB.prepare(
       `SELECT c.id, c.name, c.sort, c.parent_id, c.is_hidden,
               (SELECT COUNT(*) FROM products p WHERE p.cid = c.id AND p.deleted_at IS NULL) AS cnt
-       FROM categories c WHERE c.deleted_at IS NULL
+       FROM categories c WHERE c.deleted_at IS NULL${cIn}
        ORDER BY c.sort ASC, c.id ASC`
-    ).all(),
+    ).bind(..._sp).all(),
     env.DB.prepare('SELECT key, value FROM settings').all(),
-    count(env.DB, 'SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL'),
-    count(env.DB, 'SELECT COUNT(*) AS n FROM products WHERE is_online = 1 AND is_hidden = 0 AND deleted_at IS NULL'),
+    count(env.DB, 'SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL' + pIn, _sp),
+    count(env.DB, 'SELECT COUNT(*) AS n FROM products WHERE is_online = 1 AND is_hidden = 0 AND deleted_at IS NULL' + pIn, _sp),
     /* v734（QA 首屏【隐藏 52 → 2】闪一下）：这里原来是
          `WHERE is_online = 0 OR is_hidden = 1 AND deleted_at IS NULL`
        SQL 的 AND 优先级高于 OR ⇒ 实际等价于
@@ -146,34 +210,36 @@ export async function onRequestGet(context) {
        而 admin/stats 的口径是 `deleted_at IS NULL AND (is_online = 0 OR is_hidden = 1)`（= 2）。
        两个接口口径不一致 → 前端先按 52 渲染、再被 stats 纠正，首屏闪一下。
        修法：括号补齐，与 admin/stats 完全同一口径。 */
-    count(env.DB, 'SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND (is_online = 0 OR is_hidden = 1)'),
-    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'view' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?`, [todayBJ, todayBJ]),
-    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'contact' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?`, [todayBJ, todayBJ]),
-    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'resource_unlock' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?`, [todayBJ, todayBJ]),
-    count(env.DB, 'SELECT COUNT(*) AS n FROM resource_bindings'),
+    count(env.DB, 'SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND (is_online = 0 OR is_hidden = 1)' + pIn, _sp),
+    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'view' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?` + statIn, [todayBJ, todayBJ, ..._sp]),
+    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'contact' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?` + statIn, [todayBJ, todayBJ, ..._sp]),
+    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'resource_unlock' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?` + statIn, [todayBJ, todayBJ, ..._sp]),
+    count(env.DB, 'SELECT COUNT(*) AS n FROM resource_bindings' + bindWhere, _sp),
     /* v735 条8 D6：收藏热度改成与上面三项**完全同一个机制**——北京时间"今天"。
        （v732 时这里是全表累计 `COUNT(*) WHERE type='favorite'`，不受时间条件影响，
         所以老板看到"时间是根据哪里统计的啊，并不是一直都是默认60天"——确实是固定口径。
         dashboard 是首屏聚合，没有 range 参数，和浏览/咨询/解锁一样先给"今日"；
         切到数据统计页时由 admin/stats 按 1天/7天/30天/自定义 覆盖成区间值。） */
-    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'favorite' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?`, [todayBJ, todayBJ]),
+    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'favorite' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?` + statIn, [todayBJ, todayBJ, ..._sp]),
   ]);
 
   const total = countRes ? countRes.n : 0;
-  const products = await attachHeat(env, await attachVariants(env, prodRows.map(cleanProduct)));
+  /* ② 信息锁：与后台资源列表同一份打码规则（v7xx：收敛到 _perms.maskProductList） */
+  const products = maskProductList(auth, await attachHeat(env, await attachVariants(env, prodRows.map(cleanProduct))));
 
-  let totalProducts = 0;
-  try {
-    const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL').first();
-    totalProducts = row ? row.n : 0;
-  } catch (e) {}
+  /* 【全部】(id=0) 的计数直接用上面已经算好的 total —— 它就是"这个账号范围内的资源总数"，
+     不再多跑一条全站 COUNT（原来那条既漏了范围，又多一次 D1 往返）。 */
   const categories = (catRows || []).map((c) => {
-    if (Number(c.id) === 0) c.cnt = totalProducts;
+    if (Number(c.id) === 0) c.cnt = total;
     return c;
   });
 
+  /* ③ 设置白名单（super = null = 全给，与原来一致） */
   const settings = {};
-  for (const r of setRows) settings[r.key] = r.value;
+  const __allowSet = dashSettingKeys(auth, myPerms);
+  for (const r of (setRows || [])) {
+    if (__allowSet === null || __allowSet.has(r.key)) settings[r.key] = r.value;
+  }
 
   const overview = {
     products: oProducts,

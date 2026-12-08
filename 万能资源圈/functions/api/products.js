@@ -8,7 +8,7 @@
  * R303（09-30）：支持分页按页拉取（page + page_size），兼容旧口径（不传参=返回全部）
  * 带 20 秒边缘缓存（Cache API），管理员修改后自动失效
  */
-import { cleanProduct, cleanVariantPublic, ensureProductColumns, ensureSoftDelete, ensureThumbOk, ensureVariantColumns, json, scheduleSql } from '../_utils.js';
+import { applySchedule, cleanProduct, cleanVariantPublic, ensureProductColumns, ensureSoftDelete, ensureThumbOk, ensureVariantColumns, json, schedulePrecheck } from '../_utils.js';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -39,34 +39,18 @@ export async function onRequestGet(context) {
   }
 
   /* 2. 定时显示/隐藏检查 + 列迁移（v339 条225：两件互不依赖的事并行做，减少一次串行来回）
-     v633 修：定时时间由 <input type="datetime-local"> 传来，存进去是 "2026-11-09T08:01"（带 T），
-     而比较用的是 datetime('now','+8 hours') 生成的 "2026-11-09 08:01:00"（带空格）。
-     SQLite 按字符串比大小，第 10 位 'T'(84) 永远大于 ' '(32)，于是【同一天内】的定时永远不会触发，
-     要等到第二天 0 点才生效——等于定时下架晚一整天。统一用 datetime(replace(x,'T',' ')) 归一化后再比，
-     历史数据不用迁移。
-     v7xx：这段谓词已抽成 scheduleSql()（_utils.js 唯一源），与 /api/shop/home 共用同一份实现——
-     免得"一份修了、另一份没修"再来一次（首页那条链就是这么坏掉的）。行为与 v633 逐字等价。 */
+     v633/v7xx：定时时间由 <input type="datetime-local"> 传来，存进去是 "2026-11-09T08:01"（带 T），
+     比较侧 datetime('now','+8 hours') 是 "2026-11-09 08:01:00"（带空格）——SQLite 按字符串比，
+     第 10 位 'T'(84) > ' '(32)，【同一天内】的定时永远判不触发。归一化收在 scheduleSql()（唯一源）。
+     v789：定时【执行】也收进 _utils.applySchedule()——两处曾各写一份 UPDATE，都没在触发后
+     清掉 schedule_on/off，导致"手动下架又自己上来 / 手动上架又被压回去 / 两个都过期时版本号永久抖动"。
+     现在只调这一个函数：过期即消费 NULL、两个都过期按较晚者定终态、一次只写一条。 */
   const [pre] = await Promise.all([
-    env.DB.prepare(
-      `SELECT
-         EXISTS(SELECT 1 FROM products WHERE is_online = 0 AND schedule_on IS NOT NULL AND ${scheduleSql('schedule_on')} <= datetime('now', '+8 hours') AND deleted_at IS NULL) AS need_show,
-         EXISTS(SELECT 1 FROM products WHERE is_online = 1 AND schedule_off IS NOT NULL AND ${scheduleSql('schedule_off')} <= datetime('now', '+8 hours') AND deleted_at IS NULL) AS need_hide`
-    ).first().catch(() => null),
+    schedulePrecheck(env),
     (async () => { await ensureProductColumns(env); await ensureVariantColumns(env); })().catch(() => {}),
   ]);
   try {
-    if (pre && pre.need_show) {
-      await env.DB.prepare(
-        `UPDATE products SET is_online = 1, is_hidden = 0, updated_at = datetime('now')
-         WHERE is_online = 0 AND schedule_on IS NOT NULL AND ${scheduleSql('schedule_on')} <= datetime('now', '+8 hours') AND deleted_at IS NULL` /* v440：定时上线不碰数据缓存中的资源 */
-      ).run();
-    }
-    if (pre && pre.need_hide) {
-      await env.DB.prepare(
-        `UPDATE products SET is_online = 0, updated_at = datetime('now')
-         WHERE is_online = 1 AND schedule_off IS NOT NULL AND ${scheduleSql('schedule_off')} <= datetime('now', '+8 hours') AND deleted_at IS NULL`
-      ).run();
-    }
+    await applySchedule(env, pre);
   } catch (e) { /* 忽略定时显示/隐藏错误 */ }
 
   // R303：分页参数

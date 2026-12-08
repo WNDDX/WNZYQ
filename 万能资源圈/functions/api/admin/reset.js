@@ -81,7 +81,13 @@ export async function onRequestPost(context) {
     const pv = await verifyPassword(pwd, meRow);
     if (!pv || !pv.ok) return json({ ok: false, msg: '超级管理员密码不正确' }, 400);
 
-    /* 按依赖顺序删：先明细，后主表 */
+    /* 按依赖顺序删：先明细，后主表
+       v7xx（权限审计 M9：反取证通道）：`audit_log` **不在这里**。
+       原来 ["audit_log","操作日志"] 在这张表里 —— 持有 danger.clear（面板**可授**给子账号）
+       且知道超管密码的人，一次「清空测试数据」就能把 60 天全部操作留痕抹掉，
+       而这件事藏在一个听起来无害的按钮下面。清业务测试数据有正当理由，清审计日志没有：
+       审计日志是"谁在什么时候干了什么"的唯一记录，清掉它本身就该被记录、而不是被删除。
+       本函数末尾的 audit() 仍会写一条「清空测试数据」，留痕链路完整。 */
     const TABLES = [
       ['product_variants', '资源类型'],
       ['products', '资源'],
@@ -91,7 +97,6 @@ export async function onRequestPost(context) {
       ['code_issues', '发码记录'],
       ['external_goods', '采集到的资源'],
       ['external_platforms', '采集平台'],
-      ['audit_log', '操作日志'],
     ];
 
     /* 先问一次有没有 sqlite_sequence：这个系统表在没有 AUTOINCREMENT 表时**不存在**，

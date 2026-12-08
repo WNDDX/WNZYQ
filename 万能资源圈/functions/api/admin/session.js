@@ -9,6 +9,10 @@ export async function onRequestGet(context) {
   const { env, request } = context;
   try {
     const admin = await getAuthAdmin(env, request);
+    /* v7xx（权限审计 H4）：冻结中的子账号不再算「已登录」。
+       否则后台会照常渲染整套界面，只是每个请求都 403【该功能未开放】——用户不知道发生了什么。
+       这里回过 {ok:false}，前端按未登录处理（跳登录页），登录时由 login.js 给出同样的提示。 */
+    if (admin && admin.frozen === true) return json({ ok: false, frozen: true });
     if (admin && admin.username) {
       /* v534：老板打开后台也算"有人访问"——顺带把当天的自动采集跑掉（后台跑，不耽误这个请求） */
       try {

@@ -80,6 +80,20 @@ export async function onRequestPut(context) {
   const id = Number(params.id);
   if (!id) return json({ ok: false, msg: '缺少资源 ID' }, 400);
 
+  /* ===== v7xx（权限审计 H2：三段 partial 分支绕过范围锁）=====
+     原来范围校验在下面几十行之后（"原分类必须在授权范围内"），而
+       :partial==='contact'（改客服链接/二维码）和 :partial==='imgfield'|'imgrestore'（改封面/详情图）
+     这两段分支**在范围校验之前就 return ok 了**，于是「有 products.edit、范围只有 A 类」的账号
+     可以对 B 类的任意资源：
+       PUT {"partial":"contact","contactUrl":"https://attacker..."} → 200（把别人的客户引流走）
+       PUT {"partial":"imgfield","field":"img","value":"/img/..."} → 200（替换别人的商品封面）
+     修法：把范围校验提到**所有 partial 分支之前**（就这一次读取，顺带把 title 留给审计用），
+     并且查询带 `deleted_at IS NULL` —— 原来这几段 partial 连回收站里已软删的资源都能改。
+     顺带：partial:'contact' 原来完全没有审计留痕，现在补上（与 imgfield 一致）。 */
+  const currentRow = await env.DB.prepare('SELECT updated_at, cid, title FROM products WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+  if (!currentRow) return json({ ok: false, msg: '资源不存在' }, 404);
+  if (!(await scopeOk(env, auth, currentRow.cid))) return json({ ok: false, msg: '该功能未开放' }, 403);
+
   /* v667：body 已在上面（判权限时）读过一次——readJSON 只能读一次，这里不能重复读 */
   /* v633：客服链接不许是图片地址。但只在【这次真的改了】时才判——
      库里原有的历史坏值（比如把图片地址填进客服链接的那条），老板打开编辑原样保存不能被拦，
@@ -100,6 +114,8 @@ export async function onRequestPut(context) {
   if (b.partial === 'contact') {
     await env.DB.prepare("UPDATE products SET contact_url=?, contact_qr=?, updated_at=datetime('now') WHERE id=?")
       .bind(String(b.contactUrl || ''), String(b.contactQr || ''), id).run();
+    /* v7xx：原来这一段没有任何留痕——改客服链接=把客户引流走，是业务级不可逆动作，必须记谁改的 */
+    await audit(env, request, '修改客服设置', '#' + id + ' ' + String(currentRow.title || '').slice(0, 60));
     await clearPublicCache(request);
     return json({ ok: true });
   }
@@ -130,11 +146,10 @@ export async function onRequestPut(context) {
   }
 
   // v294（用户 10-04 02:14）：211 并发编辑乐观锁——读取当前 updated_at，与前端传来的比对
-  const currentRow = await env.DB.prepare('SELECT updated_at, cid FROM products WHERE id = ? AND deleted_at IS NULL').bind(id).first();
-  if (!currentRow) return json({ ok: false, msg: '资源不存在' }, 404);
+  /* v7xx：currentRow（含 cid/title）已在本函数开头读过一次——范围锁也已经在所有 partial 分支之前判过，
+     这里不再重复一次 SELECT（同一请求内刚读过，数据只会更新不会更旧）。 */
   /* #116 范围锁：原分类必须在授权范围内；挪分类（cid 变化）需 moveCat 权限且新分类也授权 */
   const myPerms = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
-  if (!(await scopeOk(env, auth, currentRow.cid))) return json({ ok: false, msg: '该功能未开放' }, 403);
   /* v587（第 2 条）：改成【传什么更新什么】之后，没传 cid 就不能拿 0 去比——否则会被当成"挪到未分类"而误拒。 */
   const cidGiven = (b.cid !== undefined && b.cid !== null);
   const newCid = cidGiven ? (Number(b.cid) || 0) : Number(currentRow.cid);

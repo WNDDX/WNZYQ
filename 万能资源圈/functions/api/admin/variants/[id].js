@@ -3,7 +3,7 @@
  * PUT    /api/admin/variants/:id   → 更新类型
  * DELETE /api/admin/variants/:id   → 删除类型
  */
-import { clearPublicCache, ensureSoftDelete, ensureVariantColumns, json, productScopeOk, readJSON, requireAuth, requirePerm, sweepDroppedKeys } from '../../../_utils.js';
+import { clearPublicCache, ensureBindingsTable, ensureCodeIssuesTable, ensureSoftDelete, ensureVariantColumns, json, productScopeOk, readJSON, requireAuth, requirePerm, sweepDroppedKeys } from '../../../_utils.js';
 
 /* #116 信息锁：掩码回写保护——前端回显的码是掩码 ●●●●，保存时保留库里的真码 */
 export async function onRequestPut(context) {
@@ -87,8 +87,50 @@ export async function onRequestDelete(context) {
   const sc = await productScopeOk(env, auth, vrow.product_id);
   if (!sc.ok) return json({ ok: false, msg: '该功能未开放' }, 403);
 
-  await env.DB.prepare('DELETE FROM product_variants WHERE id = ?').bind(id).run();
-  try { const { audit } = await import('../../../_utils.js'); await audit(env, request, '删除类型', '#' + id); } catch (e) {}
+  /* v789（数据一致性洞2）：删类型必须**连带清掉挂在这个类型上的两张子表**——
+     资源绑定 resource_bindings.variant_id、发码记录 code_issues.variant_id。
+     原来只 `DELETE FROM product_variants WHERE id = ?` 一条，
+     于是每次删类型都会在生产库留下指向"不存在的类型"的孤儿行：
+     后台台账里出现"标题为空"的绑定、发码台账挂着已不存在的类型，且白占表空间。
+     （全库 0 外键、0 ON DELETE CASCADE —— 父子关系只能由应用层手写 DELETE。）
+     因为 D1 没有交互式事务，三张表的删除必须进**一次 batch**：要么全删、要么全不删，
+     绝不允许出现"类型没了、绑定还在"的半截状态。 */
+  await ensureBindingsTable(env);
+  await ensureCodeIssuesTable(env);
+  // 先查后删：把"这次会连带清掉多少"算出来，随响应返回给前端（供提示/台账核对）。
+  /* 注意：**不阻断删除、也不要求额外确认参数**——前端 assets/admin-data.js:291 是
+     `api('admin/variants/'+id,{method:'DELETE'}).then(res=>res.ok…)`，裸发 DELETE、只看 res.ok。
+     若这里改成"有绑定就返回 needConfirm 不删"，前端会显示【删除失败】且类型其实没删——
+     正是我们这一轮要消灭的"失败当成功/成功当失败"反模式。因此后端照删（这是修 bug 的核心），
+     counts 只是附加信息，前端将来想做确认框可自行先查。 */
+  let bindCount = 0;
+  let codeCount = 0;
+  try {
+    const rb = await env.DB.prepare('SELECT COUNT(*) AS n FROM resource_bindings WHERE variant_id = ?').bind(id).first();
+    bindCount = rb ? (Number(rb.n) || 0) : 0;
+  } catch (e) { /* 旧库无表按 0 */ }
+  try {
+    const ci = await env.DB.prepare('SELECT COUNT(*) AS n FROM code_issues WHERE variant_id = ?').bind(id).first();
+    codeCount = ci ? (Number(ci.n) || 0) : 0;
+  } catch (e) { /* 旧库无表按 0 */ }
+
+  try {
+    if (typeof env.DB.batch === 'function') {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM resource_bindings WHERE variant_id = ?').bind(id),
+        env.DB.prepare('DELETE FROM code_issues WHERE variant_id = ?').bind(id),
+        env.DB.prepare('DELETE FROM product_variants WHERE id = ?').bind(id),
+      ]);
+    } else {
+      /* 无 batch 的旧运行时：逐条执行（无原子性），任一步失败照常抛出、不吞——由调用方报失败 */
+      await env.DB.prepare('DELETE FROM resource_bindings WHERE variant_id = ?').bind(id).run();
+      await env.DB.prepare('DELETE FROM code_issues WHERE variant_id = ?').bind(id).run();
+      await env.DB.prepare('DELETE FROM product_variants WHERE id = ?').bind(id).run();
+    }
+  } catch (eD) {
+    return json({ ok: false, msg: '删除类型失败，请重试' }, 500);
+  }
+  try { const { audit } = await import('../../../_utils.js'); await audit(env, request, '删除类型', '#' + id + (bindCount || codeCount ? '（连带清除绑定 ' + bindCount + ' 条、发码 ' + codeCount + ' 条）' : '')); } catch (e) {}
   await clearPublicCache(request);
-  return json({ ok: true });
+  return json({ ok: true, clearedBindings: bindCount, clearedCodes: codeCount });
 }

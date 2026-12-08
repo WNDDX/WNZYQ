@@ -11,6 +11,9 @@ export async function onRequestGet(context) {
   try { /* v440 自诊断壳：线上真库错误直出 */
   const { env, request } = context;
   await ensureAdminUsers(env); /* v440 修复：移到解构后（此前 env 未初始化即引用 → 500） */
+
+  /* v789：老库的 admin_logins 没有 admin 列 —— UNION 引用它之前必须确保存在，否则整条查询 500 */
+  try { await env.DB.prepare("ALTER TABLE admin_logins ADD COLUMN admin TEXT NOT NULL DEFAULT ''").run(); } catch (eCol) {}
   const auth = await requirePerm(env, request, 'info.view');
   if (auth instanceof Response) return auth;
 
@@ -42,6 +45,13 @@ export async function onRequestGet(context) {
   try {
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS admin_logins (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL DEFAULT (datetime('now')), device TEXT NOT NULL DEFAULT '', ip TEXT NOT NULL DEFAULT '', ua TEXT NOT NULL DEFAULT '')").run();
     await env.DB.prepare("CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL DEFAULT (datetime('now')), admin TEXT NOT NULL DEFAULT 'admin', action TEXT NOT NULL, target TEXT NOT NULL DEFAULT '')").run();
+    /* v7xx（fix-perm 实测）：补列必须在**建表之后**再跑一次。
+       上面第 16 行那条 ALTER 是"给老库补列"用的，但新装库里 admin_logins 根本不存在 →
+       它静默失败 → 这里 CREATE 出来的表没有 admin 列 → 下面 recent 的 UNION 引用 g.admin
+       直接 `no such column: g.admin`，整个信息中心返回 ok:false（实测复现：
+       `{"ok":false,"msg":"信息中心错误：no such column: g.admin"}`）。
+       现在建完表立刻补一次，两条路径（老库 / 新库）都能拿到 admin 列。 */
+    try { await env.DB.prepare("ALTER TABLE admin_logins ADD COLUMN admin TEXT NOT NULL DEFAULT ''").run(); } catch (eCol2) {}
   } catch (e) {}
 
   const whoFilter = (url.searchParams.get('who') || '').slice(0, 20); /* #116：按人筛选留痕 */
@@ -74,7 +84,10 @@ export async function onRequestGet(context) {
            LEFT JOIN product_variants v ON v.id = b.variant_id
           WHERE b.created_at > ?1
          UNION ALL
-         SELECT g.created_at, 'login', g.device, '', '管理后台', '新设备登录'
+         /* v789（audit-perm 提示的坑）：账号名不能塞进 who 列 —— :97-102 对非 audit 行的 who 做 IP 脱敏，
+            塞进 who 会被掩成 174***。账号名放第 6 列 extra，who 保持设备串。 */
+         SELECT g.created_at, 'login', g.device, '', '管理后台',
+                (CASE WHEN COALESCE(g.admin,'') <> '' THEN '账号 ' || g.admin ELSE '新设备登录' END)
            FROM admin_logins g WHERE g.created_at > ?1
          UNION ALL
          SELECT a.created_at, 'audit', a.admin, '', a.action, a.target

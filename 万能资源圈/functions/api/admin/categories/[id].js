@@ -90,19 +90,49 @@ export async function onRequestDelete(context) {
   const { results: children } = await env.DB.prepare(
     'SELECT id FROM categories WHERE parent_id = ? AND deleted_at IS NULL'
   ).bind(id).all();
-  const ids = [id, ...(children || []).map((c) => Number(c.id))];
+  /* v7xx（权限审计 M1：级联删子分类不校验范围）：
+     原来 catScopeOk 只校验了目标分类 `id` 自己，随后把 children **全部**一起软删——
+     子分类若是授权之后由别人新建的（不在 catsScope 里，expandCatsScope 只在授权那一刻展开），
+     也会被顺手删掉（跨账号删别人的分类，且进回收站 60 天）。
+     现在逐个校验子分类：有一个不在我权限内就整体拒绝，**不做部分删除**——
+     否则会出现「父分类删了、子分类还在」，子分类的 parent_id 指向一个已删分类，
+     树结构和前台分类接口都会处于中间态。 */
+  const ids = [id];
+  for (const c of (children || [])) {
+    const _csc = await catScopeOk(env, auth, c.id, false);
+    if (!_csc.ok) {
+      return json({ ok: false, msg: '该分类下有不在你权限范围内的子分类，无法删除' }, 403);
+    }
+    ids.push(Number(c.id));
+  }
 
-  /* v439 #68：删除改软删除（进回收站保 60 天）——子分类一并进回收站；其下资源保持原分类归属（恢复即还原） */
-  /* v441b 修复：原来这里又动态 import 了一次与头部静态 import 同名的 ensureSoftDelete——
-     Cloudflare 打包时把同名符号改名成 ensureSoftDelete2 且声明被放到调用点之后 → TDZ【Cannot access before initialization】→ 删除分类一直 500。
-     头部已静态引入 ensureSoftDelete/audit，直接用即可（全站已扫，仅此一处同名冲突）。 */
+  /* v439 #68：删除改软删除（进回收站保 60 天）——子分类一并进回收站。 */
+  /* v789（数据一致性洞3）：删除分类时**必须处理其下资源的 cid**。
+     原来只把分类置 deleted_at，代码里根本没有"其下资源归入【全部】cid=0"这段（文件头注释是假的）。
+     后果：分类一删，/api/products 的子分类查询带 `deleted_at IS NULL` → 这批资源的分类入口没了，
+     它们从所有分类视图消失，却仍在【全部】/首页可见 —— "资源还在、分类里找不到"，且后台无修复入口。
+     修法：软删分类的同时把它（含子分类）名下的资源 cid 改指 0（【全部】），并同步 updated_at 让前台版本号刷新。
+     两条 UPDATE 进**一次 batch**（D1 无交互式事务，batch 是唯一原子手段）：要么都生效、要么都不生效，
+     绝不出现"分类删了、资源 cid 还指着已删分类"的半截状态。 */
   const placeholders = ids.map(() => '?').join(',');
-  await env.DB.prepare(
-    `UPDATE categories SET deleted_at = datetime('now') WHERE id IN (${placeholders})`
-  ).bind(...ids).run();
-  await audit(env, request, '删除分类（进回收站）', ids.length + ' 个');
+  const delStmts = [
+    env.DB.prepare(
+      `UPDATE products SET cid = 0, updated_at = datetime('now') WHERE cid IN (${placeholders}) AND deleted_at IS NULL`
+    ).bind(...ids),
+    env.DB.prepare(
+      `UPDATE categories SET deleted_at = datetime('now') WHERE id IN (${placeholders})`
+    ).bind(...ids),
+  ];
+  let movedProducts = 0;
+  if (typeof env.DB.batch === 'function') {
+    const res = await env.DB.batch(delStmts);
+    movedProducts = Number((res && res[0] && res[0].meta && res[0].meta.changes) || 0);
+  } else {
+    for (const s of delStmts) { const r = await s.run(); if (s === delStmts[0]) movedProducts = Number((r && r.meta && r.meta.changes) || 0); }
+  }
+  await audit(env, request, '删除分类（进回收站）', ids.length + ' 个分类' + (movedProducts ? '，' + movedProducts + ' 个资源归入【全部】' : ''));
 
   await clearPublicCache(request);
-  return json({ ok: true });
+  return json({ ok: true, movedProducts });
   } catch (eD) { return json({ ok: false, msg: '删除失败，请重试' }, 500); }
 }

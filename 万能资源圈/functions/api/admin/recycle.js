@@ -4,7 +4,7 @@
  * v439 #68：删除全部走软删除进回收站，保 60 天（复用 60 天自动清理口径：到期彻底清）
  * v687（老板 11-21 04:10）：**彻底删除账号前，先把名下资源/分类归属转给超级管理员，再删账号**（顺序不能反，见 transferOwnedToSuper）
  */
-import { json, requireAuth, requirePerm, ensureSoftDelete, ensureAdminUsers, audit, clearPublicCache, deleteBucketImages } from '../../_utils.js';
+import { json, requireAuth, requirePerm, ensureSoftDelete, ensureAdminUsers, audit, clearPublicCache, deleteBucketImages, scheduleSql } from '../../_utils.js';
 import { parsePerms, can, catScopeSQL } from '../../_perms.js';
 
 /**
@@ -137,7 +137,16 @@ export async function onRequestGet(context) {
     } catch (e) { /* 迁移/清理失败不阻塞列表 */ }
     const expiredCats = await env.DB.prepare("SELECT id FROM categories WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', '-60 days')").all();
     for (const r of (expiredCats.results || [])) {
-      await env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(r.id).run();
+      /* v789（与手动彻底删同一口径）：到期物理删分类前，先把资源 cid、子分类 parent_id 摘干净，
+         否则 window 内留下"cid 指向不存在分类 / parent_id 指向不存在分类"的孤儿。
+         三件事一次 batch（D1 无交互式事务）。单条失败只影响这条分类，不阻塞后续。 */
+      try {
+        await dbBatch(env, [
+          env.DB.prepare("UPDATE products SET cid = 0, updated_at = datetime('now') WHERE cid = ?").bind(r.id),
+          env.DB.prepare('UPDATE categories SET parent_id = 0 WHERE parent_id = ?').bind(r.id),
+          env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(r.id)
+        ]);
+      } catch (eC) { console.error('到期清理分类失败（跳过该条，不影响后续）:', eC && eC.message); }
     }
     /* 公告软删条目同口径：deletedAt 满 60 天物理摘除（公告存 JSON，无表可删） */
     const annRow = await env.DB.prepare("SELECT value FROM settings WHERE key = 'announcements'").first().catch(() => null);
@@ -227,8 +236,69 @@ export async function onRequestPost(context) {
 
   if (kind === 'product') {
     if (op === 'restore') {
-      await env.DB.prepare('UPDATE products SET deleted_at = NULL WHERE id = ?').bind(id).run();
-      await audit(env, request, '回收站恢复资源', '#' + id);
+      /* v789（数据一致性洞4）：恢复资源不再只是 `deleted_at = NULL`。
+         原来恢复后**从不检查可见性**，三种"恢复了但前台没有"的坑全留着：
+           ① 该资源 cid 指向的分类已被删除/不存在 → 恢复后它落在"已删分类"里，分类视图查不到；
+           ② 被过期 schedule 压制 → 下一次前台请求就把它重新下架（洞1 的另一面）；
+           ③ 删除前是 (is_online=0) 或 (is_hidden=1) → 恢复后立刻还是不可见，用户以为没恢复。
+         修法：
+           · cid 指向的分类若已删/不存在 → 归入【全部】cid=0，并在返回体告知；
+           · 过期的 schedule_on / schedule_off 一并消费置 NULL（恢复＝回到删除前状态，
+             不允许"已过期的定时"在恢复后立刻再次改变可见性）；
+           · **不擅改** is_online / is_hidden（尊重删除前的真实状态），但把"恢复后是否可见"如实返回，
+             前端据此提示用户"还需手动上架/取消隐藏"。
+         恢复对象必须是回收站里的行（deleted_at IS NOT NULL），否则 404，避免把活跃资源误当恢复对象。 */
+      const info = await env.DB.prepare(
+        `SELECT id, cid, is_online, is_hidden, schedule_on, schedule_off,
+           (schedule_on IS NOT NULL AND ${scheduleSql('schedule_on')} <= datetime('now', '+8 hours')) AS on_expired,
+           (schedule_off IS NOT NULL AND ${scheduleSql('schedule_off')} <= datetime('now', '+8 hours')) AS off_expired
+         FROM products WHERE id = ? AND deleted_at IS NOT NULL`
+      ).bind(id).first();
+      if (!info) return json({ ok: false, msg: '该资源不在回收站中，无法恢复' }, 404);
+
+      /* ① cid 失效检测：分类已删（deleted_at 非空）或压根不存在 → 归 0 */
+      let newCid = Number(info.cid) || 0;
+      let cidFixed = false;
+      if (newCid > 0) {
+        const cat = await env.DB.prepare('SELECT id FROM categories WHERE id = ? AND deleted_at IS NULL').bind(newCid).first();
+        if (!cat) { cidFixed = true; newCid = 0; }
+      }
+      /* ② 过期定时消费：只有"已过期"的才清（未来的定时是尚未到点的合法计划，保留） */
+      const sets = ['deleted_at = NULL'];
+      const vals = [];
+      if (cidFixed) { sets.push('cid = ?'); vals.push(newCid); }
+      const clearedOn = !!info.on_expired;
+      const clearedOff = !!info.off_expired;
+      if (clearedOn) sets.push('schedule_on = NULL');
+      if (clearedOff) sets.push('schedule_off = NULL');
+      await env.DB.prepare('UPDATE products SET ' + sets.join(', ') + ' WHERE id = ?').bind(...vals, id).run();
+
+      /* ③ 可见性如实反馈：保持原 is_online/is_hidden，只判断"恢复后现在看不看得到" */
+      const visible = Number(info.is_online) === 1 && Number(info.is_hidden) !== 1;
+      const whyHidden = Number(info.is_online) === 0
+        ? '下架'
+        : (Number(info.is_hidden) === 1 ? '隐藏' : '不可见');
+      let msg;
+      if (visible) {
+        msg = '资源已恢复' + (cidFixed ? '；原分类已删除，已归入【全部】' : '');
+      } else {
+        msg = '资源已恢复，但它删除前是【' + whyHidden + '】状态，恢复后仍不可见 —— 请到资源列表手动'
+          + (Number(info.is_online) === 0 ? '上架' : '取消隐藏')
+          + (cidFixed ? '；原分类已删除，已归入【全部】' : '');
+      }
+      await audit(env, request, '回收站恢复资源',
+        '#' + id + (visible ? '（恢复后可见）' : '（恢复后仍' + whyHidden + '）') + (cidFixed ? '，cid→0' : ''));
+      await clearPublicCache(request);
+      return json({
+        ok: true,
+        visible: visible,
+        cid: newCid,
+        cidFixed: cidFixed,
+        scheduleCleared: (clearedOn || clearedOff),
+        is_online: info.is_online,
+        is_hidden: info.is_hidden,
+        msg: msg
+      });
     } else if (op === 'purge') {
       const row = await env.DB.prepare('SELECT img, detail, detail_images, detail_videos FROM products WHERE id = ?').bind(id).first();
       await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(id).run();
@@ -250,8 +320,19 @@ export async function onRequestPost(context) {
       await env.DB.prepare('UPDATE categories SET deleted_at = NULL WHERE id = ?').bind(id).run();
       await audit(env, request, '回收站恢复分类', '#' + id);
     } else if (op === 'purge') {
-      await env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(id).run();
-      await audit(env, request, '回收站彻底删除分类', '#' + id);
+      /* v789（数据一致性洞3·彻底删同理）：彻底删分类前，把它相关的**父子链路与资源归属**一并处理干净，
+         否则会留下两类孤儿：① 子分类的 parent_id 指向已物理不存在的分类（列表查不到、却仍能当父级被选中）；
+         ② 资源（含回收站里的）cid 仍指着这个已删分类，日后恢复时又落进"不存在的分类"里。
+         处理：资源 cid→0（【全部】）、子分类 parent_id→0（升为一级）、最后删分类本体。
+         三件事进**一次 batch**（D1 无交互式事务）。这里对**含已软删的资源**也一并重指 cid——
+         否则某条回收站资源日后恢复时会带着失效 cid 复活，等于把洞3 又造一遍。 */
+      const stmts = [
+        env.DB.prepare("UPDATE products SET cid = 0, updated_at = datetime('now') WHERE cid = ?").bind(id),
+        env.DB.prepare('UPDATE categories SET parent_id = 0 WHERE parent_id = ?').bind(id),
+        env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(id)
+      ];
+      await dbBatch(env, stmts); /* dbBatch：有 batch 走原子事务，无则逐条（失败照抛） */
+      await audit(env, request, '回收站彻底删除分类', '#' + id + '（其下资源已归入【全部】、子分类升为一级）');
     }
   } else if (kind === 'account') {
     /* v680：账号回收站——只有超级管理员能恢复/彻底删；超级管理员自己的账号不允许从这里动。 */

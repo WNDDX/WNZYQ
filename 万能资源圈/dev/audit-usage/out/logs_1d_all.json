@@ -1,0 +1,16 @@
+{
+ "ok": true,
+ "list": [],
+ "total": 0,
+ "page": 1,
+ "size": 3000,
+ "days": 1,
+ "truncated": false,
+ "summary": {
+  "range": 1,
+  "total": 0,
+  "people": [],
+  "actions": [],
+  "byDay": []
+ }
+}

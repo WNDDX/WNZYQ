@@ -37,22 +37,54 @@ export async function onRequestPost(context) {
       const name = String(b.name || '').trim().slice(0, 60);
       if (!name) return json({ ok: false, msg: '分类名不能为空' }, 400);
       const parentId = Number(b.parent_id) || 0;
+      /* v7xx（权限审计 M2：同一动作两条路、锁只装在一条路上）：
+         categories.js POST 有「父分类必须在授权范围内」的检查（v440 复检专门补的），
+         而这里**同一个动作**只判了 batch.import —— 于是只勾了「批量导入」的账号可以通过
+         导入把二级分类挂到别人的一级分类下面（等于在别人的树里造节点）。
+         这里照抄 categories.js 的写法，并补上「父分类必须存在且是一级」的同一套结构校验。 */
+      if (parentId !== 0 && au.role !== 'super') {
+        const { catAllowed } = await import('../../_perms.js');
+        if (!catAllowed(parentId, au.role, typeof au.perms === 'string' ? parsePerms(au.perms) : null)) {
+          return json({ ok: false, msg: '该功能未开放' }, 403);
+        }
+      }
+      if (parentId !== 0) {
+        const parent = await env.DB.prepare('SELECT id, parent_id FROM categories WHERE id = ? AND deleted_at IS NULL').bind(parentId).first();
+        if (!parent) return json({ ok: false, msg: '所属一级分类不存在' }, 400);
+        if (Number(parent.parent_id) !== 0) return json({ ok: false, msg: '仅支持两级分类' }, 400);
+      }
       const ins = await env.DB.prepare('INSERT INTO categories (name, sort, parent_id, is_hidden, created_by) VALUES (?,?,?,?,?)')
         .bind(name, Number(b.sort) || 0, parentId, b.is_hidden ? 1 : 0, au.username).run();
       const newId = (ins.meta && ins.meta.last_row_id) || 0;
-      if (newId && au.role !== 'super') {
+      /* v7xx（权限审计 M2 附带：业务接口顺手改权限表）：
+         原来这里直接 `UPDATE admin_users SET perms=? WHERE username=?` —— 一个业务动作在写权限表，
+         一次写错就是提权。现在收紧成三条硬约束，任何一条不满足就不追加（最坏结果是"新分类暂时看不到"）：
+           ① 只改**我自己**那一行（按 id + utype='u' 定位，不只按 username 字符串匹配）；
+           ② 只接受数组形态的 catsScope（'all' 本来就能看到，无需追加）；
+           ③ 只在数组里**追加刚建的这一个 id**，不合并任何来自外部的 perms 内容。 */
+      if (newId && au.role !== 'super' && au.utype === 'u') {
         try {
           const rawStr = typeof au.perms === 'string' ? au.perms : JSON.stringify(au.perms || {});
           const perms = parsePerms(rawStr);
           if (Array.isArray(perms.catsScope)) {
-            const ids = perms.catsScope.slice();
-            if (ids.indexOf(Number(newId)) === -1) ids.push(Number(newId));
-            const raw = JSON.parse(rawStr) || {};
-            raw.catsScope = ids;
-            await env.DB.prepare('UPDATE admin_users SET perms = ? WHERE username = ?').bind(JSON.stringify(raw), au.username).run();
+            const mine = await env.DB.prepare('SELECT id, perms FROM admin_users WHERE id = ? AND deleted_at IS NULL').bind(au.id).first();
+            const rowPerms = mine && mine.perms ? JSON.parse(mine.perms) : null;
+            if (rowPerms && Array.isArray(rowPerms.catsScope)) {
+              const ids = rowPerms.catsScope.map(Number).filter((x) => x > 0);
+              if (ids.indexOf(Number(newId)) === -1) {
+                ids.push(Number(newId));
+                rowPerms.catsScope = ids;
+                await env.DB.prepare("UPDATE admin_users SET perms = ? WHERE id = ? AND deleted_at IS NULL")
+                  .bind(JSON.stringify(rowPerms), au.id).run();
+              }
+            }
           }
         } catch (e) { /* 追加失败不影响建分类本身（最坏是这条资源暂时看不到） */ }
       }
+      try {
+        const { audit } = await import('../../_utils.js');
+        await audit(env, request, '导入新建分类', name + (parentId ? ('（父类#' + parentId + '）') : ''));
+      } catch (e) {}
       return json({ ok: true, id: newId, created_by: au.username });
     }
 
