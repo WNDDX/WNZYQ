@@ -839,7 +839,7 @@ const __rate = new Map();
         用户以为没设、一保存就把定时清掉 → 统一转成带 T；
      ② 带秒或毫秒的值（"…T08:01:30.000Z"）截到分钟，避免字符串比较时长短不一。
    注意：**存储保持带 T**，因为前端回显直接用的是 input.value；读取端比较时再
-   datetime(replace(x,'T',' ')) 归一化（见 api/products.js），两边都不吃亏。 */
+   datetime(replace(x,'T',' ')) 归一化（唯一源：本文件的 scheduleSql()），两边都不吃亏。 */
 export function normScheduleTime(v) {
   const raw = String(v == null ? '' : v).trim().replace(' ', 'T');
   if (!raw) return null;
@@ -909,6 +909,80 @@ export async function ensureUpdatedBy(env) {
   try { await env.DB.prepare("ALTER TABLE products ADD COLUMN updated_by TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
 }
 
+/* ===== v788：北京时区 ⇄ UTC 边界的唯一实现（项目里只此一份，别的文件不许再写第二份） =====
+   为什么要有它：全站 created_at 一律存 UTC 文本（datetime('now')），但"一天"按北京时间切
+   [当日 00:00, 次日 00:00)。过去为了切日，SQL 里写 `date(created_at,'+8 hours') >= ?` ——
+   列被函数包住，SQLite 只能用不上索引，条条统计 SQL 全表扫（实测统计页一次读 7,300 行 / 1,382 ms）。
+   正确做法：**时区补偿在应用层算成 UTC 边界，SQL 里只做裸列比较**（>= ? AND < ?），索引才生效。
+   用法：const f = bjRangeFilter('stats.created_at', startDay, endDay); sql += f.sql; params.push(...f.params); */
+export const BJ_OFFSET_MS = 8 * 3600 * 1000;
+
+/** 毫秒时间戳 → SQLite datetime 文本（'YYYY-MM-DD HH:MM:SS'，与 datetime('now') 同格式，可直接字符串比较）。 */
+export function toUtcStamp(ms) {
+  return new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+}
+
+/** 北京"今天"的日期串 'YYYY-MM-DD'。
+ *  注：track.js / stats.js / _autocollect.js 里各有一份等价的本地写法（历史原因），
+ *  本轮只把新代码统一到这里；以后动到那几处时顺手收敛，别再新增第 5 份。 */
+export function bjToday() {
+  return new Date(Date.now() + BJ_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** 北京日 'YYYY-MM-DD' 当天 00:00:00 对应的 UTC 文本（= 该北京日起点，闭区间下界）。 */
+export function bjDayStartUtc(dayStr) {
+  const t = Date.parse(String(dayStr || '').slice(0, 10) + 'T00:00:00Z');
+  if (!isFinite(t)) return '';
+  return toUtcStamp(t - BJ_OFFSET_MS);
+}
+
+/** 北京日 'YYYY-MM-DD' 次日 00:00:00 对应的 UTC 文本（右开区间上界，避免 23:59:59 边界漏数据）。 */
+export function bjDayEndUtcExclusive(dayStr) {
+  const t = Date.parse(String(dayStr || '').slice(0, 10) + 'T00:00:00Z');
+  if (!isFinite(t)) return '';
+  return toUtcStamp(t + 86400000 - BJ_OFFSET_MS);
+}
+
+/**
+ * 生成"北京日闭区间"的 SQL 片段（左闭右开），列不套函数 ⇒ 可走索引。
+ * @param {string} col 裸列名，例如 'stats.created_at' / 'created_at'
+ * @param {string} startDay 起始北京日 'YYYY-MM-DD'
+ * @param {string} endDay 结束北京日 'YYYY-MM-DD'（含当天）
+ * @return {{sql: string, params: string[]}} sql 以 ' AND ' 开头
+ */
+export function bjRangeFilter(col, startDay, endDay) {
+  return {
+    sql: ' AND ' + col + ' >= ? AND ' + col + ' < ?',
+    params: [bjDayStartUtc(startDay), bjDayEndUtcExclusive(endDay)],
+  };
+}
+
+/* v788（Bug#3）：audit_log 原来**一个索引都没有**，打开一次操作日志要跑 5 条 SQL，
+   条条全表扫（实测 4,064 行 × 5 ≈ 16,377 行/次，1,933 ms）。
+   幂等建索引（沿用 ensureBindingsTable 的模式）——install.js 在已初始化的站点会直接 403，
+   所以光写进 install.js 是**永远不会执行**的，必须有一条运行期自愈通道。
+
+   为什么最终是这 3 个、而不是"created / admin / action 三个单列"（实测两组都跑过，4,064 行）：
+     ① idx_audit_log_created(created_at DESC)              —— COUNT 窗口：SCAN → SEARCH … COVERING INDEX，0.41→0.20 ms
+     ② idx_audit_log_created_admin(created_at, admin)      —— GROUP BY admin：0.63→0.40 ms
+     ③ idx_audit_log_created_action(created_at, action)    —— GROUP BY action：0.69→0.43 ms
+   而单列 (admin) / (action) 会把这两条 GROUP BY **拖慢**（0.63→1.04 / 0.69→1.09）：
+   优化器为了分组挑了单列索引，但 created_at 的范围条件不在索引里 ⇒ 每行回表随机取 created_at。
+   所以最终按"范围列打头 + 分组列跟在后面"的复合索引来建；单列 admin 也**故意不建**
+   （加了会重新把 GROUP BY admin 的耗时顶回 0.91 ms）。这是实测选型，不是拍脑袋。 */
+let __auditIdxEnsured = false;
+export async function ensureAuditIndexes(env) {
+  if (__auditIdxEnsured) return;
+  try {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL DEFAULT (datetime('now')), admin TEXT NOT NULL DEFAULT 'admin', action TEXT NOT NULL, target TEXT NOT NULL DEFAULT '')").run();
+    await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log(created_at DESC)').run();
+    await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_audit_log_created_admin ON audit_log(created_at, admin)').run();
+    await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_audit_log_created_action ON audit_log(created_at, action)').run();
+    __auditIdxEnsured = true; /* 只在全部成功后才置位：D1 偶发失败时下一次请求会重试。
+                                 CREATE INDEX IF NOT EXISTS 本身幂等，并发重复执行也无害。 */
+  } catch (e) { console.error('v788 ensureAuditIndexes 失败（调用方按无索引兜底，功能不受影响只慢）:', e && e.message); }
+}
+
 /* #64 数据变更留痕（audit_log 表，60 天自动清理覆盖） */
 export async function audit(env, request, action, target) {
   try {
@@ -970,4 +1044,133 @@ export function checkContactUrl(v) {
     return '这看起来是图片地址：客服链接请填对话页（微信/QQ 等），二维码请填到【客服二维码】那一栏';
   }
   return '';
+}
+
+
+/* ==========================================================================
+   v7xx：两处「同一段语义被抄成两份、各自演化后行为不一致」的唯一源收口
+   背景：定时上下架的 SQL 谓词、首页/后台的数据版本串，原来各写两份——
+         一份修了、另一份没修，于是同一件数据在两个接口里表现不同（首页定时不触发、
+         后台改设置不刷新）。现在两件事各只有一份实现，调用方只准调这里的函数。
+   ========================================================================== */
+
+/* ---- ① 定时上下架的时间比较谓词（唯一源） --------------------------------
+   写入侧 normScheduleTime() 存的是 "YYYY-MM-DDTHH:MM"（带 T，因为 <input type="datetime-local">
+   回显直接用 input.value，改不得）；比较侧 datetime('now','+8 hours') 生成的却是
+   "YYYY-MM-DD HH:MM:SS"（带空格）。SQLite 比字符串是按字节的，第 10 位 'T'(84) 永远大于 ' '(32)
+   ⇒ 【同一天内】的定时永远判不出"到点了"，要等到次日 0 点才生效（＝定时下架晚一整天）。
+   统一用 datetime(replace(x,'T',' ')) 归一化再比，历史数据不用迁移、存储格式不用改。
+   用法（务必走这个函数，不要手写 replace）：
+     `... AND ${scheduleSql('schedule_on')} <= datetime('now', '+8 hours')`
+   ⚠ col 只允许本仓库调用方硬编码的列名（schedule_on / schedule_off），**不要**传外部输入。
+   ⚠ 代价说清楚：replace() 让这一列用不上索引（表达式不成列）→ 现在 19 条资源无感；
+     到 2,000 条以上会退化成每次全表扫（首页 /api/shop/home 是高频入口，会明显变贵）。
+     届时的正确修法是加一个归一化影子列（写入时同时写 schedule_on_u='YYYY-MM-DD HH:MM'），
+     把这里改成直比列，只改这一处即可。 */
+export function scheduleSql(col) {
+  return "datetime(replace(" + col + ",'T',' '))";
+}
+
+/* ---- ② 数据版本串（唯一源） ----------------------------------------------
+   版本串的用途：客户端带 ?v=lastVersion 来问"有变化吗"，相等就回 { unchanged:true } 省一次全量下发。
+   因此它必须是【用户能看到的东西的指纹】，而不是"随便什么会动的数字"：
+     · 以前首页算的是 settings 的【值 hash】，后台算的是 settings 的【COUNT(*)】——
+       改一个设置的值，行数一字不变 ⇒ 后台版本串一字不变 ⇒ 后台永远回 unchanged ⇒
+       后台看到的是 sessionStorage 里的旧设置（"改了没反应"就是这么来的）。
+     · 分类同理：首页只看可见分类【条数】、后台只看 MAX(id) ⇒ 改分类名谁都不变。
+   现在两边共用 versionToken()，口径统一为下面这套（一次 D1 往返，5 个标量子查询）：
+     p{资源数} _ m{资源最大更新时间} _ c{分类数} _ f{分类指纹hash} _ s{设置指纹hash}
+   —— 分类指纹里带 name/sort/parent_id/is_hidden，改名、调序、隐藏、换父级、增删都会变；
+      设置指纹里带 key+value，改任何一个值都会变。
+   ⚠ 刻意排除「每天自己就会变」的设置键（见 VOLATILE_SETTING_KEYS），
+     否则版本串天天变，所有客户端白白重拉全量。
+   ⚠ 区分两个口径（opts）：
+     · publicKeysOnly:true → 设置指纹只算前台真正会展示的那些键（首页用；后台内部键（如统计保留天数）
+       改了跟访客所见无关，不该顶翻全体访客的版本号）
+     · withThumb:true     → 追加【有小图的资源数】（首页 payload 带 thumb；不进版本串的话
+       老访客带着旧 v 来，服务端比对相等就回 unchanged，前端永远用本地旧 payload → 一辈子拿原图）
+   ⚠ 全量失败（接口查不动）时返回 'nb_'+Date.now()：宁可每次当新版本多传数据，
+     也绝不给前端"没变"的错觉。 */
+
+/* 前台可见的设置键（唯一源）：/api/shop/home 下发哪些键、版本指纹算哪些键，共用这一份。 */
+export const PUBLIC_SETTING_KEYS = [
+  'shop_name', 'shop_logo', 'contact_url', 'group_url', 'contact_qr',
+  'group_qr', 'gzh_qr', 'announcement', 'announcement_mode', 'announcements',
+  'resource_bind_limit',
+];
+
+/* 每天/每轮自动化自己就会变的键：绝不进版本串（否则版本天天变 → 全体客户端白重拉全量） */
+const VOLATILE_SETTING_KEYS = [
+  'last_cleanup_date', 'client_err_cleanup', 'last_global_sweep', 'vitals_cleanup',
+  'auto_collect_state', 'auto_collect_lock', 'auto_collect_last',
+];
+
+/* djb2 变体：稳定、够短、无依赖。设置值/分类名可能有几千字，绝不能把原值直接拼进版本串。 */
+function shortDigest(str) {
+  const s = String(str == null ? '' : str);
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) { h = ((h << 5) + h + s.charCodeAt(i)) | 0; }
+  return (h >>> 0).toString(36);
+}
+
+/* 只留字母数字：版本串要进 URL（?v=），不能带空格/冒号，也不能太长 */
+function compactDigits(v) {
+  return String(v == null ? '' : v).replace(/[^0-9A-Za-z]/g, '');
+}
+
+/* 拼 SQL：字符串字面量只来自本文件写死的键名/列名，不接受外部输入。
+   char(1)/char(2) 当分隔符（等价于 \u0001/\u0002，但让 SQL 文本保持纯 ASCII）。
+   内层子查询负责排序，外层 GROUP_CONCAT 汇总；分类和设置表都很小，代价可忽略。 */
+function buildVersionSql(withThumb, publicOnly) {
+  const keyList = publicOnly ? PUBLIC_SETTING_KEYS : VOLATILE_SETTING_KEYS;
+  const keyCond = (publicOnly ? 'key IN (' : 'key NOT IN (')
+    + keyList.map((k) => "'" + String(k).replace(/'/g, "''") + "'").join(',') + ')';
+  return `SELECT
+         (SELECT COUNT(*) FROM products WHERE deleted_at IS NULL) AS pn,
+         (SELECT COALESCE(MAX(updated_at), '') FROM products WHERE deleted_at IS NULL) AS pm,
+         (SELECT COUNT(*) FROM categories WHERE deleted_at IS NULL) AS cn,
+         (SELECT COALESCE(GROUP_CONCAT(cf, char(1)), '') FROM (
+            SELECT id || char(2) || COALESCE(name,'') || char(2) || COALESCE(sort,0) || char(2)
+                   || COALESCE(parent_id,0) || char(2) || COALESCE(is_hidden,0) AS cf
+            FROM categories WHERE deleted_at IS NULL ORDER BY id
+         )) AS cfp,
+         (SELECT COALESCE(GROUP_CONCAT(kv, char(1)), '') FROM (
+            SELECT key || char(2) || COALESCE(value,'') AS kv FROM settings WHERE ${keyCond} ORDER BY key
+         )) AS ssp${withThumb ? `,
+         (SELECT COUNT(*) FROM products WHERE deleted_at IS NULL AND thumb_ok = 1) AS pt` : ''}`;
+}
+
+async function readVersionRow(env, withThumb, publicOnly) {
+  try {
+    const row = await env.DB.prepare(buildVersionSql(withThumb, publicOnly)).first();
+    if (row) return row;
+  } catch (e) { /* 带 pt 的那条挂了（thumb_ok 列还没迁上）→ 下面退回不含 pt 的口径 */ }
+  if (withThumb) {
+    try {
+      const row2 = await env.DB.prepare(buildVersionSql(false, publicOnly)).first();
+      if (row2) return row2;
+    } catch (e2) { /* 落到兜底 */ }
+  }
+  return null;
+}
+
+/* 返回数据版本串。opts: { publicKeysOnly?: boolean, withThumb?: boolean } */
+export async function versionToken(env, opts) {
+  const o = opts || {};
+  const withThumb = o.withThumb === true;
+  const row = await readVersionRow(env, withThumb, o.publicKeysOnly === true);
+  if (!row) return 'nb_' + Date.now();
+  let out = 'v2p' + (row.pn == null ? 0 : row.pn)
+    + '_m' + compactDigits(row.pm)
+    + '_c' + (row.cn == null ? 0 : row.cn)
+    + '_f' + shortDigest(row.cfp)
+    + '_s' + shortDigest(row.ssp);
+  if (withThumb) out += '_t' + (row.pt === undefined || row.pt === null ? 'x' : row.pt);
+  return out;
+}
+
+/* 给调用方拼"版本串 + 自己额外的易变段"用（只有后台首屏需要：它的今日数字跟着 stats 变）。
+   统一从这里压成 URL 安全的样子，避免各调用方各写一套清洗。 */
+export function versionSuffix(name, value) {
+  return '_' + String(name || 'x').replace(/[^0-9A-Za-z]/g, '') + compactDigits(value);
 }

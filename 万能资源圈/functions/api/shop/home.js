@@ -3,11 +3,14 @@
  * 前台首页聚合接口（R308）：一次返回首屏全部数据
  * 带版本号：客户端传 ?v=lastVersion，没变则返回 { unchanged: true }
  */
-import { cleanProduct, cleanVariantPublic, ensureProductColumns, ensureSoftDelete, ensureThumbOk, ensureVariantColumns, json, publicAnnouncements } from '../../_utils.js'; // v299（用户 10-04 23:11）：修复引用层级错误致 Cloudflare 构建失败
+import { PUBLIC_SETTING_KEYS, cleanProduct, cleanVariantPublic, ensureProductColumns, ensureSoftDelete, ensureThumbOk, ensureVariantColumns, json, publicAnnouncements, scheduleSql, versionToken } from '../../_utils.js'; // v299（用户 10-04 23:11）：修复引用层级错误致 Cloudflare 构建失败；v7xx：版本串与定时谓词改走 _utils 唯一源
 
 // v317（用户 10-05 18:40）：根因→老板拍板规则1/2/3/4+优化2/3/4，v315全量返回需改回首屏只拿第一页，翻页/切分类/搜索点到才拉；修法→恢复20条分页，首屏一趟拿第一页+分类+设置，其余前端按需拉取。
 /* v383：+ group_url/contact_qr/group_qr/gzh_qr——客服/群聊链接与三张二维码全量走设置值 */
-const PUBLIC_KEYS = ['shop_name', 'shop_logo', 'contact_url', 'group_url', 'contact_qr', 'group_qr', 'gzh_qr', 'announcement', 'announcement_mode', 'announcements', 'resource_bind_limit'];
+/* v7xx：这份键表不再写在本地——改由 _utils.js 的 PUBLIC_SETTING_KEYS 提供唯一源。
+   原因：同一个键表原来抄了两份（本文件下发用、版本指纹用），加一个新键很容易只改一处，
+   结果"设置里能看到、版本号里漏算" → 改了前台不刷新。现在下发与指纹共用这一份。 */
+const PUBLIC_KEYS = PUBLIC_SETTING_KEYS;
 const HOME_PAGE_SIZE = 20;
 
 /* v631U（老板 09:28 拍板：有备无患，提前加固）——本接口是全站唯一"每次访问都真打 D1"的入口，
@@ -33,68 +36,23 @@ async function readFullCache(url) {
   } catch (e) { return null; }
 }
 
-/* v634（QA 第二轮 P1）：原来版本串里的 s${sn} 取的是 settings 表的**行数**。
-   改公告只是 UPDATE 某一行的 value，行数一字不变 → 版本号一字不变 → 老访客带着同一个 ?v= 请求，
-   服务端比对 clientV === serverV 就回 { unchanged: true } 且不带数据 → 前端永远用 localStorage 里的旧公告。
-   （全新无痕访客不带 v，反而立刻看到新值——现象正是"老访客看不到、新访客看得到"。）
-   改为对【用户可见设置值】做内容指纹：覆盖的 key 与 PUBLIC_KEYS 一致（真正会影响前台展示的那些），
-   刻意**不**包含 last_cleanup_date / vitals_cleanup / auto_collect_state 这类每天自己会变的时间戳，
-   否则版本号天天变，白白让所有客户端重拉全量。
-   11 个子查询与原来 4 个写在同一条 SQL 里，仍然只打一次 D1 往返。 */
-/* 稳定、够短、无依赖的 djb2 变体。公告 JSON 可能几千字，绝不能把原值直接拼进版本串。 */
-function shortHash(str) {
-  let h = 5381;
-  for (let i = 0; i < str.length; i++) { h = ((h << 5) + h + str.charCodeAt(i)) | 0; }
-  return (h >>> 0).toString(36);
-}
-
-// 计算数据版本（ Beijing 时间口径，与 U8 统一 ）
-/* 原来 3 条独立 SQL 并行发；现在合成 1 条，语义完全不变（多个标量子查询） */
-/* v692：版本串里加进【有小图的资源数】pt。
-   原因：本轮给响应加了 thumb 字段，而 thumb 由 products.thumb_ok 决定——它是后台补传/上传时才变的。
-   不进版本串的话，老访客带着 localStorage 里的旧 v 来请求，服务端比对相等就回 { unchanged: true }，
-   前端永远用本地旧 payload（没有 thumb → 一辈子取 600px 原图，小图等于白做）。
-   pt 查不到（列还没迁移）时**不能**让整条 SQL 挂掉：挂掉会落到 'nb_'+Date.now() 兜底，
-   变成【每次请求都当新版本】→ 每次都全量下发 + 每次写边缘缓存，比不加速更糟。
-   所以下面用 withThumb 参数化：带 pt 查失败就退回不带 pt 的老 SQL，版本照样稳定。 */
+/* v634（QA 第二轮 P1）：版本串里 s 那一段原来取的是 settings 表的**行数**——改公告只是 UPDATE 某一行的
+   value，行数一字不变 → 版本号不变 → 老访客回 unchanged、永远用本地旧公告（新访客反而正常）。
+   该教训在 v7xx 收敛为全站一条：版本串必须对【值】做指纹（唯一源 _utils.js versionToken）。
+   历史沿革：v634 在本文件里对 11 个公开键做值 hash；v7xx 把它挪进 _utils 供前后台共用。 */
+/* v7xx：版本串不再由本文件自己算——改走 _utils.js 的 versionToken()，与 /api/admin/dashboard 同一份语义。
+   原来的两份实现（本文件：settings 取【值 hash】；dashboard：settings 取【COUNT(*)】、分类取 MAX(id)）
+   语义不同，于是"改一个设置的值 / 改一个分类名"只有前台版本号会变，后台一直 unchanged →
+   后台看到的是 sessionStorage 里的旧数据，这正是"改了没反应"类投诉的温床。
+   opts 说明（为什么首页与后台的两个口径仍要区分）：
+     · publicKeysOnly:true —— 设置指纹只算【前台真正展示的键】（PUBLIC_SETTING_KEYS）。
+       后台内部键（如统计保留天数）改了跟访客所见无关，不该顶翻全体访客的版本号让他们重拉全量。
+     · withThumb:true —— 追加【有小图的资源数】。payload 里有 thumb（由 products.thumb_ok 决定），
+       它不进版本串的话，老访客带旧 v 来、服务端比对相等就回 unchanged，前端一辈子用本地旧 payload（没 thumb）→ 永远取原图。
+   版本串格式变化（p… → v2p…）会让老客户端不等一次、重拉一次全量：一次性、可接受，
+   正好让老访客把旧缓存换掉，因此不加兼容分支。 */
 async function computeVersion(env) {
-  const build = (withThumb) => `SELECT
-         (SELECT COUNT(*) FROM products WHERE deleted_at IS NULL) AS pn,
-         (SELECT COALESCE(MAX(updated_at), '') FROM products WHERE deleted_at IS NULL) AS pm,
-         (SELECT COUNT(*) FROM categories WHERE is_hidden = 0 AND deleted_at IS NULL) AS cn,
-         ${withThumb ? "(SELECT COUNT(*) FROM products WHERE deleted_at IS NULL AND thumb_ok = 1) AS pt," : ''}
-         (SELECT COALESCE(value,'') FROM settings WHERE key='announcements')     AS s_ann,
-         (SELECT COALESCE(value,'') FROM settings WHERE key='announcement')      AS s_an1,
-         (SELECT COALESCE(value,'') FROM settings WHERE key='announcement_mode') AS s_am,
-         (SELECT COALESCE(value,'') FROM settings WHERE key='contact_url')       AS s_cu,
-         (SELECT COALESCE(value,'') FROM settings WHERE key='group_url')         AS s_gu,
-         (SELECT COALESCE(value,'') FROM settings WHERE key='contact_qr')        AS s_cq,
-         (SELECT COALESCE(value,'') FROM settings WHERE key='group_qr')          AS s_gq,
-         (SELECT COALESCE(value,'') FROM settings WHERE key='gzh_qr')            AS s_zq,
-         (SELECT COALESCE(value,'') FROM settings WHERE key='shop_name')         AS s_nm,
-         (SELECT COALESCE(value,'') FROM settings WHERE key='shop_logo')         AS s_lg,
-         (SELECT COALESCE(value,'') FROM settings WHERE key='resource_bind_limit') AS s_bl`;
-  let row = null;
-  try { row = await env.DB.prepare(build(true)).first(); }
-  catch (e) { /* thumb_ok 列还没迁上 → 退回老口径（版本照样稳定，只是不含小图指纹） */ }
-  if (!row) {
-    try { row = await env.DB.prepare(build(false)).first(); } catch (e2) { row = null; }
-  }
-  try {
-    if (row) {
-      /* 用 \u0001 作分隔，避免【a|b】和【a】【|b】拼出同一个串 */
-      const sig = [
-        row.s_ann, row.s_an1, row.s_am, row.s_cu, row.s_gu,
-        row.s_cq, row.s_gq, row.s_zq, row.s_nm, row.s_lg, row.s_bl
-      ].map((v) => (v === null || v === undefined ? '' : String(v))).join('\u0001');
-      /* 兼容性说明：版本串格式由 s17 变成 s<hash>，老客户端带旧格式来请求必然不等 → 重拉一次全量。
-         这是一次性的、可接受的（正好让老访客把旧缓存换掉），因此不加任何兼容分支。
-         v692：再加 t<有小图数>——payload 形状变了（多了 thumb），老访客必须重拉一次。 */
-      return `p${row.pn}_${row.pm}_c${row.cn}_s${shortHash(sig)}_t${row.pt === undefined || row.pt === null ? 'x' : row.pt}`;
-    }
-  } catch (e) { /* 落到下面的兜底 */ }
-  /* 兜底：查不动就每次当新版本——宁可多传数据，也不给前端"没变"的错觉 */
-  return 'nb_' + Date.now();
+  return versionToken(env, { publicKeysOnly: true, withThumb: true });
 }
 
 export async function onRequestGet(context) {
@@ -131,12 +89,19 @@ export async function onRequestGet(context) {
   }
 
   // 第 1 轮（并行）：版本指纹 + 定时预检 + 列迁移 + 分类 + 设置
+  /* v7xx：定时预检的 4 处谓词统一走 scheduleSql()（唯一源）。
+     原来是手写 `schedule_on <= datetime('now','+8 hours')`——而写入侧 normScheduleTime() 存的是
+     "YYYY-MM-DDTHH:MM"（带 T），字符串比大小第 10 位 'T'(84) > ' '(32) ⇒【同一天内】的定时永远判不到点，
+     要等到次日 0 点才生效（＝首页的定时上下架一直比 /api/products 晚一整天的元凶）。
+     need_show / need_hide 的对称性：show 用 【已下架且 schedule_on 到点】、改成上线；
+                                   hide 用 【已上线且 schedule_off 到点】、改成下架。
+     两半各自都用自己那列（on 对 on、off 对 off），没有写反。 */
   const [version, pre, , catRes, setRes] = await Promise.all([
     computeVersion(env),
     env.DB.prepare(
       `SELECT
-         EXISTS(SELECT 1 FROM products WHERE is_online = 0 AND schedule_on IS NOT NULL AND schedule_on <= datetime('now', '+8 hours') AND deleted_at IS NULL) AS need_show,
-         EXISTS(SELECT 1 FROM products WHERE is_online = 1 AND schedule_off IS NOT NULL AND schedule_off <= datetime('now', '+8 hours') AND deleted_at IS NULL) AS need_hide`
+         EXISTS(SELECT 1 FROM products WHERE is_online = 0 AND schedule_on IS NOT NULL AND ${scheduleSql('schedule_on')} <= datetime('now', '+8 hours') AND deleted_at IS NULL) AS need_show,
+         EXISTS(SELECT 1 FROM products WHERE is_online = 1 AND schedule_off IS NOT NULL AND ${scheduleSql('schedule_off')} <= datetime('now', '+8 hours') AND deleted_at IS NULL) AS need_hide`
     ).first().catch(() => null),
     (async () => { await ensureProductColumns(env); await ensureVariantColumns(env); })().catch(() => {}),
     env.DB.prepare('SELECT id, name, sort, parent_id, is_hidden FROM categories WHERE is_hidden = 0 AND deleted_at IS NULL ORDER BY sort ASC, id ASC').all().catch(() => ({ results: [] })),
@@ -152,13 +117,13 @@ export async function onRequestGet(context) {
     if (pre && pre.need_show) {
       await env.DB.prepare(
         `UPDATE products SET is_online = 1, is_hidden = 0, updated_at = datetime('now')
-         WHERE is_online = 0 AND schedule_on IS NOT NULL AND schedule_on <= datetime('now', '+8 hours') AND deleted_at IS NULL` /* v440：定时上线不碰数据缓存中的资源 */
+         WHERE is_online = 0 AND schedule_on IS NOT NULL AND ${scheduleSql('schedule_on')} <= datetime('now', '+8 hours') AND deleted_at IS NULL` /* v440：定时上线不碰数据缓存中的资源 */
       ).run();
     }
     if (pre && pre.need_hide) {
       await env.DB.prepare(
         `UPDATE products SET is_online = 0, updated_at = datetime('now')
-         WHERE is_online = 1 AND schedule_off IS NOT NULL AND schedule_off <= datetime('now', '+8 hours') AND deleted_at IS NULL`
+         WHERE is_online = 1 AND schedule_off IS NOT NULL AND ${scheduleSql('schedule_off')} <= datetime('now', '+8 hours') AND deleted_at IS NULL`
       ).run();
     }
   } catch (e) {}

@@ -83,22 +83,59 @@ export async function onRequestGet(context) {
   }
 }
 
+/**
+ * DELETE /api/admin/errors?id=N    → 只删这一条
+ * DELETE /api/admin/errors?confirm=all → 清空全部
+ *
+ * v781 数据安全整改：**不带 id 的请求曾经等于【全表清空】**，而且是用
+ * `Number(params.get('id') || 0)` 解析的——`?id=`、`?id=abc`、`?id=-1` 全都会解析成 0，
+ * 悄悄掉进清空分支。一次手滑的前端改动（模板拼错一个 id）就能把整张报错表抹掉，事后查不到任何线索。
+ *
+ * 现在分三道口子：
+ *  ① 传了 id 就必须是**正整数**，否则 400 且一行都不删（不再降级成大范围删除）。
+ *  ② 清空全部必须带 `?confirm=all`——这是显式动作，不许被"参数没解析出来"顺带触发。
+ *  ③ 兼容老前端（assets/admin-import.js 的【清空记录】按钮发的是不带任何查询串的 DELETE）：
+ *     只有「完全没带查询串」**且** 调用者是超级管理员时才按老的清空全部放行，并在审计里注明来源。
+ *     带查询串却解析不出 id 的请求在上面第①步就被 400 拦了，所以这条路不会成为后门。
+ *     前端补上 `?confirm=all` 之后，第③条自然失效（保留它是为了不在同一轮里改坏两个仓库）。
+ */
 export async function onRequestDelete(context) {
   const { env, request } = context;
   const auth = await requirePerm(env, request, 'system.err');
   if (auth instanceof Response) return auth;
   try {
-    /* v780：支持按条删（右键【删除记录】）。带 ?id=N 就只删这一条，
-       不带 id 仍按原来的【清空全部】走，老调用方行为不变。 */
-    const id = Number(new URL(request.url).searchParams.get('id') || 0);
-    if (id > 0) {
+    /* v780：支持按条删（右键【删除记录】）。带 ?id=N 就只删这一条。 */
+    const url = new URL(request.url);
+    const rawId = url.searchParams.get('id');
+    const confirm = String(url.searchParams.get('confirm') || '').trim().toLowerCase();
+
+    if (rawId !== null) {
+      const id = Number(rawId);
+      if (!Number.isInteger(id) || id <= 0) {
+        return json({ ok: false, msg: 'ID 不合法，未执行任何删除（如要清空全部请显式加 confirm=all）' }, 400);
+      }
       await env.DB.prepare('DELETE FROM client_errors WHERE id = ?').bind(id).run();
       try { await audit(env, request, '删除前端报错', 'client_errors #' + id); } catch (e) {}
-      return json({ ok: true, id });
+      return json({ ok: true, id: id });
     }
-    await env.DB.prepare('DELETE FROM client_errors').run();
-    try { await audit(env, request, '清空前端报错', 'client_errors'); } catch (e) {}
-    return json({ ok: true });
+
+    /* 走到这里 = 没传 id：这是「清空全部」的意图，必须有显式确认 */
+    const legacyOk = (!url.search || url.search === '?') && auth.role === 'super';
+    if (confirm !== 'all' && !legacyOk) {
+      return json({
+        ok: false,
+        msg: '清空全部需要显式确认：请在请求里加 ?confirm=all',
+        need_confirm: true
+      }, 400);
+    }
+
+    const r = await env.DB.prepare('DELETE FROM client_errors').run();
+    const deleted = Number((r && r.meta && r.meta.changes) || 0);
+    try {
+      await audit(env, request, '清空前端报错',
+        'client_errors 共 ' + deleted + ' 条' + (confirm === 'all' ? '（confirm=all）' : '（旧版前端未带确认参数）'));
+    } catch (e) {}
+    return json({ ok: true, deleted: deleted });
   } catch (e) {
     return json({ ok: false, msg: '清空失败' }, 500);
   }

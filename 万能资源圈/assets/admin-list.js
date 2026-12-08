@@ -307,6 +307,10 @@ __flushPendingAdmin();
 
 
 function __clearAdminSkel(box) { if (!box) return; var _s = box.querySelectorAll('.admin-skel'); for (var i = 0; i < _s.length; i++) { if (_s[i].parentNode) _s[i].parentNode.removeChild(_s[i]); } }
+window.__skelPhaseAdmin = function () {
+window.__adminSkelP = true;
+renderProductSkeleton();
+};
 function renderProductSkeleton(n) {
 var box = document.getElementById('productList'); if (!box) return;
 if (box.querySelectorAll('.admin-skel').length > 0) return;

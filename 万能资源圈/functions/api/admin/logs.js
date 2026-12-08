@@ -9,7 +9,7 @@
  * 数据源：复用已有的 audit_log 表（系统本来就在写）。
  * 不建新表、不新增写入点——20 多个业务调用点自动被覆盖。
  */
-import { json, requirePerm, ensureAdminUsers } from '../../_utils.js';
+import { bjDayStartUtc, bjToday, ensureAdminUsers, ensureAuditIndexes, json, requirePerm, toUtcStamp } from '../../_utils.js';
 
 export async function onRequestGet(context) {
   try {
@@ -40,13 +40,22 @@ export async function onRequestGet(context) {
       await env.DB.prepare("CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL DEFAULT (datetime('now')), admin TEXT NOT NULL DEFAULT 'admin', action TEXT NOT NULL, target TEXT NOT NULL DEFAULT '')").run();
     } catch (e) {}
 
-    /* 时间窗口：1 天 = 北京时间今天 0 点起；7 / 30 天 = 滚动 N 天 */
-    const RANGE = days === 1
-      ? "created_at >= datetime('now', '+8 hours', 'start of day', '-8 hours')"
-      : "created_at >= datetime('now', '-" + days + " day')";
+    /* v788（性能）：audit_log 原来 0 索引 —— 打开一次日志要跑 5 条 SQL，条条全表扫
+       （实测 4,064 行 × 5 ≈ 16,377 行/次、1,933 ms）。这里幂等补 3 个索引（每次冷启动只跑一遍，
+       见 _utils.ensureAuditIndexes 里"为什么是这 3 个复合索引"的实测选型说明）。 */
+    await ensureAuditIndexes(env);
+
+    /* 时间窗口：1 天 = 北京时间今天 0 点起；7 / 30 天 = 滚动 N 天。
+       v788：窗口边界一律在**应用层**算好再绑参数 —— SQL 里不再写 datetime('now',…) 这类时区运算：
+         · 裸列比较才能吃到 idx_audit_log_created 的索引（原来 5 条 SQL 全是 SCAN 4,064 行）
+         · 边界成了一个可绑定的常量，EXPLAIN QUERY PLAN 里能直接看到 SEARCH … USING INDEX
+       口径没变：1 天 = 北京今天 00:00 起；N 天 = 此刻往前滚 N×24 小时。 */
+    const RANGE_START = days === 1 ? bjDayStartUtc(bjToday()) : toUtcStamp(Date.now() - days * 86400000);
+    const RANGE = 'created_at >= ?';
+    const rangeBinds = [RANGE_START];
 
     const where = [RANGE];
-    const binds = [];
+    const binds = rangeBinds.slice(); /* v788：窗口下界（RANGE 里的 ?）要排在最前面，顺序不能颠倒 */
     if (who) { where.push('admin = ?'); binds.push(who); }
     if (q) { where.push('(action LIKE ? OR target LIKE ?)'); binds.push('%' + q + '%'); binds.push('%' + q + '%'); }
     const w = 'WHERE ' + where.join(' AND ');
@@ -61,7 +70,7 @@ export async function onRequestGet(context) {
 
     /* ===== 员工操作日报：同一时间窗口内按人 / 按动作 / 按天汇总（搜索词也算进去） ===== */
     const sumWhere = [RANGE];
-    const sumBinds = [];
+    const sumBinds = rangeBinds.slice(); /* v788：同上，窗口下界必须先绑 */
     if (q) { sumWhere.push('(action LIKE ? OR target LIKE ?)'); sumBinds.push('%' + q + '%'); sumBinds.push('%' + q + '%'); }
     const sw = 'WHERE ' + sumWhere.join(' AND ');
     const runAgg = async (sql) => {
@@ -74,7 +83,7 @@ export async function onRequestGet(context) {
     };
     const people = await runAgg('SELECT admin AS who, COUNT(*) AS n FROM audit_log ' + sw + ' GROUP BY admin ORDER BY n DESC LIMIT 20');
     const actions = await runAgg('SELECT action, COUNT(*) AS n FROM audit_log ' + sw + ' GROUP BY action ORDER BY n DESC LIMIT 8');
-    const byDay = await runAgg("SELECT strftime('%Y-%m-%d', created_at, '+8 hours') AS day, COUNT(*) AS n FROM audit_log " + sw + ' GROUP BY day ORDER BY day DESC LIMIT 31');
+    const byDay = await runAgg("SELECT date(created_at, '+8 hours') AS day, COUNT(*) AS n FROM audit_log " + sw + ' GROUP BY day ORDER BY day DESC LIMIT 31');
 
     return json({
       ok: true,

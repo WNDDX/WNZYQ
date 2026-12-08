@@ -2459,7 +2459,7 @@ var btn = this;
 var go = function () {
 btn.disabled = true;
 if (window.__btnBusy) window.__btnBusy(btn, '清理中');
-fetch('/api/admin/errors', { method: 'DELETE', credentials: 'include' })
+fetch('/api/admin/errors?confirm=all', { method: 'DELETE', credentials: 'include' })
 .then(function (r) { return r.json(); })
 .then(function (d) {
 if (window.__btnIdle) window.__btnIdle(btn); btn.disabled = false;

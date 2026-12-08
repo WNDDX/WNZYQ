@@ -663,6 +663,7 @@ document.body.appendChild(t);
 requestAnimationFrame(function () { t.style.opacity = '1'; });
 setTimeout(function () { t.style.opacity = '0'; setTimeout(function () { try { document.body.removeChild(t); } catch (e) { if (window.__silent) window.__silent(e); } }, 300); }, 2000);
 }
+window.__shareToast = __shareToast;
 var __bodyLockCount = 0;
 function __scrollableAncestor(el) {
 for (var p = el; p && p !== document.body; p = p.parentNode) {
@@ -1835,10 +1836,10 @@ navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.
 }).catch(function () {});
 } catch (e) {}
 } });
-items.push({ label: '查看大图', fn: function () { if (window.__openLightbox) window.__openLightbox(src); else window.open(src, '_blank'); } });
+items.push({ label: '查看大图', fn: function () { if (window.openLightbox) window.openLightbox(src); else if (window.__openLightbox) window.__openLightbox(src); else window.open(src, '_blank'); } });
 return items;
 }
-items.push({ label: '查看大图', fn: function () { if (window.__openLightbox) window.__openLightbox(src); else window.open(src, '_blank'); } });
+items.push({ label: '查看大图', fn: function () { if (window.openLightbox) window.openLightbox(src); else if (window.__openLightbox) window.__openLightbox(src); else window.open(src, '_blank'); } });
 items.push({ label: '复制链接', fn: function () { copy(src, '图片地址已复制'); } });
 items.push({ label: '新窗口开', fn: function () { window.open(src, '_blank'); } });
 items.push({ label: '复制图片', fn: function () {
@@ -2368,6 +2369,7 @@ document.body.appendChild(t);
 setTimeout(function () { t.classList.add('leaving'); }, 2000);
 setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); next(); }, 2300);
 }
+window.__toastTop = __toastTop;
 return function (msg, type, undoFn) {
 if (undoFn) { showImmediate({ m: String(msg || ''), t: type || '', undo: undoFn }); return; }
 q.push({ m: String(msg || ''), t: type || '', undo: null });

@@ -401,7 +401,17 @@ window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage,
  function ready(fn) { if (document.readyState !== 'loading') fn(); else document.addEventListener('DOMContentLoaded', fn); }
  ready(function () {
  var cm = window.__ctxMenu; if (!cm) return;
- function tip(m) { if (typeof window.showToast === 'function') window.showToast(m); else if (window.__shareToast) { try { window.__shareToast(m); } catch (e) {} } }
+ /* v786 修【幻影全局·1】：本页只加载 ui-common.js + motion.js，没有 shop.js，
+    所以 window.showToast / window.toast 在本页从来不存在；而旧代码兜底取的 window.__shareToast
+    当时也没挂牌（在 ui-common.js 的 IIFE 里是局部）→ 拿到 undefined → 门户页所有提示
+    （"已复制到剪贴板" / "图片保存失败"）全部静默，用户以为复制没成功。
+    两个修点：① ui-common.js 现已挂牌 window.__shareToast；② 本页优先用全站统一 toast 队列
+    window.uiToast（ui-common.js 挂牌，位置按顶栏算），再退回 showToast / __shareToast。 */
+ function tip(m) {
+ if (typeof window.uiToast === 'function') { try { window.uiToast(m, 'info'); return; } catch (e0) {} }
+ if (typeof window.showToast === 'function') { window.showToast(m); return; }
+ if (window.__shareToast) { try { window.__shareToast(m); } catch (e) {} }
+ }
  function cp(t, m) { if (window.__shareCopyText) { try { window.__shareCopyText(t); } catch (e) {} } tip(m || '已复制到剪贴板'); }
  function saveImg(src) {
  try {

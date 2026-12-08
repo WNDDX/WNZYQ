@@ -41,9 +41,11 @@ CREATE TABLE IF NOT EXISTS products (
   schedule_off  TEXT,                          -- 定时隐藏时间（NULL=不定时）
   sort          INTEGER NOT NULL DEFAULT 0,
   created_at    TEXT    NOT NULL DEFAULT (datetime('now')),
-  updated_at    TEXT    NOT NULL DEFAULT (datetime('now'))
-,
-  created_by TEXT NOT NULL DEFAULT '';
+  updated_at    TEXT    NOT NULL DEFAULT (datetime('now')),
+  created_by    TEXT    NOT NULL DEFAULT ''  /* v787 修复 - 原来这句结尾写成了分号、且上一行缺逗号，
+                                                 products 表没被右括号闭合 -> 全新库初始化必 500。
+                                                 注意：本条注释里不许出现分号，install.js 用 split(分号) 拆 SQL */
+);
 CREATE TABLE IF NOT EXISTS product_variants (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   product_id  INTEGER NOT NULL,
@@ -139,6 +141,21 @@ CREATE TABLE IF NOT EXISTS resource_bindings (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_bindings_variant_device ON resource_bindings(variant_id, device_token);
 CREATE INDEX IF NOT EXISTS idx_bindings_variant ON resource_bindings(variant_id);
 CREATE INDEX IF NOT EXISTS idx_bindings_product ON resource_bindings(product_id);
+/* v788：#64 数据变更留痕表 + 索引，收进 install（全新库一次建齐；老库由 _utils.ensureAuditIndexes 运行期自愈）。
+   ⚠ install 接口在**已初始化**的站点会直接 403，所以这里的 CREATE INDEX 只对"全新库"生效——
+   线上存量库靠 ensureAuditIndexes，两处必须保持一致（索引定义别只改一边）。
+   索引选型（实测 4,064 行）：created 单列给窗口 COUNT；另两个复合索引
+   (created_at,admin) / (created_at,action) 给 GROUP BY —— 单列 admin/action 反而更慢，详见 _utils.js 注释。 */
+CREATE TABLE IF NOT EXISTS audit_log (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  admin      TEXT NOT NULL DEFAULT 'admin',
+  action     TEXT NOT NULL,
+  target     TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_audit_log_created ON audit_log(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_log_created_admin ON audit_log(created_at, admin);
+CREATE INDEX IF NOT EXISTS idx_audit_log_created_action ON audit_log(created_at, action);
 `;
 
 // 固定分类：只有"全部"，其他分类由管理员自行添加

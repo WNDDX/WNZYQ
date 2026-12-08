@@ -716,7 +716,9 @@ S.hint = '抓到 ' + r.found + ' 条，新入库 ' + r.added + ' 条' + (r.dup ?
 + (r.fixed_addr ? '（地址已自动换成 ' + r.fixed_addr + '）' : '');
 S.runs.unshift({ at: nowStr(), pid: p.id, name: p.name, ok: true, msg: S.hint + (r.samples && r.samples.length ? '（例：' + r.samples.slice(0, 2).join('、') + '）' : '') });
 if (r.fixed_addr) p.mall_url = r.fixed_addr;
-toast('采集完成：新入库 ' + r.added + ' 条', 'success');
+var __cwarn = String((r && r.warn) || '').trim();
+if (__cwarn) toast('采集完成：新入库 ' + r.added + ' 条（' + __cwarn + '）', 'info');
+else toast('采集完成：新入库 ' + r.added + ' 条', 'success');
 loadGoods();
 } else {
 S.hint = (r && r.msg) || '采集失败';

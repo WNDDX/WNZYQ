@@ -2,7 +2,7 @@
  * GET /api/admin/stats
  * 数据统计（需登录）
  */
-import { ensureBindingsTable, ensureSoftDelete, json, requirePerm } from '../../_utils.js';
+import { bjDayEndUtcExclusive, bjDayStartUtc, bjRangeFilter, ensureBindingsTable, ensureSoftDelete, json, requirePerm, toUtcStamp } from '../../_utils.js';
 
 /* v616：60 秒同参记忆。
    背景：2026-11-12 线上 D1 免费额度（每日 500 万行读取）被用光，全站接口 500。
@@ -21,6 +21,15 @@ function __memoSet(k, d) {
   if (__statsMemo.size > 40) __statsMemo.clear();
   __statsMemo.set(k, { t: Date.now(), d });
 }
+
+/* ===== v788 性能修复：把"按北京日过滤"从 SQL 表达式改成"应用层算好的 UTC 区间" =====
+   实测症状：数据统计页一次请求读 7,300 行 / 99,570 B / 1,382 ms，每次都全表扫。
+   根因：原写法 `AND date(stats.created_at,'+8 hours') >= ?` 把**列包在函数里**。
+   SQLite 只有在"裸列 比较 常量"时才能用索引，列一旦被函数包住就只能整表扫 ——
+   idx_stats_created、idx_stats_type_created 两个索引虽然建好了，但一条统计 SQL 都用不到（活着但死的）。
+   改法：+8 小时的时区补偿全部在应用层算成 UTC 边界字符串（统一实现在 _utils.js 的 bjRangeFilter），
+   SQL 里只写 `stats.created_at >= ? AND stats.created_at < ?`（左闭右开），让索引真正生效。
+   口径不变：北京时间的一天仍是 [当日 00:00, 次日 00:00)，与 date(x,'+8 hours') 完全等价。 */
 
 export async function onRequestGet(context) {
   try { /* v440 自诊断壳 */
@@ -60,8 +69,16 @@ export async function onRequestGet(context) {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, max-age=300', 'X-Stats-Cache': 'hit' },
     });
   }
-  const startDate = url.searchParams.get('start_date') || '';
-  const endDate = url.searchParams.get('end_date') || '';
+  /* v788：日期参数先做格式校验（YYYY-MM-DD）。
+     原来 start_date=abc 会一路算到 new Date('abc').toISOString() 抛 RangeError，
+     用户看到的是"接口错误：Invalid time value"；更糟的是这类异常一旦被吞掉，
+     边界变成空串后 `created_at >= ''` 会匹配全表（= 统计悄悄变成全量口径）。
+     校验不过就按"没传"处理，退回近 30 天默认范围。 */
+  const _rawStart = String(url.searchParams.get('start_date') || '').slice(0, 10);
+  const _rawEnd = String(url.searchParams.get('end_date') || '').slice(0, 10);
+  const _isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const startDate = _isDay(_rawStart) ? _rawStart : '';
+  const endDate = _isDay(_rawEnd) ? _rawEnd : '';
 
   // 计算30天前的日期（最大可查范围，北京口径）
   const maxStartStr = new Date(Date.now() + bjOffsetMs - 29 * 86400000).toISOString().slice(0, 10);
@@ -85,12 +102,23 @@ export async function onRequestGet(context) {
   const prevStartD = new Date(effectiveStart); prevStartD.setDate(prevStartD.getDate() - rangeDays);
   const prevStart = prevStartD.toISOString().slice(0, 10);
   const prevEnd = prevEndD.toISOString().slice(0, 10);
-  // R168-③：环比日期过滤同样按北京时区切日
-  const prevDateFilter = ` AND date(stats.created_at, '+8 hours') >= ? AND date(stats.created_at, '+8 hours') <= ?`;
-  const prevDateParams = [prevStart, prevEnd];
+  // R168-③：环比日期过滤同样按北京时区切日（v788：列不套函数，改走索引）
+  const __prevRange = bjRangeFilter('stats.created_at', prevStart, prevEnd);
+  const prevDateFilter = __prevRange.sql;
+  const prevDateParams = __prevRange.params;
   // R168-③：自定义与默认走同一套北京时区日过滤（原先默认分支用 UTC now-30days 粗过滤，与按日切分口径不一致）
-  statsDateFilter = ` AND date(stats.created_at, '+8 hours') >= ? AND date(stats.created_at, '+8 hours') <= ?`;
-  statsDateParams = [effectiveStart, effectiveEnd];
+  // v788：`date(col,'+8 hours') >= ?` → `col >= ? AND col < ?`，索引可用（详见文件顶部 bjRangeFilter 注释）
+  const __curRange = bjRangeFilter('stats.created_at', effectiveStart, effectiveEnd);
+  statsDateFilter = __curRange.sql;
+  statsDateParams = __curRange.params;
+
+  /* v788：浏览记录（recent）分页。
+     原来这条 SQL 一个 LIMIT 都没有：60 天内全部明细分一次性下发（实测就是 99,570 B 的大头），
+     而前端表格一页只显示 20 条 —— 99% 的字节是白传的。
+     现在改成后端分页：默认 200 条（= 前端 10 页，够正常翻），可用 recent_limit 调到最多 1000。*/
+  const recentLimit = Math.min(1000, Math.max(20, parseInt(url.searchParams.get('recent_limit') || '200', 10) || 200));
+  const recentOffset = Math.max(0, parseInt(url.searchParams.get('recent_offset') || '0', 10) || 0);
+  const recentCutoff = toUtcStamp(Date.now() - 60 * 86400000); /* 60 天窗口边界也在应用层算好（原为 datetime('now','-60 days')） */
 
   // 1. 总览 + 2. 按资源统计 + 3. 趋势 + 4. 按分类统计 + 5. 浏览记录
   // 性能修复：原先 10+ 个 D1 查询逐个 await 串行执行（每次往返 50-200ms，累计 1-2.5 秒），
@@ -143,30 +171,32 @@ export async function onRequestGet(context) {
        GROUP BY c.id
        ORDER BY c.sort ASC, c.id ASC`
     ).bind(...SP, ...statsDateParams).all(),
-    // 浏览记录：不再 LIMIT 20（前端翻页每页 20 条）；R73：查询窗口 30→60 天，与全系统 60 天保留统一（保留的都查得到）
+    // 浏览记录：v788 改为后端分页（原来无 LIMIT，60 天内全部明细分一次性下发 = 99,570 B 的元凶）；
+    // R73：查询窗口 30→60 天，与全系统 60 天保留统一（保留的都查得到）
     scopeIds
       ? env.DB.prepare(
           `SELECT s.id, s.type, s.created_at, p.title, p.img
            FROM stats s
            JOIN products p ON p.id = s.product_id AND p.deleted_at IS NULL AND p.cid IN (${scopeIds.map(() => '?').join(',')})
-           WHERE s.created_at >= datetime('now', '-60 days')
-           ORDER BY s.id DESC`
-        ).bind(...scopeIds).all()
+           WHERE s.created_at >= ?
+           ORDER BY s.id DESC LIMIT ? OFFSET ?`
+        ).bind(...scopeIds, recentCutoff, recentLimit, recentOffset).all()
       : env.DB.prepare(
           `SELECT s.id, s.type, s.created_at, p.title, p.img
            FROM stats s
            LEFT JOIN products p ON p.id = s.product_id
-           WHERE s.created_at >= datetime('now', '-60 days')
-           ORDER BY s.id DESC`
-        ).all(),
+           WHERE s.created_at >= ?
+           ORDER BY s.id DESC LIMIT ? OFFSET ?`
+        ).bind(recentCutoff, recentLimit, recentOffset).all(),
     // R29（优化项8）：单日范围时按小时聚合（1天档/自定义同日选择走这里，与趋势同口径）；R168-③：+8 小时=北京时间小时
+    // v788：`date(col,'+8 hours') = ?` 同样把列包进函数 → 改裸列左闭右开区间（等价、可走索引）
     effectiveStart === effectiveEnd
       ? env.DB.prepare(
           `SELECT strftime('%H', stats.created_at, '+8 hours') AS hour, stats.type, COUNT(*) AS cnt
            FROM stats${scopeJoin}
-           WHERE date(stats.created_at, '+8 hours') = ?
+           WHERE stats.created_at >= ? AND stats.created_at < ?
            GROUP BY hour, stats.type ORDER BY hour ASC`
-        ).bind(...SP, effectiveStart).all()
+        ).bind(...SP, bjDayStartUtc(effectiveStart), bjDayEndUtcExclusive(effectiveStart)).all()
       : Promise.resolve(null),
     // R57：上期总量（四项流量指标一次聚合；v735：加 favorite，否则【对比上期】对收藏永远没有对比值）
     env.DB.prepare(
@@ -183,13 +213,14 @@ export async function onRequestGet(context) {
        GROUP BY day, stats.type ORDER BY day ASC`
     ).bind(...SP, ...prevDateParams).all(),
     // R57：单日范围时上期（昨日）按小时聚合（与 hourly 同形状）；R168-③：+8 小时=北京时间小时
+    // v788：同 hourly，改裸列左闭右开区间
     effectiveStart === effectiveEnd
       ? env.DB.prepare(
           `SELECT strftime('%H', stats.created_at, '+8 hours') AS hour, stats.type, COUNT(*) AS cnt
            FROM stats${scopeJoin}
-           WHERE date(stats.created_at, '+8 hours') = ?
+           WHERE stats.created_at >= ? AND stats.created_at < ?
            GROUP BY hour, stats.type ORDER BY hour ASC`
-        ).bind(...SP, prevEnd).all()
+        ).bind(...SP, bjDayStartUtc(prevEnd), bjDayEndUtcExclusive(prevEnd)).all()
       : Promise.resolve(null),
   ]);
 
@@ -308,6 +339,11 @@ export async function onRequestGet(context) {
       id: r.id, type: r.type, created_at: r.created_at,
       title: r.title || '（已删除）', img: r.img || '',
     })) : [],
+    /* v788：浏览记录改为后端分页后，把分页口径一并回传 —— 前端据此知道"这一页是多少条、还能不能往后翻"。
+       truncated=true 表示 60 天内还有更多明细，加大 recent_limit（最多 1000）或带 recent_offset 继续取。 */
+    recent_limit: recentLimit,
+    recent_offset: recentOffset,
+    recent_truncated: hasDetail ? recent.length >= recentLimit : false,
     detail: hasDetail, /* v666：false = 这个账号没有【查看明细】，前端三张表显示"没有【查看明细】权限" */
   };
   __memoSet(__memoKey, __payload); /* v616：同一份参数 60 秒内不再重算 */

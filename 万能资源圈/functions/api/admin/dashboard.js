@@ -5,7 +5,7 @@
  * 重的统计明细（byProduct/trend/recent/hourly）留给用户切到 stats tab 时通过 admin/stats 拉取
  * 带版本号：客户端传 ?v=lastVersion，没变则返回 { unchanged: true }
  */
-import { cleanProduct, cleanVariant, ensureBindingsTable, ensureProductColumns, ensureSoftDelete, ensureVariantColumns, json, requirePerm } from '../../_utils.js';
+import { cleanProduct, cleanVariant, ensureBindingsTable, ensureProductColumns, ensureSoftDelete, ensureVariantColumns, json, requirePerm, versionSuffix, versionToken } from '../../_utils.js';
 
 // v317（用户 10-05 18:40）：根因→老板拍板规则1/2/3/4+优化2/3/4，v316全量返回需改回首屏只拿第一页，翻页/搜索/筛选点到才拉；修法→恢复20条分页，首屏一趟拿第一页+分类+设置+统计概览，其余前端按需拉取。
 const ADMIN_PAGE_SIZE = 20;
@@ -70,16 +70,27 @@ async function attachHeat(env, list) {
   return list;
 }
 
-// 计算数据版本（Beijing 时间口径）
+/* v7xx：数据版本串改由 _utils.js 的 versionToken() 唯一提供（与 /api/shop/home 同一份语义）。
+   原来这里是本文件私有的一份实现：settings 取【COUNT(*)】、categories 取 MAX(id) ——
+   于是"改一个设置的值（比如店铺名）"或"改一个分类的名字"，行数与最大 id 一字不变 ⇒ 版本串一字不变 ⇒
+   客户端带同一个 ?v= 来，服务端比对相等就回 { unchanged: true } ⇒ 后台继续显示 sessionStorage 里的旧值。
+   前台那边（首页）取的是【值 hash】，所以前台刷新、后台不刷新——同一个动作两种结果，
+   这就是"改了没反应"类投诉的温床。现在两边都调同一个函数：
+   资源数/最大更新时间 + 分类指纹（含名字/排序/父级/隐藏）+ 设置【值】hash（排除每天自变的键）。
+   查询数没变多：原来 4 条并行，现在 2 条并行（versionToken 1 条 + stats 1 条）。
+   为什么后台还要一段 stats 易变段：首屏六卡里的"今日浏览/咨询/解锁/收藏"必须跟着统计走，
+   不带的话后台会一直显示进来那一刻的数字。这段只影响后台自己（首页不用 versionToken 的这一段）。 */
+const STATS_VERSION_SQL = "SELECT COUNT(*) AS n, COALESCE(MAX(created_at), '') AS m FROM stats";
 async function computeVersion(env) {
-  const [pRow, cRow, sRow, setRow] = await Promise.all([
-    env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(MAX(updated_at),'') AS m FROM products WHERE deleted_at IS NULL").first(),
-    // v313：categories 表无 created_at，用 MAX(id) 反映增删变化
-    env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(MAX(id),'') AS m FROM categories WHERE deleted_at IS NULL").first(),
-    env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(MAX(created_at),'') AS m FROM stats").first(),
-    env.DB.prepare("SELECT COUNT(*) AS n FROM settings").first(),
+  const [base, statsRow] = await Promise.all([
+    versionToken(env),
+    /* stats 表在老库/未装完时可能不存在：查不到就不带易变段，版本照样稳定（不能因此变成"每次都是新版本"） */
+    env.DB.prepare(STATS_VERSION_SQL).first().catch(() => null),
   ]);
-  return `a${pRow.n}_${pRow.m}_c${cRow.n}_${cRow.m}_s${sRow.n}_${sRow.m}_st${setRow.n}`;
+  const statsSig = statsRow
+    ? String(statsRow.n == null ? 0 : statsRow.n) + '_' + String(statsRow.m == null ? '' : statsRow.m)
+    : '0';
+  return base + versionSuffix('k', statsSig);
 }
 
 async function count(db, sql, params) {

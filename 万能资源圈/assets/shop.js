@@ -530,8 +530,9 @@ bindQuoteCopyButtons(bd); bindFileCards(bd); }
 var tt = document.getElementById('annTitleTab'); if (tt) tt.classList.add('active');
 document.querySelectorAll('#annTabs .ann-tab').forEach(function (x) { x.classList.remove('active'); });
 }
+var __annSkelT = null;
 function renderAnnContent() {
-clearTimeout(window.__annSkelT);
+clearTimeout(__annSkelT);
 var _annSkel = document.getElementById('annSkeleton'); if (_annSkel) _annSkel.style.display = 'none';
 var list = DATA.announcements || [];
 var _annReal = list.filter(__annHasContent);
@@ -5812,6 +5813,14 @@ window.closeAnnModal = typeof closeAnnModal !== 'undefined' ? closeAnnModal : wi
 window.showAnnDefault = typeof showAnnDefault !== 'undefined' ? showAnnDefault : window.showAnnDefault;
 window.loadImg = typeof loadImg !== 'undefined' ? loadImg : window.loadImg;
 window.__shopGetData = typeof DATA !== 'undefined' ? function () { return DATA; } : null;
+window.__dedupFetch = typeof __dedupFetch !== 'undefined' ? __dedupFetch : window.__dedupFetch;
+window.__favShareIdsReset = typeof __favShareIdsReset !== 'undefined' ? __favShareIdsReset : window.__favShareIdsReset;
+if (/[?&]debug=1/.test(location.search)) {
+var __needGlobals = ['__dedupFetch', '__favShareIdsReset', 'showToast', 'closeModal', '__shareToast', '__toastTop'];
+__needGlobals.forEach(function (k) {
+if (typeof window[k] !== 'function') console.error('[挂牌缺失] window.' + k);
+});
+}
 })();
 (function () {
 function bindBar(bar, getTags) {

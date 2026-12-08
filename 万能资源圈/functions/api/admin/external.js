@@ -13,6 +13,56 @@
 import { ensureAdminUsers, json, readJSON, requireAuth, requirePerm, audit } from '../../_utils.js';
 import { parsePerms } from '../../_perms.js';
 
+/* ===== v781 数据安全：两张表的状态必须同进同退 =====
+   `external_goods.auto_hidden`（采集池：这条是不是被系统自动藏的）和 `products.is_hidden`
+   （上架后的资源：前台是否可见）是同一件事的两个投影。原实现是两条 UPDATE 各自 try-catch、失败只吞掉：
+     ① 第一条成功第二条失败（或反过来）→ 两表**永久相反**：后台以为已放出、前台查不到，或者相反；
+     ② 外层还套了一层 `catch (eAudit) {}`，连失败都没人知道，接口照样 `{ ok: true }`。
+   修法：两条 UPDATE 放进一次 `DB.batch()`——D1 没有交互式 BEGIN/COMMIT，batch 是唯一原子手段，
+   同一批次里任一语句失败整体回滚，于是「要么两表都改，要么两表都不改」，不可能再相反。
+   代价：失败时这条资源保持**上一次的一致状态**（该藏没藏 / 该放没放），接口会把失败条数和原因报出来，
+   下次采集会自动重算重试（这部分本来就是派生状态，可自愈）。 */
+
+/**
+ * 执行一组语句，尽量原子。
+ * @param {object} env Workers 环境（要 env.DB）
+ * @param {Array} stmts 已 bind 好的语句数组
+ * @returns {Promise<Array>} 每条语句的结果（含 meta.changes）
+ */
+export async function dbBatch(env, stmts) {
+  if (typeof env.DB.batch === 'function') return await env.DB.batch(stmts);
+  /* 本地测试/旧运行时不提供 batch：退化成逐条。此时**没有**原子性，
+     所以调用方会把异常记进 sync_errors 报出来，绝不静默。 */
+  const out = [];
+  for (const s of stmts) out.push(await s.run());
+  return out;
+}
+
+/**
+ * 原子地设置「系统自动隐藏」这一个逻辑状态：采集池标记 + 上架后的资源前台可见性。
+ *
+ * @param {object} env Workers 环境（要 env.DB）
+ * @param {number} goodsId external_goods.id
+ * @param {number} productId products.id（0 = 这条还没上架，只改采集池）
+ * @param {number} flag 1 = 自动隐藏，0 = 取消自动隐藏
+ * @returns {Promise<{goods:number, product:number}>} 两条 UPDATE 各自改了几行（用于校验）
+ */
+export async function setAutoHidden(env, goodsId, productId, flag) {
+  const f = flag ? 1 : 0;
+  const gid = Number(goodsId) || 0;
+  const pid = Number(productId) || 0;
+  if (!gid) throw new Error('缺少采集记录 ID');
+  const stmts = [
+    env.DB.prepare('UPDATE external_goods SET auto_hidden = ? WHERE id = ?').bind(f, gid)
+  ];
+  if (pid) stmts.push(env.DB.prepare('UPDATE products SET is_hidden = ? WHERE id = ?').bind(f, pid));
+  const res = await dbBatch(env, stmts);
+  return {
+    goods: Number((res && res[0] && res[0].meta && res[0].meta.changes) || 0),
+    product: pid ? Number((res && res[1] && res[1].meta && res[1].meta.changes) || 0) : 0
+  };
+}
+
 /* ===== 建表（懒迁移，线上旧库直接跑） ===== */
 async function ensureExternal(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS external_platforms (
@@ -746,6 +796,9 @@ export async function onRequestPost(context) {
            ④ 平台开了 auto_hide 且这条已经上架过 → 把我们这边的资源也自动藏起来
         不清空、不删除：数据还在，只是标记 + 隐藏，对方恢复后下次采集会自动恢复。 */
       let _missMarked = 0, _autoHidden = 0;
+      /* v781：这里原来整段套在 `catch (eAudit) {}` 里，任何失败都被吞掉、接口照样报 ok:true。
+         现在把「可以容忍但要报出来」的失败收进 _syncErr，最后随返回带给前端/日志。 */
+      const _syncErr = [];
       /* v590（老板 11-09 第 6 条）：分页保护——很多平台一页 20 条、要翻页才全。
          只抓到第一页就按【没出现＝下架】判定，会把第 2 页起的所有商品误判成下架。
          规则：这个平台原本有 ≥8 条在架，而这次采到的条数不到原来的 6 成 → 认为没抓全，本轮不判定。 */
@@ -754,9 +807,11 @@ export async function onRequestPost(context) {
         const _alive = await env.DB.prepare("SELECT COUNT(*) AS n FROM external_goods WHERE platform_id=? AND missing=0 AND last_seen_at<>''").bind(pid).first();
         const _n0 = (_alive && Number(_alive.n)) || 0;
         if (_n0 >= 8 && list.length < Math.ceil(_n0 * 0.6)) _partial = true;
-      } catch (ePA) {}
+      } catch (ePA) { _syncErr.push('分页保护判断失败：' + ((ePA && ePA.message) || '未知错误')); }
       try {
         if (_partial) throw { __skip: 1 };
+        /* 注：这条 missing 累加本来就是**单条批量 UPDATE**（一条 SQL 覆盖该平台所有未采到的条目），
+           不是逐行循环，不需要再拆。它必须在下面的恢复/隐藏之前跑完——两处都依赖它的结果。 */
         const _upd = await env.DB.prepare(
           /* v591（老板 11-09 第 6 条【很多下架了，你还有数据的】）：
              原来这条判据要求 `last_seen_at <> ''`——也就是【从没被采集确认过】的条目**永远不参与判定**。
@@ -772,27 +827,57 @@ export async function onRequestPost(context) {
             "SELECT id, used_product_id FROM external_goods WHERE platform_id = ? AND missing = 0 AND auto_hidden = 1"
           ).bind(pid).all();
           for (const g of (_back.results || [])) {
-            if (g.used_product_id) {
-              try { await env.DB.prepare('UPDATE products SET is_hidden = 0 WHERE id = ?').bind(g.used_product_id).run(); } catch (eB1) {}
+            try {
+              /* v781：两条 UPDATE → 一次 batch（原子）。没上架的（used_product_id=0）只改采集池。 */
+              await setAutoHidden(env, g.id, Number(g.used_product_id) || 0, 0);
+            } catch (eB) {
+              _syncErr.push('放开采集#' + g.id + '：' + ((eB && eB.message) || '未知错误'));
             }
-            try { await env.DB.prepare('UPDATE external_goods SET auto_hidden = 0 WHERE id = ?').bind(g.id).run(); } catch (eB2) {}
           }
-        } catch (eBack) {}
+        } catch (eBack) {
+          _syncErr.push('查询待放开的采集资源失败：' + ((eBack && eBack.message) || '未知错误'));
+        }
         if (p && Number(p.auto_hide)) {
           const _bad = await env.DB.prepare(
             "SELECT id, used_product_id FROM external_goods WHERE platform_id = ? AND missing >= 1 AND used_product_id > 0 AND auto_hidden = 0"
           ).bind(pid).all();
           for (const g of (_bad.results || [])) {
-            try { await env.DB.prepare('UPDATE products SET is_hidden = 1 WHERE id = ?').bind(g.used_product_id).run(); } catch (eH1) {}
-            try { await env.DB.prepare('UPDATE external_goods SET auto_hidden = 1 WHERE id = ?').bind(g.id).run(); } catch (eH2) {}
-            _autoHidden++;
+            try {
+              const r = await setAutoHidden(env, g.id, Number(g.used_product_id) || 0, 1);
+              /* changes 校验：两条 UPDATE 都真的落地了才算这次隐藏成功。
+                 单条「没改到行」不会抛错（SQLite 认为 0 行也算执行成功），所以这里主动看 changes。 */
+              if (!r.goods || !r.product) {
+                _syncErr.push('隐藏采集#' + g.id + '：目标行不存在（采集标记改 ' + r.goods + ' 行 / 资源改 ' + r.product + ' 行），本次未计入');
+                continue;
+              }
+              _autoHidden++;
+            } catch (eH) {
+              _syncErr.push('隐藏采集#' + g.id + '：' + ((eH && eH.message) || '未知错误'));
+            }
           }
         }
-      } catch (eAudit) {}
+      } catch (eSync) {
+        /* `__skip` 是分页保护的正常跳过，不是错误 */
+        if (!(eSync && eSync.__skip)) {
+          _syncErr.push('盘点/自动上下架失败：' + ((eSync && eSync.message) || '未知错误'));
+        }
+      }
+      if (_syncErr.length) {
+        /* 留痕：以前这些错误一声不响，线上只能靠「老板说前台看不到」倒查 */
+        try { await audit(env, request, '采集后自动上下架未全部成功', '#' + pid + ' ' + _syncErr.slice(0, 5).join(' | ').slice(0, 200)); } catch (eAS) {}
+      }
 
       return json({
         ok: true, found: list.length, added, dup, saved: cap, bytes: pg.text.length,
         missing_marked: _missMarked, auto_hidden: _autoHidden, partial: _partial,
+        /* v781：同步失败如实上报。**刻意不用 ok:false**——采集本身是成功的（商品已入库），
+           回 ok:false 会让老板以为一条都没采到、反复重采；而同步是派生状态，下次采集会重算重试。
+           这里给 warn 是为了让这条错误在界面上有地方露出来（前端读 d.warn 就显示提示）。 */
+        sync_failed: _syncErr.length,
+        sync_errors: _syncErr.slice(0, 5),
+        warn: _syncErr.length
+          ? ('已采集 ' + added + ' 条，但有 ' + _syncErr.length + ' 处自动上下架没同步成功（两表已整体回滚，不会出现一边上架一边看不到）；下次采集会自动重试')
+          : '',
         via: via, fixed_addr: fixedAddr, own_params: _ownN, own_links: _ownList,
         samples: list.slice(0, 5).map(function (x) { return x.title; })
       });

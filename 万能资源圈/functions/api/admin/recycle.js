@@ -8,6 +8,24 @@ import { json, requireAuth, requirePerm, ensureSoftDelete, ensureAdminUsers, aud
 import { parsePerms, can, catScopeSQL } from '../../_perms.js';
 
 /**
+ * 执行一组语句，尽量原子。
+ *
+ * D1 没有交互式 BEGIN/COMMIT，`DB.batch()` 是唯一可靠的原子手段（多条语句一个隐式事务，
+ * 任一失败整体回滚）。本地测试/旧运行时不提供 batch 时退化成逐条执行：此时没有原子性，
+ * 但失败会照常抛出，由调用方决定中止——绝不吞掉。
+ *
+ * @param {object} env Workers 环境（要 env.DB）
+ * @param {Array} stmts 已 bind 好的语句数组
+ * @returns {Promise<Array>} 每条语句的结果（含 meta.changes）
+ */
+async function dbBatch(env, stmts) {
+  if (typeof env.DB.batch === 'function') return await env.DB.batch(stmts);
+  const out = [];
+  for (const s of stmts) out.push(await s.run());
+  return out;
+}
+
+/**
  * v687（老板 11-21 04:10 拍板）：【改成不会继承，那些资源都会到我超级管理员这里继承，资源状态不变】。
  * 彻底删除账号**之前**，把它名下的资源/分类归属转给超级管理员。
  *
@@ -18,29 +36,53 @@ import { parsePerms, can, catScopeSQL } from '../../_perms.js';
  * 转给超级管理员后，用同名新账号"继承"旧资源这件事天然不成立（`created_by` 已经不是那个用户名了），
  * 所以**不写任何继承逻辑**。
  *
+ * ===== v781 数据安全整改：转归属从「尽力而为」升级成「前置硬条件」 =====
+ * 原实现两张表各 try-catch，失败只打一行 console 就往下走，调用方也不看结果继续删账号 ——
+ * 于是「取不到超管」「UPDATE 失败」两种情况下账号照样被删，资源永久无主且**不可恢复**
+ * （`created_by` 存的是用户名，账号没了就再也对不上人）。
+ *
+ * 现在：两张表的 UPDATE 用一次 `batch()` 提交（要么都转、要么都不转），并且把结果
+ * 明确报给调用方 —— `ok === false` 就是「不许删」。
+ *
  * @param {object} env Workers 环境（要 env.DB）
  * @param {string} username 即将被彻底删除的账号用户名
- * @returns {Promise<{to:string, products:number, categories:number}>} 转给了谁、转了几条
+ * @returns {Promise<{ok:boolean, to:string, products:number, categories:number, reason:string}>}
+ *   `ok` = 归属已经安全落地（含"无需转移"的情况）；`reason` = 失败原因（人话，直接进提示语）
  */
 async function transferOwnedToSuper(env, username) {
   const name = String(username || '').trim();
-  const out = { to: '', products: 0, categories: 0 };
-  if (!name) return out;
+  const out = { ok: false, to: '', products: 0, categories: 0, reason: '' };
+  if (!name) { out.reason = '账号用户名为空，无法定位它名下的资源'; return out; }
+
   /* 超级管理员在 `admins` 表里，不在 `admin_users`（子账号表）—— 取 id 最小的那条，与全站其它【超级管理员是谁】口径一致 */
   try {
     const r = await env.DB.prepare('SELECT username FROM admins ORDER BY id LIMIT 1').first();
     out.to = r && r.username ? String(r.username) : '';
-  } catch (e) { out.to = ''; }
-  /* 取不到超级管理员（比如 admins 表是空的）就跳过：宁可不转，也不能把归属改成空串——那等于制造新的无主资源 */
-  if (!out.to || out.to === name) return out;
+  } catch (e) {
+    out.to = '';
+    out.reason = '读取超级管理员失败：' + ((e && e.message) || '未知错误');
+    return out;
+  }
+  /* 取不到超级管理员（admins 表是空的 / 读不出来）→ 不能转，也不能删：
+     把归属改成空串等于制造新的无主资源，所以这里返回 ok:false，让调用方中止删除。 */
+  if (!out.to) { out.reason = '系统里还没有超级管理员账号'; return out; }
+  if (out.to === name) { out.ok = true; out.reason = '该账号本身即超级管理员，无需转移'; return out; }
+
   try {
-    const r1 = await env.DB.prepare('UPDATE products SET created_by = ? WHERE created_by = ?').bind(out.to, name).run();
-    out.products = Number(r1 && r1.meta && r1.meta.changes) || 0;
-  } catch (e) { console.error('彻底删除账号：转移资源归属失败:', e && e.message); }
-  try {
-    const r2 = await env.DB.prepare('UPDATE categories SET created_by = ? WHERE created_by = ?').bind(out.to, name).run();
-    out.categories = Number(r2 && r2.meta && r2.meta.changes) || 0;
-  } catch (e) { console.error('彻底删除账号：转移分类归属失败:', e && e.message); }
+    const res = await dbBatch(env, [
+      env.DB.prepare('UPDATE products SET created_by = ? WHERE created_by = ?').bind(out.to, name),
+      env.DB.prepare('UPDATE categories SET created_by = ? WHERE created_by = ?').bind(out.to, name)
+    ]);
+    out.products = Number((res && res[0] && res[0].meta && res[0].meta.changes) || 0);
+    out.categories = Number((res && res[1] && res[1].meta && res[1].meta.changes) || 0);
+    out.ok = true;
+  } catch (e) {
+    /* 一次 batch = 一个隐式事务：要么 (products, categories) 都转成功，要么都不转。
+       绝不允许「资源转了、分类没转」这种半截状态。 */
+    out.ok = false;
+    out.reason = '转移归属失败：' + ((e && e.message) || '未知错误');
+    console.error('彻底删除账号：转移归属失败，已中止删除:', out.reason);
+  }
   return out;
 }
 
@@ -72,11 +114,25 @@ export async function onRequestGet(context) {
       const expiredAcc = await env.DB.prepare("SELECT id, username FROM admin_users WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', '-60 days') AND role <> 'super'").all();
       for (const a of (expiredAcc.results || [])) {
         /* v687（老板 11-21 04:10）：到期自动彻底删除也必须**先转归属、再上移下级、最后删账号**，
-           否则这些老账号名下的资源会因为【用户名查不到了】永远无主。顺序与手动彻底删除完全一致。 */
-        await transferOwnedToSuper(env, a.username);
-        await env.DB.prepare('UPDATE admin_users SET parent_id = 0 WHERE parent_id = ?').bind(a.id).run();
-        await env.DB.prepare('DELETE FROM sessions WHERE admin_id = ? AND utype = ?').bind(a.id, 'u').run();
-        await env.DB.prepare('DELETE FROM admin_users WHERE id = ?').bind(a.id).run();
+           否则这些老账号名下的资源会因为【用户名查不到了】永远无主。顺序与手动彻底删除完全一致。
+           v781：转归属失败（取不到超管 / 两条 UPDATE 没落地）→ **这一轮跳过，不删账号**。
+           代价只是这行在回收站里多待一天（下次打开还会重试），换来的是绝不产生查不到归属的资源。 */
+        const movedAcc = await transferOwnedToSuper(env, a.username);
+        if (!movedAcc.ok) {
+          console.error('回收站到期清理：跳过账号 ' + a.username + '（' + movedAcc.reason + '）');
+          continue;
+        }
+        try {
+          /* 一次 batch：下级上移 + 清会话 + 删账号，三条要么都生效要么都不生效（D1 无交互式事务） */
+          await dbBatch(env, [
+            env.DB.prepare('UPDATE admin_users SET parent_id = 0 WHERE parent_id = ?').bind(a.id),
+            env.DB.prepare('DELETE FROM sessions WHERE admin_id = ? AND utype = ?').bind(a.id, 'u'),
+            env.DB.prepare('DELETE FROM admin_users WHERE id = ?').bind(a.id)
+          ]);
+        } catch (e1) {
+          /* 整体回滚：账号还在、下级还在、会话还在——不会留下半截状态。下一轮会自动重试。 */
+          console.error('回收站到期清理：删除账号 ' + a.username + ' 失败（已回滚）:', e1 && e1.message);
+        }
       }
     } catch (e) { /* 迁移/清理失败不阻塞列表 */ }
     const expiredCats = await env.DB.prepare("SELECT id FROM categories WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', '-60 days')").all();
@@ -227,14 +283,48 @@ export async function onRequestPost(context) {
          理由：资源/分类的 `created_by` 存的是用户名，账号一旦 DELETE 就查不到名字了，转不出去；
          所以【转】必须发生在【删】之前，一步都不能后置。只改 `created_by`，
          `status` / `deleted_at` / 价格 / 分类 / 上下架一律不动（老板：【资源状态不变】）。
-         转给超级管理员后【同名新账号继承旧资源】也就不成立了（`created_by` 已不是那个用户名），**不写任何继承逻辑**。 */
+         转给超级管理员后【同名新账号继承旧资源】也就不成立了（`created_by` 已不是那个用户名），**不写任何继承逻辑**。
+         v781（数据安全）：转不出去就**不许删**——返回 400 中止，并说清怎么修。
+         改前是「尽力转、转不成就继续删」，结果是资源永久无主、不可恢复；
+         改成「删不了就不删」是**有意的行为变更**：账号留在回收站里随时可再试，资源归属不会丢。 */
       const moved = await transferOwnedToSuper(env, t.username);
-      /* 再把下级上移，别留指向不存在行的 parent_id */
-      await env.DB.prepare('UPDATE admin_users SET parent_id = 0 WHERE parent_id = ?').bind(id).run();
-      await env.DB.prepare('DELETE FROM sessions WHERE admin_id = ? AND utype = ?').bind(id, 'u').run().catch(() => {});
-      await env.DB.prepare('DELETE FROM admin_users WHERE id = ?').bind(id).run();
+      if (!moved.ok) {
+        try {
+          await audit(env, request, '彻底删除账号被中止', t.username + '（' + moved.reason + '）');
+        } catch (eA0) {}
+        return json({
+          ok: false,
+          msg: '无法彻底删除【' + t.username + '】：名下资源转不到超级管理员（' + moved.reason + '）。'
+             + '账号已保留，资源归属未被改动；请先在【账号管理】里确认存在超级管理员后再试。',
+          reason: moved.reason
+        }, 400);
+      }
+      /* 再把下级上移 / 清会话 / 删账号 —— 一次 batch 提交，三条要么都生效要么都不生效。
+         原来 `DELETE FROM sessions` 后面挂了 `.catch(() => {})` 吞错，失败也会继续删账号，
+         留下「账号没了、会话还在」的幽灵登录态。 */
+      let delRes;
+      try {
+        delRes = await dbBatch(env, [
+          env.DB.prepare('UPDATE admin_users SET parent_id = 0 WHERE parent_id = ?').bind(id),
+          env.DB.prepare('DELETE FROM sessions WHERE admin_id = ? AND utype = ?').bind(id, 'u'),
+          env.DB.prepare('DELETE FROM admin_users WHERE id = ?').bind(id)
+        ]);
+      } catch (eDel) {
+        try { await audit(env, request, '彻底删除账号失败', t.username + '（' + ((eDel && eDel.message) || '未知错误') + '）'); } catch (eA2) {}
+        return json({
+          ok: false,
+          msg: '删除账号【' + t.username + '】时数据库报错，整批操作已回滚（账号、下级关系、会话都没动）：'
+             + ((eDel && eDel.message) || '未知错误')
+        }, 500);
+      }
+      const gone = Number((delRes && delRes[2] && delRes[2].meta && delRes[2].meta.changes) || 0);
+      if (!gone) {
+        /* 归属已经转好了、账号却没删掉（并发下已被别处删掉 / 行不存在）——如实报失败，不假装成功 */
+        try { await audit(env, request, '彻底删除账号未生效', t.username); } catch (eA1) {}
+        return json({ ok: false, msg: '账号【' + t.username + '】没有删掉（可能已被删除），请刷新回收站后重试' }, 400);
+      }
       await audit(env, request, '回收站彻底删除账号',
-        t.username + (moved.to ? '（名下资源 ' + moved.products + ' 个、分类 ' + moved.categories + ' 个已转给【' + moved.to + '】）' : '（未找到超级管理员账号，资源归属未转移）'));
+        t.username + '（名下资源 ' + moved.products + ' 个、分类 ' + moved.categories + ' 个已转给【' + moved.to + '】）');
     }
   } else if (kind === 'ann') {
     const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'announcements'").first();
