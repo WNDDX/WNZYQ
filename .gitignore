@@ -1,0 +1,6 @@
+# v791：dev/ 里有 audit-usage/out/*.json（真实账号名/资源清单/30 天日志）和 QA 截图
+# 仓库是 public -> 绝不能推。deploy.cjs 的 skip 也挡了一层，这里是第二道。
+dev/
+万能资源圈/dev/
+*.log
+.env.test
