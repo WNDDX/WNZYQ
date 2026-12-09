@@ -476,55 +476,6 @@ return { n: n, total: total };
 }
 
 
-function fcParseList(listEl) {
-var items = [];
-if (!listEl) return items;
-Array.prototype.forEach.call(listEl.children, function (child) {
-if (!child.classList || !child.classList.contains('file-folder-item')) return;
-if (child.classList.contains('is-folder')) {
-var kids = child.querySelector(':scope > .file-folder-list');
-items.push({ ftype: 'folder', name: (child.querySelector(':scope > .fc-row-head > .fname') || {}).textContent || '未命名', items: fcParseList(kids) });
-return;
-}
-items.push({
-ftype: 'file',
-name: child.querySelector('.fname') ? child.querySelector('.fname').textContent : '',
-size: Number(child.getAttribute('data-size')) || 0,
-key: child.getAttribute('data-key') || '',
-oversize: child.classList.contains('oversize')
-});
-});
-return items;
-}
-function parseFileCard(el) {
-var id = el.getAttribute('data-file-id') || genFileId();
-var type = el.getAttribute('data-file-type') || 'file';
-var nameEl = el.querySelector('.file-card-name');
-var name = nameEl ? nameEl.textContent : '未命名';
-if (type === 'file') {
-var a = el.querySelector('a[data-dl]');
-return { id: id, type: 'file', name: name, url: a ? a.getAttribute('href') : '' };
-}
-var list = el.querySelector('[data-folder-list]');
-if (list && list.querySelector('.file-folder-item.is-folder')) {
-return { id: id, type: 'folder', name: name, items: fcParseList(list) };
-}
-var items = [];
-if (list) {
-list.querySelectorAll('.file-folder-item').forEach(function (row) {
-if (row.classList.contains('is-folder')) return;
-items.push({
-ftype: 'file',
-name: row.querySelector('.fname') ? row.querySelector('.fname').textContent : '',
-size: Number(row.getAttribute('data-size')) || 0,
-key: row.getAttribute('data-key') || '',
-oversize: row.classList.contains('oversize')
-});
-});
-}
-return { id: id, type: 'folder', name: name, items: items };
-}
-
 function bindFileCardManagement(editor) {
 if (!editor || editor.__fileBound) return;
 editor.__fileBound = true;
@@ -1058,62 +1009,6 @@ if (s2) s2.textContent = msg === 'size' ? '超 25MB 没传上' : '上传失败';
 });
 }
 
-
-function handleFileDrop(e, editor) {
-var dt = e.dataTransfer;
-if (!dt) return;
-var items = dt.items;
-if (!items || !items.length) {
-var files = Array.from(dt.files || []);
-processLocalFiles(files, editor, null);
-return;
-}
-var entries = [];
-for (var i = 0; i < items.length; i++) {
-var entry = items[i].webkitGetAsEntry && items[i].webkitGetAsEntry();
-if (entry) entries.push(entry);
-}
-if (!entries.length) {
-processLocalFiles(Array.from(dt.files || []), editor, null);
-return;
-}
-var isFolder = entries.length === 1 && entries[0].isDirectory;
-if (isFolder) {
-readDirectoryEntry(entries[0], function (files, folderName) {
-processLocalFiles(files, editor, folderName);
-});
-return;
-}
-var allFiles = [];
-var pending = entries.length;
-entries.forEach(function (entry) {
-if (entry.isFile) {
-entry.file(function (f) { allFiles.push(f); pending--; if (pending === 0) processLocalFiles(allFiles, editor, null); });
-} else if (entry.isDirectory) {
-readDirectoryEntry(entry, function (files) { allFiles = allFiles.concat(files); pending--; if (pending === 0) processLocalFiles(allFiles, editor, null); });
-} else { pending--; if (pending === 0) processLocalFiles(allFiles, editor, null); }
-});
-}
-
-function readDirectoryEntry(dirEntry, cb) {
-var files = [];
-var reader = dirEntry.createReader();
-var folderName = dirEntry.name;
-function readBatch() {
-reader.readEntries(function (entries) {
-if (!entries.length) { cb(files, folderName); return; }
-var pending = entries.length;
-entries.forEach(function (entry) {
-if (entry.isFile) {
-entry.file(function (f) { files.push(f); pending--; if (pending === 0) readBatch(); });
-} else if (entry.isDirectory) {
-readDirectoryEntry(entry, function (subFiles) { files = files.concat(subFiles); pending--; if (pending === 0) readBatch(); });
-} else { pending--; if (pending === 0) readBatch(); }
-});
-}, function () { cb(files, folderName); });
-}
-readBatch();
-}
 
 function detectLinkType(url) {
 var u = (url || '').toLowerCase();

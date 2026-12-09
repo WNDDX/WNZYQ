@@ -172,6 +172,18 @@ export async function onRequestPut(context) {
   }
   if (op === 'status') {
     const status = Number(b.status) ? 1 : 0;
+    /* v7xx（权限审计 M4：被上级冻结的账号可自行解冻 / 下级可解冻上级冻的人）。
+       风险：`account.status` 是个双向开关，原来只判「有没有这个权限」，不判方向。
+       于是①有 account.status 的子账号能把自己树上【被超级管理员冻结】的账号解冻——
+       让【应急冻结/单人冻结】这个止血动作失效（冻结了等于没冻）。
+       口径：**解冻只能超级管理员做**。冻结(sub→0)不受影响，子账号照旧可用。
+       ⚠ 为什么不必为「子账号自己解冻自己」留例外：本函数上面 :147-150 的范围锁对
+         `id === me.id` 本身就不放行（descendantIds 不含自己），子账号根本走不到这里；
+         而真正被冻结的账号连登录都过不了（getAuthAdmin 见 status=0 直接返回 null）——
+         所以"自救"这条路径客观上不存在，一刀切不会造成任何"冻住解不开"的死结。 */
+    if (status === 1 && me.role !== 'super') {
+      return json({ ok: false, msg: '解冻需由超级管理员操作' }, 403);
+    }
     await env.DB.prepare('UPDATE admin_users SET status = ? WHERE id = ?').bind(status, id).run();
     if (!status) await env.DB.prepare('DELETE FROM sessions WHERE admin_id = ? AND utype = ?').bind(id, 'u').run(); /* 停用即踢下线 */
     await audit(env, request, status ? '解冻账号' : '冻结账号', target.username);
@@ -201,6 +213,18 @@ export async function onRequestPut(context) {
     const to = await env.DB.prepare('SELECT id, username, role, status FROM admin_users WHERE id = ? AND deleted_at IS NULL').bind(toId).first(); /* v684：资源不能交接给已删账号 */
     if (!to || !to.status) return json({ ok: false, msg: '接收账号不存在或已停用' }, 400);
     if (toId === id) return json({ ok: false, msg: '不可交接给本人' }, 400);
+    /* v7xx（权限审计 M3：交接的接收方不校验账号树）。
+       风险：原来只校验「接收账号存在且启用」，于是持 account.sub 的子账号能把
+       自己名下（含子树）的资源 `created_by` 一把改到**任意他人**名下——
+       自己范围里"资源消失"、别人平白多出一批资源，属于跨树越权。
+       口径与 :147-150 的「操作对象必须在本人树内」完全一致：非超管的接收方只能是
+       自己的后代，或者自己本人（把下属资源收编回自己名下是合法动作，不能误伤）。 */
+    if (me.role !== 'super') {
+      const descTo = await descendantIds(env, me.id);
+      if (toId !== me.id && descTo.indexOf(toId) === -1) {
+        return json({ ok: false, msg: '接收账号不在当前账号树内' }, 403);
+      }
+    }
     const includeTree = !!b.includeTree;
     let ids = [id];
     if (includeTree) ids = [id].concat(await descendantIds(env, id));

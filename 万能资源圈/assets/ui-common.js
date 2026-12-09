@@ -1798,23 +1798,6 @@ navigator.clipboard.writeText(txt).then(function () { if (window.showToast) wind
 } else { fb(); }
 } catch (e) { fb(); }
 }
-function pathOf(el) {
-if (!el || el.nodeType !== 1) return '';
-var parts = [];
-while (el && el.nodeType === 1 && parts.length < 5) {
-var s = el.tagName.toLowerCase();
-if (el.id) { s += '#' + el.id; parts.unshift(s); break; }
-if (el.className && typeof el.className === 'string') {
-var c = el.className.trim().split(/\s+/).slice(0, 2).join('.');
-if (c) s += '.' + c;
-}
-var p = el.parentElement;
-if (p) s += ':nth-child(' + (Array.prototype.indexOf.call(p.children, el) + 1) + ')';
-parts.unshift(s);
-el = p;
-}
-return parts.join(' > ');
-}
 window.__ctxMenu.bind(document, '*', function (el) {
 if (!el || el.nodeType !== 1) return [];
 var tag = el.tagName;

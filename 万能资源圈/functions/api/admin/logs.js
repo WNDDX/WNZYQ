@@ -54,8 +54,39 @@ export async function onRequestGet(context) {
     const RANGE = 'created_at >= ?';
     const rangeBinds = [RANGE_START];
 
+    /* v7xx（权限审计 M5b：操作日志没有范围，与信息中心口径互相矛盾）。
+       风险：有 system.logs 的子账号能翻到**全站所有账号**的动作明细（谁删了什么、谁改了哪条资源），
+       而 info.js 明写「别人的 audit 不给 sub 看」——同一个 audit_log，两个入口两套口径。
+       口径（与 info.js 对齐）：非超管只能看**自己 + 自己整棵子树**的动作；
+       超管不受限（= 现有行为，manager 查员工账仍走 ?who= 筛选）。
+       ⚠ 过滤必须同时加在 ①列表 ②总数 ③员工日报三段（people/actions/byDay），
+         只过滤列表的话，people 里照样把全站账号名和条数泄出去。 */
+    let adminScope = null;
+    if (auth.role !== 'super') {
+      adminScope = [String(auth.username || '')];
+      try {
+        const all = (await env.DB.prepare('SELECT id, username, parent_id FROM admin_users WHERE deleted_at IS NULL').all()).results || [];
+        const byParent = {};
+        all.forEach(function (r) { (byParent[r.parent_id] = byParent[r.parent_id] || []).push(r); });
+        const seen = {};
+        const walk = function (pid) {
+          (byParent[pid] || []).forEach(function (r) {
+            if (seen[r.id]) return; /* 防脏数据成环 */
+            seen[r.id] = 1;
+            adminScope.push(String(r.username || ''));
+            walk(r.id);
+          });
+        };
+        walk(auth.id);
+        /* 防御：树异常深时别把 IN 的绑定参数撑爆（D1 单语句绑定数有上限） */
+        if (adminScope.length > 200) adminScope = adminScope.slice(0, 200);
+      } catch (eS) { /* 查不到子树就只看自己（最小权限） */ }
+    }
+    const scopeSql = adminScope ? ('admin IN (' + adminScope.map(function () { return '?'; }).join(',') + ')') : '';
+
     const where = [RANGE];
     const binds = rangeBinds.slice(); /* v788：窗口下界（RANGE 里的 ?）要排在最前面，顺序不能颠倒 */
+    if (scopeSql) { where.push(scopeSql); for (const n of adminScope) binds.push(n); }
     if (who) { where.push('admin = ?'); binds.push(who); }
     if (q) { where.push('(action LIKE ? OR target LIKE ?)'); binds.push('%' + q + '%'); binds.push('%' + q + '%'); }
     const w = 'WHERE ' + where.join(' AND ');
@@ -71,6 +102,7 @@ export async function onRequestGet(context) {
     /* ===== 员工操作日报：同一时间窗口内按人 / 按动作 / 按天汇总（搜索词也算进去） ===== */
     const sumWhere = [RANGE];
     const sumBinds = rangeBinds.slice(); /* v788：同上，窗口下界必须先绑 */
+    if (scopeSql) { sumWhere.push(scopeSql); for (const n of adminScope) sumBinds.push(n); } /* v7xx M5b：日报/汇总同口径 */
     if (q) { sumWhere.push('(action LIKE ? OR target LIKE ?)'); sumBinds.push('%' + q + '%'); sumBinds.push('%' + q + '%'); }
     const sw = 'WHERE ' + sumWhere.join(' AND ');
     const runAgg = async (sql) => {

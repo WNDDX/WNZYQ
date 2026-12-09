@@ -74,6 +74,25 @@ export async function onRequestGet(context) {
   await ensureSoftDelete(env); /* v440：先迁移软删列（线上旧库无此列，缺它接口 500） */  const auth = await requireAuth(env, request);
   if (auth instanceof Response) return auth;
   const perms = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
+
+  /* v7xx（权限审计 M8：prefetch 分支零权限键）。
+     风险：`?prefetch=1` 走的是 `requireAuth` 之后就直进分支——**没有任何 requirePerm**。
+     于是任何已登录账号（哪怕 perms={} 的零权限号）都能拿到全站每个类型的
+     绑定明细：设备指纹前缀、UA、绑定时间、发码人、码（按可见规则打码后）。
+     这既是【信息锁】的旁路（设备指纹/UA），也是【范围锁】的旁路（prefetch 之外还有
+     ?variant_id= 那条分支，两条分支必须同一道门，否则堵一条等于没堵）。
+     口径：至少要有【绑定设备】或【资源查看】中的一项才放行——
+        · 返回的是绑定**明细**，语义上归 products.bind；
+        · 但后台资源列表页（assets/admin-list.js:207）会为**所有**能进资源页的账号静默预载，
+          只认 products.bind 会把只有 products.view 的正常账号打成 403（前端会一直拿不到缓存）。
+        因此取"两者之一"，把零权限号 / 只有账号管理·设置权限的号挡在外面。 */
+  {
+    const { can } = await import('../../_perms.js');
+    if (!can('products.bind', auth.role, perms) && !can('products.view', auth.role, perms)) {
+      return json({ ok: false, msg: '该功能未开放' }, 403);
+    }
+  }
+
   const scopeIds = scopeIdsOf(auth);
 
   const url = new URL(request.url);

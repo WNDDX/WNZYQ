@@ -568,7 +568,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="info-panel" id="infoPanelContact">
  <div class="info-qr-box">
- <img id="infoQrImgContact" alt="咨询客服二维码" style="display:none" />
+ <img id="infoQrImgContact" loading="lazy" alt="咨询客服二维码" style="display:none" />
  <button type="button" class="info-qr-del" id="infoQrDelContact" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <div class="cg-add" id="infoQrAddContact" title="点击添加二维码">+</div>
  <input type="file" id="infoQrFileContact" accept="image/*" style="display:none" />
@@ -597,7 +597,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="info-panel" id="infoPanelGroup">
  <div class="info-qr-box">
- <img id="infoQrImgGroup" alt="交流群聊二维码" style="display:none" />
+ <img id="infoQrImgGroup" loading="lazy" alt="交流群聊二维码" style="display:none" />
  <button type="button" class="info-qr-del" id="infoQrDelGroup" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <div class="cg-add" id="infoQrAddGroup" title="点击添加二维码">+</div>
  <input type="file" id="infoQrFileGroup" accept="image/*" style="display:none" />
@@ -626,7 +626,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="info-panel" id="infoPanelGzh">
  <div class="info-qr-box">
- <img id="infoQrImgGzh" alt="公众号二维码" style="display:none" />
+ <img id="infoQrImgGzh" loading="lazy" alt="公众号二维码" style="display:none" />
  <button type="button" class="info-qr-del" id="infoQrDelGzh" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <div class="cg-add" id="infoQrAddGzh" title="点击添加二维码">+</div>
  <input type="file" id="infoQrFileGzh" accept="image/*" style="display:none" />
@@ -697,7 +697,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="btn-blue cover-upload" id="fImgUpload" title="从本地选择图片，自动上传至图床并填入链接">上传本地图片</button>
  </div>
  <div class="form-note">建议使用新格式：体积更小，加载更快。<b>不填封面也可发布</b>，资源页将不显示图片</div>
- <img class="img-preview" id="fImgPreview" alt="预览" decoding="async" style="display:none;" />
+ <img class="img-preview" id="fImgPreview" loading="lazy" alt="预览" decoding="async" style="display:none;" />
  <label for="fDesc">简介 </label><input id="fDesc" maxlength="200" />
  <label>详细描述 </label>
  <div class="rte-toolbar rte-collapsed" id="detailRteToolbar" data-editor="fDetail"><span class="rte-group">
@@ -776,7 +776,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="info-panel" id="edContactPanel">
  <div class="info-qr-box">
- <img id="edContactQrImg" alt="专属客服二维码" style="display:none" />
+ <img id="edContactQrImg" loading="lazy" alt="专属客服二维码" style="display:none" />
  <button type="button" class="info-qr-del" id="edContactQrDel" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <div class="cg-add" id="edContactQrAdd" title="点击添加二维码">+</div>
  <input type="file" id="edContactQrFile" accept="image/*" style="display:none" />
@@ -1126,7 +1126,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="cc-track" id="previewCcTrack"></div>
  <div class="cc-dots" id="previewCcDots"></div>
  </div>
- <img class="preview-cover" id="previewCover" alt="" decoding="async" />
+ <img class="preview-cover" id="previewCover" loading="lazy" alt="" decoding="async" />
  <div class="preview-body">
  <div class="preview-skeleton" id="previewSkeleton" aria-hidden="true">
  <div class="pv-skel-title sk-piece"></div>

@@ -11,6 +11,9 @@
  *   验码不再只对"当前码"，改为查该类型 60 天窗口内的发码记录（code_issues）；
  *   后台点【复制】= 发码：旧码入 issued 记录（窗口从点复制时刻起算）+ 面板立即出新码；
  *   R96 绑满自动换码退役——换码只由后台复制触发，绑定上限（bind_limit）保留，限制单个码可绑设备数；
+ *   v8xx（遗留问题 3）：后台换码时会把同类型下仍处 issued 的历史码置为 status='revoked'
+ *     （见 admin/issue-code.js），这里同步加一道 status==='revoked' 的拒绝——
+ *     否则"作废"只是写了个状态没人看，旧码照样能兑换，作废等于没做。
  *   60 天是兑换窗口：窗口内的码可兑换、绑定后设备永久可用；超 60 天的码兑换被拒（明确文案）；
  *   升级迁移：库里还没有发码记录的类型按旧机制比对当前码，命中即顺手补一条 issued 记录
  *   （老客户手里已发的码照常可兑换，issued_at 取首次兑换时刻，窗口起点只晚不早于上线时刻）。
@@ -200,6 +203,35 @@ export async function onRequestPost(context) {
     if (!issue) {
       wrongHit(getCookie(request, DEVICE_COOKIE)); /* v439 #98：错码计数 */
       return json({ ok: false, msg: '资源码错误，请重试' }, 200, extraHeaders);
+    }
+  }
+
+  /* v8xx（遗留问题 3）：换码作废——被后台换码动作 revoke 掉的历史码不再可兑换。
+     位置很关键：必须在【第 4 步通行证查询】之后——已经绑定过的设备走上面的 boundHit 分支直接放行，
+     不受这里影响（宽松模式：换码只废旧码的入场资格，老客户不掉线）。
+     这里**不计入错码次数**（wrongHit）：它是个真码，只是过期作废了，
+     把客户锁 15 分钟属于误伤；真正要防的瞎猜走上一步的 `if (!issue)` 分支。
+
+     ⚠ 一个必须留的例外：如果这个被作废的码**正好是面板上当前的 resource_code**
+     （管理员手动把码改回成某个旧码），那它必须能用——否则会出现
+     "后台面板显示 A、客户输入 A 却被判失效"这种谁也解释不清的状态。
+     这种情况把它复活成 issued（窗口从本次兑换重新起算）。
+     安全性上不构成漏洞：只有【当前面板码】能走这条复活路，而每次换码后
+     面板码都是新生成的随机码，攻击者手里的旧码不可能等于它。 */
+  if (String(issue.status || '') === 'revoked') {
+    const isCurrentCode = codeLower === String(v.resource_code || '').trim().toLowerCase();
+    if (!isCurrentCode) {
+      return json({ ok: false, msg: '资源码已失效，请向客服索取最新的码' }, 200, extraHeaders);
+    }
+    try {
+      await env.DB.prepare(
+        "UPDATE code_issues SET status = 'issued', issued_at = datetime('now'), bound_at = NULL WHERE id = ?"
+      ).bind(issue.id).run();
+      issue.status = 'issued';
+      issue.in_window = 1;
+    } catch (e) {
+      console.error('v8xx 复活当前面板码失败:', e && e.message);
+      return json({ ok: false, msg: '资源码已失效，请向客服索取最新的码' }, 200, extraHeaders);
     }
   }
 

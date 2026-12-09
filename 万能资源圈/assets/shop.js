@@ -2905,20 +2905,6 @@ fin(__favShareLink(code), '');
 });
 } catch (e) { if (window.__silent) window.__silent(e); fin('', 'fail'); }
 };
-function __favShareCurrent() {
-try {
-var box = window.__favCurrentBox();
-if (!box) return;
-if (!(box.items || []).length) { if (window.showToast) window.showToast('收藏夹暂无内容，请先收藏', 'info'); return; }
-__favPostShare(box, function (code) {
-if (!code) return;
-window.__favSetBoxShareCode(box.id, code);
-var link = __favShareLink(code);
-if (window.showShareLinkModal) window.showShareLinkModal('分享【' + box.name + '】', link, '打开后可订阅该收藏夹');
-else if (window.__shareCopyText) { try { window.__shareCopyText(link); } catch (e) { if (window.__silent) window.__silent(e); } if (window.showToast) window.showToast('链接已复制', 'success'); }
-});
-} catch (e) { if (window.__silent) window.__silent(e); }
-}
 function __ensureFavQrModal() {
 var m = document.getElementById('favQrModal');
 if (m) return m;
@@ -3341,26 +3327,6 @@ function __favShareExit() {
 __favShareIdsReset();
 try { renderAll(); } catch (e) { if (window.__silent) window.__silent(e); }
 try { if (window.openFavModal) window.openFavModal(); } catch (e) { if (window.__silent) window.__silent(e); }
-}
-function __favEnterShareByIds(ids) {
-try {
-if (!ids || !ids.length) return;
-window.__favShareIds = ids.slice(0);
-window.__favShareCode = '';
-window.__favShareName = '';
-__favShareRenderBar(ids.length);
-try {
-var tok = __b62EncodeIds(ids);
-var u = new URL(window.location.href);
-u.searchParams.delete('favcode');
-u.searchParams.set('fav', tok);
-window.history.replaceState(null, '', u.pathname + (u.searchParams.toString() ? '?' + u.searchParams.toString() : ''));
-} catch (eU) { if (window.__silent) window.__silent(eU); }
-try { closeFavModal(); } catch (eC) { if (window.__silent) window.__silent(eC); }
-try { __closeFavCodeModal(); } catch (eI) { if (window.__silent) window.__silent(eI); }
-try { renderAll(); } catch (eR) { if (window.__silent) window.__silent(eR); }
-try { __favShareAfterLoad(); } catch (eF) { if (window.__silent) window.__silent(eF); }
-} catch (e) { if (window.__silent) window.__silent(e); }
 }
 function __favShareInit() {
 var q = '', qc = '';
@@ -6727,7 +6693,7 @@ g.fillText(t, 92, 218 + i * 54);
 if (items.length > 3) {
 g.fillStyle = '#8a97a6';
 g.font = '19px system-ui, "Microsoft YaHei", sans-serif';
-g.fillText('… 还有 ' + (items.length - 3) + ' 条', 92, 218 + 3 * 54);
+g.fillText('还有 ' + (items.length - 3) + ' 条', 92, 218 + 3 * 54);
 }
 var qs = 220;
 var qy = 400;

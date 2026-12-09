@@ -2158,29 +2158,6 @@ __edContactRefresh();
 if (v) { toast('图片已生成', 'info'); if (window.__haptic) window.__haptic(); }
 });
 
-function __edContactSaveNow(after) {
-var pid = window.state && window.state.editingId;
-if (!pid) { toast('先保存资源', 'info'); return false; }
-var b = col, _t = b.textContent;
-b.disabled = true; if (window.__btnBusy) window.__btnBusy(b, '保存中');
-api('admin/products/' + pid, { method: 'PUT', body: JSON.stringify({
-partial: 'contact',
-contactQr: (document.getElementById('fContactQr').value || '').trim(),
-contactUrl: (document.getElementById('fContactUrl').value || '').trim()
-}) }).then(function (res) {
-b.disabled = false; if (window.__btnIdle) window.__btnIdle(b); else b.textContent = _t;
-if (res && res.ok) {
-var _sp = (state.products || []).find(function (x) { return x.id === pid; });
-if (_sp) { _sp.contactQr = (document.getElementById('fContactQr').value || '').trim(); _sp.contactUrl = (document.getElementById('fContactUrl').value || '').trim(); }
-if (window.__haptic) window.__haptic();
-if (window.showToast) window.showToast(window.T('saved'), 'success');
-if (after) after();
-}
-else { toast((res && res.msg) || '保存失败', 'error'); }
-}).catch(function () { b.disabled = false; if (window.__btnIdle) window.__btnIdle(b); else b.textContent = _t; toast(window.T('netFail'), 'error'); });
-return true;
-}
-
 if (col) col.addEventListener('click', function () { toggle(); });
 })();
 

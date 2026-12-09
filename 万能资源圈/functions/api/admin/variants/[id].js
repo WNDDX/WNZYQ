@@ -29,19 +29,47 @@ export async function onRequestPut(context) {
   /* v354：改类型前记下旧内容——保存后把"旧有新无"的上传文件自动追删（后端核对全库引用，绝不误删） */
   let __oldVariant = '';
   let __oldCode = '';
+  let __oldContent = ''; /* v7xx（M7）：掩码提交时要还原的专属内容 */
   try {
     const __or = await env.DB.prepare('SELECT "desc",img,video,resource_content,resource_code FROM product_variants WHERE id = ?').bind(id).first();
-    if (__or) { __oldVariant = [__or.desc, __or.img, __or.video, __or.resource_content].join('\n'); __oldCode = __or.resource_code || ''; }
+    if (__or) {
+      __oldVariant = [__or.desc, __or.img, __or.video, __or.resource_content].join('\n');
+      __oldCode = __or.resource_code || '';
+      __oldContent = __or.resource_content || '';
+    }
   } catch (e) {}
 
   /* #116 信息锁：无权看码的人提交掩码 → 保留原码 */
   let outCode = String(b.resourceCode || '');
   const __codeRaw = outCode;
-  if (outCode === '●●●●') outCode = __oldCode;
+  const __masked = (__codeRaw === '●●●●');
+  if (__masked) outCode = __oldCode;
   /* v546b：只校验【这次真的改了码】的情况——老数据里的短码原样保留，不至于一编辑就存不回去 */
   outCode = outCode ? String(outCode).toUpperCase() : '';
-  const __codeChanged = __codeRaw !== '●●●●' && outCode !== String(__oldCode || '').toUpperCase();
+  const __codeChanged = !__masked && outCode !== String(__oldCode || '').toUpperCase();
   if (__codeChanged && outCode && !/^[A-Z0-9]{8}$/.test(outCode)) return json({ ok: false, msg: '资源码须为 8 位字母或数字' }, 400);
+
+  /* 专属内容：三种情况要分开看
+       ① body 里压根没有这个字段        → 保留原值（改前 `String(b.resourceContent || '')` 会清空）
+       ② 掩码回写且内容为空串（看不到码的人保存表单，编辑器被清过）→ 保留原值，**不算改动**
+       ③ 其余（正常提交）              → 用提交值，且与旧值不同就算"改了专属内容" */
+  const __hasContentKey = ('resourceContent' in b) || ('resource_content' in b);
+  const __contentRaw = String(b.resourceContent != null ? b.resourceContent : (b.resource_content != null ? b.resource_content : ''));
+  const __contentMaskArtifact = __masked && __contentRaw === '' && String(__oldContent || '') !== '';
+  const __contentChanged = __hasContentKey && !__contentMaskArtifact && __contentRaw !== String(__oldContent || '');
+  const outContent = (!__hasContentKey || __contentMaskArtifact) ? __oldContent : __contentRaw;
+
+  /* v7xx（权限审计 M7：编辑类型可绕过 products.code 改码）。
+     风险：`products.edit` 的语义是"能改这个类型"，但请求体里的 resourceCode / resourceContent
+     是**码本身的写入通道**——有 edit 没有 code 的账号直写 resource_code，就能把已经发给客户的码
+     改掉（客户手上的码当场失效），绕过 `products.code` 这把功能锁。
+     口径：**只有真的改了码 / 专属内容**才额外要 products.code；
+       · 普通编辑（名称/图片/价格/排序/绑定上限）行为完全不变，仍只需 products.edit；
+       · 掩码回写（●●●● + 空内容）不算"改"，不触发（否则无权看码的人连改名都会被 403）。 */
+  if (__codeChanged || __contentChanged) {
+    const __g = await requirePerm(env, request, 'products.code');
+    if (__g instanceof Response) return __g;
+  }
 
   // R106：绑定设备上限挪进类型表单（<1 或非法一律按 1）
   const bindLimit = Math.max(1, parseInt(b.bindLimit, 10) || 1);
@@ -59,7 +87,7 @@ export async function onRequestPut(context) {
       Number(b.price) || 0,
       Number(b.sort) || 0,
       outCode,
-      String(b.resourceContent || ''),
+      outContent, /* v7xx：掩码/未传字段 → 保留原专属内容（改前会被清空） */
       b.isHidden ? 1 : 0,
       bindLimit,
       id

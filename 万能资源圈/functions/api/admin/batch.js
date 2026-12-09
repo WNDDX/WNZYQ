@@ -1,13 +1,23 @@
 /**
  * POST /api/admin/batch
  * 批量操作资源（需登录）
- * body: { ids: [1,2,3], action: 'online'|'offline'|'hide'|'show'|'delete'|'changeCat'|'changePrice', cid?: number, price?: number }
+ * body: { ids: [1,2,3], action: 'online'|'offline'|'delete'|'changeCat'|'changePrice', cid?: number, price?: number }
  *   online      批量显示（资源页可见，同时清掉隐藏标记）
- *   offline     批量隐藏（资源页不显示）
- *   hide/show   旧版动作，保留兼容（前端现已统一走 online/offline 两态）
+ *   offline     批量下架（资源页不显示，同时清掉隐藏标记）
  *   delete      批量删除（同时删类型和统计）
  *   changeCat   批量修改分类（需 cid）
  *   changePrice 批量修改价格格（需 price）
+ *
+ * v8xx（遗留问题 1【(is_online=1, is_hidden=1) 幽灵态】）：
+ *   旧版 hide/show 只改 is_hidden、完全不动 is_online，于是【hide 一条已上架的资源】会造出
+ *   (is_online=1, is_hidden=1) —— 前台两条查询都带 is_hidden=0 ⇒ 任何入口都看不到；
+ *   而后台的"隐藏"口径是 (is_online=0 OR is_hidden=1) ⇒ 它又被算成隐藏。
+ *   用户看到的是"我明明上架了，客户就是看不到"，且没有任何一个开关能把它救回来（要两个都改）。
+ *   现在两态已经统一到 online / offline（两者都同时写 is_online 与 is_hidden，互斥、无幽灵态），
+ *   hide/show 从白名单里删除，收到即 400 并明确告知新动作名。
+ *   改前已确认前端无任何调用方（assets/admin-list.js 的 actionNames 只有
+ *   online/offline/delete/changeCat/changePrice；assets/admin-data.js 的分类批量隐藏走的是
+ *   admin/categories/{id} PUT，与本接口无关），删除是零影响。
  */
 import { deleteBucketImages, ensureSoftDelete, json, productScopeOk, readJSON, requireAuth, requirePerm } from '../../_utils.js';
 import { parsePerms, can } from '../../_perms.js';
@@ -21,6 +31,19 @@ export async function onRequestPost(context) {
   const b = await readJSON(request);
   const ids = Array.isArray(b.ids) ? b.ids.map(Number).filter(Boolean) : [];
   const action = String(b.action || '');
+
+  /* v8xx（遗留问题 1）：hide / show 已废弃——它们只写 is_hidden、不动 is_online，
+     会把【已上架的资源】改成一个前台后台都不认的 (is_online=1, is_hidden=1) 幽灵态。
+     这里**在鉴权之前**就明确拒掉（而不是让它走 batch.online 权限再报"该功能未开放"），
+     否则调用方拿到 403 会以为是自己权限不够，继续在旧动作上折腾。 */
+  if (action === 'hide' || action === 'show') {
+    return json({
+      ok: false,
+      msg: '批量' + (action === 'hide' ? '隐藏' : '显示') + '动作已废弃，请改用 ' + (action === 'hide' ? 'offline（批量下架）' : 'online（批量显示）'),
+      deprecated: action,
+      useInstead: action === 'hide' ? 'offline' : 'online',
+    }, 400);
+  }
 
   /* v671（老板 A 案：批量导入顺带包含建分类/建类型；团长要求防伪造）：
      导入遇到【新分类 / 新类型】时，前端**不调** categories / variants（那两个接口仍各要自己的权限），
@@ -108,7 +131,7 @@ export async function onRequestPost(context) {
 
   if (ids.length === 0) return json({ ok: false, msg: '请选择资源' }, 400);
   /* #116：批量动作逐项鉴权 + 范围锁（选中的资源必须全部在授权范围内） */
-  const ACT = { online: 'batch.online', offline: 'batch.online', hide: 'batch.online', show: 'batch.online', delete: 'batch.del', changeCat: 'products.moveCat', changePrice: 'batch.price' };
+  const ACT = { online: 'batch.online', offline: 'batch.online', delete: 'batch.del', changeCat: 'products.moveCat', changePrice: 'batch.price' };
   const need = ACT[action];
   if (need) {
     const perms = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
@@ -141,7 +164,7 @@ export async function onRequestPost(context) {
   }
   // R307（用户 09-30）：单次批量操作最多 500 条的限制已取消，不再做条数限制；
   // 底层单次执行机制（placeholders + 事务）保持不变
-  if (!['online', 'offline', 'hide', 'show', 'delete', 'changeCat', 'changePrice'].includes(action)) {
+  if (!['online', 'offline', 'delete', 'changeCat', 'changePrice'].includes(action)) {
     return json({ ok: false, msg: '未知操作' }, 400);
   }
 
@@ -190,18 +213,15 @@ export async function onRequestPost(context) {
       ).bind(...c).run();
     }
   } else {
-    // hide/show：旧版动作兼容（前端已不再调用）
-    const val = action === 'show' ? 1 : 0;
-    for (const c of chunks) {
-      await env.DB.prepare(
-        `UPDATE products SET is_hidden = ?, updated_at = datetime('now') WHERE id IN (${ph(c)}) AND deleted_at IS NULL`
-      ).bind(val, ...c).run();
-    }
+    /* v8xx：原来这里是 hide/show 的兼容分支（只写 is_hidden）。
+       hide/show 已在入口处 400 拒掉、也不在白名单里，这里理论上到不了；
+       保留一条防御性返回，避免以后有人往白名单里加动作却忘了加分支时"静默成功但什么都没改"。 */
+    return json({ ok: false, msg: '未知操作' }, 400);
   }
 
   /* v440：批量动作留痕（#64 口径补全） */
   try {
-    const LABEL = { online: '批量上架', offline: '批量下架', hide: '批量隐藏', show: '批量显示', delete: '批量删除（进回收站）', changeCat: '批量挪分类', changePrice: '批量修改价格' };
+    const LABEL = { online: '批量上架', offline: '批量下架', delete: '批量删除（进回收站）', changeCat: '批量挪分类', changePrice: '批量修改价格' };
     const { audit } = await import('../../_utils.js');
     await audit(env, request, LABEL[action] || ('批量' + action), ids.length + ' 个资源' + (action === 'changeCat' ? (' → 分类#' + b.cid) : action === 'changePrice' ? (' → ' + b.price) : ''));
   } catch (e) {}

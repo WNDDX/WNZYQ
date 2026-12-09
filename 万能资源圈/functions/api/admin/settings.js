@@ -221,6 +221,20 @@ export async function onRequestPost(context) {
   const auth = await requirePerm(env, request, 'ann.add');
   if (auth instanceof Response) return auth;
 
+  /* v7xx（权限审计 M10：new 公告不受 annScope 约束）。
+     风险：annScope（公告范围锁）在 PUT 里只约束"改/删已有公告"，而这里【追加新公告】
+     完全没看范围。于是范围被限定成 ['1'] 的账号照样能发一条新公告给全站看——
+     范围锁只锁住了"改别人那几条"，没锁住"自己造一条"。
+     口径：范围是限定列表的账号**不能新建公告**。理由：新公告的 id 一定是新的，
+     结构上不可能落在它被授权的 id 列表里；自动把新 id 加进它的 annScope 等于让它
+     自己给自己扩权（也正是要堵的那件事）。要发公告就请管理员把范围调成"全部"。 */
+  {
+    const _pp = parsePerms(typeof auth.perms === 'string' ? auth.perms : JSON.stringify(auth.perms || {}));
+    if (Array.isArray(_pp.annScope)) {
+      return json({ ok: false, msg: '当前账号的公告范围是限定列表，无法新建公告（请联系管理员调整范围）' }, 403);
+    }
+  }
+
   const b = await readJSON(request);
   const item = b && b.annAdd;
   if (!item || !String(item.title || '').trim()) return json({ ok: false, msg: '请填写公告标题' }, 400);

@@ -68,6 +68,26 @@ export async function onRequestPost(context) {
   const sc = await productScopeOk(env, auth, productId);
   if (!sc.ok) return json({ ok: false, msg: '该功能未开放' }, 403);
 
+  /* v7xx（权限审计 M7：新建类型可绕过 products.code 直写资源码）。
+     风险：`products.add` 的语义是"能建类型"，但请求体里的 resourceCode / resourceContent
+     是**资源码本身的写入通道**——有 add 没有 code 的账号，建一个带码的类型就等于直接设码，
+     绕开了 `products.code`（发码/改码是单独一项权限，它决定客户手里的码还能不能用）。
+     口径：只有真的带了**非空**的码/专属内容才额外要 products.code；
+     只填名称/图片/价格的普通新增完全不受影响（前端表单这两个字段默认是空串，不能误伤）。
+     `●●●●` 是列表下发的掩码，复制资源时会被原样回传（下面 newCode 会把它兜底成空串），
+     它不是"要设码"，所以也算普通新增。 */
+  {
+    const __hasCodeKey = ('resourceCode' in b) || ('resource_code' in b);
+    const __hasContentKey = ('resourceContent' in b) || ('resource_content' in b);
+    const __codeIn = String(b.resourceCode != null ? b.resourceCode : (b.resource_code != null ? b.resource_code : '')).trim();
+    const __contentIn = String(b.resourceContent != null ? b.resourceContent : (b.resource_content != null ? b.resource_content : '')).trim();
+    const __wantsCode = (__hasCodeKey && __codeIn && __codeIn !== '●●●●') || (__hasContentKey && __contentIn);
+    if (__wantsCode) {
+      const __g = await requirePerm(env, request, 'products.code');
+      if (__g instanceof Response) return __g;
+    }
+  }
+
   // R106：绑定设备上限挪进类型表单（<1 或非法一律按 1）
   const bindLimit = Math.max(1, parseInt(b.bindLimit, 10) || 1);
   /* X1/v440：掩码兜底——复制资源时前端可能把列表里的打码头【●●●●】原样回传，入库前置空 */

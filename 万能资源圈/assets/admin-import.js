@@ -1238,27 +1238,6 @@ if (em && em.parentNode) em.parentNode.appendChild(em);
 
 
 
-
-function openResetPwd(u, onOk) {
-var old = document.getElementById('usPwdMask'); if (old) old.remove();
-var mask = document.createElement('div');
-mask.className = 'modal-mask'; mask.id = 'usPwdMask';
-mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="重置密码"><button class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16"><use href="#wn-ico-x"/></svg></button>' +
-'<h2 class="modal-title">重置密码：' + esc(u.username || '') + '</h2><div class="form">' +
-'<label style="display:block;font-size: 14px;color:var(--text-light);margin-bottom:4px">新密码（6-50 位）</label>' +
-'<input id="usPwdInput" type="text" maxlength="50" class="input w-full-mb10" autocomplete="off">' +
-'<button type="button" class="btn-blue" id="usPwdGo" style="width:100%">确认重置</button></div></div>';
-document.body.appendChild(mask);
-requestAnimationFrame(function () { mask.classList.add('open'); try { mask.querySelector('#usPwdInput').focus({ preventScroll: true }); } catch (eF) {} });
-var close = function () { mask.classList.remove('open'); setTimeout(function () { mask.remove(); if (window.syncBodyLock) window.syncBodyLock(); }, 200); };
-mask.addEventListener('click', function (e) { if (e.target === mask || e.target.closest('[data-x]')) close(); });
-mask.querySelector('#usPwdGo').addEventListener('click', function () {
-var np = (mask.querySelector('#usPwdInput').value || '').trim();
-if (np.length < 6) { if (window.showToast) window.showToast('密码至少 6 位', 'error'); return; }
-onOk(np); close();
-});
-mask.querySelector('#usPwdInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') mask.querySelector('#usPwdGo').click(); });
-}
 function usersCall(method, body, done, fail, urlOverride) { fetch(urlOverride || '/api/admin/users', { method: method, headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: body ? JSON.stringify(body) : undefined })
 .then(function (r) { return r.json(); })
 .then(function (x) { if (x && x.ok) { if (done) done(x); } else { if (window.showToast) window.showToast((x && x.msg) || '操作失败', 'error'); if (fail) fail(x); } })
@@ -2564,7 +2543,6 @@ e.preventDefault(); toggleLogRow(r);
 var page = 1, q = '', days = 1, who = '';
 
 var actF = '', dayF = '', lastSum = null;
-function paintWithSum(sm) { paintSum(sm); }
 function applyRowFilter() {
 var rows = mask.querySelectorAll('#logsBody .log-row');
 var shown = 0;

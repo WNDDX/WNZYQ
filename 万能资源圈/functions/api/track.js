@@ -88,7 +88,18 @@ export async function onRequestPost(context) {
           { name: 'stats', dateCol: 'created_at' },
           { name: 'sessions', dateCol: 'created_at' },
           { name: 'login_attempts', dateCol: 'last_attempt' },
-          { name: 'code_issues', dateCol: 'issued_at', extra: "AND status = 'issued'" },
+          /* v8xx（遗留问题 2）：这里原来是 `extra: "AND status = 'issued'"` ——
+             只有【从未被用过的码】会被 60 天清掉，而 status='bound'（已被设备用掉）的行**永不删除**。
+             码是绑在 variant/product 上的，型号一删、资源一删，这些 bound 行就成了永久孤儿：
+             既没人再查（解锁只查 60 天窗口），也没人再删，白白把 code_issues 撑大。
+             现在按 issued_at 一刀切（不带状态条件）：
+               · issued   —— 60 天窗口已过，本来就不能兑换了；
+               · bound    —— 码的兑换资格 60 天后同样过期（unlock 的 in_window 判的就是 issued_at）；
+                             **设备通行证不受影响**：它存在 resource_bindings（永久，60 天不清），
+                             所以删这行不会让任何老客户掉线，也不会丢绑定记录；
+               · revoked  —— 换码时被作废的历史码（见 admin/issue-code.js），同样按时间清。
+             唯一的副作用：码字符串 60 天后可以被重新生成（36^8 空间，撞车概率可忽略）。 */
+          { name: 'code_issues', dateCol: 'issued_at' },
           /* v439 #64/#63/#68：审计/登录记录 60 天清；回收站到期（deleted_at 超 60 天）彻底删除 */
           { name: 'audit_log', dateCol: 'created_at' },
           { name: 'admin_logins', dateCol: 'created_at' },

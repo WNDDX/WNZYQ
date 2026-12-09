@@ -5,7 +5,7 @@
  * 重的统计明细（byProduct/trend/recent/hourly）留给用户切到 stats tab 时通过 admin/stats 拉取
  * 带版本号：客户端传 ?v=lastVersion，没变则返回 { unchanged: true }
  */
-import { cleanProduct, cleanVariant, ensureBindingsTable, ensureProductColumns, ensureSoftDelete, ensureVariantColumns, json, requirePerm, versionSuffix, versionToken } from '../../_utils.js';
+import { bjRangeFilter, cleanProduct, cleanVariant, ensureBindingsTable, ensureProductColumns, ensureSoftDelete, ensureVariantColumns, json, requirePerm, versionSuffix, versionToken } from '../../_utils.js';
 import { can, catScopeSQL, maskProductList, parsePerms } from '../../_perms.js';
 
 // v317（用户 10-05 18:40）：根因→老板拍板规则1/2/3/4+优化2/3/4，v316全量返回需改回首屏只拿第一页，翻页/搜索/筛选点到才拉；修法→恢复20条分页，首屏一趟拿第一页+分类+设置+统计概览，其余前端按需拉取。
@@ -177,6 +177,19 @@ export async function onRequestGet(context) {
 
   const bjOffsetMs = 8 * 3600 * 1000;
   const todayBJ = new Date(Date.now() + bjOffsetMs).toISOString().slice(0, 10);
+  /* v8xx（性能问题 1：4 条 date() 毁索引）：
+     原来这 4 条 COUNT 写的是
+       `WHERE type='view' AND date(created_at,'+8 hours') >= ? AND date(created_at,'+8 hours') <= ?`
+     —— 列被 date() 包住，SQLite 只能拿 idx_stats_type_created 的**第一列** type 做等值查找，
+     日期那一段退化成"把这个类型的每一行都取出来算一遍函数"。
+     实测（24,000 行 / 60 天，'view' 占一半）：改前 50 次合计 350.5 ms，改后 1.1 ms（≈300×），
+     计划从 `SEARCH ... USING COVERING INDEX (type=?)` 变成
+     `SEARCH ... USING COVERING INDEX (type=? AND created_at>? AND created_at<?)`。
+     改法照抄 admin/stats.js 的 v788 写法：+8 时区补偿在应用层算成 UTC 边界（_utils.bjRangeFilter，
+     全项目只此一份实现），SQL 里只做裸列比较，且右边界用左闭右开 `<` 避免 23:59:59 漏数据。
+     ⚠ 这 4 条在 Promise.all 里，参数顺序必须与 SQL 文本顺序一致：
+     先是时间区间两个参数，再是 statIn 的范围锁参数。 */
+  const __todayRange = bjRangeFilter('created_at', todayBJ, todayBJ);
   /* 范围片段（super 时全部为空串，SQL 与既有口径一字不差） */
   const _sp = scopeIds || [];
   const pIn = scopeIds ? ' AND cid IN (' + scopeIds.map(() => '?').join(',') + ')' : '';
@@ -211,16 +224,16 @@ export async function onRequestGet(context) {
        两个接口口径不一致 → 前端先按 52 渲染、再被 stats 纠正，首屏闪一下。
        修法：括号补齐，与 admin/stats 完全同一口径。 */
     count(env.DB, 'SELECT COUNT(*) AS n FROM products WHERE deleted_at IS NULL AND (is_online = 0 OR is_hidden = 1)' + pIn, _sp),
-    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'view' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?` + statIn, [todayBJ, todayBJ, ..._sp]),
-    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'contact' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?` + statIn, [todayBJ, todayBJ, ..._sp]),
-    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'resource_unlock' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?` + statIn, [todayBJ, todayBJ, ..._sp]),
+    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'view'${__todayRange.sql}` + statIn, [...__todayRange.params, ..._sp]),
+    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'contact'${__todayRange.sql}` + statIn, [...__todayRange.params, ..._sp]),
+    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'resource_unlock'${__todayRange.sql}` + statIn, [...__todayRange.params, ..._sp]),
     count(env.DB, 'SELECT COUNT(*) AS n FROM resource_bindings' + bindWhere, _sp),
     /* v735 条8 D6：收藏热度改成与上面三项**完全同一个机制**——北京时间"今天"。
        （v732 时这里是全表累计 `COUNT(*) WHERE type='favorite'`，不受时间条件影响，
         所以老板看到"时间是根据哪里统计的啊，并不是一直都是默认60天"——确实是固定口径。
         dashboard 是首屏聚合，没有 range 参数，和浏览/咨询/解锁一样先给"今日"；
         切到数据统计页时由 admin/stats 按 1天/7天/30天/自定义 覆盖成区间值。） */
-    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'favorite' AND date(created_at, '+8 hours') >= ? AND date(created_at, '+8 hours') <= ?` + statIn, [todayBJ, todayBJ, ..._sp]),
+    count(env.DB, `SELECT COUNT(*) AS n FROM stats WHERE type = 'favorite'${__todayRange.sql}` + statIn, [...__todayRange.params, ..._sp]),
   ]);
 
   const total = countRes ? countRes.n : 0;

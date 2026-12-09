@@ -1490,10 +1490,6 @@ function annRawOf(row) {
 var ed = annBodyEditorOf(row);
 return ed ? rawTextOf(ed) : '';
 }
-function annBodyOf(row) {
-var ed = annBodyEditorOf(row);
-return ed ? plainOf(ed) : '';
-}
 function annLabelOf(row) {
 var title = '';
 try {

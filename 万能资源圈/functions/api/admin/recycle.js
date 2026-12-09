@@ -100,12 +100,17 @@ export async function onRequestGet(context) {
   try {
     const expired = await env.DB.prepare("SELECT id FROM products WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', '-60 days')").all();
     for (const r of (expired.results || [])) {
-      const row = await env.DB.prepare('SELECT img, detail, detail_images, detail_videos FROM products WHERE id = ?').bind(r.id).first();
+      /* v790 修（fix-rest 发现）：原来只取 products 的图，没取 variant 的 img/video -> 到期清理时类型里的图变 R2 永久孤儿。
+         和 track.js 的到期清理口径对齐（那边是 join product_variants 取的）。 */
+      const row = await env.DB.prepare('SELECT p.img, p.detail, p.detail_images, p.detail_videos, v.img AS vimg, v.video AS vvideo FROM products p LEFT JOIN product_variants v ON v.product_id = p.id WHERE p.id = ?').bind(r.id).first();
       await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(r.id).run();
       await env.DB.prepare('DELETE FROM product_variants WHERE product_id = ?').bind(r.id).run();
       await env.DB.prepare('DELETE FROM stats WHERE product_id = ?').bind(r.id).run();
+      /* v790：到期清理漏了这两张（purge 那条路早就补了，到期这条路没跟上） */
+      try { await env.DB.prepare('DELETE FROM resource_bindings WHERE product_id = ?').bind(r.id).run(); } catch (e1) { console.error('到期清理：清除绑定失败:', e1 && e1.message); }
+      try { await env.DB.prepare('DELETE FROM code_issues WHERE product_id = ?').bind(r.id).run(); } catch (e2) { console.error('到期清理：清除发码失败:', e2 && e2.message); }
       const sources = [];
-      if (row) sources.push(row.img, row.detail, row.detail_images, row.detail_videos);
+      if (row) sources.push(row.img, row.detail, row.detail_images, row.detail_videos, row.vimg, row.vvideo);
       if (sources.length) await deleteBucketImages(env, sources);
     }
     /* v684（复查 #5）：账号也必须 60 天到期清理，否则【保留 60 天】只是半句承诺，账号永远占在回收站里。
@@ -220,10 +225,28 @@ export async function onRequestPost(context) {
   {
     const perms = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
     /* v684（复查 #11）：账号的恢复/彻底删语义上属于账号管理，不该借用 products.* 的键 */
+    /* v7xx（权限审计 M11：公告的恢复/彻底删借用了 products.restore / products.purge）。
+       这是一处明确的**键/动作错配**：公告（settings.announcements 里的条目）根本没有
+       "资源恢复/资源彻底删"这层语义，却挂在 products.* 两个键上，结果是
+         · 只有【公告删除】权限（ann.del）的账号动不了回收站里的公告；
+         · 反而只有【资源彻底删】权限的账号能把公告从 announcements 里永久摘掉。
+       口径：公告的恢复与彻底删都归 `ann.del`——恢复是删除的逆操作，同一个键最自然，
+       也不必新增一个"只有回收站里那几个按钮用得上"的权限位。 */
     const need = (kind === 'account')
       ? 'account.del'
-      : (op === 'restore' ? 'products.restore' : 'products.purge');
+      : (kind === 'ann')
+        ? 'ann.del'
+        : (op === 'restore' ? 'products.restore' : 'products.purge');
     if (!can(need, auth.role, perms)) return json({ ok: false, msg: '该功能未开放' }, 403);
+    /* v7xx（M11 配套）：既然改判 ann.del，就必须同时补齐**公告范围锁**——
+       否则"能恢复/彻底删任意公告 id"会和 M10 一样绕过 annScope（改/删已有公告是过了范围锁的，
+       从回收站这条侧门进来却不用）。范围是限定列表时，id 不在列表里一律拒。 */
+    if (kind === 'ann') {
+      const scope = perms && perms.annScope;
+      if (Array.isArray(scope) && scope.map(String).indexOf(String(id)) === -1) {
+        return json({ ok: false, msg: '该功能未开放' }, 403);
+      }
+    }
     if (kind === 'product') {
       const row = await env.DB.prepare('SELECT cid FROM products WHERE id = ?').bind(id).first();
       if (row) {

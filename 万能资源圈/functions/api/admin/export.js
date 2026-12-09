@@ -20,6 +20,41 @@ import { ensureAdminUsers, ensureBindingsTable, ensureCodeIssuesTable, ensurePro
    RECENT_LIMIT 人为上限已移除，改为 id 游标分批全量拉取（每批 5000 条拼接），
    大数据量不靠单次大查询、不加人为条数上限；游标每轮严格递减，循环必然终止。 */
 const RECENT_BATCH = 5000;
+
+/* ===== v8xx（性能问题 2：每日趋势那条 date() 毁索引）=====
+   原 SQL（本次**不改**，原因见下）：
+     SELECT date(created_at,'+8 hours') AS day, type, COUNT(*) AS cnt
+     FROM stats GROUP BY day, type ORDER BY day ASC
+   计划是 `SCAN stats USING COVERING INDEX idx_stats_type_created` + **两个**临时 B 树
+   （GROUP BY 一个、ORDER BY 一个）。
+
+   先试了「照抄 stats.js 加范围条件」这条路，实测**更慢**，所以没采用：
+     候选A：加 `WHERE created_at >= ? AND created_at < ?`（60 天窗口，边界在应用层算）
+        → 计划变成 SEARCH ... USING INDEX idx_stats_created，但表达式还在 GROUP BY 里，
+          于是要在【非覆盖】索引上逐行回表取 type，临时 B 树一个不少：
+           24,000 行实测 13.33 ms → 18.74 ms（慢了 40%）。
+   最终采用【表达式索引】——让 SQLite 直接按 (北京日, type) 的顺序读索引，分组白拿、还不回表：
+     CREATE INDEX idx_stats_day_type ON stats(date(created_at,'+8 hours'), type)
+     改后计划：`SCAN stats USING INDEX idx_stats_day_type` + 只剩 ORDER BY 一个 B 树（241 组，可忽略）
+     24,000 行实测 13.33 ms → 2.63 ms（≈5×），输出逐行一致（已比对）。
+
+   代价（已实测，明账）：stats 每次 INSERT 要多维护一个索引，
+     7.13 µs/行 → 7.59 µs/行（+6.5%）。D1 计费按"读/写行数"，多一个索引不增加计费行数，
+     只多一点点 CPU/WAL；而埋点本身已按【同设备+同资源+同类型 1 小时】去重，写入量可控。
+     索引只在导出接口被调用时幂等创建一次（每个 isolate 一次），不在前台热路径上。
+   为什么不去掉 ORDER BY 省掉最后一个 B 树：输出顺序会变成"依赖优化器选择"的隐式行为，
+     以后换个索引就可能乱序，不值得。 */
+let __trendIdxEnsured = false;
+async function ensureTrendDayIndex(env) {
+  if (__trendIdxEnsured) return;
+  try {
+    await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_stats_day_type ON stats(date(created_at,'+8 hours'), type)").run();
+    __trendIdxEnsured = true;
+  } catch (e) {
+    /* 建不上不拦导出：退回原来的全表扫，结果完全一样，只是慢 */
+    console.error('v8xx 每日趋势表达式索引创建失败（导出仍可用）:', e && e.message);
+  }
+}
 async function fetchAllRecent(DB, scopeIds) {
   let rows = [];
   let cursor = Number.MAX_SAFE_INTEGER;
@@ -61,6 +96,7 @@ export async function onRequestGet(context) {
   await ensureVariantColumns(env);
   await ensureBindingsTable(env);
   await ensureCodeIssuesTable(env);
+  await ensureTrendDayIndex(env); /* v8xx：每日趋势走 (北京日,type) 表达式索引，SCAN→索引扫描 */
   const DB = env.DB;
 
   const [

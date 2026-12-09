@@ -5,7 +5,7 @@
  * 安全：①需登录；②key 白名单校验；③删前逐个核对该 key 是否仍被任何资源/类型引用，被引用的一律保留；
  *     ④单次最多 200 个 key。
  */
-import { json, requirePerm, readJSON, buildContentText, verifyPassword } from '../../_utils.js';
+import { audit, json, requirePerm, readJSON, buildContentText, verifyPassword } from '../../_utils.js';
 
 const KEY_RE = /^(?:images|videos|files)\/\d{4}\/\d{2}\/[0-9a-fA-F-]{36}(?:_t)?\.[a-zA-Z0-9]+$/;
 const P_FIELDS = ['img', 'detail', 'detail_images', 'detail_videos', 'resource_content'];
@@ -40,6 +40,13 @@ export async function onRequestPost(context) {
     if (contentText === null) break; /* 核对失败宁可全保留，绝不误删 */
     if (contentText.indexOf(key) !== -1) continue; /* 仍被引用，坚决不删 */
     try { await bucket.delete(key); deleted++; } catch (e) { /* 单个失败不影响其余 */ }
+  }
+  /* v7xx（权限审计 M6：删图无痕）。这是全站**唯一不可逆的物理删除**入口（图仓对象删了没法还原），
+     而且还要求输入超级管理员密码——結果它自己在 audit_log 里 0 条记录：
+     真删错图的时候查不出"谁在什么时候清掉了几个文件"。
+     只在真删了东西时留痕（deleted=0 的空跑没有信息量，只会把日志刷满）。 */
+  if (deleted > 0) {
+    await audit(env, request, '清理文件', '删了 ' + deleted + ' 个未被引用的上传文件');
   }
   return json({ ok: true, deleted: deleted });
 }

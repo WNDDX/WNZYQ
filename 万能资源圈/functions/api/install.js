@@ -127,6 +127,7 @@ CREATE INDEX IF NOT EXISTS idx_products_online_list ON products(is_online, is_hi
 CREATE INDEX IF NOT EXISTS idx_variants_product ON product_variants(product_id);
 CREATE INDEX IF NOT EXISTS idx_categories_parent ON categories(parent_id);
 CREATE INDEX IF NOT EXISTS idx_stats_type_created ON stats(type, created_at);
+CREATE INDEX IF NOT EXISTS idx_stats_day_type ON stats(date(created_at,'+8 hours'), type);
 CREATE INDEX IF NOT EXISTS idx_stats_product_type ON stats(product_id, type);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 CREATE TABLE IF NOT EXISTS resource_bindings (
