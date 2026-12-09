@@ -582,7 +582,7 @@ r.style.transition = 'none';
 r.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
 r.style.willChange = 'transform';
 requestAnimationFrame(function () {
-r.style.transition = 'transform .34s cubic-bezier(.34,1.3,.64,1)';
+r.style.transition = 'transform var(--dur-drag) cubic-bezier(.34,1.3,.64,1)';
 r.style.transform = 'translate(0,0)';
 setTimeout(function () { r.style.transition = ''; r.style.transform = ''; r.style.willChange = ''; }, 380);
 });

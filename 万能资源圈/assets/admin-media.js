@@ -86,7 +86,7 @@ function uploadVideoToBucket(file, cb, opts) {
 if (!file) return;
 var MAX_VIDEO_SIZE = 25 * 1024 * 1024;
 if (file.size > MAX_VIDEO_SIZE) {
-toast('视频体积过大，请压缩后重试', 'error');
+toast('视频过大，请压缩', 'error');
 return;
 }
 var fd = new FormData();
@@ -1704,7 +1704,7 @@ var _sk = '';
 for (var _si = 0; _si < 3; _si++) {
 _sk += '<div class="ann-skel-item">'
 + '<span style="width:14px;height:14px;border-radius:4px;background:var(--bg-light,#eef2f7)"></span>'
-+ '<span style="flex:1;height:14px;border-radius:4px;background:linear-gradient(90deg,var(--bg-light,#eef2f7) 55%,var(--sk-hi,#e3e9f2) 75%,var(--bg-light,#eef2f7) 95%);background-size:200% 100%;animation:skShimmer 1.2s linear infinite"></span>'
++ '<span style="flex:1;height:14px;border-radius:4px;background:linear-gradient(90deg,var(--bg-light,#eef2f7) 55%,var(--sk-hi,#e3e9f2) 75%,var(--bg-light,#eef2f7) 95%);background-size:200% 100%;animation:skShimmer var(--dur-skel) linear infinite"></span>'
 + '</div>';
 }
 _alSkel.innerHTML = _sk;

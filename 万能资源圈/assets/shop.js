@@ -1072,7 +1072,7 @@ return __SORT_TYPES[0];
 function __setSortDir(d) {
 var cur = __sortTypeDef();
 if (!cur.dir) {
-if (window.showToast) window.showToast('请先选择排序类型，再点击 ⇅', 'info');
+if (window.showToast) window.showToast('请先选择排序类型', 'info');
 return;
 }
 if (sortDir === d) return;
@@ -2457,7 +2457,7 @@ var now = __favChipFxExtras(chips);
 var m = now.length;
 for (var j = 0; j < m; j++) {
 d = Math.min(j, 5) * 10;
-now[j].style.transition = 'opacity 160ms cubic-bezier(.22,1,.36,1) ' + d + 'ms, transform 180ms cubic-bezier(.22,1,.36,1) ' + d + 'ms';
+now[j].style.transition = 'opacity var(--dur-fast) cubic-bezier(.22,1,.36,1) ' + d + 'ms, transform var(--dur-mask) cubic-bezier(.22,1,.36,1) ' + d + 'ms';
 }
 void chips.offsetHeight;
 for (var t = 0; t < m; t++) {
@@ -2468,7 +2468,7 @@ now[t].style.transform = 'translateY(0)';
 } else {
 for (i = 0; i < n; i++) {
 d = Math.min(n - 1 - i, 5) * 10;
-extras[i].style.transition = 'opacity 150ms ease ' + d + 'ms, transform 150ms ease ' + d + 'ms';
+extras[i].style.transition = 'opacity var(--dur-quick) ease ' + d + 'ms, transform var(--dur-quick) ease ' + d + 'ms';
 }
 void chips.offsetHeight;
 for (i = 0; i < n; i++) {
@@ -2617,7 +2617,7 @@ function __favShareAll() {
 try {
 var box = window.__favCurrentBox();
 if (!box) return;
-if (!(box.items || []).length) { if (window.showToast) window.showToast('收藏夹暂无内容，请先收藏', 'info'); return; }
+if (!(box.items || []).length) { if (window.showToast) window.showToast('收藏夹暂无内容', 'info'); return; }
 var old = document.getElementById('favShareModal');
 if (old && old.parentNode) old.parentNode.removeChild(old);
 var mask = document.createElement('div');
@@ -2703,8 +2703,8 @@ fetch(img.src).then(function (r) { return r.blob(); }).then(function (b) {
 if (navigator.clipboard && window.ClipboardItem) {
 var o = {}; o[b.type] = b;
 navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.showToast) window.showToast('二维码已复制', 'success'); })
-.catch(function () { if (window.showToast) window.showToast('浏览器不支持复制图片，请长按保存', 'info'); });
-} else if (window.showToast) { window.showToast('浏览器不支持复制图片，请长按保存', 'info'); }
+.catch(function () { if (window.showToast) window.showToast('请长按保存图片', 'info'); });
+} else if (window.showToast) { window.showToast('请长按保存图片', 'info'); }
 }).catch(function () { if (window.showToast) window.showToast('复制失败，请长按保存', 'info'); });
 } catch (e) { if (window.showToast) window.showToast('复制失败，请长按保存', 'info'); }
 });
@@ -2838,7 +2838,7 @@ var tag = document.createElement('div');
 tag.className = 'fav-offline-tag';
 tag.textContent = '该资源已下架';
 shell.appendChild(tag);
-shell.addEventListener('click', function () { if (window.showToast) window.showToast('已下架，点击星标可取消收藏', 'info'); });
+shell.addEventListener('click', function () { if (window.showToast) window.showToast('已下架，可取消收藏', 'info'); });
 }
 if (source === 'sub' && newSet[String(fav.id)]) {
 var nb = document.createElement('span');
@@ -3063,7 +3063,7 @@ try {
 var box = window.__favCurrentBox();
 var m = document.getElementById('favCodeModal'); if (!m) return;
 var val = m.querySelector('#favCodeValue'); var tip = m.querySelector('#favCodeTip');
-if (!box || !(box.items || []).length) { if (val) val.textContent = '--------'; if (tip) tip.textContent = '收藏夹暂无内容，请先收藏'; return; }
+if (!box || !(box.items || []).length) { if (val) val.textContent = '--------'; if (tip) tip.textContent = '收藏夹暂无内容'; return; }
 if (box.shareCode && !reShare) { if (val) val.textContent = box.shareCode; if (tip) tip.textContent = '分享此码即可订阅；修改内容后需重新分享'; return; }
 if (tip) tip.textContent = '正在生成';
 __favPostShare(box, function (code) {
@@ -3673,7 +3673,7 @@ var _fadeRows = function () {
 var rows = [document.getElementById('resourceCodeInputRow'), document.getElementById('resourceDirectRow')];
 rows.forEach(function (r) {
 if (!r || r.style.display === 'none') return;
-r.style.transition = 'opacity 0.15s ease';
+r.style.transition = 'opacity var(--dur-quick) ease';
 r.style.opacity = '0';
 setTimeout(function () { r.style.display = 'none'; r.style.opacity = ''; r.style.transition = ''; }, 150);
 });
@@ -3791,7 +3791,7 @@ variantDetail.style.display = hasContent ? 'block' : 'none';
 if (hasContent) {
 variantDetail.style.animation = 'none';
 variantDetail.offsetHeight;
-variantDetail.style.animation = 'fadeInUp 0.20s var(--ease-out, ease)';
+variantDetail.style.animation = 'fadeInUp var(--dur-switch) var(--ease-out, ease)';
 }
 }
 function updatePrice() {
@@ -4005,7 +4005,7 @@ var act = bar.querySelector('.category-tag.active');
 var line = window.__fsCatLine;
 if (!line || !line.parentNode) { line = document.createElement('div'); line.className = 'cat-line'; bar.appendChild(line); window.__fsCatLine = line; }
 if (!act) { line.style.opacity = '0'; return; }
-line.style.transition = anim ? 'left .2s var(--ease-out, ease), width .2s var(--ease-out, ease)' : 'none';
+line.style.transition = anim ? 'left var(--dur-switch) var(--ease-out, ease), width var(--dur-switch) var(--ease-out, ease)' : 'none';
 line.style.left = act.offsetLeft + 'px';
 line.style.width = act.offsetWidth + 'px';
 line.style.opacity = '1';
@@ -5136,7 +5136,7 @@ else { showToast('复制失败', 'error'); }
 }
 function __copyQr(src) {
 var __qrFail = function () {
-try { if (window.showToast) window.showToast('复制失败，请长按图片保存', 'error'); } catch (eF) { if (window.__silent) window.__silent(eF); }
+try { if (window.showToast) window.showToast('复制失败，请长按保存', 'error'); } catch (eF) { if (window.__silent) window.__silent(eF); }
 };
 var __qrOk = function () {
 try { if (window.showToast) window.showToast('二维码已复制', 'success'); } catch (eS) { if (window.__silent) window.__silent(eS); }
@@ -5743,7 +5743,7 @@ try { URL.revokeObjectURL(url); } catch (e2) {}
 }, 400);
 if (window.showToast) window.showToast('清单已导出（' + items.length + ' 条）', 'success');
 } catch (e) {
-if (window.showToast) window.showToast('导出失败，请更换浏览器后重试', 'error');
+if (window.showToast) window.showToast('导出失败，请换浏览器', 'error');
 }
 };
 window.__ctxShowOriginal = function (id, el) {
@@ -5972,7 +5972,7 @@ target.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sx + ',
 target.style.opacity = '0.6';
 target.style.zIndex = '3';
 requestAnimationFrame(function () {
-target.style.transition = 'transform .36s cubic-bezier(.34,1.2,.64,1), opacity .3s ease';
+target.style.transition = 'transform var(--dur-big) cubic-bezier(.34,1.2,.64,1), opacity var(--dur-mild) ease';
 target.style.transform = 'none';
 target.style.opacity = '';
 setTimeout(function () { target.style.transition = ''; target.style.zIndex = ''; }, 400);

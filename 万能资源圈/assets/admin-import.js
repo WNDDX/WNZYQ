@@ -850,7 +850,7 @@ _shell.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-
 '<h2 class="modal-title">系统体检</h2>' +
 '<div style="font-size: 14px;color:var(--text-light);margin:0 0 12px">正在检查图片和外链，最长约半分钟</div>' +
 
-'<div style="margin:0 0 14px"><div style="height:6px;border-radius:99px;background:var(--border,#e6ecf5);overflow:hidden"><i id="chkProgFill" style="display:block;height:100%;width:0;border-radius:99px;background:var(--blue1,#1976D2);transition:width .25s ease"></i></div>' +
+'<div style="margin:0 0 14px"><div style="height:6px;border-radius:99px;background:var(--border,#e6ecf5);overflow:hidden"><i id="chkProgFill" style="display:block;height:100%;width:0;border-radius:99px;background:var(--blue1,#1976D2);transition:width var(--dur-track) ease"></i></div>' +
 '<div id="chkProgTxt" style="font-size:12px;color:var(--text-light);margin-top:6px">正在准备检查清单</div></div>' +
 '<div class="chk-scroll"><div class="chk-skel">' +
 '<div class="sk-line" style="height:14px;width:70%"></div>' +
@@ -1284,7 +1284,7 @@ var warn = (subtree > 0)
 : '删除后该账号立即无法登录，其新增的内容按分类范围保留。';
 usAsk('删除账号', '确认删除【' + esc(u.username) + '】？<br>' + warn +
 '<br>账号会进入<b>回收站点</b>保留 60 天，期间可以恢复。', { okText: '删除' }, function (v, done, fail) {
-usersCall('DELETE', null, function () { if (window.showToast) window.showToast('已移入回收站点，可恢复', 'success'); done(); renderUsersList(); }, fail, '/api/admin/users?id=' + u.id);
+usersCall('DELETE', null, function () { if (window.showToast) window.showToast('已移入回收站', 'success'); done(); renderUsersList(); }, fail, '/api/admin/users?id=' + u.id);
 });
 }
 
@@ -2904,7 +2904,7 @@ renderList(d.sample, pending);
 mask.querySelector('#rsBackup').addEventListener('click', function () {
 var eb = document.getElementById('exportBtn');
 if (eb) { eb.click(); if (window.showToast) window.showToast('导出中，稍后确认清空', 'info'); }
-else if (window.showToast) window.showToast('请前往【数据统计】页导出', 'error');
+else if (window.showToast) window.showToast('请到数据统计页导出', 'error');
 });
 
 go.addEventListener('click', function () {

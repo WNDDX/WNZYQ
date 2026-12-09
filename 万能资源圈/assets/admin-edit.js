@@ -1759,7 +1759,7 @@ var td = el && el.closest ? el.closest('td,th') : null;
 return (td && at.table.contains(td)) ? td : null;
 }
 var aTd = cellOf(sel.anchorNode), fTd = cellOf(sel.focusNode);
-if (!aTd || !fTd) { toast('请先选中要合并的单元格', 'info'); return; }
+if (!aTd || !fTd) { toast('请先选中单元格', 'info'); return; }
 var g = rteTblGrid(at.table);
 function posOf(td) {
 for (var r = 0; r < g.rows; r++) if (g.grid[r]) {
@@ -1790,7 +1790,7 @@ if (span.c0 < cmin) { cmin = span.c0; changed = true; }
 if (span.c1 > cmax) { cmax = span.c1; changed = true; }
 }
 }
-if (picked.length < 2) { toast('请先选中要合并的单元格', 'info'); return; }
+if (picked.length < 2) { toast('请先选中单元格', 'info'); return; }
 var first = g.grid[rmin][cmin];
 var parts = [];
 for (var r2 = rmin; r2 <= rmax; r2++) {

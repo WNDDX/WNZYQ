@@ -857,7 +857,7 @@ var act = tabs.querySelector('.tab.active');
 var line = window.__fsTabLine;
 if (!line || !line.parentNode) { line = document.createElement('div'); line.className = 'tabs-line'; tabs.appendChild(line); window.__fsTabLine = line; }
 if (!act) { line.style.opacity = '0'; return; }
-line.style.transition = anim ? 'left .2s var(--ease-out, ease), width .2s var(--ease-out, ease)' : 'none';
+line.style.transition = anim ? 'left var(--dur-switch) var(--ease-out, ease), width var(--dur-switch) var(--ease-out, ease)' : 'none';
 var br = tabs.getBoundingClientRect();
 var lb = __tabLineBox(act, br);
 line.style.left = Math.round(lb.l) + 'px';

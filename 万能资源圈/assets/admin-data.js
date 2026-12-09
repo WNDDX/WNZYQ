@@ -232,7 +232,7 @@ if (_dvp) _dvp.variants = (state.variants || []).slice();
 var __vi = variantListEl.querySelector('.variant-item[data-vid="' + id + '"]');
 
 var __post7 = function () { renderVariants(); };
-if (__vi) { __vi.style.transition = 'opacity var(--dur-fast, .10s) ease'; __vi.style.opacity = '0'; setTimeout(__post7, 120); }
+if (__vi) { __vi.style.transition = 'opacity var(--dur-fast) ease'; __vi.style.opacity = '0'; setTimeout(__post7, 120); }
 else __post7();
 };
 var _restoreV = function () {
@@ -1357,7 +1357,7 @@ name.textContent = c.name;
 
 if (isTop && c.id !== 0) {
 var toggleBtn = document.createElement('span');
-toggleBtn.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;cursor:pointer;margin-right:4px;flex-shrink:0;color:var(--blue1);transition:transform 0.15s ease;user-select:none;filter:drop-shadow(0 1px 2px rgba(30,136,229,0.3));';
+toggleBtn.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;cursor:pointer;margin-right:4px;flex-shrink:0;color:var(--blue1);transition:transform var(--dur-quick) ease;user-select:none;filter:drop-shadow(0 1px 2px rgba(30,136,229,0.3));';
 var hasChildren = list.some(function (sub) { return sub.parent_id === c.id; }) || ordered.some(function (x) { return x.virtual && Number(x.parent_id) === Number(c.id); });
 if (hasChildren) {
 toggleBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" style="width:100%;height:100%;display:block"><path d="M7 10l5 5 5-5z"/></svg>';
@@ -1480,7 +1480,7 @@ return _delIds;
 };
 var _delIds0 = __removeLocal();
 try {
-document.querySelectorAll('#catList .cat-row').forEach(function (r) { if (_delIds0.indexOf(Number(r.dataset.id)) !== -1) { r.style.transition = 'opacity var(--dur-fast, .10s) ease'; r.style.opacity = '0'; } });
+document.querySelectorAll('#catList .cat-row').forEach(function (r) { if (_delIds0.indexOf(Number(r.dataset.id)) !== -1) { r.style.transition = 'opacity var(--dur-fast) ease'; r.style.opacity = '0'; } });
 setTimeout(function () { renderCategories(state.categories); refreshCatCnts(); renderProducts(); initFilterCatPicker(); }, 120);
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 __undoable(
@@ -1672,7 +1672,7 @@ state.categories = state.categories.filter(function (x) { return _gone.indexOf(N
 (state.products || []).forEach(function (p) { if (_gone.indexOf(Number(p.cid)) !== -1) p.cid = 0; });
 
 var __n8 = 0;
-document.querySelectorAll('#catList .cat-row').forEach(function (r) { if (_gone.indexOf(Number(r.dataset.id)) !== -1) { __n8++; r.style.transition = 'opacity var(--dur-fast, .10s) ease'; r.style.opacity = '0'; } });
+document.querySelectorAll('#catList .cat-row').forEach(function (r) { if (_gone.indexOf(Number(r.dataset.id)) !== -1) { __n8++; r.style.transition = 'opacity var(--dur-fast) ease'; r.style.opacity = '0'; } });
 renderProducts(); initFilterCatPicker();
 setTimeout(__after7, __n8 ? 120 : 0);
 } else {
@@ -2652,7 +2652,7 @@ var show = function () { if (bar && window.__setBatchBar) window.__setBatchBar(b
 show();
 
 setTimeout(function () { if (window.__wnBatchMode) show(); }, 320);
-if (!quiet) __toast('批量选择模式：勾选资源后可批量上架/下架', 'info');
+if (!quiet) __toast('批量选择已开启', 'info');
 }
 
 function __batchSel(pid) {
@@ -2705,7 +2705,7 @@ body: JSON.stringify({ ids: picked, action: action })
 if (!j || !j.ok) { __toast((j && j.msg) || '批量操作失败', 'error'); return; }
 __toast((action === 'online' ? '已上架 ' : '已下架 ') + (j.count || picked.length) + ' 项', 'success');
 if (window.__reloadAdminProducts) window.__reloadAdminProducts();
-}).catch(function () { __toast('批量操作失败，请检查网络', 'error'); });
+}).catch(function () { __toast('操作失败，请重试', 'error'); });
 }
 
 function __batchWatch() {
@@ -2886,7 +2886,7 @@ items.push({ label: '编辑资源', fn: function () { if (!hit(['编辑'])) row.
 items.push({ label: '前台预览', fn: function () {
 
 var isOff = !(p.is_online && !p.is_hidden);
-if (isOff && window.toast) window.toast('该资源已下架，游客端不可见', 'info');
+if (isOff && window.toast) window.toast('已下架，访客不可见', 'info');
 try { window.open(__makeAdminShareUrl(p.id), '_blank'); }
 catch (eO) { if (window.__silent) window.__silent(eO); }
 } });
