@@ -1284,7 +1284,7 @@ var warn = (subtree > 0)
 : '删除后该账号立即无法登录，其新增的内容按分类范围保留。';
 usAsk('删除账号', '确认删除【' + esc(u.username) + '】？<br>' + warn +
 '<br>账号会进入<b>回收站点</b>保留 60 天，期间可以恢复。', { okText: '删除' }, function (v, done, fail) {
-usersCall('DELETE', null, function () { if (window.showToast) window.showToast('已移入回收站', 'success'); done(); renderUsersList(); }, fail, '/api/admin/users?id=' + u.id);
+usersCall('DELETE', null, function () { if (window.showToast) window.showToast('已移入回收站点', 'success'); done(); renderUsersList(); }, fail, '/api/admin/users?id=' + u.id);
 });
 }
 
