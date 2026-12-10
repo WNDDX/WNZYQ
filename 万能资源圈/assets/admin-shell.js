@@ -1720,6 +1720,11 @@ var body = String(annRawOf(row) || '').replace(/\s+/g, ' ').trim();
 if (body) { cp('（无标题公告）' + body.slice(0, 20), '无标题，已复制正文'); return; }
 cp('（无标题公告）', '该公告无标题');
 } },
+{ label: '复制链接', fn: function () {
+var id = Number(row.dataset.id) || 0;
+if (!id) { tk('暂无公告链接', 'info'); return; }
+cp(location.origin + '/shop?ann=' + id, '链接已复制');
+} },
 { label: '复制内容', fn: function () {
 var body = annRawOf(row);
 if (!body) { tk('这条公告没有正文', 'info'); return; }

@@ -5299,6 +5299,10 @@ try { box = window.__favCurrentBox ? window.__favCurrentBox() : null; } catch (e
 window.__savePosterForFav(link, null, box ? box.name : '');
 } },
 { label: '复制码图', fn: function () { __copyQr(src); } },
+{ label: '复制链接', fn: function () {
+if (!link) { if (window.showToast) window.showToast('这张码图没有链接', 'info'); return; }
+cp(link, '链接已复制');
+} },
 { label: '查看大图', fn: function () {
 if (window.openLightbox) window.openLightbox(src);
 else if (window.__openLightbox) window.__openLightbox(src);

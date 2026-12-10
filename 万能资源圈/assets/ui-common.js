@@ -1819,6 +1819,12 @@ navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.
 }).catch(function () {});
 } catch (e) {}
 } });
+items.push({ label: '复制链接', fn: function () {
+var link = '';
+try { link = String(el.getAttribute('data-fav-link') || '').trim(); } catch (eL) { link = ''; }
+if (!link) { if (window.showToast) window.showToast('这张码图没有链接', 'info'); return; }
+copy(link, '链接已复制');
+} });
 items.push({ label: '查看大图', fn: function () { if (window.openLightbox) window.openLightbox(src); else if (window.__openLightbox) window.__openLightbox(src); else window.open(src, '_blank'); } });
 return items;
 }
