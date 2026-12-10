@@ -58,8 +58,12 @@
 <link rel="stylesheet" href="/assets/motion.css"> <!-- v392-1：错误页接入全站动效/深色轻量层（41KB，仍不加载 ui-common 170KB，v336 精简决策保留） -->
 <style>/* v336 条43：错误页精简（原引用 ui-common.js/css 已移除）（不再下载 170KB 公共层）
  v350 条7：本页用了 --card-bg/--avatar-shadow/--shadow-pop/--shadow-card 四个变量但本页从未定义（此前不引公共层）→ 整条声明失效，logo 白描边和悬停阴影一直没生效；现补上 */
-:root{--r-s:4px;--r-m:8px;--r-l:12px;--r-pill:999px;--ls-head:1.2px;--card-bg:#fff;--avatar-shadow:0 0 0 2px rgba(255,255,255,0.3),0 4px 14px rgba(30,80,140,0.22);--shadow-pop:0 4px 16px rgba(0,0,0,0.14);--shadow-card:0 1px 4px rgba(0,0,0,0.07);--text:#222;--text-light:#666;--text-faint:#767676;--bg-light:#f5f7fa;--border:#d0d0d0;--dur-fast:.1s;--dur-mid:.18s;--dur-slow:.3s;--dur-switch:.2s;--dur-logo:.8s;--ease-out:cubic-bezier(.25,1,.5,1);--ease-press:cubic-bezier(.4,0,.2,1);--blue1:#1976D2;--blue2:#64B5F6;--blue3:#BBDEFB;--red-strong:#c62828;--green-strong:#2e7d32;--grad-brand:linear-gradient(180deg,var(--blue1,#1976D2) 0%,var(--blue2,#64B5F6) 48%,var(--blue3,#BBDEFB) 100%)}
-/* v400 条19：原两个 :root 块合并为一块（变量本就零重叠，非重复定义）；v400 条8：--dur-slow 原 .28s 与公共层 0.30s 不一致，已对齐 */
+:root{--r-s:4px;--r-m:8px;--r-l:12px;--r-pill:999px;--ls-head:1.2px;--card-bg:#fff;--avatar-shadow:0 0 0 2px rgba(255,255,255,0.3),0 4px 14px rgba(30,80,140,0.22);--shadow-pop:0 4px 16px rgba(0,0,0,0.14);--shadow-card:0 1px 4px rgba(0,0,0,0.07);--text:#222;--text-light:#666;--text-faint:#767676;--bg-light:#f5f7fa;--border:#d0d0d0;--dur-switch:.2s;--dur-logo:.8s;--ease-out:cubic-bezier(.25,1,.5,1);--ease-press:cubic-bezier(.4,0,.2,1);--blue1:#1976D2;--blue2:#64B5F6;--blue3:#BBDEFB;--red-strong:#c62828;--green-strong:#2e7d32;--grad-brand:linear-gradient(180deg,var(--blue1,#1976D2) 0%,var(--blue2,#64B5F6) 48%,var(--blue3,#BBDEFB) 100%)}
+/* v400 条19：原两个 :root 块合并为一块（变量本就零重叠，非重复定义）
+   v794：删掉 --dur-fast / --dur-mid / --dur-slow 三个覆写。本页 :root 排在 motion.css 之后，
+   这三个值（100 / 180 / 300ms）会把公共层的 160 / 220 / 320ms 整段覆盖掉，让错误页上用到它们的
+   11 处动效整体偏快 10~60ms，与全站不一致 —— 现不再覆写公共时长令牌，统一取 motion.css 的值。
+   本页专有、且必须保留的是 --dur-switch / --dur-logo（本页不加载 ui-common.css，没有公共层来源） */
 body{margin:0;font-family:"Microsoft YaHei",system-ui,sans-serif;background:#f2f7fd;color:#222} /* v404 条1：字体栈四页统一 */
 /* v350 条7：删除此处第一份 .btn（下面 40 行还有一份更全的会整体覆盖它，这份是死代码，改样式容易改错地方） */
 .err-reasons{list-style:none;padding:0;margin:6px 0}.err-reasons li{margin:2px 0}.skip-link{position:absolute;left:-9999px}.skip-link:focus{left:0}/* v349 条6：补全站同款键盘焦点光晕（此前 Tab 键看不出选中在哪） */a:focus-visible,button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(30,136,229,.25);border-radius:4px} /* v394-1：与全站聚焦圈统一 */</style>
