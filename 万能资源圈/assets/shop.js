@@ -5301,7 +5301,8 @@ window.__savePosterForFav(link, null, box ? box.name : '');
 { label: '复制码图', fn: function () { __copyQr(src); } },
 { label: '复制链接', fn: function () {
 if (!link) { if (window.showToast) window.showToast('这张码图没有链接', 'info'); return; }
-cp(link, '链接已复制');
+if (window.__ctxCopy) window.__ctxCopy(link, '链接已复制');
+else if (window.showToast) window.showToast('复制失败，请手动复制', 'error');
 } },
 { label: '查看大图', fn: function () {
 if (window.openLightbox) window.openLightbox(src);
@@ -6069,6 +6070,7 @@ if (navigator.clipboard && navigator.clipboard.writeText) {
 navigator.clipboard.writeText(t).then(function () { if (window.showToast) window.showToast(m, 'success'); }).catch(fb);
 } else fb();
 }
+window.__ctxCopy = cp;
 function shopUrl(qs) { return window.location.origin + '/shop' + (qs ? ('?' + qs) : ''); }
 function cpLink(url) {
 url = String(url || '');

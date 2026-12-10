@@ -481,10 +481,18 @@ cb.checked = !!state.prodSelected[p.id]; cb.addEventListener('change', function 
 state.prodSelected[p.id] = this.checked;
 updateBatchBar();
 if (this.checked) {
+var _cb2 = cb;
+var _doScrollIntoView = function () {
+if (!_cb2.checked) return;
 try {
-var r = cb.getBoundingClientRect();
+var r = _cb2.getBoundingClientRect();
 var vh = window.innerHeight || document.documentElement.clientHeight;
-if (r.top < 60 || r.bottom > vh - 20) cb.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+if (r.top < 60 || r.bottom > vh - 20) _cb2.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+} catch (e) { if (window.__silent) window.__silent(e); }
+};
+try {
+requestAnimationFrame(_doScrollIntoView);
+setTimeout(_doScrollIntoView, 260);
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 });
