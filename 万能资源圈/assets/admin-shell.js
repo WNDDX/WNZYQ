@@ -1686,9 +1686,21 @@ cp(location.origin + '/shop?cid=' + cid, '链接已复制');
 } },
 { sep: true },
 { label: '删除分类', fn: function () {
+if (!cid) { tk('【全部】不能删除', 'info'); return; }
 var b = row.querySelector('.row-btn.danger');
-if (b) { b.click(); return; }
-tk('这条分类没有删除键', 'info');
+if (!b) { tk('这条分类没有删除键', 'info'); return; }
+var c = catOf();
+if (!c || typeof window.__catDelAsk !== 'function') { b.click(); return; }
+var ok = window.__catDelAsk(c, function (imp) {
+var tail = '分类可在回收站点找回 60 天。';
+if (imp.kids > 0) {
+return '删除「' + imp.name + '」？会连带删除 ' + imp.kids + ' 个子分类' +
+(imp.resKnown && imp.res > 0 ? '，' + imp.res + ' 个资源将归入【全部】。' : '。') + tail;
+}
+return '删除「' + imp.name + '」？' +
+(imp.resKnown && imp.res > 0 ? imp.res + ' 个资源将归入【全部】。' : '') + tail;
+});
+if (ok === false) { b.click(); return; }
 } }
 ];
 }, 10);
