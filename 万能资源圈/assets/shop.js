@@ -5306,7 +5306,6 @@ else if (window.showToast) window.showToast('复制失败，请手动复制', 'e
 } },
 { label: '查看大图', fn: function () {
 if (window.openLightbox) window.openLightbox(src);
-else if (window.__openLightbox) window.__openLightbox(src);
 else window.open(src, '_blank');
 } }
 ];

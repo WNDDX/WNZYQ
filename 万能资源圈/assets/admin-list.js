@@ -925,7 +925,7 @@ if (__inflight[action]) return; __inflight[action] = true;
 var __preSnapshot = JSON.stringify(state.products || []);
 if (action === 'clearSel') { state.prodSelected = {}; document.querySelectorAll('.row-check').forEach(function (cb) { cb.checked = false; }); var _sa = document.getElementById('selectAll'); if (_sa) _sa.checked = false; updateBatchBar(); __bDone(action); return; } var ids = Array.from(document.querySelectorAll('.row-check:checked')).map(function (cb) { return Number(cb.dataset.id); });
 if (ids.length === 0) { __bDone(action); return; }
-var actionNames = { online: '批量显示', offline: '批量隐藏', delete: '批量删除', changeCat: '批量修改分类', changePrice: '批量修改价格格' };
+var actionNames = { online: '批量显示', offline: '批量隐藏', delete: '批量删除', changeCat: '批量修改分类', changePrice: '批量修改价格' };
 var msgs = {
 online: '共 ' + ids.length + ' 个资源，显示后重新出现',
 offline: '共 ' + ids.length + ' 个资源，隐藏后不再显示',
@@ -959,11 +959,11 @@ return;
 }
 if (action === 'changePrice') {
 __bDone(action);
-showInput('批量修改价格格', '输入新价格（数字，0表示免费）', '请输入新价格', function (priceInput) {
+showInput('批量修改价格', '输入新价格（数字，0表示免费）', '请输入新价格', function (priceInput) {
 if (priceInput === null || priceInput === '') return;
 var newPrice = Number(priceInput);
 if (isNaN(newPrice) || newPrice < 0) { toast('请输入有效的价格', 'error'); return; }
-showConfirm('批量修改价格格', '共 ' + ids.length + ' 个资源，改完立即生效', function (closeConfirm) {
+showConfirm('批量修改价格', '共 ' + ids.length + ' 个资源，改完立即生效', function (closeConfirm) {
 api('admin/batch', { method: 'POST', body: JSON.stringify({ ids: ids, action: 'changePrice', price: newPrice }) }).then(function (res) {
 closeConfirm();
 if (res && res.ok) {

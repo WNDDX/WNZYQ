@@ -6,7 +6,7 @@
  *   offline     批量下架（资源页不显示，同时清掉隐藏标记）
  *   delete      批量删除（同时删类型和统计）
  *   changeCat   批量修改分类（需 cid）
- *   changePrice 批量修改价格格（需 price）
+ *   changePrice 批量修改价格（需 price）
  *
  * v8xx（遗留问题 1【(is_online=1, is_hidden=1) 幽灵态】）：
  *   旧版 hide/show 只改 is_hidden、完全不动 is_online，于是【hide 一条已上架的资源】会造出
