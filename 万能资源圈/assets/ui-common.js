@@ -4169,6 +4169,14 @@ return true;
 };
 document.addEventListener('keydown', function (e) {
 if (e.key !== 'Escape' || e.__escPre) return;
+var _lbm = document.querySelector('.lightbox.open');
+if (_lbm) {
+e.__escPre = true;
+e.preventDefault();
+e.stopPropagation();
+try { if (window.closeLightbox) window.closeLightbox(); else _lbm.classList.remove('open'); } catch (eLb) {}
+return;
+}
 var _kfm = document.querySelector('.kf-mask.open');
 if (_kfm) {
 e.__escPre = true;

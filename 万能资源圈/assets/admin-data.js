@@ -1795,7 +1795,7 @@ var inp = document.getElementById('adminSearch');
 inp.value = '';
 this.classList.remove('show');
 adminPage = 1;
-renderProducts();
+if (typeof loadProducts === 'function') loadProducts(); else renderProducts();
 try { inp.focus({ preventScroll: true }); } catch (e1) { inp.focus(); }
 });
 bindFieldClear(fTitle);
