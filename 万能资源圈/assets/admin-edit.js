@@ -289,7 +289,8 @@ row.addEventListener('click', function () { pickCatValue(pickerEl, hiddenInput, 
 panelEl.appendChild(row);
 var childBox = document.createElement('div');
 childBox.className = 'cp-children';
-if (_hasAllV && !opts.noSubAll) { var _allr = document.createElement('div'); _allr.className = 'cp-item cp-sub' + (Number(selected) === top.id ? ' selected' : ''); var _alln = document.createElement('span'); _alln.className = 'cp-name'; _alln.textContent = '全部'; _allr.appendChild(_alln); _allr.addEventListener('click', (function (ti, tn) { return function () { pickCatValue(pickerEl, hiddenInput, displayEl, ti, tn, false, this); }; })(top.id, top.name)); childBox.appendChild(_allr); }
+
+if (_hasAllV && !opts.noSubAll) { var _allr = document.createElement('div'); _allr.className = 'cp-item cp-sub'; var _alln = document.createElement('span'); _alln.className = 'cp-name'; _alln.textContent = '全部'; _allr.appendChild(_alln); _allr.addEventListener('click', (function (ti, tn) { return function () { pickCatValue(pickerEl, hiddenInput, displayEl, ti, tn, false, this); }; })(top.id, top.name)); childBox.appendChild(_allr); }
 subs.forEach(function (sub) {
 var srow = document.createElement('div');
 srow.className = 'cp-item cp-sub' + (Number(selected) === sub.id ? ' selected' : '');
@@ -617,6 +618,11 @@ document.getElementById('filterCatPanel'),
 __sel,
 { excludeZero: false, showAll: true, allLabel: '全部分类', }
 );
+
+if (__sel !== 0 && !fp.querySelector('.cp-item.selected')) {
+var __dtFix = fp.querySelector('.cat-picker-display .cpd-text');
+if (__dtFix && __dtFix.textContent !== '请选择资源分类') { __dtFix.textContent = '请选择资源分类'; __dtFix.classList.add('placeholder'); }
+}
 
 if (__gone) {
 try {

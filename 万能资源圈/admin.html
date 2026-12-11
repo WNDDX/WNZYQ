@@ -139,7 +139,11 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="tb-group g-filter">
  <div class="cat-picker" id="filterCatPicker">
- <div class="cat-picker-display"><span class="cpd-text placeholder">全部分类</span><span class="cpd-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="filterCatPanel"></div><input type="hidden" id="filterCat" value="" /></div>
+ <div class="cat-picker-display"><span class="cpd-text placeholder">请选择资源分类</span><span class="cpd-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="filterCatPanel"></div><input type="hidden" id="filterCat" value="" /></div>
+ <!-- v797（QA：带记忆进站时 disp 有 1804ms 显示「全部分类」）：这里原来是静态文案「全部分类」。
+ 它是本页**唯一**在 JS 跑起来之前就存在的"筛选状态声明"，而带记忆进站（filterCat 会被恢复成 6）时这句话是错的，
+ 会让人以为筛选被清空了。改成中性的占位文案：真正显示「全部分类」只由 buildCatPicker 在"值确实是 0"时写，
+ 即【显示什么 = 值是什么】永远由 JS 保证，静态 HTML 不再替用户下结论。 -->
  <select id="filterStatus">
  <option value="">全部状态</option>
  <option value="online">显示</option>

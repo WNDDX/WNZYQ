@@ -1241,9 +1241,17 @@ __catPager = { page: __p, totalPages: __pages.length, total: ordered.length };
 __reuse = false;
 box.innerHTML = '';
 } else { window.__catPages = null; window.__catPage = 1; }
+function __filterByCat(cid, label) {
+document.querySelector('.tab[data-tab="products"]').click();
+var _f = document.getElementById('filterCat');
+if (_f) _f.value = String(cid);
+initFilterCatPicker();
+try { if (window.__reloadAdminProducts) window.__reloadAdminProducts(); else renderProducts(); } catch (eFL) { if (window.__silent) window.__silent(eFL); }
+toast('已筛选分类：' + label, 'success');
+}
 __pageRows.forEach(function (c, ci) {
 if (c.virtual) { var _vrow = document.createElement('div'); _vrow.className = 'cat-row cat-sub'; _vrow.dataset.id = c.id; _vrow.dataset.parentId = c.parent_id;
-var _vh=document.createElement('span');_vh.className='drag-handle';_vh.draggable=false;_vh.classList.add('is-fixed');_vh.title='固定项不可拖动';_vh.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="9" cy="5" r="1.8"/><circle cx="15" cy="5" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="19" r="1.8"/><circle cx="15" cy="19" r="1.8"/></svg>'; _vrow.appendChild(_vh); var _vp=document.createElement('input'); _vp.type='checkbox'; _vp.disabled=true; _vp.className='cat-check is-fixed'; _vp.title='固定项不可选';_vp.setAttribute('aria-label','固定项不可选'); _vrow.appendChild(_vp); var _vts=document.createElement('span'); _vts.className='cat-spacer'; _vts.setAttribute('aria-hidden','true'); _vrow.appendChild(_vts); var _vnm = document.createElement('span'); _vnm.className = 'c-name is-virtual'; _vnm.textContent = '全部'; _vrow.appendChild(_vnm); var _vmeta = document.createElement('div'); _vmeta.className = 'c-meta'; var _vph = document.createElement('span'); _vph.className = 'row-btn'; _vph.className='row-btn is-slot'; _vph.textContent = '固定'; _vmeta.appendChild(_vph); var _vs = document.createElement('span'); _vs.className = 'c-sort'; _vs.textContent = '排序：1'; _vrow.appendChild(_vs); var _vcnt = document.createElement('span'); _vcnt.className = 'c-count'; _vcnt.textContent = (c.cnt || 0) + ' 个资源'; _vcnt.className='c-count is-muted'; _vcnt.addEventListener('click', function (e) { e.stopPropagation(); document.querySelector('.tab[data-tab="products"]').click(); var _fc2 = document.getElementById('filterCat'); if (_fc2) { _fc2.value = c.parent_id; } initFilterCatPicker(); if (_fc2) { renderProducts(); } toast('已筛选分类：全部', 'success'); }); _vrow.appendChild(_vcnt); var _vedit = document.createElement('button'); _vedit.className = 'row-btn'; _vedit.textContent = '编辑'; _vedit.className='row-btn is-slot'; var _vdel = document.createElement('button'); _vdel.className = 'row-btn danger'; _vdel.textContent = '删除'; _vdel.className='row-btn danger is-slot'; _vmeta.appendChild(_vedit); _vmeta.appendChild(_vdel); _vrow.appendChild(_vmeta); if (state.catExpanded[c.parent_id] === false) { _vrow.style.display = 'none'; }
+var _vh=document.createElement('span');_vh.className='drag-handle';_vh.draggable=false;_vh.classList.add('is-fixed');_vh.title='固定项不可拖动';_vh.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="9" cy="5" r="1.8"/><circle cx="15" cy="5" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="19" r="1.8"/><circle cx="15" cy="19" r="1.8"/></svg>'; _vrow.appendChild(_vh); var _vp=document.createElement('input'); _vp.type='checkbox'; _vp.disabled=true; _vp.className='cat-check is-fixed'; _vp.title='固定项不可选';_vp.setAttribute('aria-label','固定项不可选'); _vrow.appendChild(_vp); var _vts=document.createElement('span'); _vts.className='cat-spacer'; _vts.setAttribute('aria-hidden','true'); _vrow.appendChild(_vts); var _vnm = document.createElement('span'); _vnm.className = 'c-name is-virtual'; _vnm.textContent = '全部'; _vnm.style.cursor = 'pointer'; _vnm.title = '点击筛选该分类的资源'; _vnm.addEventListener('click', function (e) { e.stopPropagation(); __filterByCat(c.parent_id, '全部'); }); _vrow.appendChild(_vnm); var _vmeta = document.createElement('div'); _vmeta.className = 'c-meta'; var _vph = document.createElement('span'); _vph.className = 'row-btn'; _vph.className='row-btn is-slot'; _vph.textContent = '固定'; _vmeta.appendChild(_vph); var _vs = document.createElement('span'); _vs.className = 'c-sort'; _vs.textContent = '排序：1'; _vrow.appendChild(_vs); var _vcnt = document.createElement('span'); _vcnt.className = 'c-count'; _vcnt.textContent = (c.cnt || 0) + ' 个资源'; _vcnt.className='c-count is-muted'; _vcnt.addEventListener('click', function (e) { e.stopPropagation(); __filterByCat(c.parent_id, '全部'); }); _vrow.appendChild(_vcnt); var _vedit = document.createElement('button'); _vedit.className = 'row-btn'; _vedit.textContent = '编辑'; _vedit.className='row-btn is-slot'; var _vdel = document.createElement('button'); _vdel.className = 'row-btn danger'; _vdel.textContent = '删除'; _vdel.className='row-btn danger is-slot'; _vmeta.appendChild(_vedit); _vmeta.appendChild(_vdel); _vrow.appendChild(_vmeta); if (state.catExpanded[c.parent_id] === false) { _vrow.style.display = 'none'; }
 _vrow.classList.add('stagger-in'); _vrow.style.animationDelay = Math.min(ci * 20, 180) + 'ms';
 if (__reuse && __skels[ci]) __skels[ci].parentNode.replaceChild(_vrow, __skels[ci]); else box.appendChild(_vrow);
 return; }
@@ -1304,6 +1312,9 @@ name.style.fontWeight = isTop ? '700' : '400';
 name.style.fontSize = isTop ? '16px' : '14px';
 name.style.color = isTop ? 'var(--ink-strong, #1a1a1a)' : 'var(--ink-normal, #333)';
 name.textContent = c.name;
+name.style.cursor = 'pointer';
+name.title = '点击筛选该分类的资源';
+name.addEventListener('click', function (e) { e.stopPropagation(); __filterByCat(c.id, c.name); });
 if (isTop && c.id !== 0) {
 var toggleBtn = document.createElement('span');
 toggleBtn.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;cursor:pointer;margin-right:4px;flex-shrink:0;color:var(--blue1);transition:transform var(--dur-quick) ease;user-select:none;filter:drop-shadow(0 1px 2px rgba(30,136,229,0.3));';
@@ -1380,16 +1391,7 @@ cnt.style.color = 'var(--text-light)';
 cnt.style.textDecoration = 'none';
 cnt.addEventListener('click', function (e) {
 e.stopPropagation();
-document.querySelector('.tab[data-tab="products"]').click();
-var filterCat = document.getElementById('filterCat');
-if (filterCat) {
-filterCat.value = c.id;
-}
-initFilterCatPicker();
-if (filterCat) {
-renderProducts();
-}
-toast('已筛选分类：' + c.name, 'success');
+__filterByCat(c.id, c.name);
 });
 row.appendChild(name);
 row.insertBefore(levelBadge, (typeof toggleBtn !== 'undefined' && toggleBtn) || (row.firstChild && row.firstChild.nextSibling && row.firstChild.nextSibling.nextSibling) || null);
