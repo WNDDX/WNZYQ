@@ -4,124 +4,15 @@
  * body: { cid, title, desc, detail, img, detailImages[], detailVideos[], contactUrl, is_online, sort }
  * R303（09-30）：GET 支持分页按页拉取（page + page_size），支持筛选（kw / cid / status）
  */
-import { cleanProduct, cleanVariant, clearPublicCache, ensureAdminUsers, ensureBindingsTable, ensureCodeIssuesTable, ensureProductColumns, ensureSoftDelete, ensureUpdatedBy, ensureVariantColumns, json, readJSON, normScheduleTime, requireAuth, requirePerm, checkContactUrl } from '../../_utils.js';
+import { cleanProduct, clearPublicCache, ensureAdminUsers, ensureProductColumns, ensureSoftDelete, ensureUpdatedBy, ensureVariantColumns, json, readJSON, normScheduleTime, requireAuth, requirePerm, checkContactUrl } from '../../_utils.js';
 import { catScopeSQL, catAllowed, parsePerms, maskProductList } from '../../_perms.js';
+import { attachEnrich } from '../../_enrich.js';
 
-/* 富集数据整形（纯函数，无 IO）：批路径与串行回退路径共用同一份规则，避免两份实现漂移 */
-
-/* ⚠【重复实现 · 互指】下面的 applyVariants / applyHeat / attachVariants / attachHeat / attachEnrich
-   在 functions/api/admin/dashboard.js 里有**同名同义的另一份**（dashboard 那份的 attachVariants
-   不带本文件的 ensureCodeIssuesTable —— 那是本页发码/台账才需要的表，dashboard 不需要）。
-   **改这一份必须同步检查另一份**：functions/api/admin/dashboard.js 里同名的那五个函数
-   （applyVariants / applyHeat / attachVariants / attachHeat / attachEnrich，搜函数名即可定位；
-   刻意不写行号——行号会随每次改动漂移，写死了就会变成误导）。
-   v797 这轮批化**故意没有**抽公共模块：跨文件重构的风险（循环依赖、两处调用面各自的口径差异）
-   大于收益，两份都留注释指向对方，靠注释约束而不是靠抽模块。 */
-
-/** 把 variants 行 + 绑定计数行整形挂到 list 上。
- * @param {Array} list 资源列表（会被原地写入 variants）
- * @param {Array} vrows product_variants 行
- * @param {Array} bindRows { variant_id, n } 行
- * @returns {Array} 同一个 list
- */
-function applyVariants(list, vrows, bindRows) {
-  const bindMap = {};
-  (bindRows || []).forEach((r) => { bindMap[r.variant_id] = r.n; });
-  const map = {};
-  for (const v of (vrows || [])) {
-    if (!map[v.product_id]) map[v.product_id] = [];
-    map[v.product_id].push(Object.assign(cleanVariant(v), {
-      bindings: bindMap[v.id] || 0,
-    }));
-  }
-  list.forEach((p) => { p.variants = map[p.id] || []; });
-  return list;
-}
-
-/** 把收藏热度挂到 list 上（缺数据按 0）。
- * @param {Array} list 资源列表（会被原地写入 heat）
- * @param {Array} hrows { product_id, n } 行
- * @returns {Array} 同一个 list
- */
-function applyHeat(list, hrows) {
-  const heatMap = {};
-  (hrows || []).forEach((r) => { heatMap[r.product_id] = r.n || 0; });
-  list.forEach((p) => { p.heat = heatMap[p.id] || 0; });
-  return list;
-}
-
-/* 串行版（v797 起只作为【批失败时的逐条回退路径】，行为与改造前逐字节一致）：
-   给资源列表批量挂上各自的类型（后台需要看到类型/资源码状态、导出资源类型表） */
-async function attachVariants(env, list) {
-  if (!list || !list.length) return list;
-  const ids = list.map((p) => p.id);
-  const placeholders = ids.map(() => '?').join(',');
-  const { results: vrows } = await env.DB.prepare(
-    `SELECT * FROM product_variants WHERE product_id IN (${placeholders}) ORDER BY sort ASC, id ASC`
-  ).bind(...ids).all();
-  let bindRows = [];
-  try {
-    await ensureBindingsTable(env);
-    const r = await env.DB.prepare(
-      `SELECT variant_id, COUNT(*) AS n FROM resource_bindings WHERE product_id IN (${placeholders}) GROUP BY variant_id`
-    ).bind(...ids).all();
-    bindRows = (r && r.results) || [];
-  } catch (e) { console.error('R113 绑定计数批量查询失败（按0兜底）:', e && e.message); }
-  await ensureCodeIssuesTable(env);
-  return applyVariants(list, vrows, bindRows);
-}
-
-/* v732【收藏热度】：一次批量统计本页所有资源的收藏上报次数（串行版，同上——批失败时回退用）。
-   硬性要求：不能 N+1 —— 20 行只发这一条 SQL（IN + GROUP BY），缺数据的资源按 0 兜底。
-   口径：stats.type='favorite' 的记录数 ≈ 热度（同 IP+同资源 1 小时去重、取消不扣），不是人数。 */
-async function attachHeat(env, list) {
-  if (!list || !list.length) return list;
-  const ids = list.map((p) => p.id);
-  const placeholders = ids.map(() => '?').join(',');
-  let hrows = [];
-  try {
-    const r = await env.DB.prepare(
-      `SELECT product_id, COUNT(*) AS n FROM stats
-       WHERE type = 'favorite' AND product_id IN (${placeholders})
-       GROUP BY product_id`
-    ).bind(...ids).all();
-    hrows = (r && r.results) || [];
-  } catch (e) { console.error('v732 收藏热度批量统计失败（按0兜底）:', e && e.message); }
-  return applyHeat(list, hrows);
-}
-
-/* v797【降往返】：三条富集查询（variants / bindings / heat）并成一次 D1 batch()。
-   为什么要并：线上实测 GET /api/admin/products 耗时与**发出去的语句条数**近似线性（≈266ms/条），
-   瓶颈是串行 D1 往返、不是 SQL（17 行数据、索引齐全）。这三条各自一次往返 → 合起来只走一次。
-   ⚠ 可靠性红线（不能为了省往返把结果做坏）：D1 的 batch() 是**隐式事务**——批里任何一条失败，整批回滚。
-     所以这里**不是**"批失败就算了"，而是 catch 里【逐条回退】到上面的串行路径
-     （attachVariants / attachHeat 各自 try/catch、缺数据按 0 兜底，与改造前完全一致）。
-     代价：失败时多花 2 次往返；收益：成功时省 2 次往返。任何异常下**结果不退化**。
-   resource_bindings 是三条里唯一"表可能不存在"的（历史上有 ensureBindingsTable 保护），
-   所以批前先把两个 ensure 跑掉（都是每 isolate 一次、幂等、内部自己吞错），不让它把整批炸掉。 */
-async function attachEnrich(env, list) {
-  if (!list || !list.length) return list;
-  /* 无 batch 的运行时（本地 mock / 旧运行时）：直接走串行原路，不制造一次必然失败的调用 */
-  if (typeof env.DB.batch !== 'function') return attachHeat(env, await attachVariants(env, list));
-  const ids = list.map((p) => p.id);
-  const placeholders = ids.map(() => '?').join(',');
-  try {
-    await ensureBindingsTable(env);
-    await ensureCodeIssuesTable(env);
-    const [vRes, bRes, hRes] = await env.DB.batch([
-      env.DB.prepare(`SELECT * FROM product_variants WHERE product_id IN (${placeholders}) ORDER BY sort ASC, id ASC`).bind(...ids),
-      env.DB.prepare(`SELECT variant_id, COUNT(*) AS n FROM resource_bindings WHERE product_id IN (${placeholders}) GROUP BY variant_id`).bind(...ids),
-      env.DB.prepare(`SELECT product_id, COUNT(*) AS n FROM stats WHERE type = 'favorite' AND product_id IN (${placeholders}) GROUP BY product_id`).bind(...ids),
-    ]);
-    applyVariants(list, (vRes && vRes.results) || [], (bRes && bRes.results) || []);
-    applyHeat(list, (hRes && hRes.results) || []);
-    return list;
-  } catch (e) {
-    console.error('v797 富集批查询失败，逐条回退串行查询（结果不退化）:', e && e.message);
-    /* 逐条回退：两条各自 try/catch 兜底（bindings 失败按 0、heat 失败按 0），variants 是硬数据照常出 */
-    return attachHeat(env, await attachVariants(env, list));
-  }
-}
+/* 富集（variants / bindings / heat）已抽到 functions/_enrich.js（v800）：本文件与
+   dashboard.js 不再各写一份，只在下面两个调用点调用同一个 attachEnrich（批化 + 失败逐条回退都在那边）。
+   ⚠ 本页特有的口径在这里声明，别搬进公共模块：资源页要发码/查台账，所以需要 code_issues 表兜底；
+   串行 bindings 计数失败要在日志里留痕（R113，历史上就是靠它定位的）。 */
+const PAGE_ENRICH_OPTS = { needCodeIssues: true, verboseBindLog: true };
 
 /* v797：COUNT(*) 与主分页查询并成一次 D1 batch()（2 次串行往返 → 1 次）。
    为什么敢合：这两条**同表、同 WHERE、同参数**；而且改造前它们**任何一条**失败都会抛到外层 catch
@@ -206,7 +97,7 @@ export async function onRequestGet(context) {
     const { results } = await env.DB.prepare(
       'SELECT * FROM products WHERE deleted_at IS NULL ' + where + ' ORDER BY sort ASC, id DESC'
     ).bind(...params).all();
-    const list = maskList(auth, await attachEnrich(env, results.map(cleanProduct)));
+    const list = maskList(auth, await attachEnrich(env, results.map(cleanProduct), PAGE_ENRICH_OPTS));
     return json({ ok: true, list: list, total: list.length });
   }
 
@@ -222,7 +113,7 @@ export async function onRequestGet(context) {
 
   return json({
     ok: true,
-    list: maskList(auth, await attachEnrich(env, pageRes.rows.map(cleanProduct))),
+    list: maskList(auth, await attachEnrich(env, pageRes.rows.map(cleanProduct), PAGE_ENRICH_OPTS)),
     total: total,
     page: page,
     page_size: pageSize,
