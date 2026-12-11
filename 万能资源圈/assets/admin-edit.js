@@ -2272,8 +2272,16 @@ document.querySelectorAll('.cp-item').forEach(function (it) {
 var hasCtl = !!it.querySelector('button,a[href],input,select,textarea');
 var role = hasCtl ? 'group' : 'option';
 if (it.getAttribute('role') !== role) it.setAttribute('role', role);
+
+var _pnl = (it.parentNode && it.parentNode.closest) ? it.parentNode.closest('.cat-picker-panel') : null;
+if (_pnl) {
+var _firstItem = _pnl.querySelector('.cp-item');
+var _ti = (_firstItem === it) ? '0' : '-1';
+if (it.getAttribute('tabindex') !== _ti) it.setAttribute('tabindex', _ti);
+} else {
 var nested = !!(it.parentNode && it.parentNode.closest && it.parentNode.closest('.cp-children'));
 if (!it.hasAttribute('tabindex')) it.setAttribute('tabindex', nested ? '-1' : '0');
+}
 
 if (role === 'option') {
 var __sel = it.classList.contains('selected') ? 'true' : 'false';

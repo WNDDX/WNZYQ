@@ -1242,11 +1242,21 @@ __reuse = false;
 box.innerHTML = '';
 } else { window.__catPages = null; window.__catPage = 1; }
 function __filterByCat(cid, label) {
-document.querySelector('.tab[data-tab="products"]').click();
 var _f = document.getElementById('filterCat');
 if (_f) _f.value = String(cid);
 initFilterCatPicker();
-try { if (window.__reloadAdminProducts) window.__reloadAdminProducts(); else renderProducts(); } catch (eFL) { if (window.__silent) window.__silent(eFL); }
+_f = document.getElementById('filterCat');
+if (_f) _f.value = String(cid);
+try {
+var _stEl = document.getElementById('filterStatus');
+var _kwEl = document.getElementById('adminSearch');
+if (window.__adminPurgeProductCacheKey) {
+window.__adminPurgeProductCacheKey(1, _kwEl ? String(_kwEl.value || '').trim() : '', String(cid), _stEl ? String(_stEl.value || '') : '');
+}
+} catch (ePC) { if (window.__silent) window.__silent(ePC); }
+if (_f) _f.dispatchEvent(new Event('change', { bubbles: true }));
+var _tabP = document.querySelector('.tab[data-tab="products"]');
+if (_tabP) _tabP.click();
 toast('已筛选分类：' + label, 'success');
 }
 __pageRows.forEach(function (c, ci) {

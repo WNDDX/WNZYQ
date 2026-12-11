@@ -198,6 +198,9 @@ if (__ac) __ac.classList.toggle('show', e.target.value.length > 0);
 });
 var __adminProductCache = {};
 window.__reloadAdminProducts = function () { __adminProductCache = {}; loadProducts(true); };
+window.__adminPurgeProductCacheKey = function (page, kw, filterCat, filterStatus) {
+try { delete __adminProductCache[__adminProductCacheKey(page, kw, filterCat, filterStatus)]; } catch (e0) { if (window.__silent) window.__silent(e0); }
+};
 var __adminProductCacheLoading = {};
 function __adminProductCacheKey(page, kw, filterCat, filterStatus) {
 return (page || 1) + ':' + (kw || '') + ':' + (filterCat || '0') + ':' + (filterStatus || '');
