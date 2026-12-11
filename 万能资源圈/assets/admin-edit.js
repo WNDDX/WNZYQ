@@ -373,6 +373,8 @@ if (!document.getElementById('batchCatMask').classList.contains('open') && !docu
 document.addEventListener('click', function (e) {
 var disp = e.target.closest ? e.target.closest('.cat-picker-display') : null;
 if (disp) {
+
+var __byPointer = (e.detail || 0) > 0;
 var picker = disp.closest('.cat-picker, .select-picker');
 var wasOpen = picker.classList.contains('open');
 
@@ -402,6 +404,18 @@ if (pp.parentNode !== document.body) document.body.appendChild(pp);
 requestAnimationFrame(function () {
 if (!picker.classList.contains('open')) return;
 pp.classList.add('open');
+
+if (__byPointer) {
+var __focusFirstItem = function () {
+if (!pp.classList.contains('open')) return;
+if (pp.contains && pp.contains(document.activeElement)) return;
+var _first = pp.querySelector('.cp-item');
+if (!_first) return;
+try { _first.focus({ preventScroll: true }); } catch (eF0) { try { _first.focus(); } catch (eF1) { if (window.__silent) window.__silent(eF1); } }
+};
+requestAnimationFrame(function () { requestAnimationFrame(__focusFirstItem); });
+setTimeout(__focusFirstItem, 130);
+}
 });
 }
 positionCatPanel(picker);
