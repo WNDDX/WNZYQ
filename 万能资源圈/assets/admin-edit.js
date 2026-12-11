@@ -2261,8 +2261,11 @@ var role = hasCtl ? 'group' : 'option';
 if (it.getAttribute('role') !== role) it.setAttribute('role', role);
 var nested = !!(it.parentNode && it.parentNode.closest && it.parentNode.closest('.cp-children'));
 if (!it.hasAttribute('tabindex')) it.setAttribute('tabindex', nested ? '-1' : '0');
-if (role === 'option' && it.classList.contains('selected')) it.setAttribute('aria-selected', 'true');
-else if (it.hasAttribute('aria-selected')) it.removeAttribute('aria-selected');
+
+if (role === 'option') {
+var __sel = it.classList.contains('selected') ? 'true' : 'false';
+if (it.getAttribute('aria-selected') !== __sel) it.setAttribute('aria-selected', __sel);
+}
 });
 }
 
