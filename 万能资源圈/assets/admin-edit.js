@@ -316,13 +316,30 @@ hiddenInput.value = sel || 0;
 function syncPickerAria(picker) {
 var disp = picker && picker.querySelector ? picker.querySelector('.cat-picker-display') : null;
 if (!disp) return;
-if (!disp.hasAttribute('aria-haspopup')) disp.setAttribute('aria-haspopup', 'listbox');
 var panel = picker.querySelector('.cat-picker-panel');
 if (!panel && picker.dataset && picker.dataset.pickerId) panel = document.querySelector('.cat-picker-panel[data-picker-id="' + picker.dataset.pickerId + '"]');
+
+var role = panel ? __panelRole(panel) : null;
+var wantPop = (role === 'listbox') ? 'listbox' : null;
+if (wantPop) {
+if (disp.getAttribute('aria-haspopup') !== wantPop) disp.setAttribute('aria-haspopup', wantPop);
+} else if (disp.hasAttribute('aria-haspopup')) {
+disp.removeAttribute('aria-haspopup');
+}
 
 var open = picker.classList.contains('open') || !!(panel && panel.classList.contains('open'));
 var want = open ? 'true' : 'false';
 if (disp.getAttribute('aria-expanded') !== want) disp.setAttribute('aria-expanded', want);
+}
+
+function __panelRole(p) {
+if (!p || !p.querySelector) return null;
+var hasOpt = !!p.querySelector('.cp-item');
+
+var hasCtl = !!p.querySelector('button,a[href],input,select,textarea');
+var role = (hasOpt && !hasCtl) ? 'listbox' : 'group';
+if (p.getAttribute('role') !== role) p.setAttribute('role', role);
+return role;
 }
 
 
@@ -2256,6 +2273,10 @@ if (col) col.addEventListener('click', function () { toggle(); });
 
 (function () {
 function ensurePickable() {
+
+document.querySelectorAll('.cat-picker-panel').forEach(function (p0) {
+try { __panelRole(p0); } catch (eR) { if (window.__silent) window.__silent(eR); }
+});
 document.querySelectorAll('.cat-picker-display').forEach(function (d) {
 if (!d.hasAttribute('tabindex')) {
 d.setAttribute('tabindex', '0');
@@ -2265,18 +2286,15 @@ d.setAttribute('role', 'button');
 var pk = d.closest ? d.closest('.cat-picker, .select-picker') : null;
 if (pk) syncPickerAria(pk);
 else {
-if (!d.hasAttribute('aria-haspopup')) d.setAttribute('aria-haspopup', 'listbox');
+
+if (d.hasAttribute('aria-haspopup')) d.removeAttribute('aria-haspopup');
 if (!d.hasAttribute('aria-expanded')) d.setAttribute('aria-expanded', 'false');
 }
 });
 
 document.querySelectorAll('.cat-picker-panel').forEach(function (p) {
 
-var hasOpt = !!p.querySelector('.cp-item');
-
-var hasCtl = !!p.querySelector('button,a[href],input,select,textarea');
-var role = (hasOpt && !hasCtl) ? 'listbox' : 'group';
-if (p.getAttribute('role') !== role) p.setAttribute('role', role);
+__panelRole(p);
 if (!p.hasAttribute('aria-label')) p.setAttribute('aria-label', '选择分类');
 });
 document.querySelectorAll('.cat-picker-panel .cp-children').forEach(function (g) {

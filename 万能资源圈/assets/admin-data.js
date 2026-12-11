@@ -2438,23 +2438,6 @@ if (clearBtn && !clearBtn.getAttribute('data-wn-exit')) {
 clearBtn.setAttribute('data-wn-exit', '1');
 clearBtn.addEventListener('click', function () { __batchOff(true); });
 }
-if (document.getElementById('wnBatchExtra')) return;
-var wrap = document.createElement('div');
-wrap.className = 'batch-group';
-wrap.id = 'wnBatchExtra';
-wrap.style.cssText = 'display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;flex-wrap:nowrap;';
-function mk(label, fn, pri) {
-var b = document.createElement('button');
-b.type = 'button'; b.className = 'batch-btn'; b.textContent = label; b.title = label;
-b.setAttribute('data-pri', pri);
-b.setAttribute('data-noico', '1');
-b.style.cssText = 'flex:0 0 auto;white-space:nowrap;';
-b.addEventListener('click', fn);
-return b;
-}
-wrap.appendChild(mk('批量上架', function () { __batchRun('online'); }, '5'));
-wrap.appendChild(mk('批量下架', function () { __batchRun('offline'); }, '6'));
-bar.appendChild(wrap);
 }
 function __batchOn(quiet) {
 window.__wnBatchMode = true;
@@ -2498,26 +2481,6 @@ if (clear) { try { clear.click(); } catch (e0) {} }
 else { try { state.prodSelected = {}; } catch (e1) {} document.querySelectorAll('#productList .row-check').forEach(function (cb) { cb.checked = false; }); }
 }
 if (bar && window.__setBatchBar) window.__setBatchBar(bar, false);
-}
-function __batchRun(action) {
-var picked = [];
-document.querySelectorAll('#productList .row-check:checked').forEach(function (cb) {
-var n = Number(cb.getAttribute('data-id'));
-if (n) picked.push(n);
-});
-if (!picked.length) { __toast('先勾选资源', 'info'); return; }
-var bar = document.getElementById('batchBar');
-var dft = bar ? bar.querySelector('.batch-group [data-action="' + action + '"]') : null;
-if (dft && !dft.disabled && dft.offsetParent !== null) { try { dft.click(); return; } catch (e2) {} }
-fetch('/api/admin/batch', {
-method: 'POST', credentials: 'include',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ ids: picked, action: action })
-}).then(function (r) { return r.json(); }).then(function (j) {
-if (!j || !j.ok) { __toast((j && j.msg) || '批量操作失败', 'error'); return; }
-__toast((action === 'online' ? '已上架 ' : '已下架 ') + (j.count || picked.length) + ' 项', 'success');
-if (window.__reloadAdminProducts) window.__reloadAdminProducts();
-}).catch(function () { __toast('操作失败，请重试', 'error'); });
 }
 function __batchWatch() {
 if (window.__wnBatchWatch) return;
