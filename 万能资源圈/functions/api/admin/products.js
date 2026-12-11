@@ -9,6 +9,15 @@ import { catScopeSQL, catAllowed, parsePerms, maskProductList } from '../../_per
 
 /* 富集数据整形（纯函数，无 IO）：批路径与串行回退路径共用同一份规则，避免两份实现漂移 */
 
+/* ⚠【重复实现 · 互指】下面的 applyVariants / applyHeat / attachVariants / attachHeat / attachEnrich
+   在 functions/api/admin/dashboard.js 里有**同名同义的另一份**（dashboard 那份的 attachVariants
+   不带本文件的 ensureCodeIssuesTable —— 那是本页发码/台账才需要的表，dashboard 不需要）。
+   **改这一份必须同步检查另一份**：functions/api/admin/dashboard.js 里同名的那五个函数
+   （applyVariants / applyHeat / attachVariants / attachHeat / attachEnrich，搜函数名即可定位；
+   刻意不写行号——行号会随每次改动漂移，写死了就会变成误导）。
+   v797 这轮批化**故意没有**抽公共模块：跨文件重构的风险（循环依赖、两处调用面各自的口径差异）
+   大于收益，两份都留注释指向对方，靠注释约束而不是靠抽模块。 */
+
 /** 把 variants 行 + 绑定计数行整形挂到 list 上。
  * @param {Array} list 资源列表（会被原地写入 variants）
  * @param {Array} vrows product_variants 行

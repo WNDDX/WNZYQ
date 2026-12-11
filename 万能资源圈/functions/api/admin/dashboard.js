@@ -26,22 +26,26 @@ function __dashSet(k, d) {
   __dashMemo.set(k, { t: Date.now(), d });
 }
 
-// 给资源列表批量挂上各自的类型（后台需要看到类型/资源码状态、导出资源类型表）
-async function attachVariants(env, list) {
-  if (!list || !list.length) return list;
-  const ids = list.map((p) => p.id);
-  const placeholders = ids.map(() => '?').join(',');
-  const { results: vrows } = await env.DB.prepare(
-    `SELECT * FROM product_variants WHERE product_id IN (${placeholders}) ORDER BY sort ASC, id ASC`
-  ).bind(...ids).all();
+/* ⚠【重复实现 · 互指】下面的 applyVariants / applyHeat / attachVariants / attachHeat / attachEnrich
+   在 functions/api/admin/products.js 里有**同名同义的另一份**（products.js 那份的 attachVariants
+   还额外带一个 ensureCodeIssuesTable 的建表保护——那是它自己页面要用的表，这边不需要）。
+   **改这一份必须同步检查另一份**：functions/api/admin/products.js 里同名的那五个函数
+   （applyVariants / applyHeat / attachVariants / attachHeat / attachEnrich，搜函数名即可定位；
+   刻意不写行号——行号会随每次改动漂移，写死了就会变成误导）。
+   v797 这轮批化**故意没有**抽公共模块：跨文件重构的风险（循环依赖、两处调用面各自的口径差异）
+   大于收益，两份都留注释指向对方，靠注释约束而不是靠抽模块。 */
+
+/* 富集数据整形（纯函数，无 IO）：批路径与串行回退路径共用同一份规则，避免两份实现漂移 */
+
+/** 把 variants 行 + 绑定计数行整形挂到 list 上。
+ * @param {Array} list 资源列表（会被原地写入 variants）
+ * @param {Array} vrows product_variants 行
+ * @param {Array} bindRows { variant_id, n } 行
+ * @returns {Array} 同一个 list
+ */
+function applyVariants(list, vrows, bindRows) {
   const bindMap = {};
-  try {
-    await ensureBindingsTable(env);
-    const { results: bindRows } = await env.DB.prepare(
-      `SELECT variant_id, COUNT(*) AS n FROM resource_bindings WHERE product_id IN (${placeholders}) GROUP BY variant_id`
-    ).bind(...ids).all();
-    (bindRows || []).forEach((r) => { bindMap[r.variant_id] = r.n; });
-  } catch (e) { /* 绑定计数失败按0兜底 */ }
+  (bindRows || []).forEach((r) => { bindMap[r.variant_id] = r.n; });
   const map = {};
   for (const v of (vrows || [])) {
     if (!map[v.product_id]) map[v.product_id] = [];
@@ -51,24 +55,93 @@ async function attachVariants(env, list) {
   return list;
 }
 
+/** 把收藏热度挂到 list 上（缺数据按 0）。
+ * @param {Array} list 资源列表（会被原地写入 heat）
+ * @param {Array} hrows { product_id, n } 行
+ * @returns {Array} 同一个 list
+ */
+function applyHeat(list, hrows) {
+  const heatMap = {};
+  (hrows || []).forEach((r) => { heatMap[r.product_id] = r.n || 0; });
+  list.forEach((p) => { p.heat = heatMap[p.id] || 0; });
+  return list;
+}
+
+/* 串行版（v797 起只作为【批失败时的逐条回退路径】，行为与改造前逐字节一致）：
+   给资源列表批量挂上各自的类型（后台需要看到类型/资源码状态、导出资源类型表） */
+async function attachVariants(env, list) {
+  if (!list || !list.length) return list;
+  const ids = list.map((p) => p.id);
+  const placeholders = ids.map(() => '?').join(',');
+  const { results: vrows } = await env.DB.prepare(
+    `SELECT * FROM product_variants WHERE product_id IN (${placeholders}) ORDER BY sort ASC, id ASC`
+  ).bind(...ids).all();
+  let bindRows = [];
+  try {
+    await ensureBindingsTable(env);
+    const r = await env.DB.prepare(
+      `SELECT variant_id, COUNT(*) AS n FROM resource_bindings WHERE product_id IN (${placeholders}) GROUP BY variant_id`
+    ).bind(...ids).all();
+    bindRows = (r && r.results) || [];
+  } catch (e) { /* 绑定计数失败按0兜底 */ }
+  return applyVariants(list, vrows, bindRows);
+}
+
 /* v732【收藏热度】：首屏那一页资源也要带 heat（后台资源列表首页就是这批数据，
    不带的话第一页永远显示【热度 0】，翻页才对——必须在这里同样批量补齐）。
-   20 行只发这一条 SQL（IN + GROUP BY），不做 N+1。 */
+   20 行只发这一条 SQL（IN + GROUP BY），不做 N+1。
+   （串行版，同上——批失败时回退用。SQL 与口径一字未改。） */
 async function attachHeat(env, list) {
   if (!list || !list.length) return list;
   const ids = list.map((p) => p.id);
   const placeholders = ids.map(() => '?').join(',');
-  const heatMap = {};
+  let hrows = [];
   try {
-    const { results: hrows } = await env.DB.prepare(
+    const r = await env.DB.prepare(
       `SELECT product_id, COUNT(*) AS n FROM stats
        WHERE type = 'favorite' AND product_id IN (${placeholders})
        GROUP BY product_id`
     ).bind(...ids).all();
-    (hrows || []).forEach((r) => { heatMap[r.product_id] = r.n || 0; });
+    hrows = (r && r.results) || [];
   } catch (e) { console.error('v732 收藏热度批量统计失败（按0兜底）:', e && e.message); }
-  list.forEach((p) => { p.heat = heatMap[p.id] || 0; });
-  return list;
+  return applyHeat(list, hrows);
+}
+
+/* v797【降往返】：三条富集查询（variants / bindings / heat）并成一次 D1 batch()。
+   为什么并：线上实测同一批接口的耗时与**发出去的语句条数**近似线性（≈266ms/次往返），
+   瓶颈是串行 D1 往返、不是 SQL（首屏 20 行数据、索引齐全）。这三条各自一次往返 → 合起来只走一次。
+   ⚠ 可靠性红线（不能为了省往返把结果做坏）：D1 的 batch() 是**隐式事务**——批里任何一条失败，整批回滚。
+     所以这里**不是**"批失败就算了"，而是 catch 里【逐条回退】到上面的串行路径
+     （attachVariants / attachHeat 各自 try/catch、缺数据按 0 兜底，与改造前完全一致）。
+     代价：失败时多花 3 次往返；收益：成功时省 2 次往返。任何异常下**结果不退化**。
+   ⚠ 口径红线：批化只改「怎么取」，绝不动「取什么」。三条 SQL 是从上面 attachVariants / attachHeat
+     原样搬过来的（含 ORDER BY sort ASC, id ASC 与 type = 'favorite' 过滤），参数顺序也原样（都是 ...ids）。
+     特别注意：这里**没有**、也不许加 `__todayRange` —— 下方 overview 里的"今日收藏"是六卡计数，
+     走的是另一条带北京时间区间的 SQL（在 Promise.all 里，未改动）；列表行上的 heat 沿用
+     products.js 同一口径（该资源的收藏累计次数），两者本来就是两个口径。
+   resource_bindings 是三条里唯一"表可能不存在"的（历史上有 ensureBindingsTable 保护），
+   所以批前先把 ensure 跑掉（每 isolate 一次、幂等、内部自己吞错），不让它把整批炸掉。 */
+async function attachEnrich(env, list) {
+  if (!list || !list.length) return list;
+  /* 无 batch 的运行时（本地 mock / 旧运行时）：直接走串行原路，不制造一次必然失败的调用 */
+  if (typeof env.DB.batch !== 'function') return attachHeat(env, await attachVariants(env, list));
+  const ids = list.map((p) => p.id);
+  const placeholders = ids.map(() => '?').join(',');
+  try {
+    await ensureBindingsTable(env);
+    const [vRes, bRes, hRes] = await env.DB.batch([
+      env.DB.prepare(`SELECT * FROM product_variants WHERE product_id IN (${placeholders}) ORDER BY sort ASC, id ASC`).bind(...ids),
+      env.DB.prepare(`SELECT variant_id, COUNT(*) AS n FROM resource_bindings WHERE product_id IN (${placeholders}) GROUP BY variant_id`).bind(...ids),
+      env.DB.prepare(`SELECT product_id, COUNT(*) AS n FROM stats WHERE type = 'favorite' AND product_id IN (${placeholders}) GROUP BY product_id`).bind(...ids),
+    ]);
+    applyVariants(list, (vRes && vRes.results) || [], (bRes && bRes.results) || []);
+    applyHeat(list, (hRes && hRes.results) || []);
+    return list;
+  } catch (e) {
+    console.error('v797 首屏富集批查询失败，逐条回退串行查询（结果不退化）:', e && e.message);
+    /* 逐条回退：两条各自 try/catch 兜底（bindings 失败按 0、heat 失败按 0），variants 是硬数据照常出 */
+    return attachHeat(env, await attachVariants(env, list));
+  }
 }
 
 /* v7xx：数据版本串改由 _utils.js 的 versionToken() 唯一提供（与 /api/shop/home 同一份语义）。
@@ -237,8 +310,13 @@ export async function onRequestGet(context) {
   ]);
 
   const total = countRes ? countRes.n : 0;
-  /* ② 信息锁：与后台资源列表同一份打码规则（v7xx：收敛到 _perms.maskProductList） */
-  const products = maskProductList(auth, await attachHeat(env, await attachVariants(env, prodRows.map(cleanProduct))));
+  /* ② 信息锁：与后台资源列表同一份打码规则（v7xx：收敛到 _perms.maskProductList）
+     ⚠ 顺序不能反：必须【先富集、再打码】——attachEnrich 会把 variants（含明文资源码）
+       和 heat 挂到对象上，而 maskProductList 才负责按权限把资源码/专属内容抹掉。
+       反过来写就等于把没打码的对象先漏出去（信息锁失效）。
+     v797：三层串行（attachVariants → attachHeat → maskProductList）里的前两层已并成
+       attachEnrich 的**一次** batch 往返，来回从 3 次降到 1 次；maskProductList 是纯内存函数、不发请求。 */
+  const products = maskProductList(auth, await attachEnrich(env, prodRows.map(cleanProduct)));
 
   /* 【全部】(id=0) 的计数直接用上面已经算好的 total —— 它就是"这个账号范围内的资源总数"，
      不再多跑一条全站 COUNT（原来那条既漏了范围，又多一次 D1 往返）。 */
