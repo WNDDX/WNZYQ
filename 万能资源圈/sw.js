@@ -11,7 +11,7 @@
  */
 /* 变更说明统一维护在《规范》【修订记录】；本文件只保留运行所需代码与最新一条摘要。
    v788：导航请求不再拦截（修热加载 transferSize 涨 2~7 倍），putCache 补 return（缓存写入以前是假的）。 */
-const CACHE_NAME = 'wnzyq-1796899554989';
+const CACHE_NAME = 'wnzyq-1796951108385';
 
 /* v633：原来这里有一份 STATIC_ASSETS 预缓存清单（17 个文件）。install 改成【一个字节都不下】之后
    （见下方 install 注释：预缓存把首屏拖到 9.8 秒），这份清单已经没有任何代码读它，
@@ -139,7 +139,10 @@ self.addEventListener('fetch', function (event) {
   }
 
   // R298：图片 / 字体 / 其它静态资源 → 缓存优先 + 后台更新
-  // 缓存命中直接返回，不发网络请求；后台静默 fetch 并更新缓存。
+  // v797（纯注释修正，逻辑零改动）：原来是「缓存命中直接返回，不发网络请求」——**这是错的**。
+  // 实际行为：缓存命中时【先返回缓存、不阻塞页面】，同时**照样发一次** fetch 做后台更新（stale-while-revalidate）。
+  // 所以判断"这个资源是否已经落缓存"**不能**看服务端有没有收到请求 —— 命中也一定会有一次请求。
+  // 想看是否落缓存，只能查 Cache Storage（caches.match），不能数网络请求。
   // SW 版本升级时 activate 清旧缓存（install 不预缓存），确保代码/图片更新必生效。
   event.respondWith(
     caches.match(req).then(function (cached) {

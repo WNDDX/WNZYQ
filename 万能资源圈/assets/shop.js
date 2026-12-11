@@ -4269,6 +4269,7 @@ if (self.value.trim()) window.pushSearchHist('wnzyq_shop_search_hist', self.valu
 }, 300);
 });
 searchClear.addEventListener('click', function () {
+currentPage = 1;
 searchInput.value = '';
 this.classList.remove('show');
 __fadeRenderProducts();
