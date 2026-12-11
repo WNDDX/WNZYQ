@@ -587,37 +587,44 @@ pp.dataset.pickerId = _id;
 function initFilterCatPicker() {
 var fp = document.getElementById('filterCatPicker');
 if (!fp) return;
+var fc = document.getElementById('filterCat');
+
+try {
+if (!window.__filterRestored && fc) {
+window.__filterRestored = true;
+var __f = JSON.parse(localStorage.getItem('wnzyq_admin_filter') || 'null');
+if (__f && (__f.c !== undefined && __f.c !== null && __f.c !== '')) fc.value = __f.c;
+var __ss = document.getElementById('filterStatus');
+if (__f && __f.s) { if (__ss) __ss.value = __f.s; if (typeof syncSelectDisplay === 'function') syncSelectDisplay(__ss); }
+}
+} catch (e0) { if (window.__silent) window.__silent(e0); }
+
+var __curRaw = fc ? String(fc.value == null ? '' : fc.value) : '';
+var __sel = /^\d+$/.test(__curRaw) ? Number(__curRaw) : 0;
+var __gone = false;
+var __cats = state.categories || [];
+
+if (__sel !== 0 && __cats.length && !__cats.some(function (x) { return Number(x.id) === __sel; })) {
+__sel = 0;
+__gone = true;
+if (fc) fc.value = '0';
+}
 buildCatPicker(
 fp,
-document.getElementById('filterCat'),
+fc,
 fp.querySelector('.cat-picker-display'),
 document.getElementById('filterCatPanel'),
-0,
+__sel,
 { excludeZero: false, showAll: true, allLabel: '全部分类', }
 );
 
+if (__gone) {
 try {
-var __sc = document.getElementById('filterCat');
-var __ss = document.getElementById('filterStatus');
-if (!window.__filterRestored) {
-window.__filterRestored = true;
-var __f = JSON.parse(localStorage.getItem('wnzyq_admin_filter') || 'null');
-if (__f && (__f.c !== undefined && __f.c !== null && __f.c !== '')) { if (__sc) __sc.value = __f.c; }
-if (__f && __f.s) { if (__ss) __ss.value = __f.s; if (typeof syncSelectDisplay === 'function') syncSelectDisplay(__ss); }
+setTimeout(function () {
+try { if (window.__reloadAdminProducts) window.__reloadAdminProducts(); else if (typeof renderProducts === 'function') renderProducts(); } catch (eR) { if (window.__silent) window.__silent(eR); }
+}, 0);
+} catch (eG) { if (window.__silent) window.__silent(eG); }
 }
-var __sv = __sc ? String(__sc.value) : '';
-if (__sv && __sv !== '' && __sv !== '0') {
-var __cn = (state.categories || []).filter(function (x) { return String(x.id) === __sv; }).map(function (x) { return x.name; })[0] || '';
-if (__cn) {
-var __dt = fp.querySelector('.cat-picker-display .cpd-text');
-if (__dt) { __dt.textContent = __cn; __dt.classList.remove('placeholder'); }
-fp.querySelectorAll('.cp-item.selected').forEach(function (el) { el.classList.remove('selected'); });
-}
-} else if (__sv === '0') {
-var __dt0 = fp.querySelector('.cat-picker-display .cpd-text');
-if (__dt0) { __dt0.textContent = '全部分类'; __dt0.classList.add('placeholder'); }
-}
-} catch (e0) { if (window.__silent) window.__silent(e0); }
 }
 function onProductCidChange(id) {
 var d = document.getElementById('fCidDisplay'); if (d) { d.style.borderColor = ''; d.style.boxShadow = ''; }
