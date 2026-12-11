@@ -699,8 +699,12 @@ renderCodePanel(p.variants);
 if (!codePicker.classList.contains('open')) {
 codePicker.classList.add('open');
 var _cpPanel = document.querySelector('.cat-picker-panel[data-picker-id="' + codePicker.dataset.pickerId + '"]');
-if (_cpPanel) { if (_cpPanel.parentNode !== document.body) document.body.appendChild(_cpPanel); _cpPanel.classList.add('open'); }
+if (_cpPanel && _cpPanel.parentNode !== document.body) document.body.appendChild(_cpPanel);
 if (typeof positionCatPanel === 'function') positionCatPanel(codePicker);
+if (_cpPanel) requestAnimationFrame(function () {
+if (!codePicker.classList.contains('open')) return;
+_cpPanel.classList.add('open');
+});
 }
 }
 });

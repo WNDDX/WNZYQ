@@ -215,7 +215,7 @@ if (opts.showAll || opts.allowUncategorized) {
 var all = document.createElement('div');
 all.className = 'cp-item cp-all' + (Number(selected) === 0 ? ' selected' : '');
 all.innerHTML = '<span class="cp-name">' + (opts.allLabel || '全部') + '</span>';
-all.addEventListener('click', function () { pickCatValue(pickerEl, hiddenInput, displayEl, 0, opts.allLabel || '全部', !!opts.showAll); });
+all.addEventListener('click', function () { pickCatValue(pickerEl, hiddenInput, displayEl, 0, opts.allLabel || '全部', !!opts.showAll, this); });
 panelEl.appendChild(all);
 }
 if (!tops.length) {
@@ -285,11 +285,11 @@ try { positionCatPanel(pickerEl); } catch (ePC) { if (window.__silent) window.__
 });
 row.appendChild(chev);
 }
-row.addEventListener('click', function () { pickCatValue(pickerEl, hiddenInput, displayEl, top.id, top.name); });
+row.addEventListener('click', function () { pickCatValue(pickerEl, hiddenInput, displayEl, top.id, top.name, false, this); });
 panelEl.appendChild(row);
 var childBox = document.createElement('div');
 childBox.className = 'cp-children';
-if (_hasAllV && !opts.noSubAll) { var _allr = document.createElement('div'); _allr.className = 'cp-item cp-sub' + (Number(selected) === top.id ? ' selected' : ''); var _alln = document.createElement('span'); _alln.className = 'cp-name'; _alln.textContent = '全部'; _allr.appendChild(_alln); _allr.addEventListener('click', (function (ti, tn) { return function () { pickCatValue(pickerEl, hiddenInput, displayEl, ti, tn); }; })(top.id, top.name)); childBox.appendChild(_allr); }
+if (_hasAllV && !opts.noSubAll) { var _allr = document.createElement('div'); _allr.className = 'cp-item cp-sub' + (Number(selected) === top.id ? ' selected' : ''); var _alln = document.createElement('span'); _alln.className = 'cp-name'; _alln.textContent = '全部'; _allr.appendChild(_alln); _allr.addEventListener('click', (function (ti, tn) { return function () { pickCatValue(pickerEl, hiddenInput, displayEl, ti, tn, false, this); }; })(top.id, top.name)); childBox.appendChild(_allr); }
 subs.forEach(function (sub) {
 var srow = document.createElement('div');
 srow.className = 'cp-item cp-sub' + (Number(selected) === sub.id ? ' selected' : '');
@@ -297,7 +297,7 @@ var sname = document.createElement('span');
 sname.className = 'cp-name';
 sname.textContent = sub.name;
 srow.appendChild(sname);
-srow.addEventListener('click', function () { pickCatValue(pickerEl, hiddenInput, displayEl, sub.id, sub.name); });
+srow.addEventListener('click', function () { pickCatValue(pickerEl, hiddenInput, displayEl, sub.id, sub.name, false, this); });
 childBox.appendChild(srow);
 });
 
@@ -323,20 +323,50 @@ var open = picker.classList.contains('open') || !!(panel && panel.classList.cont
 var want = open ? 'true' : 'false';
 if (disp.getAttribute('aria-expanded') !== want) disp.setAttribute('aria-expanded', want);
 }
-function pickCatValue(pickerEl, hiddenInput, displayEl, id, name, grey) {
+
+
+var __pkReparentTimers = new WeakMap();
+function closeCatPicker(picker) {
+if (!picker || !picker.classList) return;
+var panel = picker.querySelector('.cat-picker-panel');
+if (!panel && picker.dataset && picker.dataset.pickerId) panel = document.querySelector('.cat-picker-panel[data-picker-id="' + picker.dataset.pickerId + '"]');
+picker.classList.remove('open');
+if (panel) panel.classList.remove('open');
+syncPickerAria(picker);
+if (!panel || panel.parentNode === picker) return;
+var prev = __pkReparentTimers.get(picker);
+if (prev) clearTimeout(prev);
+var tk = setTimeout(function () {
+__pkReparentTimers.delete(picker);
+if (!panel.classList.contains('open') && !picker.classList.contains('open') && picker.isConnected) {
+try { picker.appendChild(panel); } catch (e) { if (window.__silent) window.__silent(e); }
+}
+}, 240);
+__pkReparentTimers.set(picker, tk);
+}
+
+function pickCatValue(pickerEl, hiddenInput, displayEl, id, name, grey, srcEl) {
 hiddenInput.value = id;
 var txtEl = displayEl.querySelector('.cpd-text');
 txtEl.textContent = name;
 txtEl.classList.toggle('placeholder', !!grey);
-document.querySelectorAll('.cat-picker.open, .select-picker.open').forEach(function (p) {
-p.classList.remove('open');
+document.querySelectorAll('.cat-picker.open, .select-picker.open').forEach(function (p) { closeCatPicker(p); });
 
-var pp = p.querySelector('.cat-picker-panel');
-if (!pp && p.dataset.pickerId) pp = document.querySelector('.cat-picker-panel[data-picker-id="' + p.dataset.pickerId + '"]');
-if (pp) { if (pp.parentNode !== p) p.appendChild(pp); pp.classList.remove('open'); }
-syncPickerAria(p);
+var __pkPanel = pickerEl.querySelector('.cat-picker-panel');
+if (!__pkPanel && pickerEl.dataset.pickerId) __pkPanel = document.querySelector('.cat-picker-panel[data-picker-id="' + pickerEl.dataset.pickerId + '"]');
+var __picked = (srcEl && srcEl.closest) ? srcEl.closest('.cp-item') : null;
+if (__pkPanel) {
+Array.prototype.forEach.call(__pkPanel.querySelectorAll('.cp-item'), function (el) {
+el.classList.remove('selected');
+if (el.getAttribute('role') === 'option') el.setAttribute('aria-selected', 'false');
 });
-pickerEl.querySelectorAll('.cp-item.selected').forEach(function (el) { el.classList.remove('selected'); });
+}
+if (__picked) {
+__picked.classList.add('selected');
+if (__picked.getAttribute('role') === 'option') __picked.setAttribute('aria-selected', 'true');
+}
+
+try { displayEl.focus({ preventScroll: true }); } catch (eF) { try { displayEl.focus(); } catch (eF2) {} }
 if (!document.getElementById('batchCatMask').classList.contains('open') && !document.getElementById('catMask').classList.contains('open') && typeof onProductCidChange === 'function') onProductCidChange(id);
 }
 document.addEventListener('click', function (e) {
@@ -344,13 +374,8 @@ var disp = e.target.closest ? e.target.closest('.cat-picker-display') : null;
 if (disp) {
 var picker = disp.closest('.cat-picker, .select-picker');
 var wasOpen = picker.classList.contains('open');
-document.querySelectorAll('.cat-picker.open, .select-picker.open').forEach(function (p) {
-p.classList.remove('open');
-var pp = p.querySelector('.cat-picker-panel');
-if (!pp && p.dataset.pickerId) pp = document.querySelector('.cat-picker-panel[data-picker-id="' + p.dataset.pickerId + '"]');
-if (pp) { if (pp.parentNode !== p) p.appendChild(pp); pp.classList.remove('open'); }
-syncPickerAria(p);
-});
+
+document.querySelectorAll('.cat-picker.open, .select-picker.open').forEach(function (p) { closeCatPicker(p); });
 if (!wasOpen) {
 picker.classList.add('open');
 
@@ -369,10 +394,14 @@ if (_sib && _sib.tagName === 'SELECT') { var _ref = spRefs.get(_sib); if (_ref &
 pp = picker.querySelector('.cat-picker-panel') || pp;
 }
 
-if (!pp.querySelector('.cp-item')) { picker.classList.remove('open'); pp.classList.remove('open'); syncPickerAria(picker); return; }
+if (!pp.querySelector('.cp-item')) { closeCatPicker(picker); return; }
 
 if (pp.parentNode !== document.body) document.body.appendChild(pp);
+
+requestAnimationFrame(function () {
+if (!picker.classList.contains('open')) return;
 pp.classList.add('open');
+});
 }
 positionCatPanel(picker);
 syncPickerAria(picker);
@@ -383,15 +412,31 @@ setTimeout(function () { if (picker.classList.contains('open')) positionCatPanel
 return;
 }
 if (!(e.target.closest && (e.target.closest('.cat-picker') || e.target.closest('.select-picker')))) {
-document.querySelectorAll('.cat-picker.open, .select-picker.open').forEach(function (p) {
-p.classList.remove('open');
-var pp = p.querySelector('.cat-picker-panel');
-if (!pp && p.dataset.pickerId) pp = document.querySelector('.cat-picker-panel[data-picker-id="' + p.dataset.pickerId + '"]');
-if (pp) { if (pp.parentNode !== p) p.appendChild(pp); pp.classList.remove('open'); }
-syncPickerAria(p);
-});
+
+document.querySelectorAll('.cat-picker.open, .select-picker.open').forEach(function (p) { closeCatPicker(p); });
 }
 });
+
+window.addEventListener('keydown', function (e) {
+if (e.key !== 'Escape' && e.key !== 'Esc') return;
+if (e.__escPre) return;
+var openPk = document.querySelector('.cat-picker.open, .select-picker.open');
+var openPanel = openPk ? null : document.querySelector('.cat-picker-panel.open');
+if (!openPk && !openPanel) return;
+e.__escPre = true;
+e.preventDefault();
+e.stopPropagation();
+if (openPk) {
+var pkDisp = openPk.querySelector('.cat-picker-display');
+closeCatPicker(openPk);
+if (pkDisp) { try { pkDisp.focus({ preventScroll: true }); } catch (eF) { try { pkDisp.focus(); } catch (eF2) {} } }
+} else {
+
+var pk2 = openPanel.closest ? openPanel.closest('.cat-picker, .select-picker') : null;
+if (pk2) closeCatPicker(pk2); else openPanel.classList.remove('open');
+}
+}, true);
+
 
 function positionCatPanel(picker, wantOverride) {
 var panel = picker.querySelector('.cat-picker-panel');
@@ -478,12 +523,17 @@ it.addEventListener('click', function () {
 sel.value = o.value;
 txt.textContent = o.textContent;
 txt.classList.remove('placeholder');
-holder.classList.remove('open');
-if (panel.parentNode !== holder) { holder.appendChild(panel); }
-panel.classList.remove('open');
-syncPickerAria(holder);
-panel.querySelectorAll('.cp-item.selected').forEach(function (e) { e.classList.remove('selected'); });
+
+closeCatPicker(holder);
+
+panel.querySelectorAll('.cp-item').forEach(function (e2) {
+e2.classList.remove('selected');
+if (e2.getAttribute('role') === 'option') e2.setAttribute('aria-selected', 'false');
+});
 it.classList.add('selected');
+if (it.getAttribute('role') === 'option') it.setAttribute('aria-selected', 'true');
+
+try { disp.focus({ preventScroll: true }); } catch (eF) { try { disp.focus(); } catch (eF2) {} }
 sel.dispatchEvent(new Event('change', { bubbles: true }));
 });
 panel.appendChild(it);
@@ -1449,11 +1499,8 @@ var disp = pk.querySelector('.cat-picker-display');
 if (!disp) return;
 if (__rteAnchorVisible(disp)) positionCatPanel(pk);
 else {
-pk.classList.remove('open');
-var pp = pk.querySelector('.cat-picker-panel');
-if (!pp && pk.dataset.pickerId) pp = document.querySelector('.cat-picker-panel[data-picker-id="' + pk.dataset.pickerId + '"]');
-if (pp) { if (pp.parentNode !== pk) pk.appendChild(pp); pp.classList.remove('open'); }
-syncPickerAria(pk);
+
+closeCatPicker(pk);
 }
 });
 } catch (e) { if (window.__silent) window.__silent(e); }
