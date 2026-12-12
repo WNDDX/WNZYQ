@@ -1457,6 +1457,66 @@ if (cur) { if (annEditor) cur.content = window.__rteClean(annEditor); }
 }
 }
 
+var __annPvBound = false;
+var __annPvSkelT = 0;
+var __annPvReadySeen = false;
+function __annPvSkelEnd() {
+if (__annPvSkelT) { clearTimeout(__annPvSkelT); __annPvSkelT = 0; }
+var m = document.getElementById('annPreviewMask');
+if (m) { m.classList.remove('pv-loading'); m.classList.remove('pv-stalled'); }
+}
+function __annPvStall() {
+if (__annPvSkelT) { clearTimeout(__annPvSkelT); __annPvSkelT = 0; }
+__annPvSend();
+var m = document.getElementById('annPreviewMask');
+if (m) { m.classList.remove('pv-loading'); m.classList.add('pv-stalled'); }
+}
+function __annPvSend() {
+var m = document.getElementById('annPreviewMask');
+var fr = document.getElementById('annPreviewFrame');
+var p = window.__annPvPayload;
+if (!m || !fr || !p || !fr.contentWindow || !m.classList.contains('open')) return;
+try { fr.contentWindow.postMessage(p, location.origin); } catch (e) { if (window.__silent) window.__silent(e); }
+}
+function __annPvClose() {
+var m = document.getElementById('annPreviewMask');
+var fr = document.getElementById('annPreviewFrame');
+if (!m || !m.classList.contains('open')) return;
+__annPvSkelEnd();
+m.classList.remove('open');
+if (fr) { try { fr.src = 'about:blank'; } catch (e0) { if (window.__silent) window.__silent(e0); } }
+if (window.syncBodyLock) window.syncBodyLock();
+}
+function __annPvBind() {
+if (__annPvBound) return;
+__annPvBound = true;
+var m = document.getElementById('annPreviewMask');
+var fr = document.getElementById('annPreviewFrame');
+var x = document.getElementById('annPreviewCloseX');
+if (!m || !fr) return;
+if (x) x.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); __annPvClose(); });
+
+m.addEventListener('click', function (e) { if (e.target === m) __annPvClose(); });
+document.addEventListener('keydown', function (e) {
+if ((e.key === 'Escape' || e.keyCode === 27) && m.classList.contains('open')) __annPvClose();
+});
+
+fr.addEventListener('load', function () {
+if (!m.classList.contains('open')) return;
+if (!__annPvReadySeen) setTimeout(__annPvSend, 120);
+
+if (__annPvSkelT) clearTimeout(__annPvSkelT);
+__annPvSkelT = setTimeout(__annPvStall, 2500);
+});
+window.addEventListener('message', function (ev) {
+
+if (ev && ev.origin && ev.origin !== 'null' && ev.origin !== location.origin) return;
+var d = (ev && ev.data) || {};
+if (d.type === 'wnzyq-ann-ready') { __annPvReadySeen = true; __annPvSend(); return; }
+if (d.type === 'wnzyq-ann-shown') { __annPvSkelEnd(); return; }
+if (d.type === 'wnzyq-ann-closed') { __annPvClose(); return; }
+});
+}
 function openAnnPreview() {
 flushAnnEdit();
 var list = (stateAnn && stateAnn.list) || [];
@@ -1466,30 +1526,32 @@ for (var i = 0; i < list.length; i++) { if (list[i] && list[i].id === stateAnn.c
 if (!cur) { for (var j = 0; j < list.length; j++) { if (list[j] && list[j].level === 1) { cur = list[j]; break; } } }
 if (!cur) cur = list[0] || null;
 if (!cur) { if (window.showToast) window.showToast('还没有公告可以预览', 'info'); else if (window.toast) window.toast('还没有公告可以预览', 'info'); return; }
-var old = document.getElementById('annPvMask'); if (old) old.remove();
-var mask = document.createElement('div');
-mask.className = 'modal-mask'; mask.id = 'annPvMask';
-mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="公告预览" style="max-width:var(--modal-w-md)">' +
-'<button type="button" class="modal-close-x" aria-label="关闭" data-x="1"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
-'<h2 class="modal-title">公告预览</h2>' +
-'<div class="pv-ann-tip">这就是访客点开这条公告看到的样子</div>' +
-'<div class="pv-ann-stage" id="annPvStage"></div>' +
-'<div class="modal-footer"><button type="button" class="modal-close" data-x="1">关闭</button></div></div>';
+var mask = document.getElementById('annPreviewMask');
+var fr = document.getElementById('annPreviewFrame');
+if (!mask || !fr) {
+if (window.showToast) window.showToast('预览未就绪，请刷新', 'info'); else if (window.toast) window.toast('预览未就绪，请刷新', 'info');
+return;
+}
+__annPvBind();
+var focusId = (cur.id == null) ? '' : String(cur.id);
 
-var stage = mask.querySelector('#annPvStage');
-try {
-var blk = window.__renderAnnBlock ? window.__renderAnnBlock(cur) : null;
-if (blk) stage.appendChild(blk);
-else stage.textContent = String(cur.content || '').replace(/<[^>]*>/g, '');
-} catch (ePrev) { if (window.__silent) window.__silent(ePrev); }
-document.body.appendChild(mask);
-requestAnimationFrame(function () { mask.classList.add('open'); });
-if (window.syncBodyLock) window.syncBodyLock();
-var close = function () {
-mask.classList.remove('open');
-setTimeout(function () { mask.remove(); if (window.syncBodyLock) window.syncBodyLock(); }, 180);
+window.__annPvPayload = {
+type: 'wnzyq-ann-preview',
+focusId: focusId,
+list: list.map(function (a) {
+return {
+id: a.id, title: String(a.title || ''), content: String(a.content || ''),
+hidden: Number(a.hidden) || 0, sort: Number(a.sort) || 0, level: Number(a.level) || 2
 };
-mask.addEventListener('click', function (e) { if (e.target === mask || (e.target.closest && e.target.closest('[data-x]'))) close(); });
+})
+};
+__annPvReadySeen = false;
+mask.classList.remove('pv-stalled');
+mask.classList.add('pv-loading');
+mask.classList.add('open');
+if (window.syncBodyLock) window.syncBodyLock();
+
+fr.src = '/shop?preview=ann' + (focusId ? '&ann=' + encodeURIComponent(focusId) : '');
 }
 
 

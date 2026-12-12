@@ -1696,11 +1696,30 @@ var annHtml = '<div class="pm-sec" id="ufAnnSec"><div class="pm-sec-hd"><b>公�
 + '<label class="pm-chk"><input type="radio" name="ufAnn" value="pick"' + (annScope !== 'all' ? ' checked' : '') + '><span>只能改下面勾选的公告</span></label>'
 + '</div><div class="pm-chips" id="ufAnnChips" aria-busy="true" aria-hidden="true"><span class="skel" style="display:inline-block"><span class="sk-line" style="display:inline-block;width:96px;height:14px;margin:0;border-radius:999px"></span></span></div></div>';
 
-var parentOpts = '<option value="0">（我自己这一级）</option>';
+
+var parentOpts = '<option value="0" data-parent="0">（我自己这一级）</option>';
 if (me.role === 'super') {
-(window.__usList || []).forEach(function (x) {
-if (isEdit && x.id === u.id) return;
-parentOpts += '<option value="' + x.id + '"' + (isEdit && Number(u.parentId) === x.id ? ' selected' : '') + '>' + esc(x.username) + (x.note ? '（' + esc(x.note) + '）' : '') + '</option>';
+var usAll = window.__usList || [];
+var __selfTree = {};
+if (isEdit) {
+__selfTree[Number(u.id)] = 1;
+var __grew = true, __guard = 0;
+while (__grew && __guard++ < 200) {
+__grew = false;
+usAll.forEach(function (y) {
+var yid = Number(y.id), ypid = Number(y.parentId || 0);
+if (__selfTree[yid]) return;
+if (__selfTree[ypid]) { __selfTree[yid] = 1; __grew = true; }
+});
+}
+}
+usAll.forEach(function (x) {
+var xid = Number(x.id);
+if (__selfTree[xid]) return;
+var xpid = Number(x.parentId || 0);
+
+if (xpid && !usAll.some(function (z) { return Number(z.id) === xpid && !__selfTree[Number(z.id)]; })) xpid = 0;
+parentOpts += '<option value="' + xid + '" data-parent="' + xpid + '"' + (isEdit && Number(u.parentId) === xid ? ' selected' : '') + '>' + esc(x.username) + (x.note ? '（' + esc(x.note) + '）' : '') + '</option>';
 });
 }
 
@@ -1713,7 +1732,7 @@ mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-la
 + (isEdit ? '' : '<label class="pm-hint pm-hint-block">2 到 20 位，字母或数字</label><input class="input" id="ufUser" style="width:100%;margin-bottom:8px" maxlength="20">')
 + (isEdit ? '' : '<label class="pm-hint pm-hint-block">6 到 50 位</label><input class="input" id="ufPwd" type="password" style="width:100%;margin-bottom:8px" maxlength="50">')
 + '<label class="pm-hint pm-hint-block">备注用途</label><input class="input w-full-mb10" id="ufNote" maxlength="100" value="' + esc(isEdit ? (u.note || '') : '') + '">'
-+ (me.role === 'super' ? '<label class="pm-hint pm-hint-block">上级账号</label><select class="input w-full-mb10" id="ufParent" >' + parentOpts + '</select>' : '')
++ (me.role === 'super' ? '<label class="pm-hint pm-hint-block">上级账号</label><select class="input w-full-mb10" id="ufParent" data-tree="1">' + parentOpts + '</select>' : '')
 + tplHtml + secHtml + scopeHtml + annHtml + codeHtml
 + '</div>'
 + '<div class="modal-footer"><button type="button" class="modal-inner-btn" id="ufSave">' + (isEdit ? '确定' : '创建账号') + '</button><button type="button" class="modal-close" data-x="1">关闭</button></div></div>';

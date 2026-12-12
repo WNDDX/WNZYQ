@@ -549,9 +549,11 @@ panel.style.left = left + 'px';
 panel.style.width = w + 'px';
 }
 var spRefs = new Map();
-function makeSelectPicker(sel) {
+
+function makeSelectPicker(sel, opts) {
 if (!sel || sel.dataset.sp) return spRefs.get(sel);
 sel.dataset.sp = '1';
+var __tree = !!((opts && opts.tree) || (sel.dataset && sel.dataset.tree === '1'));
 var holder = document.createElement('div');
 holder.className = 'select-picker';
 var __spid = 'sp-' + Math.random().toString(36).slice(2,9);
@@ -571,6 +573,8 @@ function render() {
 panel.innerHTML = '';
 txt.textContent = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '请选择';
 txt.classList.toggle('placeholder', !sel.value);
+
+if (__tree) { renderTree(); return; }
 Array.from(sel.options).forEach(function (o) {
 var it = document.createElement('div');
 it.className = 'cp-item' + (String(o.value) === String(sel.value) ? ' selected' : '');
@@ -609,6 +613,97 @@ sel.dispatchEvent(new Event('change', { bubbles: true }));
 });
 panel.appendChild(it);
 });
+}
+
+function makeTreeItem(o, isSub) {
+var it = document.createElement('div');
+it.className = 'cp-item ' + (isSub ? 'cp-sub' : 'cp-top') + (String(o.value) === String(sel.value) ? ' selected' : '');
+var nm = document.createElement('span');
+nm.className = 'cp-name';
+nm.textContent = o.textContent;
+it.appendChild(nm);
+it.addEventListener('click', function () { pickTreeOption(o, it); });
+return it;
+}
+
+function pickTreeOption(o, it) {
+sel.value = o.value;
+txt.textContent = o.textContent;
+txt.classList.remove('placeholder');
+closeCatPicker(holder);
+panel.querySelectorAll('.cp-item').forEach(function (e2) {
+e2.classList.remove('selected');
+if (e2.getAttribute('role') === 'option') e2.setAttribute('aria-selected', 'false');
+});
+it.classList.add('selected');
+if (it.getAttribute('role') === 'option') it.setAttribute('aria-selected', 'true');
+try { disp.focus({ preventScroll: true }); } catch (eF) { try { disp.focus(); } catch (eF2) {} }
+sel.dispatchEvent(new Event('change', { bubbles: true }));
+}
+function renderTree() {
+var all = Array.prototype.slice.call(sel.options);
+var byVal = {};
+all.forEach(function (o) { byVal[String(o.value)] = o; });
+var kidsOf = {}, parentOf = {}, roots = [];
+all.forEach(function (o) {
+var key = String(o.value);
+var pk = (o.dataset && o.dataset.parent) ? String(o.dataset.parent) : '';
+
+if (pk && pk !== '0' && pk !== key && byVal[pk]) {
+parentOf[key] = pk;
+(kidsOf[pk] = kidsOf[pk] || []).push(o);
+} else {
+parentOf[key] = '';
+roots.push(o);
+}
+});
+
+function subtreeHasSelected(opt) {
+var stack = [opt], guard = 0;
+while (stack.length && guard++ < 2000) {
+var cur = stack.shift();
+if (String(cur.value) === String(sel.value)) return true;
+(kidsOf[String(cur.value)] || []).forEach(function (k) { stack.push(k); });
+}
+return false;
+}
+var seen = {};
+function emit(opt, box) {
+var key = String(opt.value);
+if (seen[key]) return;
+seen[key] = 1;
+var kids = kidsOf[key] || [];
+var row = makeTreeItem(opt, !!parentOf[key]);
+box.appendChild(row);
+if (!kids.length) return;
+var childBox = document.createElement('div');
+childBox.className = 'cp-children';
+
+childBox.setAttribute('role', 'group');
+kids.forEach(function (k) { emit(k, childBox); });
+
+if (!childBox.children.length) return;
+box.appendChild(childBox);
+var chev = document.createElement('span');
+chev.className = 'cp-chevron';
+
+if (arrow.firstChild) chev.appendChild(arrow.firstChild.cloneNode(true));
+chev.addEventListener('click', function (ev) {
+ev.stopPropagation();
+var expanded = childBox.classList.toggle('show');
+row.classList.toggle('cp-expanded', expanded);
+});
+
+childBox.addEventListener('transitionend', function (ev) {
+if (ev.target !== childBox || ev.propertyName !== 'max-height') return;
+try { if (holder.classList.contains('open')) positionCatPanel(holder); } catch (eP) { if (window.__silent) window.__silent(eP); }
+});
+row.appendChild(chev);
+if (subtreeHasSelected(opt)) { childBox.classList.add('show'); row.classList.add('cp-expanded'); }
+}
+roots.forEach(function (r) { emit(r, panel); });
+
+all.forEach(function (o) { if (!seen[String(o.value)]) emit(o, panel); });
 }
 holder.appendChild(disp); holder.appendChild(panel);
 sel.parentNode.insertBefore(holder, sel);

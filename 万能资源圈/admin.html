@@ -54,6 +54,19 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  } catch (e) {}
 })();</script>
 <style>/* v436：首屏画布保底——外层 CSS 到位前 html 画布即正确深浅色，杜绝首次加载闪深色/闪白（深色由头部主题脚本先行置 data-theme 联动） */html{color-scheme:light;background:#f2f7fd}html[data-theme="dark"]{color-scheme:dark;background:#0e1621}</style>
+<style id="ann-preview-css">/* v799（老板 12-12）：公告预览改成【直接看前台真实弹窗】——载体与资源预览 #previewMask 同一套：
+   遮罩铺满视口 + iframe 绝对定位铺满，后台不再自绘任何公告 DOM（原来那层灰底舞台 + 后台白壳已整段删）。
+   下面每一条都只认 #annPreviewMask，不碰任何既有预览样式；骨架复用现成的 .preview-skel / .sk-line。 */
+#annPreviewMask{padding:0 !important;overflow:hidden !important}
+#annPreviewMask>.ann-pv-shell{position:relative;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;animation:none;overflow:hidden}
+#annPreviewMask .ann-pv-frame{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:transparent;outline:none !important;box-shadow:none !important;transition:opacity var(--dur-fast) ease}
+#annPreviewMask.pv-loading .ann-pv-frame{opacity:0}
+#annPreviewMask.pv-loading .preview-skel{display:block !important}
+/* v799：前台把公告真画出来之后（收到 wnzyq-ann-shown），预览里那颗 × 就交给【前台弹窗自己的 ×】——
+   两颗圆钮叠在卡片右上角正是老板说的"丑"。只在加载期 / 兜底 stalled 期保留后台这颗当逃生口。 */
+#annPreviewMask:not(.pv-loading):not(.pv-stalled) .ann-pv-close{display:none !important}
+#annPreviewMask .ann-pv-close{z-index:30}
+</style>
 <link rel="stylesheet" href="/assets/motion.css">
  <link rel="manifest" href="/manifest.json">
  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
@@ -813,7 +826,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  </div>
  <div class="modal-footer">
- <button class="preview-btn" id="previewProductBtn">预览效果</button>
+ <button class="preview-btn" id="previewProductBtn">预览</button>
  <button class="modal-inner-btn" id="saveProductBtn">确定</button>
  <button class="modal-close" id="editCancel">关闭</button>
  </div>
@@ -1172,7 +1185,18 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  </div>
  </div>
- </div><!-- /mainView（v582 补齐：这个容器从第 73 行开始一直没闭合，靠浏览器在 body 末尾自动容错，
+ <!-- v799（老板 12-12：公告预览要跟资源预览一样——直接显示前台真实公告弹窗，不要弹窗里再套一个前台弹窗）：
+      载体与上面 #previewMask 同构：遮罩铺满视口、iframe 绝对定位铺满，后台不再自绘一个像素的公告 DOM。
+      旧预览那套【后台白壳 + 灰底舞台 .pv-ann-stage + 底部关闭】已整段删除（老板说的"灰边很大很丑"就是那层灰舞台）。
+      iframe 里就是前台真实的 #annModal：真实页签条、真实正文、真实【确定】键。 -->
+ <div class="modal-mask" id="annPreviewMask">
+ <div role="dialog" aria-modal="true" aria-label="公告预览" class="modal-box ann-pv-shell" style="padding:0;">
+ <iframe class="ann-pv-frame" id="annPreviewFrame" title="前台真实公告预览" src="about:blank"></iframe>
+ <div class="preview-skel" id="annPreviewSkel" aria-hidden="true"><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span></div>
+ <button type="button" aria-label="关闭" class="modal-close-x ann-pv-close" id="annPreviewCloseX"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
+ </div>
+ </div>
+</div><!-- /mainView（v582 补齐：这个容器从第 73 行开始一直没闭合，靠浏览器在 body 末尾自动容错，
  结构上一直是错的。显式补上，与自动闭合等价，不改任何渲染。 -->
 </body>
 </html>
