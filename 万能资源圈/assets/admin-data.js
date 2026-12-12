@@ -2603,7 +2603,7 @@ if (real) use = real;
 __setAsCover(use);
 } });
 }
-items.push({ label: __isQrImgAdmin(holder) ? '存二维码' : '保存图片', fn: function () { window.__saveImage(src); } });
+items.push({ label: '保存图片', fn: function () { window.__saveImage(src); } });
 if (pid) {
 items.push({ label: '分享资源', fn: __shareAdminFn(pid) });
 if (!__isQrImgAdmin(holder)) items.push({ label: '保存码图', fn: __saveQrAdminFn(pid) });

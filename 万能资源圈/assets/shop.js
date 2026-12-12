@@ -5189,10 +5189,6 @@ else __cp(url, window.T('copied'));
 function __saveQrFn(p) {
 return function () { if (window.__savePosterPng) window.__savePosterPng(p.id, null, p.title, '长按图片识别，查看资源'); };
 }
-function __isQr(img) {
-if (window.__isQrImg) return window.__isQrImg(img);
-try { return !!(img && img.classList && img.classList.contains('fav-qr-img')); } catch (e) { return false; }
-}
 function __dedupe(items) {
 var seen = {}, out = [];
 for (var i = 0; i < items.length; i++) {
@@ -5204,18 +5200,12 @@ return out;
 function imgItems(img, p) {
 var src = img.currentSrc || img.src || '';
 if (!src) return [];
-var isQr = __isQr(img);
 var items = [
 { label: '查看大图', fn: function () { window.openLightbox(src); } },
 { label: '复制链接', fn: function () { __cp(src, '图片地址已复制'); } },
-{ label: '新窗口开', fn: function () { window.open(src, '_blank'); } },
-{ label: '复制图片', fn: function () { __copyQr(src); } },
-{ label: isQr ? '存二维码' : '保存图片', fn: function () { window.__saveImage(src); } },
-{ label: '搜索此图', fn: function () {
-try {
-if (!/^https?:/i.test(src)) { if (window.showToast) window.showToast('本地图片无法搜图', 'info'); return; }
-window.open('https://lens.google.com/uploadbyurl?url=' + encodeURIComponent(src), '_blank');
-} catch (e) { if (window.__silent) window.__silent(e); }
+{ label: '保存图片', fn: function () {
+if (typeof window.__saveImage === 'function') { window.__saveImage(src); return; }
+if (window.showToast) window.showToast('图片保存失败', 'error');
 } },
 { label: '复制码图', fn: function () { __copyQr(src); } }
 ];

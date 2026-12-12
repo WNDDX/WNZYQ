@@ -418,6 +418,8 @@ if (!pp.querySelector('.cp-item')) { closeCatPicker(picker); return; }
 
 if (pp.parentNode !== document.body) document.body.appendChild(pp);
 
+pp.__cpUserScrolled = false;
+
 requestAnimationFrame(function () {
 if (!picker.classList.contains('open')) return;
 pp.classList.add('open');
@@ -521,7 +523,8 @@ panel.style.top = top + 'px';
 
 try {
 var _selItem = panel.querySelector('.cp-item.selected');
-if (_selItem) {
+
+if (_selItem && !panel.__cpUserScrolled) {
 var _pr = panel.getBoundingClientRect(), _sr = _selItem.getBoundingClientRect();
 if (_sr.top < _pr.top + 4 || _sr.bottom > _pr.bottom - 4) {
 panel.scrollTop = _selItem.offsetTop - Math.max(0, (panel.clientHeight - _selItem.offsetHeight) / 2);
@@ -1585,7 +1588,13 @@ closeCatPicker(pk);
 });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
-window.addEventListener('scroll', function () { if (!__raf) __raf = requestAnimationFrame(__repos); }, true);
+
+window.addEventListener('scroll', function (e) {
+var __t = e && e.target;
+var __self = (__t && __t.nodeType === 1 && __t.closest) ? __t.closest('.cat-picker-panel') : null;
+if (__self) { __self.__cpUserScrolled = true; return; }
+if (!__raf) __raf = requestAnimationFrame(__repos);
+}, true);
 window.addEventListener('resize', function () { if (!__raf) __raf = requestAnimationFrame(__repos); });
 })();
 function rteApplyCmd(editor, cmd, val) {
