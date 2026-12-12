@@ -11,7 +11,7 @@
  */
 /* 变更说明统一维护在《规范》【修订记录】；本文件只保留运行所需代码与最新一条摘要。
    v788：导航请求不再拦截（修热加载 transferSize 涨 2~7 倍），putCache 补 return（缓存写入以前是假的）。 */
-const CACHE_NAME = 'wnzyq-1797054903628';
+const CACHE_NAME = 'wnzyq-1797057548546';
 
 /* v633：原来这里有一份 STATIC_ASSETS 预缓存清单（17 个文件）。install 改成【一个字节都不下】之后
    （见下方 install 注释：预缓存把首屏拖到 9.8 秒），这份清单已经没有任何代码读它，

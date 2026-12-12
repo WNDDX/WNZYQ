@@ -64,6 +64,10 @@ return String(v === undefined || v === null ? '' : v).trim();
 function resolveGlobalContact() {
 return (typeof window._globalContact === 'string') ? window._globalContact : getDefaultContact();
 }
+function applyCachedContactUrl(v) {
+if (v === undefined) return;
+window._globalContact = String(v === null ? '' : v).trim();
+}
 if (!window.lockBodyScroll) {
 window.lockBodyScroll = function (lock) {
 if (lock) { document.body.style.overflow = 'hidden'; document.documentElement.style.overflow = 'hidden'; }
@@ -4668,7 +4672,7 @@ if (Array.isArray(c.announcements)) { DATA.announcements = c.announcements;
 try { var mx = 0; c.announcements.forEach(function (a) { var v = parseInt(a && a.id) || 0; if (v > mx) mx = v; }); window.__annMaxId = mx; if (window.__annUnread) window.__annUnread(); } catch (e9) { if (window.__silent) window.__silent(e9); }
 }
 if (c.shop_name) DATA.shopName = c.shop_name;
-if (c._globalContact) window._globalContact = c._globalContact;
+if (c._globalContact !== undefined) applyCachedContactUrl(c._globalContact);
 if (c._contactQr !== undefined) { window.__contactQr = c._contactQr || ''; window.__groupQr = c._groupQr || ''; window.__gzhQr = c._gzhQr || ''; }
 cachedVersion = c._homeVersion || '';
 usingRemote = true;
@@ -4746,7 +4750,7 @@ window.__lastFetchTime = Date.now();
 try {
 var _wc = JSON.parse(localStorage.getItem('wnzyq_shop_data') || 'null');
 if (_wc) {
-if (_wc._globalContact) window._globalContact = _wc._globalContact;
+if (_wc._globalContact !== undefined) applyCachedContactUrl(_wc._globalContact);
 if (_wc._contactQr !== undefined) { window.__contactQr = _wc._contactQr || ''; window.__groupQr = _wc._groupQr || ''; window.__gzhQr = _wc._gzhQr || ''; }
 }
 } catch (eW) { if (window.__silent) window.__silent(eW); }
@@ -4947,7 +4951,7 @@ DATA.announcement = cached.announcement;
 DATA.announcementMode = cached.announcementMode;
 DATA.announcements = cached.announcements;
 if (cached.shopName) DATA.shopName = cached.shopName;
-if (cached._globalContact) window._globalContact = cached._globalContact;
+if (cached._globalContact !== undefined) applyCachedContactUrl(cached._globalContact);
 if (cached._contactQr !== undefined) { window.__contactQr = cached._contactQr || ''; window.__groupQr = cached._groupQr || ''; window.__gzhQr = cached._gzhQr || ''; }
 usingRemote = true;
 doRealFetch().then(function (res) {

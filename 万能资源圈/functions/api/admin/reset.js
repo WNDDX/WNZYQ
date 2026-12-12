@@ -31,7 +31,7 @@
  *   D1 同样没有跨语句事务，RENAME 只能一张张来，中途失败会留下半套 `_trash_YYYYMMDD_*` 表，
  *   还得再写一套失败清理逻辑。收益（可回滚）不抵复杂度，本轮不做；真需要回滚就走 D1 的备份导出。
  */
-import { json, requirePerm, readJSON, verifyPassword, audit, clearPublicCache } from '../../_utils.js';
+import { json, requirePerm, readJSON, verifyPassword, audit, clearPublicCache, CONTACT_BUTTON_DEFAULTS } from '../../_utils.js';
 
 /* 表名白名单守卫：TABLES 是写死的常量，但既然要拼进 SQL，落笔前再校验一次，
    以后有人把它改成动态来源（比如从请求里取表名）也不会变成 SQL 注入。 */
@@ -138,13 +138,19 @@ export async function onRequestPost(context) {
     /* 公告 + 客服（二维码、企微链接、群二维码、群链接）都在设置表里。
        v545b（老板：客服二维码也不用留）：这几项一并清空；只留店铺名、Logo、公告弹出频率这类外观配置。
        v8xx：三键的名称/副标题与公众号讯链接同属"客服那一套"，一并清空。
-       注意这里的清空是**置空串**，不是删行：置空后读取时由 _utils.fillSettingDefaults()
-       回落成出厂文案（按钮上要显示的字不能是空的），所以对老板的实际观感就是
-       「客服/群聊/公众号讯全部恢复出厂」——与本节"清空客服"的原意一致。 */
+       ⚠ v8xx 口径变更（老板：留空就不显示）：_utils.fillSettingDefaults() 现在【只给"键不存在"兜底】，
+       空串原样下发（= 老板主动清空）。所以不能再"置空串、指望读取时回落成出厂文案"——
+       这里清完会真的没有文案，而本节的原意是【客服/群聊/公众号讯全部恢复出厂】。
+       为了保住这个原意，文案键改成**写入显式出厂值**（值取自 _utils 的 CONTACT_BUTTON_DEFAULTS 唯一源，
+       不在这儿另抄一份字面量）；图片/链接类仍然置空串 —— 它们空 = 不显示，本来就该空。 */
     try {
       await env.DB.prepare(
-        "UPDATE settings SET value = '' WHERE key IN ('announcement','announcements','contact_qr','contact_url','group_qr','group_url','gzh_qr','gzh_url','contact_sub','group_title','group_sub','gzh_title','gzh_sub')"
+        "UPDATE settings SET value = '' WHERE key IN ('announcement','announcements','contact_qr','contact_url','group_qr','group_url','gzh_qr','gzh_url')"
       ).run();
+      for (const k of Object.keys(CONTACT_BUTTON_DEFAULTS)) {
+        await env.DB.prepare('UPDATE settings SET value = ? WHERE key = ?')
+          .bind(CONTACT_BUTTON_DEFAULTS[k], k).run();
+      }
       counts['公告与客服'] = 1;
     } catch (e) {
       counts['公告与客服'] = -1;

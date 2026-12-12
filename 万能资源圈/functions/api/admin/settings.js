@@ -3,7 +3,7 @@
  * PUT  /api/admin/settings   → 批量更新平台设置（需登录）
  * body (PUT): { shop_name, shop_logo, contact_url, ... }
  */
-import { json, requireAuth, requirePerm, ensureAdminUsers, readJSON, sweepDroppedKeys } from '../../_utils.js';
+import { json, requireAuth, requirePerm, ensureAdminUsers, readJSON, sweepDroppedKeys, fillSettingDefaults } from '../../_utils.js';
 import { parsePerms, can } from '../../_perms.js';
 
 // 允许设置的 key 白名单
@@ -54,6 +54,14 @@ export async function onRequestGet(context) {
   const { results } = await env.DB.prepare('SELECT key, value FROM settings').all();
   const obj = {};
   for (const r of results) obj[r.key] = r.value;
+  /* v8xx：跟公开接口用同一份兜底（_utils.fillSettingDefaults，唯一源）。
+     为什么后台读也要补：这里回填的是【输入框】，老板看到什么就会存什么。
+       · 老库根本没有这 6 个新键 → 不补的话输入框是空的，老板那一行什么都没动就点【保存】，
+         会把空串写进库，而空串现在 = 主动清空 → 前台三键当场消失（"我啥也没改怎么就没了"）。
+       · 补上之后输入框显示的就是【此刻前台生效的出厂值】，存回去也是这个值，所见即所得。
+       · 老板真清空过的键（库里就是空串）不受影响：fillSettingDefaults 只补"键不存在"，空串原样返回，
+         所以输入框仍是空的 —— 两种状态在后台也能一眼分清。 */
+  fillSettingDefaults(obj);
   return json({ ok: true, settings: obj });
 }
 
@@ -186,7 +194,9 @@ export async function onRequestPut(context) {
   /* v8xx：三键文案的入参收口（只处理请求里真带了的键，没带的不动库）。
        · 首尾空白一律 trim —— 前端多打一个空格，按钮上就多一个空档，肉眼以为是排版坏了；
        · 超长 400，不截断（截断=静默改用户输入，比报错更难查）；
-       · 空串**放行**：空是合法状态，读取时由 _utils.fillSettingDefaults() 回落成出厂文案。 */
+       · 空串**放行**：空是合法状态，且 v8xx 起服务端**不再**把空串回落成出厂文案——
+         空串 = 老板主动留空，读取时原样下发，前台据此不显示（名称空 → 整键可收、副标题空 → 那行收掉）。
+         只有【键不存在】（老库没这 6 个新键）才由 _utils.fillSettingDefaults() 兜底出厂值。 */
   for (const k of Object.keys(TEXT_LIMIT)) {
     if (b && typeof b[k] === 'string') {
       const v = b[k].trim();
