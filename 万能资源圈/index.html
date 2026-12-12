@@ -190,7 +190,7 @@ body{
 }
 /* v330 条30：按钮副标题——主标题下的一行浅色小字（信息量上去、视觉不吵；按钮颜色与大小保持原样） */
 .btn-item .btn-txt{ display: flex; flex-direction: column; align-items: flex-start; gap: 6px; } /* v335：主标题与副标题从贴在一起（3px）放宽到 6px，电脑端不再挤成一坨 */
-.btn-item .btn-sub{ font-size: 14px; display: inline-block; min-height: 1.35em; visibility: hidden; } /* v416 条5：副标题固定占位+填充前隐藏——数据到达填充时模块不再跳一下 */ font-weight: 600; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.35); letter-spacing: 0.5px; line-height: 1.35; } /* v346 条34：副标题加深加粗；v587：橙色键恢复明亮后，副标题阴影同步加强（14px 白字压在 #F06C00 上靠字重+阴影补可读性） */
+.btn-item .btn-sub{ font-size: 14px; display: inline-block; min-height: 1.35em; visibility: hidden; font-weight: 600; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.35); letter-spacing: 0.5px; line-height: 1.35; } /* v416 条5：副标题固定占位+填充前隐藏（数据到达后由 setSubHtml 置 visibility:visible） */ /* v346 条34：副标题加深加粗；v587：橙色键恢复明亮后，副标题阴影同步加强（14px 白字压在 #F06C00 上靠字重+阴影补可读性） */ /* v8xx-3 修：本轮之前这里在 visibility:hidden 后面多了一个 }，规则提前闭合，导致 font-weight/color/text-shadow/letter-spacing/line-height 五条声明全部游离在规则外被解析器丢弃（实测 #subRes 的 text-shadow:none、letter-spacing:1px、line-height:14px）——副标题在亮橙上的唯一可读性兜底就是这么没的。现已合并成一条规则。 */
 /* v402 条7：.modal-inner-btn 本地副本已删——弹窗按键统一走 ui-common kf-jump/kf-close（kf-box 唯一源） */
 /* v379：.modal-mask/.modal-mask.open/.modal-title/.modal-tip 骨架已上移 ui-common.css 唯一源，本地副本删除 */
 /* v402 条7：本页 .modal-box/.qrcode-wrap/.modal-qrcode/占位符/.qrcode-fail-icon/.modal-close/.modal-footer 等
@@ -293,6 +293,12 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 
 <script>
+/* v8xx-2（老板：弹窗里那颗跳转键上显示的字也要能改）——三个跳转键文字的出厂值，唯一源。
+   出处就是 openService / openGroup / openGzh 原先写死传进 showModal 的那三个字符串：抄现网真实文案、不新造词，
+   所以老库没有 group_btn / gzh_btn 这两个键时，前台显示与加键之前**一模一样**。
+   ⚠ 必须与后端 functions/_utils.js 的 CONTACT_BUTTON_DEFAULTS、后台 assets/admin-media.js 的 __entryDefBtn 逐字一致。
+   ⚠ 口径：设置里留空 ＝ **回落出厂**（一个没字的按钮点不了）。这跟【名称】同一条规矩，与【副标题】的"空串=不显示"正好相反。 */
+var BTN_DEFAULTS = { contact_btn: '咨询客服', group_btn: '加入群聊', gzh_btn: '关注公众号' };
 const CONFIG = {
  resourceUrl: "shop",
  serviceWeixinUrl: "https://work.weixin.qq.com/kfid/kfc39748ad948e8b691",
@@ -316,6 +322,11 @@ const CONFIG = {
  tipService: "长按图片识别，添加人工客服",
  tipGroup: "长按图片识别，加入交流群聊",
  tipGzh: "长按图片识别，关注公众号讯",
+ /* v8xx-2：三个入口弹窗里那颗【跳转链接键】上的字——读设置 contact_btn / group_btn / gzh_btn。
+   客服那颗后端锁死（等于出厂值），但照样走同一条取值口径，不另开特例。 */
+ btnService: BTN_DEFAULTS.contact_btn,
+ btnGroup: BTN_DEFAULTS.group_btn,
+ btnGzh: BTN_DEFAULTS.gzh_btn,
  maxRetry: 3,
  retryDelay: 1000
 };
@@ -363,6 +374,10 @@ loadImg(dom.logoImage, CONFIG.logoImg);
     于是老板在后台清空客服链接后前台照样跳出厂默认链接——这就是【清空没生效】的真因。 */
 function __hasKey(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
 function __txt(v) { return String(v === undefined || v === null ? '' : v).trim(); }
+/* v8xx-2：跳转键文字——缺键或空串都回落出厂（按键不能没有文字）。
+   取值方式与【名称】同源（__hasKey + __txt），不另起一套；区别只在空串的语义：
+   名称空串 → 回落出厂；副标题空串 → 不显示；按键文字空串 → 回落出厂（老板已确认）。 */
+function __btnText(o, k) { var v = __hasKey(o, k) ? __txt(o[k]) : ''; return v || BTN_DEFAULTS[k]; }
 function applySettings(s) {
  if (!s) return;
  /* 链接：有键就覆盖（含空串=不跳转） */
@@ -380,6 +395,11 @@ function applySettings(s) {
  CONFIG.tipService = __hasKey(s, 'contact_sub') ? __txt(s.contact_sub) : CONFIG.tipService;
  CONFIG.tipGroup = __hasKey(s, 'group_sub') ? __txt(s.group_sub) : CONFIG.tipGroup;
  CONFIG.tipGzh = __hasKey(s, 'gzh_sub') ? __txt(s.gzh_sub) : CONFIG.tipGzh;
+ /* v8xx-2：弹窗里那颗跳转键的文字。**留空＝回落出厂**（与【名称】同一口径，不是副标题的"清空就收掉"）：
+   一个没有字的按钮点不了，所以这里必须 `|| 出厂值`。客服那颗后端锁死，读到的永远是出厂值。 */
+ CONFIG.btnService = __btnText(s, 'contact_btn');
+ CONFIG.btnGroup = __btnText(s, 'group_btn');
+ CONFIG.btnGzh = __btnText(s, 'gzh_btn');
  window.__contactQr = CONFIG.serviceQrImg; window.__groupQr = CONFIG.groupQrImg; window.__gzhQr = CONFIG.gzhImg;
  applyNavSettings();
 }
@@ -452,9 +472,9 @@ function showModal(title, imgSrc, tipText, jumpUrl = null, btnText = null, green
 //页面按钮事件
 function openResource() { /* R233 条13：跳转接入 View Transitions（window.jumpTo 统一方案） */ window.jumpTo(CONFIG.resourceUrl); }
 /* v802：三键的标题 / 副标题 / 链接全部读设置；跳转键文案跟着链接走——没链接就不给按钮（传空串 = 隐藏） */
-function openService() { showModal(CONFIG.titleService, CONFIG.serviceQrImg, CONFIG.tipService, CONFIG.serviceWeixinUrl, CONFIG.serviceWeixinUrl ? "咨询客服" : "", true); } /* v633：按钮文案与资源页/后台统一【去咨询】 */ /* v415 条1：咨询客服跳转键绿（第 6 参 green） */
-function openGroup() { showModal(CONFIG.titleGroup || "交流群聊", CONFIG.groupQrImg, CONFIG.tipGroup, CONFIG.groupWeixinUrl, CONFIG.groupWeixinUrl ? "加入群聊" : "", false); }
-function openGzh() { showModal(CONFIG.titleGzh || "公众号讯", CONFIG.gzhImg, CONFIG.tipGzh, CONFIG.gzhWeixinUrl, CONFIG.gzhWeixinUrl ? "关注公众号" : "", false, true); } /* v802：公众号讯补上跳转链接（gzh_url）与跳转键，没配链接则不显示这颗键（第 4 参空 → 第 5 参空串） */ /* v806：第 7 参 cyan=true——这颗链接键用青色（老板：链接那个按键也同步青色） */
+function openService() { showModal(CONFIG.titleService, CONFIG.serviceQrImg, CONFIG.tipService, CONFIG.serviceWeixinUrl, CONFIG.serviceWeixinUrl ? CONFIG.btnService : "", true); } /* v633：按钮文案与资源页/后台统一【去咨询】 */ /* v415 条1：咨询客服跳转键绿（第 6 参 green） */ /* v8xx-2：第 5 参改读 CONFIG.btnService（设置 contact_btn，客服后端锁死＝出厂【咨询客服】） */
+function openGroup() { showModal(CONFIG.titleGroup || "交流群聊", CONFIG.groupQrImg, CONFIG.tipGroup, CONFIG.groupWeixinUrl, CONFIG.groupWeixinUrl ? CONFIG.btnGroup : "", false); } /* v8xx-2：第 5 参改读 CONFIG.btnGroup（设置 group_btn，留空回落出厂【加入群聊】） */
+function openGzh() { showModal(CONFIG.titleGzh || "公众号讯", CONFIG.gzhImg, CONFIG.tipGzh, CONFIG.gzhWeixinUrl, CONFIG.gzhWeixinUrl ? CONFIG.btnGzh : "", false, true); } /* v802：公众号讯补上跳转链接（gzh_url）与跳转键，没配链接则不显示这颗键（第 4 参空 → 第 5 参空串） */ /* v806：第 7 参 cyan=true——这颗链接键用青色（老板：链接那个按键也同步青色） */ /* v8xx-2：第 5 参改读 CONFIG.btnGzh（设置 gzh_btn，留空回落出厂【关注公众号】） */
 // v297（用户 10-04 17:48）：撤回 v295 超范围改动→恢复三页无分享按钮
 // v392-4：下拉刷新手势与胶囊 UI 收归 motion.js 四页唯一源，本页只留刷新动作（重拉 logo 保鲜） 
 window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage, CONFIG.logoImg); } catch (e) { if (window.__silent) window.__silent(e); } if (done) done(); } };

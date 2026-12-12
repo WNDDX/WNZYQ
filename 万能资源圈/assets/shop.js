@@ -6377,8 +6377,8 @@ else window.showToast('已清空 ' + gone + ' 条', 'success');
 };
 if (window.__favConfirm) {
 window.__favConfirm('确定清空【' + name + '】里的 ' + cnt + ' 条收藏？清空后找不回来。', doClear, '清空');
-} else if (window.confirm('确定清空【' + name + '】里的 ' + cnt + ' 条收藏？')) {
-doClear();
+} else {
+if (window.showToast) window.showToast('请刷新后重试', 'error');
 }
 } },
 { label: '删除此夹', fn: function () {

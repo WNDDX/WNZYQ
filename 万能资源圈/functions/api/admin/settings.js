@@ -12,14 +12,22 @@ import { parsePerms, can } from '../../_perms.js';
    + contact_sub（咨询客服副标题）、group_title/group_sub（交流群聊名称/副标题）、
      gzh_title/gzh_sub（公众号讯名称/副标题）、gzh_url（公众号讯链接，此前没有这个能力）。
    ⚠ 咨询客服的**名称**是老板明确锁死的，所以这里**没有** contact_title —— 而且它不在白名单里
-     就意味着"提交了会被静默丢弃、还返回 ok:true"（假成功），下面 onRequestPut 里专门拦成 400。 */
-const ALLOWED_KEYS = ['shop_name', 'shop_logo', 'contact_url', 'group_url', 'contact_qr', 'group_qr', 'gzh_qr', 'announcement', 'announcement_mode', 'announcements', 'resource_bind_limit', 'sub_freeze', 'contact_sub', 'group_title', 'group_sub', 'gzh_title', 'gzh_sub', 'gzh_url'] /* R54：r2_public_base 已废弃删除（图片走 /img/ 路由，无需直连地址） */
+     就意味着"提交了会被静默丢弃、还返回 ok:true"（假成功），下面 onRequestPut 里专门拦成 400。
+   v8xx-2（老板：弹窗里那颗跳转键上显示的字也要能改）：
+   + group_btn / gzh_btn（群聊 / 公众号讯的按键文字）。contact_btn 同样不在白名单，见 LOCKED_KEYS。 */
+const ALLOWED_KEYS = ['shop_name', 'shop_logo', 'contact_url', 'group_url', 'contact_qr', 'group_qr', 'gzh_qr', 'announcement', 'announcement_mode', 'announcements', 'resource_bind_limit', 'sub_freeze', 'contact_sub', 'group_title', 'group_sub', 'gzh_title', 'gzh_sub', 'gzh_url', 'group_btn', 'gzh_btn'] /* R54：r2_public_base 已废弃删除（图片走 /img/ 路由，无需直连地址） */
 
 /* v8xx：老板锁死的键 —— 出现在请求体里就**显式 400**，不许静默丢弃。
    现状是「不在 ALLOWED_KEYS 就跳过、照样 ok:true」，于是任何人（或将来某个前端）
    提交 contact_title 都得到"保存成功"，刷新却一个字没变 —— 这是最难查的一类假成功：
-   用户会反复重试、以为是缓存问题，运维翻遍日志也看不到异常。 */
-const LOCKED_KEYS = { contact_title: '咨询客服' };
+   用户会反复重试、以为是缓存问题，运维翻遍日志也看不到异常。
+   v8xx-2：contact_btn 并列进锁死表 —— 【咨询客服】这四个字在导航页/资源页/管理页都用，
+   改了访客认不出是客服（老板原话）。它的出厂值在 _utils.js 的 CONTACT_BUTTON_DEFAULTS，
+   读取时照常下发，只是**不接受写入**。 */
+const LOCKED_KEYS = {
+  contact_title: { name: '咨询客服', msg: '咨询客服名称不可修改，只能改副标题' },
+  contact_btn: { name: '咨询客服', msg: '咨询客服按键文字固定不可修改' },
+};
 
 /* v8xx：三键文案的长度上限。依据是导航页按钮的实际宽度，不是拍脑袋：
    · 名称（group_title/gzh_title）：手机 390px 下四键一行，每键可用宽度约 80~84px，
@@ -27,10 +35,15 @@ const LOCKED_KEYS = { contact_title: '咨询客服' };
      电脑 1280px 下更宽松，12 字是两端都不难看的保守值。现网出厂文案是 4 字（交流群聊/公众号讯）。
    · 副标题（contact_sub/group_sub/gzh_sub）：手机 12px、电脑 14px，且是按钮下/弹窗里的说明行，
      比名称多留一点余量 → 20 字。现网最长出厂副标题「长按图片识别，添加人工客服」是 13 字。
+   · 按键文字（group_btn/gzh_btn，v8xx-2）：是弹窗里那颗跳转键的标签，键本身宽度有限且居中，
+     比名称更短 → 8 字（现网出厂是 4 字：加入群聊 / 关注公众号）。
    超长一律 400（不截断）：截断后静默存一半，老板看到的是"我明明打了字，怎么少了一半"。 */
 const TITLE_MAX = 12;
 const SUB_MAX = 20;
-const TEXT_LIMIT = { group_title: TITLE_MAX, gzh_title: TITLE_MAX, contact_sub: SUB_MAX, group_sub: SUB_MAX, gzh_sub: SUB_MAX };
+const BTN_MAX = 8;
+const TEXT_LIMIT = { group_title: TITLE_MAX, gzh_title: TITLE_MAX, contact_sub: SUB_MAX, group_sub: SUB_MAX, gzh_sub: SUB_MAX, group_btn: BTN_MAX, gzh_btn: BTN_MAX };
+/* 超长报错时怎么称呼这个键——写在一张表里，别在判断里堆三元表达式 */
+const TEXT_LABEL = { group_title: '名称', gzh_title: '名称', group_btn: '按键文字', gzh_btn: '按键文字' };
 
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -56,7 +69,7 @@ export async function onRequestGet(context) {
   for (const r of results) obj[r.key] = r.value;
   /* v8xx：跟公开接口用同一份兜底（_utils.fillSettingDefaults，唯一源）。
      为什么后台读也要补：这里回填的是【输入框】，老板看到什么就会存什么。
-       · 老库根本没有这 6 个新键 → 不补的话输入框是空的，老板那一行什么都没动就点【保存】，
+       · 老库根本没有这批新键（v8xx 的 6 个文案键 + v8xx-2 的 3 个按键文字键）→ 不补的话输入框是空的，老板那一行什么都没动就点【保存】，
          会把空串写进库，而空串现在 = 主动清空 → 前台三键当场消失（"我啥也没改怎么就没了"）。
        · 补上之后输入框显示的就是【此刻前台生效的出厂值】，存回去也是这个值，所见即所得。
        · 老板真清空过的键（库里就是空串）不受影响：fillSettingDefaults 只补"键不存在"，空串原样返回，
@@ -76,7 +89,7 @@ export async function onRequestPut(context) {
      而不是笼统的「参数不合法」（那样他只会再试一次）。 */
   for (const lk of Object.keys(LOCKED_KEYS)) {
     if (bodyKeys.indexOf(lk) !== -1) {
-      return json({ ok: false, msg: LOCKED_KEYS[lk] + '名称不可修改，只能改副标题', key: lk }, 400);
+      return json({ ok: false, msg: LOCKED_KEYS[lk].msg, key: lk }, 400);
     }
   }
   /* v7xx（权限审计 H3-A）：`announcements` 归一化成 JSON 字符串再往下走。
@@ -196,7 +209,7 @@ export async function onRequestPut(context) {
        · 超长 400，不截断（截断=静默改用户输入，比报错更难查）；
        · 空串**放行**：空是合法状态，且 v8xx 起服务端**不再**把空串回落成出厂文案——
          空串 = 老板主动留空，读取时原样下发，前台据此不显示（名称空 → 整键可收、副标题空 → 那行收掉）。
-         只有【键不存在】（老库没这 6 个新键）才由 _utils.fillSettingDefaults() 兜底出厂值。 */
+         只有【键不存在】（老库没这批新键）才由 _utils.fillSettingDefaults() 兜底出厂值。 */
   for (const k of Object.keys(TEXT_LIMIT)) {
     if (b && typeof b[k] === 'string') {
       const v = b[k].trim();
@@ -204,7 +217,7 @@ export async function onRequestPut(context) {
          按 length 卡会让老板"打 6 个表情就超长"这种莫名其妙的报错。 */
       const n = Array.from(v).length;
       if (n > TEXT_LIMIT[k]) {
-        const what = k === 'group_title' || k === 'gzh_title' ? '名称' : '副标题';
+        const what = TEXT_LABEL[k] || '副标题';
         return json({ ok: false, msg: what + '最多 ' + TEXT_LIMIT[k] + ' 个字（当前 ' + n + ' 个），请精简后再保存', key: k }, 400);
       }
       b[k] = v;

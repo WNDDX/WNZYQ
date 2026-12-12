@@ -1947,18 +1947,22 @@ document.getElementById('annMask').addEventListener('click', function (e) {
 if (e.target === document.getElementById('annMask')) { window.__annStash(); }
 });
 
+
 var __infoCfg = {
-contact: { qrKey: 'contact_qr', urlKey: 'contact_url', subKey: 'contact_sub', titleKey: null },
-group: { qrKey: 'group_qr', urlKey: 'group_url', subKey: 'group_sub', titleKey: 'group_title' },
-gzh: { qrKey: 'gzh_qr', urlKey: 'gzh_url', subKey: 'gzh_sub', titleKey: 'gzh_title' }
+contact: { qrKey: 'contact_qr', urlKey: 'contact_url', subKey: 'contact_sub', titleKey: null, btnKey: null },
+group: { qrKey: 'group_qr', urlKey: 'group_url', subKey: 'group_sub', titleKey: 'group_title', btnKey: 'group_btn' },
+gzh: { qrKey: 'gzh_qr', urlKey: 'gzh_url', subKey: 'gzh_sub', titleKey: 'gzh_title', btnKey: 'gzh_btn' }
 };
 var __infoCap = function (k) { return k === 'gzh' ? 'Gzh' : k.charAt(0).toUpperCase() + k.slice(1); };
 
 var __entryDefLabel = { contact: '咨询客服', group: '交流群聊', gzh: '公众号讯' };
+
+var __entryDefBtn = { contact: '咨询客服', group: '加入群聊', gzh: '关注公众号' };
 window.__infoSettings = {
 contact_qr: '', group_qr: '', gzh_qr: '',
 contact_url: '', group_url: '', gzh_url: '',
-contact_sub: '', group_title: '', group_sub: '', gzh_title: '', gzh_sub: ''
+contact_sub: '', group_title: '', group_sub: '', gzh_title: '', gzh_sub: '',
+contact_btn: '', group_btn: '', gzh_btn: ''
 };
 
 function __entryLabel(k) {
@@ -1975,6 +1979,15 @@ var sk = (__infoCfg[k] && __infoCfg[k].subKey) || '';
 return sk ? String((window.__infoSettings && window.__infoSettings[sk]) || '').trim() : '';
 }
 window.__entrySub = __entrySub;
+
+function __entryBtnText(k) {
+var def = __entryDefBtn[k] || __entryDefBtn.contact;
+if (k === 'contact') return def;
+var bk = (__infoCfg[k] && __infoCfg[k].btnKey) || '';
+var v = bk ? String((window.__infoSettings && window.__infoSettings[bk]) || '').trim() : '';
+return v || def;
+}
+window.__entryBtnText = __entryBtnText;
 
 function __syncEntryLabels() {
 Object.keys(__infoCfg).forEach(function (k) {
@@ -2014,6 +2027,13 @@ var sv = s[c.subKey] !== undefined ? (s[c.subKey] || '') : (window.__infoSetting
 window.__infoSettings[c.subKey] = sv;
 var sInp = document.getElementById(k + 'Sub');
 if (sInp && document.activeElement !== sInp) sInp.value = sv;
+}
+
+if (c.btnKey) {
+var bv = s[c.btnKey] !== undefined ? (s[c.btnKey] || '') : (window.__infoSettings[c.btnKey] || '');
+window.__infoSettings[c.btnKey] = bv;
+var bInp = document.getElementById(k + 'Btn');
+if (bInp && document.activeElement !== bInp) bInp.value = bv;
 }
 if (c.urlKey) {
 var uv = s[c.urlKey] !== undefined ? (s[c.urlKey] || '') : (window.__infoSettings[c.urlKey] || '');
@@ -2071,7 +2091,6 @@ group: '长按图片识别，加入交流群聊',
 gzh: '长按图片识别，关注公众号讯'
 };
 
-var _defBtn = { contact: '咨询客服', group: '加入群聊', gzh: '关注公众号' };
 
 var _tInp = document.getElementById(k + 'Title');
 var _custom = String((_tInp && _tInp.value) || '').trim() ||
@@ -2080,7 +2099,7 @@ var meta = {
 title: (k === 'contact' ? __entryDefLabel.contact : (_custom || __entryDefLabel[k])),
 tip: __entrySub(k) || _defTip[k],
 
-btn: _defBtn[k],
+btn: __entryBtnText(k),
 green: k === 'contact'
 };
 var _pend2 = __infoPending[k];
@@ -2112,7 +2131,7 @@ var url = own.url || window.__infoContactUrl || '';
 var qr = own.qr || window.__kefuQrSrc() || '';
 if (window.openContactModal) {
 
-window.openContactModal(url, qr || undefined, __entrySub('contact') || '长按图片识别，添加人工客服', url ? __entryLabel('contact') : '', { title: __entryLabel('contact'), green: true });
+window.openContactModal(url, qr || undefined, __entrySub('contact') || '长按图片识别，添加人工客服', url ? __entryBtnText('contact') : '', { title: __entryLabel('contact'), green: true });
 if (window.__haptic) window.__haptic();
 }
 }
@@ -2194,6 +2213,9 @@ var _ti = document.getElementById(k + 'Title');
 if (_ti) _ti.value = (k === 'contact') ? __entryDefLabel.contact : (c.titleKey ? (window.__infoSettings[c.titleKey] || '') : '');
 var _si = document.getElementById(k + 'Sub');
 if (_si && document.activeElement !== _si) _si.value = c.subKey ? (window.__infoSettings[c.subKey] || '') : '';
+
+var _bi = document.getElementById(k + 'Btn');
+if (_bi) _bi.value = (k === 'contact') ? __entryDefBtn.contact : (c.btnKey ? (window.__infoSettings[c.btnKey] || '') : '');
 }
 if (window.__haptic) window.__haptic();
 };
@@ -2249,6 +2271,11 @@ if (c.subKey) {
 var _sEl = document.getElementById(k + 'Sub');
 body[c.subKey] = String((_sEl && _sEl.value) || '').trim();
 }
+
+if (c.btnKey) {
+var _bEl = document.getElementById(k + 'Btn');
+body[c.btnKey] = String((_bEl && _bEl.value) || '').trim();
+}
 if (c.urlKey) {
 var inp = document.getElementById('infoUrl' + C);
 body[c.urlKey] = (inp ? inp.value : '').trim();
@@ -2271,6 +2298,8 @@ if (c.urlKey) window.__infoSettings[c.urlKey] = body[c.urlKey];
 
 if (c.titleKey) window.__infoSettings[c.titleKey] = body[c.titleKey];
 if (c.subKey) window.__infoSettings[c.subKey] = body[c.subKey];
+
+if (c.btnKey) window.__infoSettings[c.btnKey] = body[c.btnKey];
 window.__infoApply(s2);
 try { localStorage.setItem('wnzyq_kf_url_updated', Date.now().toString()); } catch (e) { if (window.__silent) window.__silent(e); }
 if (window.__haptic) window.__haptic();
@@ -2304,6 +2333,9 @@ if (col) col.addEventListener('click', function () { toggle(); });
 (function __initEntryLabels() {
 var _ct = document.getElementById('contactTitle');
 if (_ct) _ct.value = __entryDefLabel.contact;
+
+var _cb = document.getElementById('contactBtn');
+if (_cb) _cb.value = __entryDefBtn.contact;
 __syncEntryLabels();
 })();
 })();

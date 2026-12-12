@@ -196,6 +196,13 @@ const DEFAULT_SETTINGS = [
   { key: 'gzh_title', value: '公众号讯' },                     // v8xx：公众号讯名称
   { key: 'gzh_sub', value: '长按图片识别，关注公众号讯' },       // v8xx：公众号讯副标题
   { key: 'gzh_url', value: '' },                              // v8xx：公众号讯链接（空=不显示该弹窗）
+  /* v8xx-2（老板：弹窗里那颗跳转键上显示的字也要能改）——三键按键文字的出厂值，
+     逐字抄 index.html 的 openService/openGroup/openGzh 原先写死的那三个字符串。
+     contact_btn 在 admin/settings.js 的 LOCKED_KEYS 里（客服那颗固定不可改），
+     但新站要直接带着这个值建库，前台才有【咨询客服】那颗键的字。 */
+  { key: 'contact_btn', value: '咨询客服' },                    // v8xx-2：客服跳转键文字（固定）
+  { key: 'group_btn', value: '加入群聊' },                      // v8xx-2：群聊跳转键文字
+  { key: 'gzh_btn', value: '关注公众号' },                      // v8xx-2：公众号讯跳转键文字
 ];
 
 export async function onRequestPost(context) {

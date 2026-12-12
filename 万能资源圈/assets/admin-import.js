@@ -1249,7 +1249,7 @@ opts = opts || {};
 var old = document.getElementById('usAskMask'); if (old) old.remove();
 var m = document.createElement('div');
 m.className = 'modal-mask'; m.id = 'usAskMask';
-m.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" style="max-width:var(--modal-w-xs)">'
+m.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" style="max-width:var(--modal-w-md)">'
 + '<button class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16"><use href="#wn-ico-x"/></svg></button>'
 + '<h2 class="modal-title">' + esc(title) + '</h2>'
 + '<p style="font-size: 14px;color:var(--text-light);margin:0 0 10px;line-height:1.6">' + msg + '</p>'

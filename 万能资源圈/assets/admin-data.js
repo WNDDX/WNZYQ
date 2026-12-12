@@ -1648,7 +1648,7 @@ catOk.addEventListener('click', function () {
 if (catSaving) return;
 catSaving = true;
 catOk.disabled = true;
-catOk.style.opacity = '0.6';
+catOk.style.opacity = '0.4';
 if (window.__btnBusy) window.__btnBusy(catOk, '保存中');
 var name = catName.value.trim();
 var sort = Number(catSort.value) || 0;

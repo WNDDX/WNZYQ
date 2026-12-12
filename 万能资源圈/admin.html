@@ -604,10 +604,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
 <input class="input" id="contactTitle" maxlength="12" autocomplete="off" spellcheck="false" disabled aria-disabled="true" aria-describedby="contactTitleNote" placeholder="咨询客服" />
 <span id="contactTitleNote" style="display:block;margin-top:6px;font-size:12px;line-height:1.6;color:var(--text-light)">咨询客服名称固定不可修改</span>
 </div>
-<div class="info-url-row">
-<label for="contactSub">副标题</label>
-<input class="input" id="contactSub" maxlength="24" autocomplete="off" spellcheck="false" placeholder="留空则不显示" />
-</div>
+<!-- v8xx（老板：输入顺序＝名称、+、图片网络地址、副标题、跳转链接）——图片区从【副标题之后】提到【名称之后】。
+     只调 DOM 顺序，id/class/placeholder/maxlength 一个字没动；admin-media.js 全都按 id 取值，与顺序无关。 -->
 <div class="info-qr-box">
  <img id="infoQrImgContact" loading="lazy" alt="咨询客服二维码" style="display:none" />
  <button type="button" class="info-qr-del" id="infoQrDelContact" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
@@ -618,6 +616,18 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <label for="infoNetContact">图片网络地址</label>
  <input class="input" id="infoNetContact" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="二维码图片地址" />
  </div>
+<div class="info-url-row">
+<label for="contactSub">副标题</label>
+<input class="input" id="contactSub" maxlength="24" autocomplete="off" spellcheck="false" placeholder="留空则不显示" />
+</div>
+<!-- v8xx（老板：弹窗里那颗跳转键上显示的字要能改，输入框放在链接框之前；边框＝这颗键的主色）：
+     客服这颗固定不可改——【咨询客服】这四个字在导航页/资源页/管理页都用，改了访客认不出是客服。
+     边框色用行内 style 给这一个框上绿（--brand-green），不新增全局类。 -->
+<div class="info-url-row">
+<label for="contactBtn">按键文字</label>
+<input class="input" id="contactBtn" maxlength="8" autocomplete="off" spellcheck="false" disabled aria-disabled="true" aria-describedby="contactBtnNote" placeholder="咨询客服" style="border-color:var(--brand-green)" />
+<span id="contactBtnNote" style="display:block;margin-top:6px;font-size:12px;line-height:1.6;color:var(--text-light)">咨询客服按键文字固定</span>
+</div>
  <div class="info-url-row">
  <label for="infoUrlContact">跳转链接</label>
  <div class="info-url-flex">
@@ -633,7 +643,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
 <div class="info-item" id="infoItemGroup">
 <div class="info-row-bar">
-<button type="button" class="btn-cyan" id="infoBtnGroup">交流群聊</button>
+<button type="button" class="btn-blue" id="infoBtnGroup">交流群聊</button><!-- v8xx-3 修：原来是 .btn-cyan —— v802 误把群聊当"跟公众号讯统一"改青，v806 只回退到前台首页，这颗行首键漏了。规范 3.6.5 现行口径：客服绿 / 群聊蓝 #1976D2 / 公众号讯青，三个入口键颜色各按原样。同文件下方注释（群聊那颗键是蓝的）本来就是这么写的。 -->
 <button type="button" class="info-fold" id="infoFoldGroup" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
 </div>
 <div class="info-panel" id="infoPanelGroup">
@@ -642,10 +652,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
 <label for="groupTitle">名称</label>
 <input class="input" id="groupTitle" maxlength="12" autocomplete="off" spellcheck="false" placeholder="交流群聊" />
 </div>
-<div class="info-url-row">
-<label for="groupSub">副标题</label>
-<input class="input" id="groupSub" maxlength="24" autocomplete="off" spellcheck="false" placeholder="留空则不显示" />
-</div>
+<!-- v8xx：顺序同客服行——名称、+、图片网络地址、副标题、（按键文字）、跳转链接。只调 DOM 顺序。 -->
 <div class="info-qr-box">
  <img id="infoQrImgGroup" loading="lazy" alt="交流群聊二维码" style="display:none" />
  <button type="button" class="info-qr-del" id="infoQrDelGroup" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
@@ -656,6 +663,15 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <label for="infoNetGroup">图片网络地址</label>
  <input class="input" id="infoNetGroup" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="二维码图片地址" />
  </div>
+<div class="info-url-row">
+<label for="groupSub">副标题</label>
+<input class="input" id="groupSub" maxlength="24" autocomplete="off" spellcheck="false" placeholder="留空则不显示" />
+</div>
+<!-- v8xx：群聊按键文字可改（群聊那颗键是蓝的，边框跟它走 --blue1）。留空＝回落出厂【加入群聊】，按键不能没有文字。 -->
+<div class="info-url-row">
+<label for="groupBtn">按键文字</label>
+<input class="input" id="groupBtn" maxlength="8" autocomplete="off" spellcheck="false" placeholder="加入群聊" style="border-color:var(--blue1)" />
+</div>
  <div class="info-url-row">
  <label for="infoUrlGroup">跳转链接</label>
  <div class="info-url-flex">
@@ -681,10 +697,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
 <label for="gzhTitle">名称</label>
 <input class="input" id="gzhTitle" maxlength="12" autocomplete="off" spellcheck="false" placeholder="公众号讯" />
 </div>
-<div class="info-url-row">
-<label for="gzhSub">副标题</label>
-<input class="input" id="gzhSub" maxlength="24" autocomplete="off" spellcheck="false" placeholder="留空则不显示" />
-</div>
+<!-- v8xx：顺序同客服行——名称、+、图片网络地址、副标题、（按键文字）、跳转链接。只调 DOM 顺序。 -->
 <div class="info-qr-box">
  <img id="infoQrImgGzh" loading="lazy" alt="公众号二维码" style="display:none" />
  <button type="button" class="info-qr-del" id="infoQrDelGzh" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
@@ -695,6 +708,15 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <label for="infoNetGzh">图片网络地址</label>
  <input class="input" id="infoNetGzh" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="二维码图片地址" />
  </div>
+<div class="info-url-row">
+<label for="gzhSub">副标题</label>
+<input class="input" id="gzhSub" maxlength="24" autocomplete="off" spellcheck="false" placeholder="留空则不显示" />
+</div>
+<!-- v8xx：公众号讯按键文字可改（这颗键是青的，边框跟它走 --brand-cyan）。留空＝回落出厂【关注公众号】。 -->
+<div class="info-url-row">
+<label for="gzhBtn">按键文字</label>
+<input class="input" id="gzhBtn" maxlength="8" autocomplete="off" spellcheck="false" placeholder="关注公众号" style="border-color:var(--brand-cyan)" />
+</div>
 <div class="info-url-row">
 <label for="infoUrlGzh">跳转链接</label>
 <div class="info-url-flex">
@@ -1152,7 +1174,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  if (!u || !p || !btn) return;
  var uv = (u.value || '').trim();
  var pv = p.value || '';
- if (!uv || !pv) { if (window.showAlert) window.showAlert('请输入账号和密码'); else alert('请输入账号和密码'); return; }
+ if (!uv || !pv) { (window.showAlert || console.error)('请输入账号和密码'); return; } /* v807：撤 alert 兜底（规范 2.11#11 禁止原生 alert；showAlert 见 ui-common.js，点击时必已加载） */
  btn.disabled = true; btn.textContent = '登录中';
  fetch('/api/admin/login', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: uv, password: pv }) })
  .then(function (r) { return r.json(); })
@@ -1160,9 +1182,9 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  if (res && res.ok) {
  /* v336（条5）：原这里还把登录凭证明文存进设备（老方案残留），已删——登录态只走安全的 Cookie 会话 */
  window.location.reload();
- } else { if (window.showAlert) window.showAlert((res && res.msg) || '登录失败'); else alert((res && res.msg) || '登录失败'); }
+ } else { (window.showAlert || console.error)((res && res.msg) || '登录失败'); }
  })
- .catch(function () { var _l = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1'; var _m = _l ? '当前是本地预览，部分功能不可用' : '连接服务器失败，请稍后重试'; if (window.showAlert) window.showAlert(_m); else alert(_m); })
+ .catch(function () { var _l = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1'; var _m = _l ? '当前是本地预览，部分功能不可用' : '连接服务器失败，请稍后重试'; (window.showAlert || console.error)(_m); })
  .then(function () { btn.disabled = false; btn.textContent = '登录'; });
  };
  </script>

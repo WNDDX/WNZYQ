@@ -547,7 +547,7 @@ var mask = document.createElement('div');
 mask.className = 'modal-mask alert-mask open';
 mask.style.cssText = 'position:fixed;inset:0;background:var(--overlay-modal, rgba(0,0,0,0.76));z-index:10060;display:flex;align-items:center;justify-content:center;padding:16px;';
 mask.innerHTML =
-'<div class="modal-box" style="background:var(--card-bg);border-radius:12px;width:100%;max-width:var(--modal-w-xs);padding:24px 22px;position:relative;text-align:center;max-height:min(88vh,88dvh);overflow-y:auto;min-height:auto;">' +
+'<div class="modal-box" style="background:var(--card-bg);border-radius:12px;width:100%;max-width:var(--modal-w-md);padding:24px 22px;position:relative;text-align:center;max-height:min(88vh,88dvh);overflow-y:auto;min-height:auto;">' +
 '<button type="button" class="modal-close-x" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
 '<div class="modal-title" style="font-size:18px;color:var(--text);margin-bottom:14px;letter-spacing:1px;padding:0 32px;text-align:center;"></div>' +
 '<div class="alert-body" style="font-size:14px;color:var(--text-light);line-height:1.7;word-break:break-word;overflow-wrap:anywhere;margin-bottom:20px;text-align:center;"></div>' +
