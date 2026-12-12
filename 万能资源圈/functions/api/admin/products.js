@@ -164,9 +164,21 @@ export async function onRequestPost(context) {
   const detailImages = JSON.stringify(Array.isArray(b.detailImages) ? b.detailImages : []);
   const detailVideos = JSON.stringify(Array.isArray(b.detailVideos) ? b.detailVideos : []);
 
+  /* ===== v8xx（老板：专属客服「自定义弹窗」开关，默认关闭）=====
+     contactCustom 没显式给值时，按【与迁移同一条判据】推断：
+       带了 contactUrl / contactQr = 老口径（有值就生效）→ 1；两样都没带 → 0（跟全局）。
+     这条只对「完全不知道有开关这回事」的调用方生效（Excel 批量导入、跑脚本建资源），
+     它们过去传了客服链接就生效，现在必须仍然生效，否则就是静默的存量行为变更。
+     后台编辑表单自己会显式传 0/1（开关关着时也传 0，链接/二维码的值照样随包发、只是不生效），
+     所以不受这条推断影响 —— 老板要的「新建资源默认关闭」由表单那一侧保证。 */
+  const _ccGiven = (b.contactCustom !== undefined && b.contactCustom !== null);
+  const contactCustom = _ccGiven
+    ? (b.contactCustom ? 1 : 0)
+    : ((String(b.contactUrl || '').trim() || String(b.contactQr || '').trim()) ? 1 : 0);
+
   const r = await env.DB.prepare(
-    `INSERT INTO products (cid, title, "desc", detail, img, cover_images, detail_images, detail_videos, contact_url, contact_qr, price, is_online, is_hidden, schedule_on, schedule_off, sort, created_by, updated_by)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+    `INSERT INTO products (cid, title, "desc", detail, img, cover_images, detail_images, detail_videos, contact_url, contact_qr, contact_custom, contact_title, contact_sub, contact_btn, price, is_online, is_hidden, schedule_on, schedule_off, sort, created_by, updated_by)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
   )
     .bind(
       Number(b.cid) || 0,
@@ -179,6 +191,10 @@ export async function onRequestPost(context) {
       detailVideos,
       String(b.contactUrl || ''),
       String(b.contactQr || ''), /* v385 条11：专属客服二维码 */
+      contactCustom,                                   /* v8xx：自定义弹窗开关 */
+      String(b.contactTitle || ''),                    /* v8xx：弹窗标题 */
+      String(b.contactSub || ''),                      /* v8xx：弹窗副标题 */
+      String(b.contactBtn || ''),                      /* v8xx：跳转键文字 */
       Math.max(0, Number(b.price) || 0), /* v633：负数价格会被原样存进去（前端 min=0 只提示不拦），这里兜一下地板价 0 */
       b.is_online ? 1 : 0,
       b.is_hidden ? 1 : 0,

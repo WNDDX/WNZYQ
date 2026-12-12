@@ -33,6 +33,10 @@ CREATE TABLE IF NOT EXISTS products (
   detail_videos TEXT    NOT NULL DEFAULT '[]',
   contact_url   TEXT    NOT NULL DEFAULT '',
   contact_qr    TEXT    NOT NULL DEFAULT '', -- v385 条11：该资源专属咨询客服二维码（空=回退平台设置）
+  contact_custom INTEGER NOT NULL DEFAULT 0, -- v8xx（老板）：专属客服【自定义弹窗】总开关（0=完全用系统客服 / 1=用本资源这四项）
+  contact_title  TEXT    NOT NULL DEFAULT '', -- v8xx：弹窗标题（空=回退【咨询客服】）
+  contact_sub    TEXT    NOT NULL DEFAULT '', -- v8xx：弹窗副标题（空=整行收掉，与设置信息同口径）
+  contact_btn    TEXT    NOT NULL DEFAULT '', -- v8xx：跳转键文字（空=回退【咨询客服】）
   price         REAL    NOT NULL DEFAULT 0,
   is_online     INTEGER NOT NULL DEFAULT 1,
   is_hidden     INTEGER NOT NULL DEFAULT 0,
@@ -276,6 +280,19 @@ export async function onRequestPost(context) {
       if (!colNames.includes('contact_qr')) { /* v385 条11：专属客服二维码列 */
         await env.DB.exec("ALTER TABLE products ADD COLUMN contact_qr TEXT NOT NULL DEFAULT ''");
       }
+      /* v8xx（老板：编辑资源里的专属客服也要能自定义，而且带一个默认关闭的开关）：
+         这 4 列一起补。contact_custom 补完【必须立刻回填一次】——
+         v385 起 contact_url/contact_qr 是「有值就生效」的老口径，新开关默认 0 会让
+         已经配过专属客服的存量资源当场失效（访客被引到错的码）。
+         回填只挂在「这一列是本次新建」的分支里，所以只跑一次：
+         之后管理员手动把某条关掉，不会被下一次 install 又打开。 */
+      if (!colNames.includes('contact_custom')) {
+        await env.DB.exec("ALTER TABLE products ADD COLUMN contact_custom INTEGER NOT NULL DEFAULT 0");
+        await env.DB.prepare("UPDATE products SET contact_custom = 1 WHERE COALESCE(contact_url,'') <> '' OR COALESCE(contact_qr,'') <> ''").run();
+      }
+      if (!colNames.includes('contact_title')) await env.DB.exec("ALTER TABLE products ADD COLUMN contact_title TEXT NOT NULL DEFAULT ''");
+      if (!colNames.includes('contact_sub')) await env.DB.exec("ALTER TABLE products ADD COLUMN contact_sub TEXT NOT NULL DEFAULT ''");
+      if (!colNames.includes('contact_btn')) await env.DB.exec("ALTER TABLE products ADD COLUMN contact_btn TEXT NOT NULL DEFAULT ''");
     } catch (e) { /* 忽略迁移错误 */ }
 
     // 1.6 迁移：为已部署的类型表补充 资源码/专属内容/隐藏 字段（幂等）

@@ -203,6 +203,15 @@ export async function onRequestPut(context) {
     detailVideos: ['detail_videos', asArr],
     contactUrl: ['contact_url', function (v) { return String(v || ''); }],
     contactQr: ['contact_qr', function (v) { return String(v || ''); }],
+    /* v8xx（老板：编辑资源里的专属客服「自定义弹窗」开关）：
+       4 项都在白名单里 —— 少了任何一行，编辑窗保存后这个值不会落库，
+       下次打开又是空的（PUT 是「传什么更新什么」，没进 FIELD_MAP 的键被静默丢掉）。
+       长度上限与设置信息同口径（名称 12 / 副标题 24 / 按键文字 8），HTML maxlength 是第一道闸，
+       这里再截一次：脚本直接打接口也能被挡住，不会把超长文案塞进弹窗。 */
+    contactCustom: ['contact_custom', function (v) { return v ? 1 : 0; }],
+    contactTitle: ['contact_title', function (v) { return String(v || '').trim().slice(0, 12); }],
+    contactSub: ['contact_sub', function (v) { return String(v || '').trim().slice(0, 24); }],
+    contactBtn: ['contact_btn', function (v) { return String(v || '').trim().slice(0, 8); }],
     price: ['price', function (v) { return Math.max(0, Number(v) || 0); }], /* v633：同 POST，负数落到 0 */
     is_online: ['is_online', function (v) { return v ? 1 : 0; }],
     is_hidden: ['is_hidden', function (v) { return v ? 1 : 0; }],

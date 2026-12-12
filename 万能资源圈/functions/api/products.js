@@ -123,8 +123,11 @@ export async function onRequestGet(context) {
   /* v738：列表列白名单。`brief=1` 的那条路径最后会把 detail / detailImages / detailVideos
      从响应里删掉，但原来用的是 `SELECT *`，D1 仍然把这三列（详情 HTML / 多图 / 多视频 JSON）
      整行读出来再丢掉——白花 I/O。brief 时只取列表真正用到的列。
-     非 brief（详情用途）保持 SELECT *，行为不变。 */
-  const BRIEF_COLS = 'id, cid, title, desc, img, thumb_ok, cover_images, contact_url, contact_qr, updated_by, price, is_online, is_hidden, schedule_on, schedule_off, sort, created_by, updated_at';
+     非 brief（详情用途）保持 SELECT *，行为不变。
+     v8xx（老板：专属客服「自定义弹窗」开关）：contact_custom / contact_title / contact_sub / contact_btn
+     必须一起加进来 —— 前台 updateContactBtn 读的是列表里这条 currentProduct，漏了就永远读不到
+     contactCustom（恒 undefined），开关等于白做。四列都很短，列表体积影响可忽略。 */
+  const BRIEF_COLS = 'id, cid, title, desc, img, thumb_ok, cover_images, contact_url, contact_qr, contact_custom, contact_title, contact_sub, contact_btn, updated_by, price, is_online, is_hidden, schedule_on, schedule_off, sort, created_by, updated_at';
   const selectCols = brief ? BRIEF_COLS : '*';
   if (pageSize === 0) {
     // 不分页：兼容旧口径

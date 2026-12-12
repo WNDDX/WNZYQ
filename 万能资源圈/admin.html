@@ -864,6 +864,22 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="info-fold" id="edContactFold" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="info-panel" id="edContactPanel">
+<!-- ===== v8xx（老板：编辑资源里的咨询客服也要能自定义，格式跟设置信息一样，但要带一个自己开关的总闸）=====
+     开关名【自定义弹窗】：关（默认）= 完全用系统专属客服，下面 4 项一起禁用并置灰，但**不清值**；
+     开 = 4 项都能填，弹窗里就用这里的标题/副标题/按键文字 + 本资源的链接/二维码。
+     存量资源由迁移回填 contact_custom=1，所以老资源一个字没变；新建资源默认关 = 跟全局走。
+     ⚠ 顺序与设置信息那行逐项对齐（名称 / + / 图片网络地址 / 副标题 / 按键文字 / 跳转链接），
+       只是多了最上面那一行开关 —— 老板要的「一样的格式」就是这一条。
+     ⚠ 开关用全站现成的 .extc-sw（44×24 轨道 + 18×18 滑块，与外部采集那两颗同款），不另造控件；
+       置灰走 .is-off（与 .pm-chip.is-off / .pm-catrow.is-off 同一约定，数值取 1.5.1 唯一档 0.4）。 -->
+ <div class="extc-sw-row">
+  <label class="extc-sw"><input type="checkbox" id="edContactCustom"><i><b></b></i><span>自定义弹窗</span></label>
+ </div>
+ <span id="edContactCustomNote" style="display:block;margin:-2px 0 10px;font-size:12px;line-height:1.6;color:var(--text-light)">关闭时使用系统专属客服，开启后可自定义本资源的弹窗内容</span>
+ <div class="info-url-row">
+  <label for="edContactTitle">名称</label>
+  <input class="input" id="edContactTitle" maxlength="12" autocomplete="off" spellcheck="false" placeholder="咨询客服" />
+ </div>
  <div class="info-qr-box">
  <img id="edContactQrImg" loading="lazy" alt="专属客服二维码" style="display:none" />
  <button type="button" class="info-qr-del" id="edContactQrDel" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
@@ -875,8 +891,20 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <input class="input" id="edContactNet" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="二维码图片地址" />
  </div>
  <div class="info-url-row">
+ <label for="edContactSub">副标题</label>
+ <input class="input" id="edContactSub" maxlength="24" autocomplete="off" spellcheck="false" placeholder="留空则不显示" />
+ </div>
+ <!-- 按键文字＝弹窗里那颗跳转键上的字。边框色跟设置信息那颗一样上绿（行内 var(--brand-green)，不新增全局类）。
+      ⚠ 这颗只管【弹窗内】那颗跳转键；资源页底部那颗 #btnContact 与顶栏 tab 仍固定写【咨询客服】（老板口径）。 -->
+ <div class="info-url-row">
+ <label for="edContactBtnText">按键文字</label>
+ <input class="input" id="edContactBtnText" maxlength="8" autocomplete="off" spellcheck="false" placeholder="咨询客服" style="border-color:var(--brand-green)" />
+ </div>
+ <div class="info-url-row">
  <label for="fContactUrl">跳转链接</label>
- <input class="input" id="fContactUrl" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="不填则用平台设置" />
+ <!-- v8xx：原来的 placeholder 是"不填则用平台设置"——开关打开后这句就不成立了（开着=自定义，不填就是没有跳转键，
+      不会偷偷回退平台那条）。改成两种状态都说得通的一句，不留"看着像会回退"的假承诺。 -->
+ <input class="input" id="fContactUrl" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="留空则不显示跳转键" />
  </div>
  <div class="info-panel-btns is-single">
  <button type="button" class="modal-close btn-fit-soft" id="edContactCollapse" data-pri="3"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg><span class="btn-lab">收起</span></button>

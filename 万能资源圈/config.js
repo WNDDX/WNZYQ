@@ -49,5 +49,9 @@ window.SHOP_CONFIG = {
 };
 
 /* v336 条33：全站常量唯一源（超时/撤销时长/每页条数） */
-window.WN_CONST = { TIMEOUT: 10000, UNDO_MS: 10000, PAGE_SIZE: 20, ADMIN_PAGE_SIZE: 20, IMG_RETRIES: 3, CACHE_SCHEMA: 4 };
+/* v8xx（专属客服「自定义弹窗」开关）：CACHE_SCHEMA 4 → 5 —— 这一版给资源加了 contactCustom /
+   contactTitle / contactSub / contactBtn 四个键。访客设备里上一版缓存的资源列表**没有 contactCustom**，
+   前台按 Number(undefined)===1 判成【关闭】，于是已经配好专属客服的资源会临时显示成系统那个码——
+   正是老板最怕的【客户被引到错的码】。改大版本号让旧缓存整体作废重取，一次就好。 */
+window.WN_CONST = { TIMEOUT: 10000, UNDO_MS: 10000, PAGE_SIZE: 20, ADMIN_PAGE_SIZE: 20, IMG_RETRIES: 3, CACHE_SCHEMA: 5 };
 /* CACHE_SCHEMA：访客设备里暂存数据的“格式版本号”。改大了以后，旧格式自动作废重取，避免升级后看到旧数据。 */

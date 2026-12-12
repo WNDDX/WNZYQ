@@ -1989,6 +1989,12 @@ errEl.style.display = 'block';
 }
 }
 function __pvCollect() {
+function __pvVal(id) {
+var el = document.getElementById(id);
+if (!el) return '';
+if (el.type === 'checkbox') return el.checked ? 'checked' : '';
+return String(el.value || '').trim();
+}
 var cover = [];
 try { cover = (window.__coverImages ? window.__coverImages() : null) || []; } catch (e0) { cover = []; }
 if (!cover.length) { var _i = (fImg.value || '').trim(); if (_i) cover = [_i]; }
@@ -2005,6 +2011,10 @@ detail: det,
 detailImages: [], detailVideos: [],
 contactUrl: (fContactUrl.value || '').trim(),
 contactQr: (fContactQr.value || '').trim(),
+contactCustom: __pvVal('edContactCustom') === 'checked' ? 1 : 0,
+contactTitle: __pvVal('edContactTitle'),
+contactSub: __pvVal('edContactSub'),
+contactBtn: __pvVal('edContactBtnText'),
 variants: (state.variants || []).map(function (v) {
 return {
 name: v.name || '', price: v.price || 0, desc: v.desc || '', sort: v.sort || 0,
@@ -2139,17 +2149,26 @@ __stopPreviewCarousel();
 document.getElementById('previewMask').classList.remove('open');try{document.querySelectorAll('#previewMask video').forEach(function(v){v.pause()})}catch (e) { if (window.__silent) window.__silent(e); }
 });
 document.getElementById('previewContactBtn').addEventListener('click', function () {
+var _pvSw = document.getElementById('edContactCustom');
+var _pvOn = !!(_pvSw && _pvSw.checked);
+var _pvTxt = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
 var url = '';
 var variants = state.variants || [];
 var cv = variants[previewCurVariant];
 if (cv && cv.contactUrl) url = cv.contactUrl;
-if (!url) url = fContactUrl.value.trim();
-if (!url && window.__infoContactUrl) url = window.__infoContactUrl;
-var qr = fContactQr.value.trim();
+if (!url && _pvOn) url = fContactUrl.value.trim();
+if (!url && !_pvOn && window.__infoContactUrl) url = window.__infoContactUrl;
+var qr = _pvOn ? fContactQr.value.trim() : '';
 if (!qr) qr = window.__kefuQrSrc();
 var _entryLab = (window.__entryLabel ? window.__entryLabel('contact') : '咨询客服');
 var _entryTip = (window.__entrySub ? window.__entrySub('contact') : '') || null;
-if (url || qr) { if (window.openContactModal) { window.openContactModal(url, qr, _entryTip, _entryLab, { title: _entryLab, green: true }); } else { window.openContactFallback(url, { green: true }); } }
+var _btnLab = (window.__entryBtnText ? window.__entryBtnText('contact') : '咨询客服');
+if (_pvOn) {
+_entryLab = _pvTxt('edContactTitle') || _entryLab;
+_entryTip = _pvTxt('edContactSub');
+_btnLab = _pvTxt('edContactBtnText') || _btnLab;
+}
+if (url || qr) { if (window.openContactModal) { window.openContactModal(url, qr, _entryTip, url ? _btnLab : '', { title: _entryLab, green: true }); } else { window.openContactFallback(url, { green: true }); } }
 else toast('尚未填写客服链接', 'warn');
 });
 document.querySelector('.preview-close-btn').addEventListener('click', function () {
@@ -2824,6 +2843,7 @@ window.toggleModalPwdVisibility = typeof toggleModalPwdVisibility !== 'undefined
 (function() {
 var limits = {
 'fTitle': 100, 'fDesc': 200, 'fImg': 500, 'fContactUrl': 500,
+'edContactTitle': 12, 'edContactSub': 24, 'edContactBtnText': 8,
 'catName': 50, 'infoUrlContact': 500, 'infoUrlGroup': 500,
 'loginUser': 50, 'loginPass': 50, 'adminSearch': 50,
 'oldPwd': 50, 'newPwd': 50, 'confirmPwd': 50

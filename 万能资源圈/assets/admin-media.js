@@ -2125,13 +2125,32 @@ qr: qrI ? String(qrI.value || '').trim() : '',
 url: urlI ? String(urlI.value || '').trim() : ''
 };
 }
+
+function __edContactCustomOn() {
+var sw = document.getElementById('edContactCustom');
+return !!(sw && sw.checked);
+}
+
 function __infoPreviewProductContact() {
+if (!__edContactCustomOn()) {
+var _gu = window.__infoContactUrl || '';
+var _gq = window.__kefuQrSrc() || '';
+if (window.openContactModal) {
+window.openContactModal(_gu, _gq || undefined, __entrySub('contact') || '长按图片识别，添加人工客服', _gu ? __entryBtnText('contact') : '', { title: __entryLabel('contact'), green: true });
+if (window.__haptic) window.__haptic();
+}
+return;
+}
 var own = __edContactOwn();
-var url = own.url || window.__infoContactUrl || '';
-var qr = own.qr || window.__kefuQrSrc() || '';
+var _tI = document.getElementById('edContactTitle');
+var _sI = document.getElementById('edContactSub');
+var _bI = document.getElementById('edContactBtnText');
+var title = (_tI ? String(_tI.value || '').trim() : '') || __entryLabel('contact');
+var sub = _sI ? String(_sI.value || '').trim() : '';
+var btnText = (_bI ? String(_bI.value || '').trim() : '') || __entryBtnText('contact');
 if (window.openContactModal) {
 
-window.openContactModal(url, qr || undefined, __entrySub('contact') || '长按图片识别，添加人工客服', url ? __entryBtnText('contact') : '', { title: __entryLabel('contact'), green: true });
+window.openContactModal(own.url, own.qr || '', sub, own.url ? btnText : '', { title: title, green: true });
 if (window.__haptic) window.__haptic();
 }
 }

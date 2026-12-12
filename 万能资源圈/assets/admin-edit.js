@@ -50,6 +50,12 @@ if (dd) {
 
 fTitle.value = dd.title || ''; fDesc.value = dd.desc || ''; fDetail.innerHTML = window.__linkify(sanitizeHTML(dd.detail || ''));
 try { if (window.__setCoverImages) window.__setCoverImages(JSON.parse(dd.cover_images || '[]')); } catch(e) { if (window.__setCoverImages) window.__setCoverImages([]); }
+
+fContactCustom.checked = Number(dd.contactCustom) === 1;
+fContactTitle.value = dd.contactTitle || '';
+fContactSub.value = dd.contactSub || '';
+fContactBtnText.value = dd.contactBtn || '';
+try { if (window.__edContactLock) window.__edContactLock(); } catch (eLK2) { if (window.__silent) window.__silent(eLK2); }
 }
 } catch (e) { if (window.__silent) window.__silent(e); }
 updateImgPreview();
@@ -76,9 +82,16 @@ if (window.__setCoverImages) window.__setCoverImages(_covArr);
 else { fImg.value = p ? (p.img || '') : ''; }
 fContactUrl.value = p ? (p.contactUrl || '') : '';
 fContactQr.value = p ? (p.contactQr || '') : '';
+
+fContactCustom.checked = p ? Number(p.contactCustom) === 1 : false;
+fContactTitle.value = p ? (p.contactTitle || '') : '';
+fContactSub.value = p ? (p.contactSub || '') : '';
+fContactBtnText.value = p ? (p.contactBtn || '') : '';
 __edContactRefresh();
 
 try { if (window.__edContactReset) window.__edContactReset(); } catch (eRC2) { if (window.__silent) window.__silent(eRC2); }
+
+try { if (window.__edContactLock) window.__edContactLock(); } catch (eLK) { if (window.__silent) window.__silent(eLK); }
 fPrice.value = p ? (p.price || '') : '';
 fSort.value = p ? (p.sort || 0) : 0;
 fOnline.checked = p ? !!(p.is_online && !p.is_hidden) : true;
@@ -104,6 +117,11 @@ img: (window.__coverMainImage ? window.__coverMainImage() : fImg.value),
 cover_images: JSON.stringify(window.__coverImages ? window.__coverImages() : (fImg.value ? [fImg.value] : [])),
 contactUrl: fContactUrl.value,
 contactQr: fContactQr.value,
+
+contactCustom: !!fContactCustom.checked,
+contactTitle: fContactTitle.value,
+contactSub: fContactSub.value,
+contactBtn: fContactBtnText.value,
 price: fPrice.value,
 sort: fSort.value,
 online: fOnline.checked,
@@ -905,6 +923,11 @@ detailImages: [],
 detailVideos: [],
 contactUrl: fContactUrl.value.trim(),
 contactQr: fContactQr.value.trim(),
+
+contactCustom: !!fContactCustom.checked,
+contactTitle: fContactTitle.value.trim(),
+contactSub: fContactSub.value.trim(),
+contactBtn: fContactBtnText.value.trim(),
 price: Number(fPrice.value) || 0,
 sort: Number(fSort.value) || 0,
 is_online: fOnline.checked,
@@ -964,6 +987,9 @@ var _sp = (state.products || []).find(function (x) { return x.id === state.editi
 if (_sp) {
 _sp.cid = data.cid; _sp.title = data.title; _sp.desc = data.desc; _sp.detail = data.detail;
 _sp.img = data.img; _sp.contactUrl = data.contactUrl; _sp.contactQr = data.contactQr || ''; _sp.price = data.price;
+
+_sp.contactCustom = data.contactCustom ? 1 : 0; _sp.contactTitle = data.contactTitle || '';
+_sp.contactSub = data.contactSub || ''; _sp.contactBtn = data.contactBtn || '';
 _sp.is_online = data.is_online ? 1 : 0; _sp.is_hidden = data.is_hidden ? 1 : 0;
 _sp.schedule_on = data.schedule_on || ''; _sp.schedule_off = data.schedule_off || ''; _sp.sort = data.sort;
 _sp.variants = (state.variants || []).slice();
@@ -971,6 +997,8 @@ try { _sp.coverImages = JSON.parse(data.cover_images || '[]'); } catch(e) { _sp.
 } else if (res.id) {
 state.products.push({ id: res.id, cid: data.cid, title: data.title, desc: data.desc, detail: data.detail,
 img: data.img, detailImages: [], detailVideos: [], contactUrl: data.contactUrl, contactQr: data.contactQr || '', price: data.price,
+contactCustom: data.contactCustom ? 1 : 0, contactTitle: data.contactTitle || '',
+contactSub: data.contactSub || '', contactBtn: data.contactBtn || '',
 is_online: data.is_online ? 1 : 0, is_hidden: data.is_hidden ? 1 : 0,
 schedule_on: data.schedule_on || '', schedule_off: data.schedule_off || '', sort: data.sort,
 coverImages: (function(){ try { return JSON.parse(data.cover_images || '[]'); } catch(e){ return []; } })(),
@@ -2351,6 +2379,28 @@ var add = document.getElementById('edContactQrAdd');
 var fi = document.getElementById('edContactQrFile');
 var del = document.getElementById('edContactQrDel');
 var net = document.getElementById('edContactNet');
+var panel = document.getElementById('edContactPanel');
+
+var lockList = [
+document.getElementById('edContactTitle'),
+document.getElementById('edContactSub'),
+document.getElementById('edContactBtnText'),
+document.getElementById('fContactUrl'),
+net
+];
+function __edContactLock() {
+var on = !!(fContactCustom && fContactCustom.checked);
+if (panel) panel.classList.toggle('is-off', !on);
+lockList.forEach(function (el) {
+if (!el) return;
+el.disabled = !on;
+if (on) el.removeAttribute('aria-disabled'); else el.setAttribute('aria-disabled', 'true');
+});
+
+if (add) add.setAttribute('aria-disabled', on ? 'false' : 'true');
+if (del) del.setAttribute('aria-disabled', on ? 'false' : 'true');
+}
+window.__edContactLock = __edContactLock;
 function __edContactRefresh() {
 var qr = (document.getElementById('fContactQr').value || '').trim();
 var img = document.getElementById('edContactQrImg');
@@ -2374,15 +2424,26 @@ item.classList.toggle('open', willOpen);
 fold.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
 if (willOpen) {
 __edContactRefresh();
+
+__edContactLock();
 if (document.activeElement !== net) net.value = (document.getElementById('fContactQr').value || '').trim();
 }
 if (window.__haptic) window.__haptic();
 };
 if (fold) fold.addEventListener('click', toggle);
 
+if (fContactCustom) fContactCustom.addEventListener('change', function () {
+__edContactLock();
+if (window.__haptic) window.__haptic();
+});
+
 if (add && fi) {
-add.addEventListener('click', function () { fi.click(); });
+add.addEventListener('click', function () {
+if (panel && panel.classList.contains('is-off')) return;
+fi.click();
+});
 fi.addEventListener('change', function () {
+if (panel && panel.classList.contains('is-off')) { this.value = ''; return; }
 var f = this.files && this.files[0]; this.value = '';
 if (!f) return;
 toast('正在上传二维码', 'info');
@@ -2396,10 +2457,12 @@ if (window.__haptic) window.__haptic();
 });
 }
 if (del) del.addEventListener('click', function () {
+if (panel && panel.classList.contains('is-off')) return;
 document.getElementById('fContactQr').value = '';
 __edContactRefresh();
 });
 if (net) net.addEventListener('change', function () {
+if (panel && panel.classList.contains('is-off')) return;
 var v = (net.value || '').trim();
 if (v && !/^https?:\/\//i.test(v)) { toast('请填写完整网址', 'error'); return; }
 document.getElementById('fContactQr').value = v;

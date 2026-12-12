@@ -3841,26 +3841,49 @@ modalPrice.style.display = '';
 modalPrice.style.display = 'none';
 }
 }
+function prodContactMeta() {
+var p = currentProduct || {};
+var on = Number(p.contactCustom) === 1;
+return {
+on: on,
+title: String(p.contactTitle || '').trim() || '咨询客服',
+sub: String(p.contactSub || '').trim(),
+btn: String(p.contactBtn || '').trim() || '咨询客服'
+};
+}
 function updateContactBtn() {
+var _custom = !!(currentProduct && Number(currentProduct.contactCustom) === 1);
 var url = '';
 if (currentVariant && currentVariant.contactUrl) url = currentVariant.contactUrl;
-else if (currentProduct && currentProduct.contactUrl) url = currentProduct.contactUrl;
+else if (_custom) url = String((currentProduct && currentProduct.contactUrl) || '');
 else url = resolveGlobalContact();
-var _qrNow = (currentProduct && currentProduct.contactQr) || window.__kefuQrSrc();
+var _qrOwn = String((currentProduct && currentProduct.contactQr) || '');
+var _qrNow = _custom ? _qrOwn : (window.__kefuQrSrc() || '');
 if (url) {
 btnContact.style.removeProperty('display');
 btnContact.onclick = function () {
 track(currentProduct ? currentProduct.id : null, 'contact');
-var _qr = (currentProduct && currentProduct.contactQr) || window.__kefuQrSrc();
-if (window.openContactModal) { window.openContactModal(url, _qr, null, '咨询客服', { green: true }); } else { window.openContactFallback(url, { green: true }); }
+var _cm = prodContactMeta();
+if (_cm.on) {
+var _pq = String((currentProduct && currentProduct.contactQr) || '');
+if (window.openContactModal) { window.openContactModal(url, _pq, _cm.sub, _cm.btn, { title: _cm.title, green: true }); }
+else { window.openContactFallback(url, { green: true }); }
+} else {
+var _qr = window.__kefuQrSrc() || '';
+if (window.openContactModal) { window.openContactModal(url, _qr || undefined, null, '咨询客服', { green: true }); } else { window.openContactFallback(url, { green: true }); }
+}
 };
 } else if (_qrNow) {
 btnContact.style.removeProperty('display');
 btnContact.onclick = function () {
 track(currentProduct ? currentProduct.id : null, 'contact');
-var _qr2 = (currentProduct && currentProduct.contactQr) || window.__kefuQrSrc();
-if (window.openContactModal) window.openContactModal('', _qr2, null, '', { green: true });
-else showToast('暂未设置客服链接', 'info');
+var _cm2 = prodContactMeta();
+var _qr2 = _cm2.on ? String((currentProduct && currentProduct.contactQr) || '')
+: (window.__kefuQrSrc() || '');
+if (window.openContactModal) {
+if (_cm2.on) window.openContactModal('', _qr2, _cm2.sub, '', { title: _cm2.title, green: true });
+else window.openContactModal('', _qr2, null, '', { green: true });
+} else showToast('暂未设置客服链接', 'info');
 };
 } else {
 btnContact.style.setProperty('display', 'none', 'important');

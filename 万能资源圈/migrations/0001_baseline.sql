@@ -29,6 +29,10 @@ CREATE TABLE IF NOT EXISTS products (
   detail_videos TEXT    NOT NULL DEFAULT '[]',
   contact_url   TEXT    NOT NULL DEFAULT '',
   contact_qr    TEXT    NOT NULL DEFAULT '', -- v385 条11：该资源专属咨询客服二维码（空=回退平台设置）
+  contact_custom INTEGER NOT NULL DEFAULT 0, -- v8xx（老板）：专属客服【自定义弹窗】总开关（0=完全用系统客服 / 1=用本资源这四项）
+  contact_title  TEXT    NOT NULL DEFAULT '', -- v8xx：弹窗标题（空=回退【咨询客服】）
+  contact_sub    TEXT    NOT NULL DEFAULT '', -- v8xx：弹窗副标题（空=整行收掉，与设置信息同口径）
+  contact_btn    TEXT    NOT NULL DEFAULT '', -- v8xx：跳转键文字（空=回退【咨询客服】）
   price         REAL    NOT NULL DEFAULT 0,
   is_online     INTEGER NOT NULL DEFAULT 1,
   is_hidden     INTEGER NOT NULL DEFAULT 0,

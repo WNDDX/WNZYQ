@@ -396,6 +396,15 @@ export function cleanProduct(p) {
     detailVideos: detailVideos,   // 详情多视频（网络 URL 数组）
     contactUrl: p.contact_url,    // 咨询客服链接
     contactQr: p.contact_qr || '', // v385 条11：专属客服二维码（空=前台回退平台设置）
+    /* ===== v8xx（老板：编辑资源里的专属客服也能自定义，带总开关）=====
+       cleanProduct 是白名单：不加下面这 4 行，接口永远不返回这 4 个值 ——
+       后台打开编辑窗看不到已存的自定义（每次都是空的），前台也拿不到开关，等于功能没做。
+       contactCustom 归一成 0/1：老库刚补列时可能是 NULL（ALTER 给了 DEFAULT 0，理论上不会，
+       但 COALESCE 口径与迁移里那条 UPDATE 保持一致，不赌）。 */
+    contactCustom: Number(p.contact_custom) === 1 ? 1 : 0, // 0=完全用系统客服 / 1=用本资源这四项
+    contactTitle: p.contact_title || '',  // 弹窗标题（空=回退【咨询客服】）
+    contactSub: p.contact_sub || '',      // 弹窗副标题（空=整行收掉，与设置信息同口径）
+    contactBtn: p.contact_btn || '',      // 跳转键文字（空=回退【咨询客服】）
     updatedBy: p.updated_by || '', // v545：最后修改人（cleanProduct 是白名单，不加这一行接口永远不返回）
     price: p.price || 0,           // 价格（0=免费不显示）
     is_online: p.is_online,
@@ -454,6 +463,20 @@ export async function ensureProductColumns(env) {
     await add('created_by', "created_by TEXT NOT NULL DEFAULT ''"); /* v440：#116 创建者列（线上旧库缺） */
     await add('contact_url', "contact_url TEXT NOT NULL DEFAULT ''"); /* v441b：INSERT 点名列全兜底（线上旧库缺则新增资源 500） */
     await add('contact_qr', "contact_qr TEXT NOT NULL DEFAULT ''"); /* v441b：同上 */
+    /* ===== v8xx（老板：编辑资源里的专属客服「自定义弹窗」开关）=====
+       老库补 4 列。contact_custom 这一列【不能走上面的 add()】——补列的同一次必须回填一次：
+       v385 起 contact_url/contact_qr 是「有值就生效」，新开关默认 0 会让已经配过专属客服的
+       存量资源当场失效（访客被引到错的码，等于把客户送错地方）。
+       回填只在「本次真建了这一列」的分支里，所以一个库一生只跑一次——
+       管理员之后手动关掉某条，不会被下一次请求又打开。
+       新建资源（表单新增）走 POST，默认不带这两列 = contact_custom 留 0 = 跟全局，符合老板口径。 */
+    if (!names.includes('contact_custom')) {
+      await env.DB.prepare('ALTER TABLE products ADD COLUMN contact_custom INTEGER NOT NULL DEFAULT 0').run();
+      await env.DB.prepare("UPDATE products SET contact_custom = 1 WHERE COALESCE(contact_url,'') <> '' OR COALESCE(contact_qr,'') <> ''").run();
+    }
+    await add('contact_title', "contact_title TEXT NOT NULL DEFAULT ''"); /* v8xx：弹窗标题（空=回退【咨询客服】） */
+    await add('contact_sub', "contact_sub TEXT NOT NULL DEFAULT ''");     /* v8xx：弹窗副标题（空=整行收掉） */
+    await add('contact_btn', "contact_btn TEXT NOT NULL DEFAULT ''");     /* v8xx：跳转键文字（空=回退【咨询客服】） */
     await add('is_online', "is_online INTEGER NOT NULL DEFAULT 1"); /* v441b：同上 */
     await add('img', "img TEXT NOT NULL DEFAULT ''"); /* v441b：同上 */
     _productColsEnsured = true;
