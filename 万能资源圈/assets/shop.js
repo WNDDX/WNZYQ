@@ -77,6 +77,12 @@ function applyCachedContactSub(v) {
 if (v === undefined) return;
 window.__contactSub = String(v === null ? '' : v).trim();
 }
+function __refreshContactBtnIfOpen() {
+try {
+var m = document.getElementById('modalMask');
+if (m && m.classList.contains('open')) updateContactBtn();
+} catch (eC) { if (window.__silent) window.__silent(eC); }
+}
 if (!window.lockBodyScroll) {
 window.lockBodyScroll = function (lock) {
 if (lock) { document.body.style.overflow = 'hidden'; document.documentElement.style.overflow = 'hidden'; }
@@ -4794,6 +4800,7 @@ if (res.settings.shop_name) DATA.shopName = res.settings.shop_name;
 window._globalContact = pickContactUrl(res.settings);
 window.__contactSub = pickContactSub(res.settings);
 window.__contactQr = res.settings.contact_qr || ''; window.__groupQr = res.settings.group_qr || ''; window.__gzhQr = res.settings.gzh_qr || '';
+__refreshContactBtnIfOpen();
 if (window.__kfPreconnect) window.__kfPreconnect(window._globalContact);
 }
 try {
@@ -4919,6 +4926,7 @@ if ((res[2].settings || {}).shop_name) { DATA.shopName = res[2].settings.shop_na
 window._globalContact = pickContactUrl(res[2].settings);
 window.__contactSub = pickContactSub(res[2].settings);
 window.__contactQr = (res[2].settings || {}).contact_qr || ''; window.__groupQr = (res[2].settings || {}).group_qr || ''; window.__gzhQr = (res[2].settings || {}).gzh_qr || '';
+__refreshContactBtnIfOpen();
 if (window.__kfPreconnect) window.__kfPreconnect(window._globalContact);
 try {
 var cacheData = JSON.parse(localStorage.getItem('wnzyq_shop_data') || '{}');
@@ -5384,7 +5392,7 @@ window._globalContact = pickContactUrl(res.settings);
 window.__contactSub = pickContactSub(res.settings);
 window.__contactQr = res.settings.contact_qr || ''; window.__groupQr = res.settings.group_qr || ''; window.__gzhQr = res.settings.gzh_qr || '';
 if (window.__kfPreconnect) window.__kfPreconnect(window._globalContact);
-updateContactBtn();
+__refreshContactBtnIfOpen();
 }
 }).catch(function () {});
 }

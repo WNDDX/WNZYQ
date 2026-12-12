@@ -1335,8 +1335,9 @@ const VOLATILE_SETTING_KEYS = [
   'auto_collect_state', 'auto_collect_lock', 'auto_collect_last',
 ];
 
-/* djb2 变体：稳定、够短、无依赖。设置值/分类名可能有几千字，绝不能把原值直接拼进版本串。 */
-function shortDigest(str) {
+/* djb2 变体：稳定、够短、无依赖。设置值/分类名可能有几千字，绝不能把原值直接拼进版本串。
+   v807：导出供 /api/shop/home 算【settings 缓存键指纹】用（同一份哈希，别再各写一个）。 */
+export function shortDigest(str) {
   const s = String(str == null ? '' : str);
   let h = 5381;
   for (let i = 0; i < s.length; i++) { h = ((h << 5) + h + s.charCodeAt(i)) | 0; }
