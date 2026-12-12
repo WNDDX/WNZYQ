@@ -821,6 +821,8 @@ __prevModalOpen = open;
 try {
 var __lockT = 0;
 var __lockObserver = new MutationObserver(function () {
+
+try { if (window.__syncPopOrigins) window.__syncPopOrigins(); } catch (eP) { if (window.__silent) window.__silent(eP); }
 clearTimeout(__lockT);
 __lockT = setTimeout(function () { window.syncBodyLock(); }, 30);
 });
@@ -1920,7 +1922,8 @@ var _availH = Math.max(120, window.innerHeight - Math.round(py) - 8);
 m.style.maxHeight = Math.min(_availH, 720) + 'px';
 
 try {
-m.style.setProperty('--ctx-origin', (x > window.innerWidth - _mw - 40 ? 'right top' : 'left top'));
+
+m.style.setProperty('--ctx-origin', window.__popOrigin(null, m, { mode: 'corner', point: { x: x, y: y } }) || 'left top');
 m.classList.remove('ctx-anim'); void m.offsetWidth; m.classList.add('ctx-anim');
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 
@@ -4223,6 +4226,8 @@ try {
 if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
 var a = document.activeElement;
 if (!a || a === document.body) return;
+window.__lastHit = a;
+window.__lastHitPt = null;
 if (a.closest && a.closest('.modal-mask, .share-mask, .kf-mask')) return;
 window.__lastOuterHit = a;
 } catch (e0) {}
@@ -4230,10 +4235,14 @@ window.__lastOuterHit = a;
 
 document.addEventListener('pointerdown', function (e) {
 try {
-var inMask = e.target && e.target.closest ? e.target.closest('.modal-mask, .share-mask, .kf-mask') : null;
-if (inMask) return;
 var hit = e.target && e.target.closest ? e.target.closest('button,a,[role="button"],[tabindex]') : null;
-window.__lastOuterHit = hit || e.target;
+var inMask = e.target && e.target.closest ? e.target.closest('.modal-mask, .share-mask, .kf-mask') : null;
+
+window.__lastHit = hit || e.target;
+
+try { window.__lastHitPt = { x: e.clientX, y: e.clientY }; } catch (ePt) { window.__lastHitPt = null; }
+if (inMask) return;
+window.__lastOuterHit = window.__lastHit;
 } catch (e0) {}
 }, true);
 
@@ -4381,6 +4390,92 @@ try { new MutationObserver(check).observe(document.body, { attributes: true, att
 })();
 
 
+
+
+
+var __POP_SPECS = [
+
+{ root: '.modal-mask.open, .share-mask.open, .kf-mask.open, .lightbox-mask.open, .qr-preview-mask.open, .ann-mask.open', panel: '.modal-box,.kf-box,.share-box,.ann-box,.lightbox-box,.qr-preview-box' },
+
+{ root: '.cp-mask.open', panel: '.cp-box' },
+
+{ root: '.dt-pop.open', panel: '' },
+{ root: '.sugg-pop', panel: '' },
+{ root: '.rte-pop', panel: '' },
+{ root: '.ui-toast', panel: '' },
+
+{ root: '.cat-picker-panel.open, .cat-picker.open .cat-picker-panel, .select-picker.open .cat-picker-panel', panel: '' }
+];
+
+
+function __popPct(v) { return v < 0 ? 0 : (v > 100 ? 100 : v); }
+
+
+window.__popOrigin = function (triggerEl, panelEl, opts) {
+opts = opts || {};
+if (!panelEl || !panelEl.getBoundingClientRect) return null;
+var pt = opts.point || null;
+if (!pt && triggerEl && triggerEl.getBoundingClientRect) {
+var tr = triggerEl.getBoundingClientRect();
+pt = { x: tr.left + tr.width / 2, y: tr.top + tr.height / 2 };
+}
+if (!pt) return null;
+var w = panelEl.offsetWidth || 0, h = panelEl.offsetHeight || 0;
+if (opts.mode === 'corner') {
+
+return (pt.x > window.innerWidth - w - 40) ? 'right top' : 'left top';
+}
+if (!(w > 4) || !(h > 4)) return null;
+
+var pr = panelEl.getBoundingClientRect();
+var left = (pr.left + pr.width / 2) - w / 2;
+var top = (pr.top + pr.height / 2) - h / 2;
+var ox = __popPct((pt.x - left) / w * 100);
+var oy = __popPct((pt.y - top) / h * 100);
+return Math.round(ox) + '% ' + Math.round(oy) + '%';
+};
+
+
+function __popTriggerOf(panel) {
+var a = panel && panel.__anchor;
+if (a && a.nodeType === 1 && document.contains(a)) return a;
+var l = window.__lastHit;
+if (l && l.nodeType === 1 && document.contains(l)) return l;
+return null;
+}
+
+
+var __popLive = [];
+window.__syncPopOrigins = function () {
+var seen = [], i, r, k;
+for (i = 0; i < __POP_SPECS.length; i++) {
+var spec = __POP_SPECS[i], roots;
+try { roots = document.querySelectorAll(spec.root); } catch (e) { continue; }
+for (r = 0; r < roots.length; r++) {
+var panel = spec.panel ? roots[r].querySelector(spec.panel) : roots[r];
+if (!panel || seen.indexOf(panel) >= 0) continue;
+if (panel.__popOpen) { seen.push(panel); continue; }
+panel.__popOpen = true;
+var _tg = __popTriggerOf(panel);
+
+var _pt = (_tg && window.__lastHit === _tg && window.__lastHitPt) ? window.__lastHitPt : null;
+var val = window.__popOrigin(_tg, panel, { point: _pt });
+try {
+if (val) panel.style.setProperty('--pop-origin', val);
+else panel.style.removeProperty('--pop-origin');
+} catch (e2) {}
+seen.push(panel);
+}
+}
+for (k = 0; k < __popLive.length; k++) {
+var old = __popLive[k];
+if (seen.indexOf(old) >= 0) continue;
+old.__popOpen = false;
+try { old.style.removeProperty('--pop-origin'); } catch (e3) {}
+}
+__popLive = seen;
+};
+
 var __MASK_CLS = ['modal-mask', 'share-mask'];
 function __isRaiseMask(el) {
 if (!el || !el.classList) return false;
@@ -4400,18 +4495,6 @@ if (_outside) el.__focusReturn = _a;
 else if (window.__lastOuterHit && document.contains(window.__lastOuterHit)) el.__focusReturn = window.__lastOuterHit;
 }
 
-try {
-var _tg = el.__focusReturn;
-var _bx = el.querySelector('.modal-box,.kf-box,.share-box,.ann-box,.cp-box,.lightbox-box');
-if (_tg && _bx && _tg.getBoundingClientRect) {
-var _tb = _tg.getBoundingClientRect(), _bb = _bx.getBoundingClientRect();
-if (_bb.width > 4 && _bb.height > 4) {
-var _ox = ((_tb.left + _tb.width / 2) - _bb.left) / _bb.width * 100;
-var _oy = ((_tb.top + _tb.height / 2) - _bb.top) / _bb.height * 100;
-_bx.style.transformOrigin = Math.max(-30, Math.min(130, _ox)).toFixed(0) + '% ' + Math.max(-30, Math.min(130, _oy)).toFixed(0) + '%';
-}
-}
-} catch (eO) {}
 
 
 if (el.parentNode && el.parentNode !== document.body) document.body.appendChild(el);

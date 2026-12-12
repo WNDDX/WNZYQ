@@ -617,7 +617,7 @@ var cpTxt = document.createElement('span');
 cpTxt.className = 'cpd-text';
 cpTxt.textContent = '资源';
 var cpArrow = document.createElement('span');
-cpArrow.className = 'cpd-arrow';
+cpArrow.className = 'toggle-arrow';
 cpArrow.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>';
 cpDisp.appendChild(cpTxt); cpDisp.appendChild(cpArrow);
 cpDisp.title = '资源码';

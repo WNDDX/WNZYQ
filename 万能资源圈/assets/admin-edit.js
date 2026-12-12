@@ -254,7 +254,7 @@ name.textContent = top.name;
 row.appendChild(name);
 if (subs.length || _hasAllV) {
 var chev = document.createElement('span');
-chev.className = 'cp-chevron';
+chev.className = 'toggle-arrow';
 chev.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>';
 chev.addEventListener('click', function (ev) {
 ev.stopPropagation();
@@ -582,7 +582,7 @@ var txt = document.createElement('span');
 txt.className = 'cpd-text' + (sel.value ? '' : ' placeholder');
 txt.textContent = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : '请选择';
 var arrow = document.createElement('span');
-arrow.className = 'cpd-arrow'; arrow.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>';
+arrow.className = 'toggle-arrow'; arrow.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>';
 disp.appendChild(txt); disp.appendChild(arrow);
 var panel = document.createElement('div');
 panel.className = 'cat-picker-panel';
@@ -703,7 +703,7 @@ kids.forEach(function (k) { emit(k, childBox); });
 if (!childBox.children.length) return;
 box.appendChild(childBox);
 var chev = document.createElement('span');
-chev.className = 'cp-chevron';
+chev.className = 'toggle-arrow';
 
 if (arrow.firstChild) chev.appendChild(arrow.firstChild.cloneNode(true));
 chev.addEventListener('click', function (ev) {
@@ -1246,7 +1246,7 @@ __updateUndoRedo();
 document.addEventListener('mousedown', function (e) {
 var bar = e.target.closest ? e.target.closest('.rte-toolbar') : null;
 if (!bar) return;
-if (e.target.closest('.rte-btn, .rte-palette, .cat-picker-display') && !e.target.closest('select')) e.preventDefault();
+if (e.target.closest('.rte-btn, .cat-picker-display') && !e.target.closest('select')) e.preventDefault();
 var edId = bar.getAttribute('data-editor'), sel = window.getSelection();
 var ed0 = edId ? document.getElementById(edId) : null, inside0 = false;
 if (ed0 && sel && sel.rangeCount) {
@@ -1626,20 +1626,7 @@ try { syncSelectDisplay(this); } catch (e) {}
 window.__bindRteBar = bindRteBar;
 bindRteBar(document.getElementById('detailRteToolbar'), rteEditor);
 
-document.addEventListener('click', function (e) {
-var sw = e.target.closest ? e.target.closest('.palette-swatch') : null;
-if (!sw) return;
-var pal = sw.closest('.rte-palette');
-if (!pal) return;
-var editor = document.getElementById(pal.getAttribute('data-editor'));
-if (!editor) return;
-if (__rte.editor !== editor || !__rte.range) return;
-rteFocusStay(editor);
-if (__rte.editor === editor && __rte.range) { try { var _ps = window.getSelection(); _ps.removeAllRanges(); _ps.addRange(__rte.range); } catch (e) { if (window.__silent) window.__silent(e); } }
-document.execCommand(pal.getAttribute('data-cmd'), false, sw.getAttribute('data-color'));
-try { __rte.editor = editor; __rte.range = window.getSelection().getRangeAt(0).cloneRange(); } catch (e) { if (window.__silent) window.__silent(e); }
-rteFocusStay(editor);
-});
+
 
 
 var RTE60_COLORS = (function () {
