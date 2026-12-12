@@ -1767,11 +1767,16 @@ if (menuEl && menuEl.style.display === 'block' && lastHit) { lastHit = null; try
 }, { passive: false });
 root.addEventListener('touchcancel', function () { if (timer) { clearTimeout(timer); timer = null; } }, { passive: true });
 root.addEventListener('contextmenu', function (e) {
-var hit = e.target.closest ? e.target.closest(selector) : null;
+var tgt = e.target;
+if (tgt && (tgt.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tgt.tagName || ''))) return;
+var hit = tgt && tgt.closest ? tgt.closest(selector) : null;
 if (!hit) return;
+var items = null;
+try { items = getItems(hit, e); } catch (eGet) { items = null; if (window.__silent) window.__silent(eGet); }
+if (!items || !items.length) return;
 e.preventDefault();
 window.__ctxMenuLastHit = hit;
-show(e.clientX, e.clientY, getItems(hit, e), priority);
+show(e.clientX, e.clientY, items, priority);
 });
 }
 return { show: show, hide: hide, bind: bind };
@@ -1830,22 +1835,9 @@ return items;
 }
 items.push({ label: '查看大图', fn: function () { if (window.openLightbox) window.openLightbox(src); else window.open(src, '_blank'); } });
 items.push({ label: '复制链接', fn: function () { copy(src, '图片地址已复制'); } });
-items.push({ label: '新窗口开', fn: function () { window.open(src, '_blank'); } });
-items.push({ label: '复制图片', fn: function () {
-try {
-fetch(src).then(function (r) { return r.blob(); }).then(function (b) {
-if (navigator.clipboard && window.ClipboardItem) {
-var o = {}; o[b.type] = b;
-navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.showToast) window.showToast('图片已复制', 'success'); });
-}
-}).catch(function () {});
-} catch (e) {}
-} });
-items.push({ label: '搜索此图', fn: function () {
-try {
-if (!/^https?:/i.test(src)) { if (window.showToast) window.showToast('本地图片无法搜图', 'info'); return; }
-window.open('https://lens.google.com/uploadbyurl?url=' + encodeURIComponent(src), '_blank');
-} catch (e) { if (window.__silent) window.__silent(e); }
+items.push({ label: '保存图片', fn: function () {
+if (typeof window.__saveImage === 'function') { window.__saveImage(src); return; }
+if (window.showToast) window.showToast('图片保存失败', 'error');
 } });
 return items;
 }
@@ -1854,36 +1846,10 @@ var vsrc = el.currentSrc || el.src || '';
 items.push({ label: el.paused ? '开始播放' : '暂停播放', fn: function () { if (el.paused) el.play(); else el.pause(); } });
 items.push({ label: '复制链接', fn: function () { copy(vsrc, '视频地址已复制'); } });
 items.push({ label: '全屏播放', fn: function () { try { el.requestFullscreen && el.requestFullscreen(); } catch (e) {} } });
-items.push({ label: '新窗口开', fn: function () { window.open(vsrc, '_blank'); } });
 return items;
 }
 var t1 = txtOf(el);
 if (t1 && t1.length <= 300) items.push({ label: '复制文字', fn: function () { copy(t1, '已复制'); } });
-if (t1 && t1.length > 12) items.push({ label: '复制全文', fn: function () { copy(txtOf(el), '已复制全文'); } });
-if (t1 && t1.length >= 2 && t1.length <= 500) {
-items.push({ label: '翻译文字', fn: function () {
-try {
-window.open('https://translate.google.com/?sl=auto&tl=zh-CN&text=' + encodeURIComponent(t1) + '&op=translate', '_blank');
-} catch (e) { if (window.__silent) window.__silent(e); }
-} });
-}
-if (t1 && t1.length >= 2 && t1.length <= 24) {
-items.push({ label: '搜索这词', fn: function () {
-try {
-document.querySelectorAll('.modal-mask.open').forEach(function (m) { m.classList.remove('open'); });
-var si = document.getElementById('searchInput') || document.querySelector('.search-input');
-var sc = document.getElementById('searchClear') || document.querySelector('.search-clear');
-if (si) {
-si.value = t1;
-si.dispatchEvent(new Event('input', { bubbles: true }));
-si.dispatchEvent(new Event('keydown', { bubbles: true, key: 'Enter', keyCode: 13 }));
-if (sc) sc.classList.add('show');
-window.scrollTo({ top: 0, behavior: 'smooth' });
-if (window.showToast) window.showToast('已搜索【' + t1 + '】', 'success');
-} else if (window.showToast) { window.showToast('当前页面无搜索框', 'info'); }
-} catch (e) {}
-} });
-}
 return items;
 }, 0);
 })();

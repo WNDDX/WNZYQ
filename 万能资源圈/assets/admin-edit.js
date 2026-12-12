@@ -487,12 +487,34 @@ var want = (typeof wantOverride === 'number' && wantOverride > 0) ? wantOverride
 var spaceBelow = limBot - (r.bottom + 4);
 var spaceAbove = (r.top - 4) - limTop;
 var top, maxH;
-if (spaceBelow >= want || spaceBelow >= spaceAbove) {
+
+var __CP_ROW = 42;
+var __CP_ROW_GAP = 2;
+var __CP_PAD = 10;
+var __CP_ITEM = __CP_ROW + __CP_ROW_GAP;
+var __CP_MIN_USABLE = __CP_ITEM + __CP_PAD;
+var __CP_MIN_H = __CP_ITEM;
+if (spaceBelow >= want) {
+
 top = r.bottom + 4;
-maxH = Math.max(96, Math.min(want, spaceBelow));
-} else {
-maxH = Math.max(96, Math.min(want, spaceAbove));
+maxH = want;
+} else if (spaceBelow >= __CP_MIN_USABLE) {
+
+top = r.bottom + 4;
+maxH = Math.max(__CP_MIN_H, spaceBelow);
+} else if (spaceAbove >= __CP_MIN_USABLE) {
+
+maxH = Math.max(__CP_MIN_H, Math.min(want, spaceAbove));
 top = Math.max(limTop, r.top - 4 - maxH);
+} else {
+
+if (spaceBelow >= spaceAbove) {
+top = r.bottom + 4;
+maxH = Math.max(__CP_MIN_H, spaceBelow);
+} else {
+maxH = Math.max(__CP_MIN_H, Math.min(want, spaceAbove));
+top = Math.max(limTop, r.top - 4 - maxH);
+}
 }
 panel.style.maxHeight = maxH + 'px';
 panel.style.top = top + 'px';
@@ -551,6 +573,20 @@ var it = document.createElement('div');
 it.className = 'cp-item' + (String(o.value) === String(sel.value) ? ' selected' : '');
 it.textContent = o.textContent;
 if (o.style && o.style.cssText) it.style.cssText = o.style.cssText;
+
+var __ocls = (o.className || '').replace(/^\s+|\s+$/g, '');
+if (__ocls) it.className += ' ' + __ocls;
+try {
+var __ofs = parseFloat(window.getComputedStyle(o).fontSize) || 0;
+if (__ofs > 0) {
+it.style.fontSize = __ofs + 'px';
+if (__ofs > 14) {
+it.style.height = 'auto';
+it.style.minHeight = '42px';
+it.style.lineHeight = '1.2';
+}
+}
+} catch (eFS) { if (window.__silent) window.__silent(eFS); }
 it.addEventListener('click', function () {
 sel.value = o.value;
 txt.textContent = o.textContent;

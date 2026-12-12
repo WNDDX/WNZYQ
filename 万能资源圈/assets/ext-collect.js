@@ -865,17 +865,35 @@ var GOODS = /(卡|WiFi|宽带|流量包|套餐|随身|物联)/, OP = /(联通|�
 title = (lines.filter(function (l) { return l.length >= 5 && l.length <= 60 && GOODS.test(l) && (OP.test(l) || /\d/.test(l)); })[0]) || '';
 return { title: title.slice(0, 90), media: media.slice(0, 30) };
 }
-function seeForm(id) {
-var g = S.goods.filter(function (x) { return Number(x.id) === id; })[0];
-if (!g) return;
+function seeImgList(g) {
 var media = [];
 try { media = JSON.parse(g.detail_media || '[]') || []; } catch (e) { media = []; }
+if (!(media instanceof Array)) media = [];
 var imgs = (g.detail_html || '').match(/<img[^>]+src=["']([^"']+)["']/gi) || [];
 var urls = imgs.map(function (t) { return (t.match(/src=["']([^"']+)["']/i) || [])[1]; }).filter(Boolean);
 var all = (g.cover ? [g.cover] : []).concat(urls, media);
 var uniq = [];
 all.forEach(function (u) { if (u && uniq.indexOf(u) < 0) uniq.push(u); });
-(function () {
+return uniq;
+}
+function seeImgHint(g, uniq) {
+if (g.__fetching) return '正在采集详情图';
+if (uniq.length > 1) return '';
+if (g.src_url && g.__fetchErr) {
+var rs = reasonOf(g.__fetchErr === '1' ? '' : g.__fetchErr);
+return rs.k === 'login' ? '采集失败，要先在平台登录' : '采集失败，稍后再试';
+}
+if (!uniq.length) return '这条没有图';
+if (g.src_url && Number(g.__tried) > 0) return '源站只有 1 张图';
+return '';
+}
+function seeDescHtml(g) {
+if (g.descr) return '<div class="extc-see-desc">' + esc(g.descr) + '</div>';
+if (g.__fetching) return '<div class="extc-formhint">正在采集描述</div>';
+if (g.src_url && Number(g.__tried) > 0 && !g.__fetchErr) return '<div class="extc-formhint">源站未提供描述</div>';
+return '<div class="extc-formhint">没有描述</div>';
+}
+function seeBodyHtml(g, uniq) {
 var _ex = {};
 try { _ex = JSON.parse(g.extra || '{}') || {}; } catch (eX) { _ex = {}; }
 var _kv = Object.keys(_ex).filter(function (k) { return k !== 'raw' && _ex[k] !== '' && _ex[k] != null; });
@@ -885,15 +903,18 @@ var _badge = Number(g.missing || 0) >= 1
 ? '<span class="extc-badge bad">源站已移除</span>'
 : (g.status === 'used' ? '<span class="extc-badge ok">已发布</span>' : '<span class="extc-badge">未发布</span>');
 var _meta = [esc(g.platform || '未归平台'), g.collected_at ? ('采集于 ' + esc(String(g.collected_at))) : ''].filter(Boolean).join('，');
-var NAMES = { price: '价格', pid: '商品号（pid）', k: '店铺参数（k）', title: '原标题', shop: '店铺名', uid: '分销号（uid）' };
+var NAMES = { price: '价格', pid: '源站编号（pid）', k: '店铺参数（k）', title: '原标题', shop: '店铺名', uid: '分销号（uid）' };
 var _kvHtml = _kv.map(function (k) {
 return '<div class="extc-kv-row"><span class="extc-kv-k">' + esc(NAMES[k] || k) + '</span><span class="extc-kv-v">' + esc(String(_ex[k]).slice(0, 400)) + '</span></div>';
 }).join('');
-var _see = '<div class="extc-see-head">' +
+var _cnt = uniq.length > 1 ? '<i class="extc-sec-n">' + uniq.length + ' 张</i>' : '';
+var _imgHint = seeImgHint(g, uniq);
+return '<div class="extc-see-head">' +
 '<div class="extc-see-title">' + esc(g.title) + '</div>' +
 '<div class="extc-see-sub">' + _badge + '<span class="extc-see-meta">' + _meta + '</span></div>' +
+'<div class="extc-formhint">上架时补全详情、分类和价格</div>' +
 '</div>' +
-(g.descr ? '<div class="extc-sec"><div class="extc-sec-h">描述</div><div class="extc-see-desc">' + esc(g.descr) + '</div></div>' : '') +
+'<div class="extc-sec"><div class="extc-sec-h">描述</div>' + seeDescHtml(g) + '</div>' +
 ((_kvHtml || _rawText) ? '<div class="extc-sec"><div class="extc-sec-h">源站参数</div>' +
 (_kvHtml ? '<div class="extc-kv">' + _kvHtml + '</div>' : '') +
 (_rawText ? '<details class="extc-raw"><summary>套餐资料全文（' + _rawText.length + ' 字）</summary><div>' + esc(_rawText) + '</div></details>' : '') +
@@ -901,39 +922,84 @@ var _see = '<div class="extc-see-head">' +
 (_buy ? '<div class="extc-sec"><div class="extc-sec-h">下单链接</div><div class="extc-linkrow">' +
 '<a href="' + esc(_buy) + '" target="_blank" rel="noopener">' + esc(_buy) + '</a>' +
 '<button type="button" class="row-btn" data-copy="' + esc(_buy) + '">复制</button></div></div>' : '') +
-'<div class="extc-sec"><div class="extc-sec-h">详情图 <i class="extc-sec-n">' + uniq.length + ' 张</i></div><div class="extc-seeimgs">' + (uniq.length
-? uniq.map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" referrerpolicy="no-referrer" loading="lazy" onerror="this.parentNode.remove()"></a>'; }).join('')
-: (g.__fetching ? '<div class="extc-formhint">正在抓详情图</div>'
-: '<div class="extc-formhint">可再抓一次详情图</div>')) + '</div></div>';
-var mSee = mkModal('extcSeeMask', '查看资源', 'modal-wide', _see,
-(uniq.length <= 1 && g.src_url && !g.__fetching ? '<button class="modal-inner-btn" id="seeFetch">补抓详情</button>' : '') +
-'<button class="modal-close" data-x="1">关闭</button>');
-var cp = mSee.querySelector('[data-copy]');
-if (cp) cp.addEventListener('click', function () {
+'<div class="extc-sec"><div class="extc-sec-h">详情图' + _cnt + '</div>' +
+(uniq.length ? '<div class="extc-seeimgs">' + uniq.map(function (u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" referrerpolicy="no-referrer" loading="lazy" onerror="this.parentNode.remove()"></a>'; }).join('') + '</div>' : '') +
+(_imgHint ? '<div class="extc-formhint">' + _imgHint + '</div>' : '') +
+'</div>';
+}
+function seeFootHtml(g, uniq) {
+var btn = '';
+if (g.__fetching) {
+btn = '<button class="modal-inner-btn" id="seeFetch" disabled aria-busy="true">采集中</button>';
+} else if (uniq.length <= 1 && g.src_url) {
+btn = '<button class="modal-inner-btn" id="seeFetch">' + (Number(g.__tried) > 0 ? '重新采集' : '采集详情') + '</button>';
+}
+return btn + '<button class="modal-close" data-x="1">关闭</button>';
+}
+function bindSeeCopy(m) {
+if (!m) return;
+var cp = m.querySelector('[data-copy]');
+if (!cp) return;
+cp.addEventListener('click', function () {
 var t = this.getAttribute('data-copy');
 try { navigator.clipboard.writeText(t); toast('链接已经复制', 'success'); }
 catch (e) { try { var i = document.createElement('textarea'); i.value = t; document.body.appendChild(i); i.select(); document.execCommand('copy'); i.remove(); toast('链接已经复制', 'success'); } catch (e2) { toast('复制失败，手动选中吧', 'error'); } }
 });
-})();
-if (uniq.length <= 1 && g.src_url && !g.__fetching) {
-var btnF = document.getElementById('seeFetch');
-if (btnF) btnF.addEventListener('click', function () {
-var b = this; b.disabled = true; if (window.__btnBusy) window.__btnBusy(b, '抓取中'); else b.textContent = '抓取中';
+}
+function paintSee(g) {
+var m = document.getElementById('extcSeeMask');
+if (!m) return;
+var uniq = seeImgList(g);
+var form = m.querySelector('.form');
+var foot = m.querySelector('.modal-footer');
+if (form) form.innerHTML = seeBodyHtml(g, uniq);
+if (foot) foot.innerHTML = seeFootHtml(g, uniq);
+bindSeeCopy(m);
+bindSeeFetch(m, g);
+}
+function fetchDetail(g) {
+if (!g || g.__fetching || !g.src_url) return;
 g.__fetching = true;
+g.__fetchErr = '';
+g.__tried = (Number(g.__tried) || 0) + 1;
+paintSee(g);
 api('admin/external', { method: 'POST', body: { op: 'find.one', url: g.src_url } }).then(function (r) {
 g.__fetching = false;
-if (!r || !r.ok) { toast((r && r.msg) || '没抓到，可能这站要登录', 'error'); if (b) { b.disabled = false; if (window.__btnIdle) window.__btnIdle(b); else b.textContent = '补抓详情'; } return; }
+if (!r || !r.ok) {
+g.__fetchErr = String((r && r.msg) || '') || '1';
+paintSee(g);
+toast('采集失败', 'error');
+return;
+}
 var media = (r.media || []).filter(function (u) { return u !== g.cover; }).slice(0, 20);
 var html = media.map(function (u) { return '<p><img src="' + u + '"></p>'; }).join('');
-g.detail_html = html || g.detail_html; g.detail_media = media;
+if (html) { g.detail_html = html; g.detail_media = media; }
 if (!g.descr && r.desc) g.descr = r.desc;
 if (!g.buy_url && r.buy_url) g.buy_url = r.buy_url;
 api('admin/external', { method: 'POST', body: { op: 'goods.update', id: g.id, detail_html: g.detail_html, descr: g.descr, buy_url: g.buy_url } });
-closeM(document.getElementById('extcSeeMask'));
-setTimeout(function () { seeForm(g.id); render(); }, 200);
-});
+paintSee(g);
+render();
+}).catch(function () {
+g.__fetching = false; g.__fetchErr = '1'; paintSee(g); toast('采集失败', 'error');
 });
 }
+function bindSeeFetch(m, g) {
+var btn = m && m.querySelector('#seeFetch');
+if (!btn) return;
+btn.addEventListener('click', function () {
+if (g.__fetching) return;
+this.disabled = true; if (window.__btnBusy) window.__btnBusy(this, '采集中'); else this.textContent = '采集中';
+fetchDetail(g);
+});
+}
+function seeForm(id) {
+var g = S.goods.filter(function (x) { return Number(x.id) === id; })[0];
+if (!g) return;
+var uniq = seeImgList(g);
+var mSee = mkModal('extcSeeMask', '采集预览', 'modal-wide', seeBodyHtml(g, uniq), seeFootHtml(g, uniq));
+bindSeeCopy(mSee);
+bindSeeFetch(mSee, g);
+if (!g.__fetching && uniq.length <= 1 && g.src_url && !Number(g.__tried)) fetchDetail(g);
 }
 function editForm(id) {
 var g = S.goods.filter(function (x) { return Number(x.id) === id; })[0];
