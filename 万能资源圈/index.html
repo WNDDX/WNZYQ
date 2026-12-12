@@ -206,7 +206,7 @@ html,body{overscroll-behavior:none;}@media (hover:hover) and (pointer:fine){html
 /* v379：.modal-close-x 本地副本已删——ui-common.css 全站统一规格（32px 圆/灰底/hover 红）以 !important 全覆盖 */
 /* === 弹窗横向溢出防护：禁止底部滑轮 === */
 .modal-box, .modal-wrap { overflow-x: hidden; }
-.modal-tip, .modal-title { word-break: break-word; overflow-wrap: anywhere; }
+.modal-title{ word-break: break-word; overflow-wrap: anywhere; }
 /* 滚动条已恢复浏览器默认样式（用户要求取消自定义滚动轮） */
 /* 全系统弹窗遮罩层强制统一：填满整个视口+居中显示，覆盖任何异常样式 */
 /* v336 条31：页面层弹窗遮罩覆盖已删——统一走 ui-common.css 唯一源（含 dvh/毛玻璃/安全区） */
@@ -218,11 +218,11 @@ html,body{overscroll-behavior:none;}@media (hover:hover) and (pointer:fine){html
  .btn-item { padding: 16px 18px; font-size: 18px; margin-bottom: 12px; border-radius: 10px; gap: 12px; }
  .icon-svg { width: 32px; height: 32px; }
  .btn-item .btn-sub { font-size: 12px; } /* v330 条30：手机档副标题同步降一档 */
- .qrcode-wrap { width: 200px; height: 200px; }
+ 
  .modal-box { padding: 20px 16px; }
  .modal-title { font-size: 18px; } /* v664：手机档 20px → 18px（9.2 上限 18；页面级样式盖过公共 CSS，grep assets/*.css 查不出来） */
  .modal-inner-btn, .modal-close { font-size: 16px; padding: 10px 24px; }
- .modal-tip { font-size: 14px; }
+ 
 }
 @media (min-width: 601px) and (max-width: 900px) {
  .page-title { font-size: 26px; } /* v405 条2：平板档 32→26 按小版为主 */
