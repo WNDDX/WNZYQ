@@ -1300,16 +1300,20 @@ export const CONTACT_BUTTON_DEFAULTS = {
 };
 
 /* 读取时补默认值（就地修改并返回同一个对象，调用方省一次赋值）。
-   v8xx（老板：不输入或为空，对应内容就不显示；QA 线上实测「公众号讯四样全清空→导航整键还在」）：
-   唯一规则——**存在即表态**（与前端 index.html / shop.js 的 __hasKey 同一语义）：
-     · 键【不存在】/ 值为 undefined|null → 给默认值。
+   v807（老板口径变更，原文：「这三个按键都可以选择是否用图片或链接，如果不用不输入或为空
+   则对应页面弹窗等等就不会显示对应的信息」）：唯一规则——**存在即表态**（与前端 __hasKey 同一语义）：
+     · 键【不存在】/ 值为 undefined → 给默认值。
        这是"这条路径压根没带这个字段"（线上老库没这 6 个新键、白名单没加、老接口不返回），
        属于"没配过"，必须兜底，绝不能让前端拿到 undefined。
-     · 键【存在】→ 原样保留，**哪怕是空串**。
-       空串 = 老板在后台主动清空 = "我不要这一项"，前端据此不显示（名称空→整键可收、副标题空→那行收掉）。
+     · 键【存在】→ 原样保留，**哪怕是空串**。值为 null 也按空处理（库里写成 null 说明这行被碰过，
+       不是"没这个键"）。
+       空串 = 老板在后台主动清空 = "我不要这一项"，前端据此不显示
+       （名称空 → 整个入口键收掉；副标题空 → 弹窗里那行收掉）。
    ⚠ 旧实现是 `if (def !== '' && String(v) === '') out[k] = def;`——把空串也回落成出厂文案，
    于是前端**永远拿不到空标题**，index.html 那条「!titleGzh && !gzhImg && !gzhWeixinUrl → 整键收掉」
-   永远不成立；副标题"留空不显示"同样不可达。这就是"清空没生效"在服务端的根子。
+   永远不成立；副标题"留空不显示"同样不可达。这是"清空没生效"在服务端的根子。
+   ⚠ 旧注释写的「空串等于把按钮变成空白块，是"坏了"不是"没配"／空标题的按钮是坏 UI」——**已被老板推翻**：
+   现在要的恰恰是"标题空 → 整个入口键不显示"，而不是"给个默认标题顶着"。别再按旧注释改回去。
    ⚠ 三组（客服/群聊/公众号讯）共用这一份逻辑，改口径必须三组一起变，不能只改 gzh。
    后台「清空测试数据」若要保持"全部恢复出厂"的观感，由它自己写显式出厂值
    （见 functions/api/admin/reset.js），不能反过来依赖这里回落。 */
@@ -1317,9 +1321,10 @@ export function fillSettingDefaults(obj) {
   const out = (obj && typeof obj === 'object') ? obj : {};
   for (const k of Object.keys(CONTACT_BUTTON_DEFAULTS)) {
     const def = CONTACT_BUTTON_DEFAULTS[k];
-    const v = out[k];
-    const missing = !Object.prototype.hasOwnProperty.call(out, k) || v === undefined || v === null;
-    if (missing) out[k] = def;
+    /* ① 键不存在（或值 undefined）= 老库没这个键 → 兜底出厂值 */
+    if (!Object.prototype.hasOwnProperty.call(out, k) || out[k] === undefined) { out[k] = def; continue; }
+    /* ② 键存在 → 原样保留；只有 null 归一成空串（null 不是"没有这个键"，是"这行被碰过但没值"） */
+    if (out[k] === null) out[k] = '';
   }
   return out;
 }
