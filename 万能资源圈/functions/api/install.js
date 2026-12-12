@@ -179,12 +179,23 @@ async function adminsExist(env) {
 }
 
 // 默认平台设置
+/* v8xx（老板：三个按键的名字/副标题都能改，公众号讯加链接）：
+   + 三键的出厂文案与公众号讯链接（consult 客服的名称锁死，所以只有 contact_sub）。
+   与 _utils.js 的 CONTACT_BUTTON_DEFAULTS **必须逐字一致**——那边是"读取时补默认值"的唯一源，
+   这里是"新建站点时直接写进库"，两边文案不一致就会出现「新站和老站同一条设置显示不同」。
+   ⚠ 只加新键，既有键的值一个字没动。 */
 const DEFAULT_SETTINGS = [
   { key: 'shop_name', value: '万能资源圈' },
   { key: 'shop_logo', value: '/assets/images/logo.png' },
   { key: 'contact_url', value: 'https://work.weixin.qq.com/kfid/kfc39748ad948e8b691' },
   { key: 'group_url', value: 'https://work.weixin.qq.com/gm/8036a2badd7daab25b1764b62c3bff9a' }, // v383：群聊跳转链接（二维码三键 contact_qr/group_qr/gzh_qr 默认空，后台【设置信息】上传）
   { key: 'resource_bind_limit', value: '1' }, // R92→R94：一码允绑设备上限，默认 1 台（后台可调，无上限）
+  { key: 'contact_sub', value: '长按图片识别，添加人工客服' }, // v8xx：咨询客服副标题（名称锁死不可改）
+  { key: 'group_title', value: '交流群聊' },                   // v8xx：交流群聊名称
+  { key: 'group_sub', value: '长按图片识别，加入交流群聊' },     // v8xx：交流群聊副标题
+  { key: 'gzh_title', value: '公众号讯' },                     // v8xx：公众号讯名称
+  { key: 'gzh_sub', value: '长按图片识别，关注公众号讯' },       // v8xx：公众号讯副标题
+  { key: 'gzh_url', value: '' },                              // v8xx：公众号讯链接（空=不显示该弹窗）
 ];
 
 export async function onRequestPost(context) {

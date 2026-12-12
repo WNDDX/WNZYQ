@@ -2147,7 +2147,9 @@ if (!url) url = fContactUrl.value.trim();
 if (!url && window.__infoContactUrl) url = window.__infoContactUrl;
 var qr = fContactQr.value.trim();
 if (!qr) qr = window.__kefuQrSrc();
-if (url || qr) { if (window.openContactModal) { window.openContactModal(url, qr, null, '咨询客服', { green: true }); } else { window.openContactFallback(url, { green: true }); } }
+var _entryLab = (window.__entryLabel ? window.__entryLabel('contact') : '咨询客服');
+var _entryTip = (window.__entrySub ? window.__entrySub('contact') : '') || null;
+if (url || qr) { if (window.openContactModal) { window.openContactModal(url, qr, _entryTip, _entryLab, { title: _entryLab, green: true }); } else { window.openContactFallback(url, { green: true }); } }
 else toast('尚未填写客服链接', 'warn');
 });
 document.querySelector('.preview-close-btn').addEventListener('click', function () {

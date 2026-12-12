@@ -1460,10 +1460,18 @@ if (cur) { if (annEditor) cur.content = window.__rteClean(annEditor); }
 var __annPvBound = false;
 var __annPvSkelT = 0;
 var __annPvReadySeen = false;
+var __annPvReturn = null;
 function __annPvSkelEnd() {
 if (__annPvSkelT) { clearTimeout(__annPvSkelT); __annPvSkelT = 0; }
 var m = document.getElementById('annPreviewMask');
-if (m) { m.classList.remove('pv-loading'); m.classList.remove('pv-stalled'); }
+if (!m) return;
+
+var x = document.getElementById('annPreviewCloseX');
+if (x && document.activeElement === x) {
+try { m.focus({ preventScroll: true }); } catch (e0) { if (window.__silent) window.__silent(e0); }
+}
+m.classList.remove('pv-loading');
+m.classList.remove('pv-stalled');
 }
 function __annPvStall() {
 if (__annPvSkelT) { clearTimeout(__annPvSkelT); __annPvSkelT = 0; }
@@ -1486,6 +1494,12 @@ __annPvSkelEnd();
 m.classList.remove('open');
 if (fr) { try { fr.src = 'about:blank'; } catch (e0) { if (window.__silent) window.__silent(e0); } }
 if (window.syncBodyLock) window.syncBodyLock();
+
+var back = __annPvReturn;
+__annPvReturn = null;
+if (back && typeof back.focus === 'function') {
+try { back.focus({ preventScroll: true }); } catch (e1) { if (window.__silent) window.__silent(e1); }
+}
 }
 function __annPvBind() {
 if (__annPvBound) return;
@@ -1497,6 +1511,7 @@ if (!m || !fr) return;
 if (x) x.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); __annPvClose(); });
 
 m.addEventListener('click', function (e) { if (e.target === m) __annPvClose(); });
+
 document.addEventListener('keydown', function (e) {
 if ((e.key === 'Escape' || e.keyCode === 27) && m.classList.contains('open')) __annPvClose();
 });
@@ -1517,7 +1532,9 @@ if (d.type === 'wnzyq-ann-shown') { __annPvSkelEnd(); return; }
 if (d.type === 'wnzyq-ann-closed') { __annPvClose(); return; }
 });
 }
-function openAnnPreview() {
+function openAnnPreview(opener) {
+
+__annPvReturn = (opener && typeof opener.focus === 'function') ? opener : (document.activeElement || null);
 flushAnnEdit();
 var list = (stateAnn && stateAnn.list) || [];
 
@@ -1550,6 +1567,14 @@ mask.classList.remove('pv-stalled');
 mask.classList.add('pv-loading');
 mask.classList.add('open');
 if (window.syncBodyLock) window.syncBodyLock();
+
+requestAnimationFrame(function () {
+try {
+var x = document.getElementById('annPreviewCloseX');
+if (x) x.focus({ preventScroll: true });
+if (document.activeElement !== x) mask.focus({ preventScroll: true });
+} catch (eF) { if (window.__silent) window.__silent(eF); }
+});
 
 fr.src = '/shop?preview=ann' + (focusId ? '&ann=' + encodeURIComponent(focusId) : '');
 }
@@ -1611,7 +1636,7 @@ annStatusBtn.title = '点击切换为' + (a.hidden ? '显示' : '隐藏');
 annStatusBtn.addEventListener('click', function (e) { e.stopPropagation(); a.hidden = a.hidden ? 0 : 1; var _lab = this.querySelector('.btn-lab'); if (_lab) _lab.textContent = a.hidden ? '隐藏' : '显示'; else this.textContent = a.hidden ? '隐藏' : '显示'; this.classList.remove('status-online', 'status-hidden'); this.classList.add(a.hidden ? 'status-hidden' : 'status-online'); this.title = '点击切换为' + (a.hidden ? '显示' : '隐藏'); });
 if (window.__decorateBtn) window.__decorateBtn(annStatusBtn, a.hidden ? 'hide' : 'show', 2);
 var pvBtn = document.createElement('button'); pvBtn.className = 'row-btn'; pvBtn.textContent = '预览'; pvBtn.title = '按访客看到的样式预览';
-pvBtn.addEventListener('click', function (e) { e.stopPropagation(); openAnnPreview(); });
+pvBtn.addEventListener('click', function (e) { e.stopPropagation(); openAnnPreview(pvBtn); });
 var delBtn = document.createElement('button'); delBtn.className = 'row-btn danger'; delBtn.textContent = '删除';
 if (window.__decorateBtn) window.__decorateBtn(delBtn, 'del', 6);
 delBtn.addEventListener('click', function (e) {
@@ -1923,13 +1948,51 @@ if (e.target === document.getElementById('annMask')) { window.__annStash(); }
 });
 
 var __infoCfg = {
-contact: { qrKey: 'contact_qr', urlKey: 'contact_url', defUrl: 'https://work.weixin.qq.com/kfid/kfc39748ad948e8b691' },
-group: { qrKey: 'group_qr', urlKey: 'group_url', defUrl: 'https://work.weixin.qq.com/gm/8036a2badd7daab25b1764b62c3bff9a' },
-gzh: { qrKey: 'gzh_qr', urlKey: null, defUrl: '' }
+contact: { qrKey: 'contact_qr', urlKey: 'contact_url', subKey: 'contact_sub', titleKey: null },
+group: { qrKey: 'group_qr', urlKey: 'group_url', subKey: 'group_sub', titleKey: 'group_title' },
+gzh: { qrKey: 'gzh_qr', urlKey: 'gzh_url', subKey: 'gzh_sub', titleKey: 'gzh_title' }
 };
-window.__infoSettings = { contact_qr: '', group_qr: '', gzh_qr: '', contact_url: '', group_url: '' };
 var __infoCap = function (k) { return k === 'gzh' ? 'Gzh' : k.charAt(0).toUpperCase() + k.slice(1); };
+
+var __entryDefLabel = { contact: '咨询客服', group: '交流群聊', gzh: '公众号讯' };
+window.__infoSettings = {
+contact_qr: '', group_qr: '', gzh_qr: '',
+contact_url: '', group_url: '', gzh_url: '',
+contact_sub: '', group_title: '', group_sub: '', gzh_title: '', gzh_sub: ''
+};
+
+function __entryLabel(k) {
+var def = __entryDefLabel[k] || __entryDefLabel.contact;
+if (k === 'contact') return def;
+var sk = (__infoCfg[k] && __infoCfg[k].titleKey) || '';
+var v = sk ? String((window.__infoSettings && window.__infoSettings[sk]) || '').trim() : '';
+return v || def;
+}
+window.__entryLabel = __entryLabel;
+
+function __entrySub(k) {
+var sk = (__infoCfg[k] && __infoCfg[k].subKey) || '';
+return sk ? String((window.__infoSettings && window.__infoSettings[sk]) || '').trim() : '';
+}
+window.__entrySub = __entrySub;
+
+function __syncEntryLabels() {
+Object.keys(__infoCfg).forEach(function (k) {
+var C = __infoCap(k), lab = __entryLabel(k);
+var rb = document.getElementById('infoBtn' + C);
+if (rb) rb.textContent = lab;
+var img = document.getElementById('infoQrImg' + C);
+if (img) img.setAttribute('alt', lab + '二维码');
+});
+
+var ed = document.getElementById('edContactBtn');
+if (ed) ed.textContent = __entryLabel('contact');
+var pv = document.getElementById('previewContactBtn');
+if (pv) pv.textContent = __entryLabel('contact');
+}
+window.__syncEntryLabels = __syncEntryLabels;
 var __infoPending = { contact: '', group: '', gzh: '' };
+
 window.__infoApply = function (s) {
 s = s || {};
 Object.keys(__infoCfg).forEach(function (k) {
@@ -1939,15 +2002,29 @@ window.__infoSettings[c.qrKey] = qr;
 if (k === 'contact') window.__contactQr = qr;
 if (k === 'group') window.__groupQr = qr;
 if (k === 'gzh') window.__gzhQr = qr;
+
+if (c.titleKey) {
+var tv = s[c.titleKey] !== undefined ? (s[c.titleKey] || '') : (window.__infoSettings[c.titleKey] || '');
+window.__infoSettings[c.titleKey] = tv;
+var tInp = document.getElementById(k + 'Title');
+if (tInp && document.activeElement !== tInp) tInp.value = tv;
+}
+if (c.subKey) {
+var sv = s[c.subKey] !== undefined ? (s[c.subKey] || '') : (window.__infoSettings[c.subKey] || '');
+window.__infoSettings[c.subKey] = sv;
+var sInp = document.getElementById(k + 'Sub');
+if (sInp && document.activeElement !== sInp) sInp.value = sv;
+}
 if (c.urlKey) {
 var uv = s[c.urlKey] !== undefined ? (s[c.urlKey] || '') : (window.__infoSettings[c.urlKey] || '');
 window.__infoSettings[c.urlKey] = uv;
-if (k === 'contact') window.__infoContactUrl = uv || c.defUrl;
+
+if (k === 'contact') window.__infoContactUrl = uv;
 var it = document.getElementById('infoItem' + __infoCap(k));
 {
 var inp = document.getElementById('infoUrl' + __infoCap(k));
 
-if (inp && document.activeElement !== inp) inp.value = uv || c.defUrl;
+if (inp && document.activeElement !== inp) inp.value = uv;
 
 try {
 var nInp = document.getElementById('infoNet' + __infoCap(k));
@@ -1959,6 +2036,8 @@ var it2 = document.getElementById('infoItem' + __infoCap(k));
 if (!it2 || !it2.classList.contains('open')) __infoPending[k] = qr;
 __infoRefreshPanel(k);
 });
+
+__syncEntryLabels();
 };
 function __infoRefreshPanel(k) {
 var C = __infoCap(k);
@@ -1985,20 +2064,36 @@ if (window.__syncInfoSave) window.__syncInfoSave(k);
 
 function __infoPreview(k) {
 var c = __infoCfg[k], C = __infoCap(k);
+
+var _defTip = {
+contact: '长按图片识别，添加人工客服',
+group: '长按图片识别，加入交流群聊',
+gzh: '长按图片识别，关注公众号讯'
+};
+
+var _defBtn = { contact: '咨询客服', group: '加入群聊', gzh: '关注公众号' };
+
+var _tInp = document.getElementById(k + 'Title');
+var _custom = String((_tInp && _tInp.value) || '').trim() ||
+(c.titleKey ? String((window.__infoSettings[c.titleKey]) || '').trim() : '');
 var meta = {
-contact: { title: '咨询客服', tip: '长按图片识别，添加人工客服', btn: '咨询客服', green: true },
-group: { title: '交流群聊', tip: '长按图片识别，加入交流群聊', btn: '加入群聊' },
-gzh: { title: '公众号讯', tip: '长按图片识别，关注公众号讯', btn: '' }
-}[k];
+title: (k === 'contact' ? __entryDefLabel.contact : (_custom || __entryDefLabel[k])),
+tip: __entrySub(k) || _defTip[k],
+
+btn: _defBtn[k],
+green: k === 'contact'
+};
 var _pend2 = __infoPending[k];
 var qr = (_pend2 === null) ? '' : (_pend2 || (window.__infoSettings[c.qrKey] || ''));
 var jumpUrl = '';
 if (c.urlKey) {
 var inp = document.getElementById('infoUrl' + C);
-jumpUrl = ((inp && inp.value) || '').trim() || (window.__infoSettings[c.urlKey] || '') || c.defUrl;
+
+jumpUrl = ((inp && inp.value) || '').trim() || (window.__infoSettings[c.urlKey] || '');
 }
 if (window.openContactModal) {
-window.openContactModal(jumpUrl, qr, meta.tip, jumpUrl && meta.btn ? meta.btn : '', { title: meta.title, green: !!meta.green });
+
+window.openContactModal(jumpUrl, qr, meta.tip, jumpUrl && meta.btn ? meta.btn : '', { title: meta.title, green: !!meta.green, cyan: k === 'gzh' });
 if (window.__haptic) window.__haptic();
 }
 }
@@ -2016,7 +2111,8 @@ var own = __edContactOwn();
 var url = own.url || window.__infoContactUrl || '';
 var qr = own.qr || window.__kefuQrSrc() || '';
 if (window.openContactModal) {
-window.openContactModal(url, qr || undefined, '长按图片识别，添加人工客服', url ? '咨询客服' : '', { title: '咨询客服', green: true });
+
+window.openContactModal(url, qr || undefined, __entrySub('contact') || '长按图片识别，添加人工客服', url ? __entryLabel('contact') : '', { title: __entryLabel('contact'), green: true });
 if (window.__haptic) window.__haptic();
 }
 }
@@ -2058,19 +2154,12 @@ if (window.__haptic) window.__haptic();
 });
 
 function syncInfoSave(k) {
-var cap = k.charAt(0).toUpperCase() + k.slice(1);
+var cap = __infoCap(k);
 var btn = document.getElementById('infoSave' + cap);
 if (!btn) return;
-var qr = document.getElementById('infoQrImg' + cap);
-var net = document.getElementById('infoNet' + cap);
-var url = document.getElementById('infoUrl' + cap);
-var hasQr = !!(qr && qr.getAttribute('src') && qr.style.display !== 'none');
-var hasNet = !!(net && String(net.value || '').trim());
-var hasUrl = !!(url && String(url.value || '').trim());
-var empty = !hasQr && !hasNet && !hasUrl;
-btn.disabled = empty;
-btn.setAttribute('aria-disabled', empty ? 'true' : 'false');
-btn.classList.toggle('is-empty', empty);
+btn.disabled = false;
+btn.setAttribute('aria-disabled', 'false');
+btn.classList.remove('is-empty');
 }
 window.__syncInfoSave = syncInfoSave;
 ['contact', 'group', 'gzh'].forEach(function (k) {
@@ -2098,8 +2187,13 @@ if (ni && document.activeElement !== ni) ni.value = __infoPending[k] || (window.
 
 if (c.urlKey) {
 var _ui = document.getElementById('infoUrl' + C);
-if (_ui && document.activeElement !== _ui) _ui.value = (window.__infoSettings[c.urlKey] || '') || c.defUrl;
+if (_ui && document.activeElement !== _ui) _ui.value = (window.__infoSettings[c.urlKey] || '');
 }
+
+var _ti = document.getElementById(k + 'Title');
+if (_ti) _ti.value = (k === 'contact') ? __entryDefLabel.contact : (c.titleKey ? (window.__infoSettings[c.titleKey] || '') : '');
+var _si = document.getElementById(k + 'Sub');
+if (_si && document.activeElement !== _si) _si.value = c.subKey ? (window.__infoSettings[c.subKey] || '') : '';
 }
 if (window.__haptic) window.__haptic();
 };
@@ -2146,6 +2240,15 @@ if (pvBtn) pvBtn.addEventListener('click', function () { __infoPreview(k); });
 
 function __infoSaveRow(after) {
 var body = {}; body[c.qrKey] = (__infoPending[k] === null ? '' : (__infoPending[k] || ''));
+
+if (c.titleKey) {
+var _tEl = document.getElementById(k + 'Title');
+body[c.titleKey] = String((_tEl && _tEl.value) || '').trim();
+}
+if (c.subKey) {
+var _sEl = document.getElementById(k + 'Sub');
+body[c.subKey] = String((_sEl && _sEl.value) || '').trim();
+}
 if (c.urlKey) {
 var inp = document.getElementById('infoUrl' + C);
 body[c.urlKey] = (inp ? inp.value : '').trim();
@@ -2165,6 +2268,9 @@ if (res && res.ok) {
 var s2 = {}; Object.keys(body).forEach(function (kk) { s2[kk] = body[kk]; });
 window.__infoSettings[c.qrKey] = body[c.qrKey]; __infoPending[k] = body[c.qrKey];
 if (c.urlKey) window.__infoSettings[c.urlKey] = body[c.urlKey];
+
+if (c.titleKey) window.__infoSettings[c.titleKey] = body[c.titleKey];
+if (c.subKey) window.__infoSettings[c.subKey] = body[c.subKey];
 window.__infoApply(s2);
 try { localStorage.setItem('wnzyq_kf_url_updated', Date.now().toString()); } catch (e) { if (window.__silent) window.__silent(e); }
 if (window.__haptic) window.__haptic();
@@ -2182,9 +2288,24 @@ if (sv) sv.addEventListener('click', function () { __infoSaveRow(); });
 var inp = document.getElementById(id);
 if (inp) inp.addEventListener('input', function () { syncInfoSave(k); });
 });
+
+var _titleInp = document.getElementById(k + 'Title');
+if (_titleInp) {
+_titleInp.addEventListener('input', function () {
+var v = String(this.value || '').trim();
+var rb = document.getElementById('infoBtn' + C);
+if (rb) rb.textContent = (k === 'contact') ? __entryDefLabel.contact : (v || __entryDefLabel[k]);
+});
+}
 syncInfoSave(k);
 if (col) col.addEventListener('click', function () { toggle(); });
 });
+
+(function __initEntryLabels() {
+var _ct = document.getElementById('contactTitle');
+if (_ct) _ct.value = __entryDefLabel.contact;
+__syncEntryLabels();
+})();
 })();
 
 document.querySelectorAll('#announcementRteToolbar .rte-btn[data-cmd]').forEach(function (btn) {

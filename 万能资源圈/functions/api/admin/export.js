@@ -249,6 +249,13 @@ export async function onRequestGet(context) {
   const SETTING_LABEL = {
     shop_name: '平台名称', shop_logo: '平台 Logo', contact_url: '客服链接', group_url: '群链接',
     contact_qr: '客服二维码', group_qr: '群二维码', gzh_qr: '公众号二维码',
+    /* v8xx：三键自定义文案与公众号讯链接也纳入备份。
+       副作用评估（已确认可接受）：本表是【导出】用的键→中文标签映射，只影响「设置」这张
+       工作表多出最多 6 行；且下面按 `kv[k] !== ''` 过滤，线上老库在老板真去改之前一个空行都不会多。
+       全仓没有反向读取这张表做导入的代码（grep「平台名称」只在 export.js 命中），
+       所以加键不会让导入认错列、也不会多出必填项。 */
+    contact_sub: '客服副标题', group_title: '群聊名称', group_sub: '群聊副标题',
+    gzh_title: '公众号讯名称', gzh_sub: '公众号讯副标题', gzh_url: '公众号讯链接',
     announcement: '公告内容', announcement_mode: '公告展示方式', announcements: '公告列表（JSON）',
     resource_bind_limit: '每码绑定设备上限', sub_freeze: '子账号冻结'
   };

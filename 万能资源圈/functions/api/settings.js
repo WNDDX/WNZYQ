@@ -3,10 +3,13 @@
  * 公开接口：返回前台需要的平台设置（店名、logo、客服链接、公告、资源码绑定上限）
  * R92：改白名单过滤——只下发前台确实要用的键，未来新增敏感设置不会顺带泄露
  */
-import { json, publicAnnouncements } from '../_utils.js';
+import { json, publicAnnouncements, fillSettingDefaults } from '../_utils.js';
 
 /* v383：+ group_url（群聊跳转链接）+ contact_qr/group_qr/gzh_qr（三张二维码）——导航页三弹窗全量走设置值 */
-const PUBLIC_KEYS = ['shop_name', 'shop_logo', 'contact_url', 'group_url', 'contact_qr', 'group_qr', 'gzh_qr', 'announcement', 'announcement_mode', 'announcements', 'resource_bind_limit'];
+/* v8xx（老板：三个按键的名字/副标题可改，公众号讯加链接）：+ contact_sub/group_title/group_sub/gzh_title/gzh_sub/gzh_url。
+   公开键表在仓库里有两份（本文件、_utils.js 的 PUBLIC_SETTING_KEYS），两边必须同步加，
+   否则会出现「/api/settings 有、/api/shop/home 没有」这种一半新一半旧的下发（规范 §17.16 #1）。 */
+const PUBLIC_KEYS = ['shop_name', 'shop_logo', 'contact_url', 'group_url', 'contact_qr', 'group_qr', 'gzh_qr', 'announcement', 'announcement_mode', 'announcements', 'resource_bind_limit', 'contact_sub', 'group_title', 'group_sub', 'gzh_title', 'gzh_sub', 'gzh_url'];
 
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -30,6 +33,11 @@ export async function onRequestGet(context) {
   for (const r of results) {
     if (PUBLIC_KEYS.indexOf(r.key) !== -1) obj[r.key] = r.key === 'announcements' ? publicAnnouncements(r.value) : r.value; /* #68：软删公告不下发公开端 */
   }
+  /* v8xx（缺键回落）：线上已初始化的库没有 contact_sub/group_title/... 这 6 个新键
+     （install.js 的 DEFAULT_SETTINGS 只在空表时插入，且对已初始化站点直接 403，不写迁移）。
+     这里在【读取时】补齐出厂文案，前端永远拿得到确定的字符串，不会因为 undefined 把按钮渲染成空白。
+     补的规则与默认值出处见 _utils.js 的 CONTACT_BUTTON_DEFAULTS / fillSettingDefaults。 */
+  fillSettingDefaults(obj);
   const response = json({ ok: true, settings: obj });
   /* v633：max-age=0 → 浏览器每次回源；s-maxage=5 → 只让边缘缓存 5 秒。
      这样后台改完最坏等 5 秒（刷新一下就好），而不是本机也存 5 秒、变成 10 秒。 */

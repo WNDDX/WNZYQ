@@ -136,10 +136,14 @@ export async function onRequestPost(context) {
     }
 
     /* 公告 + 客服（二维码、企微链接、群二维码、群链接）都在设置表里。
-       v545b（老板：客服二维码也不用留）：这几项一并清空；只留店铺名、Logo、公告弹出频率这类外观配置。 */
+       v545b（老板：客服二维码也不用留）：这几项一并清空；只留店铺名、Logo、公告弹出频率这类外观配置。
+       v8xx：三键的名称/副标题与公众号讯链接同属"客服那一套"，一并清空。
+       注意这里的清空是**置空串**，不是删行：置空后读取时由 _utils.fillSettingDefaults()
+       回落成出厂文案（按钮上要显示的字不能是空的），所以对老板的实际观感就是
+       「客服/群聊/公众号讯全部恢复出厂」——与本节"清空客服"的原意一致。 */
     try {
       await env.DB.prepare(
-        "UPDATE settings SET value = '' WHERE key IN ('announcement','announcements','contact_qr','contact_url','group_qr','group_url')"
+        "UPDATE settings SET value = '' WHERE key IN ('announcement','announcements','contact_qr','contact_url','group_qr','group_url','gzh_qr','gzh_url','contact_sub','group_title','group_sub','gzh_title','gzh_sub')"
       ).run();
       counts['公告与客服'] = 1;
     } catch (e) {

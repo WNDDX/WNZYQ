@@ -55,6 +55,15 @@ var _locked = __bodyLockCount > 0; document.body.style.overflow = _locked ? 'hid
 function getDefaultContact() {
 return (typeof SHOP_CONFIG !== 'undefined' && SHOP_CONFIG.defaultContactUrl) || '';
 }
+function __hasKey(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+function pickContactUrl(settings) {
+if (!__hasKey(settings, 'contact_url')) return getDefaultContact();
+var v = settings.contact_url;
+return String(v === undefined || v === null ? '' : v).trim();
+}
+function resolveGlobalContact() {
+return (typeof window._globalContact === 'string') ? window._globalContact : getDefaultContact();
+}
 if (!window.lockBodyScroll) {
 window.lockBodyScroll = function (lock) {
 if (lock) { document.body.style.overflow = 'hidden'; document.documentElement.style.overflow = 'hidden'; }
@@ -3817,22 +3826,26 @@ function updateContactBtn() {
 var url = '';
 if (currentVariant && currentVariant.contactUrl) url = currentVariant.contactUrl;
 else if (currentProduct && currentProduct.contactUrl) url = currentProduct.contactUrl;
-else url = window._globalContact || getDefaultContact();
+else url = resolveGlobalContact();
+var _qrNow = (currentProduct && currentProduct.contactQr) || window.__kefuQrSrc();
 if (url) {
-btnContact.style.display = '';
+btnContact.style.removeProperty('display');
 btnContact.onclick = function () {
 track(currentProduct ? currentProduct.id : null, 'contact');
 var _qr = (currentProduct && currentProduct.contactQr) || window.__kefuQrSrc();
 if (window.openContactModal) { window.openContactModal(url, _qr, null, '咨询客服', { green: true }); } else { window.openContactFallback(url, { green: true }); }
 };
-} else {
-btnContact.style.display = '';
+} else if (_qrNow) {
+btnContact.style.removeProperty('display');
 btnContact.onclick = function () {
 track(currentProduct ? currentProduct.id : null, 'contact');
 var _qr2 = (currentProduct && currentProduct.contactQr) || window.__kefuQrSrc();
 if (window.openContactModal) window.openContactModal('', _qr2, null, '', { green: true });
 else showToast('暂未设置客服链接', 'info');
 };
+} else {
+btnContact.style.setProperty('display', 'none', 'important');
+btnContact.onclick = null;
 }
 }
 var __codeDraft = null;
@@ -4326,9 +4339,15 @@ function showToast(msg, type) { window.uiToast(msg, type); }
 window.showToast = showToast;
 window.toast = showToast;
 topContactBtn.addEventListener('click', function () {
-var url = window._globalContact || getDefaultContact();
+var url = resolveGlobalContact();
+var _qr = window.__kefuQrSrc();
+if (!url && !_qr) {
+showToast('暂未设置客服链接', 'info');
+return;
+}
 topContactBtn.classList.add('active');
-if (url) { if (window.openContactModal) { window.openContactModal(url, window.__kefuQrSrc(), null, '咨询客服', { green: true }); } else { window.openContactFallback(url, { green: true }); } }
+if (url) { if (window.openContactModal) { window.openContactModal(url, _qr, null, '咨询客服', { green: true }); } else { window.openContactFallback(url, { green: true }); } }
+else if (window.openContactModal) window.openContactModal('', _qr, null, '', { green: true });
 else showToast('暂未设置客服链接', 'info');
 });
 topShareBtn.addEventListener('click', openShare);
@@ -4757,7 +4776,7 @@ DATA.announcementMode = res.settings.announcement_mode || 'always';
 DATA.announcements = window.parseAnnouncements(res.settings, { filterHidden: true });
 try { var mx = 0; (DATA.announcements || []).forEach(function (a) { var v = parseInt(a && a.id) || 0; if (v > mx) mx = v; }); window.__annMaxId = mx; if (window.__annUnread) window.__annUnread(); } catch (e9) { if (window.__silent) window.__silent(e9); }
 if (res.settings.shop_name) DATA.shopName = res.settings.shop_name;
-window._globalContact = res.settings.contact_url || getDefaultContact();
+window._globalContact = pickContactUrl(res.settings);
 window.__contactQr = res.settings.contact_qr || ''; window.__groupQr = res.settings.group_qr || ''; window.__gzhQr = res.settings.gzh_qr || '';
 if (window.__kfPreconnect) window.__kfPreconnect(window._globalContact);
 }
@@ -4879,7 +4898,7 @@ DATA.announcements = window.parseAnnouncements(res[2].settings || {}, { filterHi
 try { var mx = 0; (DATA.announcements || []).forEach(function (a) { var v = parseInt(a && a.id) || 0; if (v > mx) mx = v; }); window.__annMaxId = mx; if (window.__annUnread) window.__annUnread(); } catch (e9) { if (window.__silent) window.__silent(e9); }
 try { __mc.sets = res[2].settings || {}; __mc.t = Date.now(); } catch (e) { if (window.__silent) window.__silent(e); }
 if ((res[2].settings || {}).shop_name) { DATA.shopName = res[2].settings.shop_name; }
-window._globalContact = (res[2].settings || {}).contact_url || getDefaultContact();
+window._globalContact = pickContactUrl(res[2].settings);
 window.__contactQr = (res[2].settings || {}).contact_qr || ''; window.__groupQr = (res[2].settings || {}).group_qr || ''; window.__gzhQr = (res[2].settings || {}).gzh_qr || '';
 if (window.__kfPreconnect) window.__kfPreconnect(window._globalContact);
 try {
@@ -5339,8 +5358,8 @@ if (e.key === 'wnzyq_kf_url_updated') {
 __dedupFetch('/api/settings?_t=' + Date.now())
 .then(function (r) { return r.ok ? r.json() : null; })
 .then(function (res) {
-if (res && res.settings && res.settings.contact_url !== undefined) {
-window._globalContact = res.settings.contact_url || getDefaultContact();
+if (res && res.settings) {
+window._globalContact = pickContactUrl(res.settings);
 window.__contactQr = res.settings.contact_qr || ''; window.__groupQr = res.settings.group_qr || ''; window.__gzhQr = res.settings.gzh_qr || '';
 if (window.__kfPreconnect) window.__kfPreconnect(window._globalContact);
 updateContactBtn();

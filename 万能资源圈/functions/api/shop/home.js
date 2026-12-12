@@ -3,7 +3,7 @@
  * 前台首页聚合接口（R308）：一次返回首屏全部数据
  * 带版本号：客户端传 ?v=lastVersion，没变则返回 { unchanged: true }
  */
-import { PUBLIC_SETTING_KEYS, applySchedule, cleanProduct, cleanVariantPublic, ensureProductColumns, ensureSoftDelete, ensureThumbOk, ensureVariantColumns, json, publicAnnouncements, schedulePrecheck, versionToken } from '../../_utils.js'; // v299（用户 10-04 23:11）：修复引用层级错误致 Cloudflare 构建失败；v7xx：版本串与定时谓词改走 _utils 唯一源；v789：定时执行改走 applySchedule 唯一源
+import { PUBLIC_SETTING_KEYS, applySchedule, cleanProduct, cleanVariantPublic, ensureProductColumns, ensureSoftDelete, ensureThumbOk, ensureVariantColumns, fillSettingDefaults, json, publicAnnouncements, schedulePrecheck, versionToken } from '../../_utils.js'; // v299（用户 10-04 23:11）：修复引用层级错误致 Cloudflare 构建失败；v7xx：版本串与定时谓词改走 _utils 唯一源；v789：定时执行改走 applySchedule 唯一源
 
 // v317（用户 10-05 18:40）：根因→老板拍板规则1/2/3/4+优化2/3/4，v315全量返回需改回首屏只拿第一页，翻页/切分类/搜索点到才拉；修法→恢复20条分页，首屏一趟拿第一页+分类+设置，其余前端按需拉取。
 /* v383：+ group_url/contact_qr/group_qr/gzh_qr——客服/群聊链接与三张二维码全量走设置值 */
@@ -148,6 +148,10 @@ export async function onRequestGet(context) {
   for (const r of (setRes.results || [])) {
     if (PUBLIC_KEYS.indexOf(r.key) !== -1) settings[r.key] = r.key === 'announcements' ? publicAnnouncements(r.value) : r.value; /* #68：软删公告不下发公开端 */
   }
+  /* v8xx（缺键回落）：与 /api/settings 同一份口径——三键的名称/副标题缺键或为空时补出厂文案。
+     必须两处都补：首屏走的是本接口，导航页二次刷新走 /api/settings，只补一处就会出现
+     「首屏按钮没字、刷新一下才有字」这种一眼看得见的坏相。 */
+  fillSettingDefaults(settings);
 
   // v317（用户 10-05 18:40）：首屏返回第一页分页元数据，前端按后端分页口径渲染
   const payload = {

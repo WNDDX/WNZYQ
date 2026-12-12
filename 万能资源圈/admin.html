@@ -58,14 +58,26 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
    遮罩铺满视口 + iframe 绝对定位铺满，后台不再自绘任何公告 DOM（原来那层灰底舞台 + 后台白壳已整段删）。
    下面每一条都只认 #annPreviewMask，不碰任何既有预览样式；骨架复用现成的 .preview-skel / .sk-line。 */
 #annPreviewMask{padding:0 !important;overflow:hidden !important}
-#annPreviewMask>.ann-pv-shell{position:relative;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;animation:none;overflow:hidden}
+/* v799b（software-engineer-11 只读复核 A2 抓到的真风险）：手机上软键盘弹起时 ui-common 会给 <html>
+   挂 .kb-open，并有一条 **带 !important 的高特异性** 规则
+   `html.kb-open .modal-mask .modal-box{max-height:calc(var(--vvh,100dvh) - 16px) !important}`（0,3,1）。
+   本行原来只有 (1,1,0) 且不带 important ⇒ 被压死 ⇒ --vvh 还是 300 上下时全屏壳被卡成 284px 高、
+   再被 margin:auto 居中 ⇒【屏幕中间一张卡片，上下各一大片遮罩】，正是老板最烦的"不是全屏"。
+   所以 height / max-height 两个尺寸口必须钉 !important（id + important 才压得住它）。 */
+#annPreviewMask>.ann-pv-shell{position:relative;width:100%;height:100% !important;max-width:none;max-height:none !important;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;animation:none;overflow:hidden}
 #annPreviewMask .ann-pv-frame{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:transparent;outline:none !important;box-shadow:none !important;transition:opacity var(--dur-fast) ease}
 #annPreviewMask.pv-loading .ann-pv-frame{opacity:0}
 #annPreviewMask.pv-loading .preview-skel{display:block !important}
 /* v799：前台把公告真画出来之后（收到 wnzyq-ann-shown），预览里那颗 × 就交给【前台弹窗自己的 ×】——
    两颗圆钮叠在卡片右上角正是老板说的"丑"。只在加载期 / 兜底 stalled 期保留后台这颗当逃生口。 */
 #annPreviewMask:not(.pv-loading):not(.pv-stalled) .ann-pv-close{display:none !important}
+/* v799b：这一条不是冗余。`.modal-box .modal-close-x{z-index:30 !important}` 在 admin.css 里撑着，
+   但那是别处的规则；骨架 .preview-skel 是 z-index:5，一旦上面那条 30 哪天被改动，这颗 × 就会掉到骨架
+   底下变成"看得见点不到"。自家把层级说清楚，别让后来人以为可以删。 */
 #annPreviewMask .ann-pv-close{z-index:30}
+/* v799c（lead 口径：打开预览后把焦点送进遮罩）：遮罩本身也要能接焦点（tabindex="-1"），
+   容器级焦点不画描边——否则整屏会出现一圈 focus 框，比没焦点更丑。 */
+#annPreviewMask:focus,#annPreviewMask:focus-visible{outline:none !important}
 </style>
 <link rel="stylesheet" href="/assets/motion.css">
  <link rel="manifest" href="/manifest.json">
@@ -583,8 +595,20 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="btn-green" id="infoBtnContact">咨询客服</button>
  <button type="button" class="info-fold" id="infoFoldContact" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
- <div class="info-panel" id="infoPanelContact">
- <div class="info-qr-box">
+<div class="info-panel" id="infoPanelContact">
+<!-- v802（老板：三个入口按键都要能改名字/副标题，留空不显示）：
+     名称·咨询客服 = 固定不可改（这个名字在导航页/资源页/管理页都用，改名会让人认不出是客服），
+     副标题 contact_sub 可改，留空则前台不显示副标题。 -->
+<div class="info-url-row">
+<label for="contactTitle">名称</label>
+<input class="input" id="contactTitle" maxlength="12" autocomplete="off" spellcheck="false" disabled aria-disabled="true" aria-describedby="contactTitleNote" placeholder="咨询客服" />
+<span id="contactTitleNote" style="display:block;margin-top:6px;font-size:12px;line-height:1.6;color:var(--text-light)">咨询客服名称固定不可修改</span>
+</div>
+<div class="info-url-row">
+<label for="contactSub">副标题</label>
+<input class="input" id="contactSub" maxlength="24" autocomplete="off" spellcheck="false" placeholder="留空则不显示" />
+</div>
+<div class="info-qr-box">
  <img id="infoQrImgContact" loading="lazy" alt="咨询客服二维码" style="display:none" />
  <button type="button" class="info-qr-del" id="infoQrDelContact" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <div class="cg-add" id="infoQrAddContact" title="点击添加二维码">+</div>
@@ -607,13 +631,22 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  </div>
  </div>
- <div class="info-item" id="infoItemGroup">
- <div class="info-row-bar">
- <button type="button" class="btn-blue" id="infoBtnGroup">交流群聊</button>
- <button type="button" class="info-fold" id="infoFoldGroup" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
- </div>
- <div class="info-panel" id="infoPanelGroup">
- <div class="info-qr-box">
+<div class="info-item" id="infoItemGroup">
+<div class="info-row-bar">
+<button type="button" class="btn-cyan" id="infoBtnGroup">交流群聊</button>
+<button type="button" class="info-fold" id="infoFoldGroup" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+</div>
+<div class="info-panel" id="infoPanelGroup">
+<!-- v802：名称 group_title / 副标题 group_sub 都可改，留空则不显示 -->
+<div class="info-url-row">
+<label for="groupTitle">名称</label>
+<input class="input" id="groupTitle" maxlength="12" autocomplete="off" spellcheck="false" placeholder="交流群聊" />
+</div>
+<div class="info-url-row">
+<label for="groupSub">副标题</label>
+<input class="input" id="groupSub" maxlength="24" autocomplete="off" spellcheck="false" placeholder="留空则不显示" />
+</div>
+<div class="info-qr-box">
  <img id="infoQrImgGroup" loading="lazy" alt="交流群聊二维码" style="display:none" />
  <button type="button" class="info-qr-del" id="infoQrDelGroup" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <div class="cg-add" id="infoQrAddGroup" title="点击添加二维码">+</div>
@@ -641,8 +674,18 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="btn-cyan" id="infoBtnGzh">公众号讯</button>
  <button type="button" class="info-fold" id="infoFoldGzh" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
- <div class="info-panel" id="infoPanelGzh">
- <div class="info-qr-box">
+<div class="info-panel" id="infoPanelGzh">
+<!-- v802（老板：公众号讯要跟另外两个逻辑一致）：名称 gzh_title / 副标题 gzh_sub 都可改，
+     并补上另外两行本来就有的【跳转链接 gzh_url】—— 此前这一行只有二维码，连不上链接，也不显示跳转键。 -->
+<div class="info-url-row">
+<label for="gzhTitle">名称</label>
+<input class="input" id="gzhTitle" maxlength="12" autocomplete="off" spellcheck="false" placeholder="公众号讯" />
+</div>
+<div class="info-url-row">
+<label for="gzhSub">副标题</label>
+<input class="input" id="gzhSub" maxlength="24" autocomplete="off" spellcheck="false" placeholder="留空则不显示" />
+</div>
+<div class="info-qr-box">
  <img id="infoQrImgGzh" loading="lazy" alt="公众号二维码" style="display:none" />
  <button type="button" class="info-qr-del" id="infoQrDelGzh" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <div class="cg-add" id="infoQrAddGzh" title="点击添加二维码">+</div>
@@ -652,8 +695,15 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <label for="infoNetGzh">图片网络地址</label>
  <input class="input" id="infoNetGzh" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="二维码图片地址" />
  </div>
- <div class="info-panel-btns">
- <button type="button" class="btn-blue" id="infoSaveGzh">确定</button>
+<div class="info-url-row">
+<label for="infoUrlGzh">跳转链接</label>
+<div class="info-url-flex">
+<input class="input" id="infoUrlGzh" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://" />
+<button type="button" class="row-btn info-test" data-test="infoUrlGzh">测试链接</button>
+</div>
+</div>
+<div class="info-panel-btns">
+<button type="button" class="btn-blue" id="infoSaveGzh">确定</button>
  <button type="button" class="modal-close btn-fit-soft" id="infoCollapseGzh" data-pri="3"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg><span class="btn-lab">收起</span></button>
  </div>
  </div>
@@ -1189,10 +1239,16 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
       载体与上面 #previewMask 同构：遮罩铺满视口、iframe 绝对定位铺满，后台不再自绘一个像素的公告 DOM。
       旧预览那套【后台白壳 + 灰底舞台 .pv-ann-stage + 底部关闭】已整段删除（老板说的"灰边很大很丑"就是那层灰舞台）。
       iframe 里就是前台真实的 #annModal：真实页签条、真实正文、真实【确定】键。 -->
- <div class="modal-mask" id="annPreviewMask">
+ <div class="modal-mask" id="annPreviewMask" tabindex="-1">
  <div role="dialog" aria-modal="true" aria-label="公告预览" class="modal-box ann-pv-shell" style="padding:0;">
  <iframe class="ann-pv-frame" id="annPreviewFrame" title="前台真实公告预览" src="about:blank"></iframe>
  <div class="preview-skel" id="annPreviewSkel" aria-hidden="true"><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span></div>
+ <!-- ⚠ v799b 两条不变式（software-engineer-11 复核 C9 + lead 口径，都要求钉死在这里）：
+      ① #annPreviewMask 必须保持【文档里最后一个 .modal-mask】—— admin-shell.js 的文档级 Esc 取
+         querySelectorAll('.modal-mask.open') 的最后一个当"顶层"；把新弹窗插到它后面，Esc 就会去关别人。
+      ② 这颗 × 【不许】挂 data-close —— 一旦挂上，admin-shell 的 Esc 会走它的点击分支（等于由别人代按）。
+      另外：这颗 × 只在加载期 / 兜底期可见（见 #ann-preview-css 里那条 :not()），卡片出来后由
+      iframe 里前台弹窗自己的 × 接管，避免两颗圆钮叠在卡片右上角。 -->
  <button type="button" aria-label="关闭" class="modal-close-x ann-pv-close" id="annPreviewCloseX"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  </div>
  </div>

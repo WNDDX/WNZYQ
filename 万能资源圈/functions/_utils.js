@@ -1266,12 +1266,56 @@ export async function applySchedule(env, pre) {
    ⚠ 全量失败（接口查不动）时返回 'nb_'+Date.now()：宁可每次当新版本多传数据，
      也绝不给前端"没变"的错觉。 */
 
-/* 前台可见的设置键（唯一源）：/api/shop/home 下发哪些键、版本指纹算哪些键，共用这一份。 */
+/* 前台可见的设置键（唯一源）：/api/shop/home 下发哪些键、版本指纹算哪些键，共用这一份。
+   ⚠ 加键只能改这一处：原来同一张键表抄了两份（下发用、指纹用），只改一处就会出现
+     「设置里能看到、版本号里漏算」→ 改了前台不刷新（规范 §17.16 #1 记过这个坑）。 */
 export const PUBLIC_SETTING_KEYS = [
   'shop_name', 'shop_logo', 'contact_url', 'group_url', 'contact_qr',
   'group_qr', 'gzh_qr', 'announcement', 'announcement_mode', 'announcements',
   'resource_bind_limit',
+  /* v8xx（老板：三个按键的名字/副标题都要能改，公众号讯还要能配链接）：
+     咨询客服副标题（名称锁死不存）+ 群聊/公众号讯的名称与副标题 + 公众号讯链接。
+     这 6 个键是前台导航页三键的展示文案与跳转，属于「访客所见」，
+     必须进公开下发与版本指纹——否则老板改完名字刷新看不到。 */
+  'contact_sub', 'group_title', 'group_sub', 'gzh_title', 'gzh_sub', 'gzh_url',
 ];
+
+/* ===== v8xx：三键自定义文案的出厂默认值（唯一源）=====
+   背景：install.js 的 DEFAULT_SETTINGS 只在【settings 表为空】时插入，
+   已上线的库不会凭空长出这 6 个新键。若读取时原样下发，前端拿到 undefined
+   就要各自兜底（三处各写一份默认文案，迟早不一致）。
+   所以默认值收在这一处，由 fillSettingDefaults() 在【读取时】补——
+   刻意不写数据库迁移：install.js 对已初始化站点直接 403，加键容易出错（见任务约束④）。
+
+   默认文案的出处：index.html 导航页现在写死的那三键标题（咨询客服/交流群聊/公众号讯）
+   与 CONFIG.tipService/tipGroup/tipGzh 三条副标题（长按图片识别，添加人工客服 等）。
+   咨询客服的名称是老板明确锁死的，所以这里**没有** contact_title，只有 contact_sub。 */
+export const CONTACT_BUTTON_DEFAULTS = {
+  contact_sub: '长按图片识别，添加人工客服',
+  group_title: '交流群聊',
+  group_sub: '长按图片识别，加入交流群聊',
+  gzh_title: '公众号讯',
+  gzh_sub: '长按图片识别，关注公众号讯',
+  gzh_url: '', /* 空 = 没配链接 → 公众号讯弹窗不显示（与 contact_url/group_url 同口径） */
+};
+
+/* 读取时补默认值（就地修改并返回同一个对象，调用方省一次赋值）。
+   两条规则：
+     · 键不存在 / 值为 null → 一律给默认值（线上老库就是这种状态，绝不能让前端拿到 undefined）
+     · 文案键（contact_sub/group_title/group_sub/gzh_title/gzh_sub）存的是空串 → 也给默认值。
+       理由：这几个是按钮上要显示的字，空串等于把按钮变成空白块，是"坏了"不是"没配"。
+       老板说的"不输入或为空就不显示"针对的是**图片/链接**，不是按钮文字。
+     · gzh_url 的默认值就是空串，空串原样保留（空 = 不显示弹窗，合法状态）。 */
+export function fillSettingDefaults(obj) {
+  const out = (obj && typeof obj === 'object') ? obj : {};
+  for (const k of Object.keys(CONTACT_BUTTON_DEFAULTS)) {
+    const def = CONTACT_BUTTON_DEFAULTS[k];
+    const v = out[k];
+    if (v === undefined || v === null) { out[k] = def; continue; }
+    if (def !== '' && String(v) === '') out[k] = def;
+  }
+  return out;
+}
 
 /* 每天/每轮自动化自己就会变的键：绝不进版本串（否则版本天天变 → 全体客户端白重拉全量） */
 const VOLATILE_SETTING_KEYS = [

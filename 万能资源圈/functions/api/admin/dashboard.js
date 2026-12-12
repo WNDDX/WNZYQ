@@ -70,7 +70,11 @@ async function count(db, sql, params) {
      · batch.import：设备绑定上限（导入模板里要回填默认值）
    返回 null = 不限（超级管理员）。 */
 const DASH_SETTING_PUBLIC = ['shop_name', 'shop_logo'];
-const DASH_SETTING_CONTACT = ['contact_url', 'contact_qr', 'group_url', 'group_qr', 'gzh_qr'];
+/* v8xx：+ 三键的名称/副标题与公众号讯链接 —— 与 settings.js 的 CONTACT_KEYS 必须逐字一致。
+   这三处（写权限分流 / 后台首屏读白名单 / 公开下发）只要有一处漏了，就会出现
+   「改得了但读不到」或「读得到但改不了」，而两边的权限都是 settings.contact。 */
+const DASH_SETTING_CONTACT = ['contact_url', 'contact_qr', 'group_url', 'group_qr', 'gzh_qr',
+  'contact_sub', 'group_title', 'group_sub', 'gzh_title', 'gzh_sub', 'gzh_url'];
 const DASH_SETTING_ANN = ['announcement', 'announcement_mode', 'announcements'];
 const DASH_SETTING_OPS = ['resource_bind_limit'];
 function dashSettingKeys(auth, perms) {

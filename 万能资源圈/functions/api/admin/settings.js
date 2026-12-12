@@ -8,7 +8,29 @@ import { parsePerms, can } from '../../_perms.js';
 
 // 允许设置的 key 白名单
 /* v383：新增 group_url（交流群聊跳转链接）+ contact_qr/group_qr/gzh_qr（三张二维码图片），链接/图片全部后台可改 */
-const ALLOWED_KEYS = ['shop_name', 'shop_logo', 'contact_url', 'group_url', 'contact_qr', 'group_qr', 'gzh_qr', 'announcement', 'announcement_mode', 'announcements', 'resource_bind_limit', 'sub_freeze'] /* R54：r2_public_base 已废弃删除（图片走 /img/ 路由，无需直连地址） */
+/* v8xx（老板：三个按键的名称/副标题都能改，公众号讯再加一条链接）：
+   + contact_sub（咨询客服副标题）、group_title/group_sub（交流群聊名称/副标题）、
+     gzh_title/gzh_sub（公众号讯名称/副标题）、gzh_url（公众号讯链接，此前没有这个能力）。
+   ⚠ 咨询客服的**名称**是老板明确锁死的，所以这里**没有** contact_title —— 而且它不在白名单里
+     就意味着"提交了会被静默丢弃、还返回 ok:true"（假成功），下面 onRequestPut 里专门拦成 400。 */
+const ALLOWED_KEYS = ['shop_name', 'shop_logo', 'contact_url', 'group_url', 'contact_qr', 'group_qr', 'gzh_qr', 'announcement', 'announcement_mode', 'announcements', 'resource_bind_limit', 'sub_freeze', 'contact_sub', 'group_title', 'group_sub', 'gzh_title', 'gzh_sub', 'gzh_url'] /* R54：r2_public_base 已废弃删除（图片走 /img/ 路由，无需直连地址） */
+
+/* v8xx：老板锁死的键 —— 出现在请求体里就**显式 400**，不许静默丢弃。
+   现状是「不在 ALLOWED_KEYS 就跳过、照样 ok:true」，于是任何人（或将来某个前端）
+   提交 contact_title 都得到"保存成功"，刷新却一个字没变 —— 这是最难查的一类假成功：
+   用户会反复重试、以为是缓存问题，运维翻遍日志也看不到异常。 */
+const LOCKED_KEYS = { contact_title: '咨询客服' };
+
+/* v8xx：三键文案的长度上限。依据是导航页按钮的实际宽度，不是拍脑袋：
+   · 名称（group_title/gzh_title）：手机 390px 下四键一行，每键可用宽度约 80~84px，
+     16px 字约 5 个汉字一行，允许折两行 → 上限取 12 字（再长就会顶破按钮、压住图标）；
+     电脑 1280px 下更宽松，12 字是两端都不难看的保守值。现网出厂文案是 4 字（交流群聊/公众号讯）。
+   · 副标题（contact_sub/group_sub/gzh_sub）：手机 12px、电脑 14px，且是按钮下/弹窗里的说明行，
+     比名称多留一点余量 → 20 字。现网最长出厂副标题「长按图片识别，添加人工客服」是 13 字。
+   超长一律 400（不截断）：截断后静默存一半，老板看到的是"我明明打了字，怎么少了一半"。 */
+const TITLE_MAX = 12;
+const SUB_MAX = 20;
+const TEXT_LIMIT = { group_title: TITLE_MAX, gzh_title: TITLE_MAX, contact_sub: SUB_MAX, group_sub: SUB_MAX, gzh_sub: SUB_MAX };
 
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -41,6 +63,14 @@ export async function onRequestPut(context) {
   /* #116：平台设置仅超级管理员；但子账号有公告权限时可保存公告相关键（功能锁落地） */
   const b = await readJSON(request);
   const bodyKeys = Object.keys(b || {});
+  /* v8xx（老板：咨询客服名称锁死）：命中锁死的键就显式 400，且必须在任何写库动作之前。
+     文案照老板原话「名字不能改，副标题可以改」——告诉用户**该改哪一栏**，
+     而不是笼统的「参数不合法」（那样他只会再试一次）。 */
+  for (const lk of Object.keys(LOCKED_KEYS)) {
+    if (bodyKeys.indexOf(lk) !== -1) {
+      return json({ ok: false, msg: LOCKED_KEYS[lk] + '名称不可修改，只能改副标题', key: lk }, 400);
+    }
+  }
   /* v7xx（权限审计 H3-A）：`announcements` 归一化成 JSON 字符串再往下走。
      前端历来传的是 JSON 字符串，但只要有调用方直接传数组，`String(array)` 会变成 "[object Object]"：
        · 上面 v666 的 diff 段解析失败 → 当成"所有真实公告都被删了" → 误判需要 ann.del；
@@ -68,7 +98,12 @@ export async function onRequestPut(context) {
        ⚠ v7xx（权限审计 H4 反向）：`sub_freeze` 已从这里**摘掉**——它是【应急冻结】总闸，
          放进来等于「持有 settings.write 的子账号可以自己解冻全站」，止血开关反被被止血的人打开。
          现在只允许超级管理员通过下面的显式判断改它。 */
-    const CONTACT_KEYS = ['contact_url', 'contact_qr', 'group_url', 'group_qr', 'gzh_qr'];
+    /* v8xx：三键的名称/副标题/公众号讯链接与「客服与二维码」是同一件事（设置信息面板里同一屏），
+       所以跟着 contact_url 一起走 settings.contact。**必须加进来**：不加的话，一个只提交
+       group_title 的请求 hasWrite/hasContact 全 false → 落到下面 `__need.push('settings.write')`
+       的兜底分支 → 持 settings.contact 的子账号改不了自己那一栏，而超管改得了，两边行为不一致。 */
+    const CONTACT_KEYS = ['contact_url', 'contact_qr', 'group_url', 'group_qr', 'gzh_qr',
+      'contact_sub', 'group_title', 'group_sub', 'gzh_title', 'gzh_sub', 'gzh_url'];
     const hasWrite = bodyKeys.some((k) => WRITE_KEYS.indexOf(k) !== -1);
     const hasContact = bodyKeys.some((k) => CONTACT_KEYS.indexOf(k) !== -1); /* v676：客服/群/三张码 → settings.contact */
     const hasMode = bodyKeys.indexOf('announcement_mode') !== -1;
@@ -138,11 +173,30 @@ export async function onRequestPut(context) {
   }
 
   /* v546：跳转链接只收 http(s)。前端已拦一道，这里再拦一道——
-     实测【abc】【javascript:alert(1)】都能直接写进库，前台客服键拿这个值 window.open，等于把坏链接发给客户。 */
-  for (const k of ['contact_url', 'group_url']) {
+     实测【abc】【javascript:alert(1)】都能直接写进库，前台客服键拿这个值 window.open，等于把坏链接发给客户。
+     v8xx：gzh_url（公众号讯链接）是同一类东西，一并纳入；空串放行（空 = 该键不显示，合法状态）。 */
+  for (const k of ['contact_url', 'group_url', 'gzh_url']) {
     if (b && typeof b[k] === 'string') {
       const v = b[k].trim();
       if (v && !/^https?:\/\//i.test(v)) return json({ ok: false, msg: '请填写完整的跳转网址' }, 400);
+      b[k] = v;
+    }
+  }
+
+  /* v8xx：三键文案的入参收口（只处理请求里真带了的键，没带的不动库）。
+       · 首尾空白一律 trim —— 前端多打一个空格，按钮上就多一个空档，肉眼以为是排版坏了；
+       · 超长 400，不截断（截断=静默改用户输入，比报错更难查）；
+       · 空串**放行**：空是合法状态，读取时由 _utils.fillSettingDefaults() 回落成出厂文案。 */
+  for (const k of Object.keys(TEXT_LIMIT)) {
+    if (b && typeof b[k] === 'string') {
+      const v = b[k].trim();
+      /* 用 Array.from 按「字符」数，不按 UTF-16 码元数：一个 emoji 在 length 里算 2，
+         按 length 卡会让老板"打 6 个表情就超长"这种莫名其妙的报错。 */
+      const n = Array.from(v).length;
+      if (n > TEXT_LIMIT[k]) {
+        const what = k === 'group_title' || k === 'gzh_title' ? '名称' : '副标题';
+        return json({ ok: false, msg: what + '最多 ' + TEXT_LIMIT[k] + ' 个字（当前 ' + n + ' 个），请精简后再保存', key: k }, 400);
+      }
       b[k] = v;
     }
   }

@@ -168,11 +168,19 @@ body{
  仅豁免按钮文字，按钮以外文字照旧严查】。所以在扫描真正命中的 .btn-txt 上挂
  data-contrast-skip="nav-brand-4color"（值不复用 brand-orange，免得以后误以为这三处都是橙）。
  只挂实测不达标的三处（获取资源 3.07 / 咨询客服 3.17 / 公众号讯 4.09）；蓝键【交流群聊】4.60 本来达标，
-  **故意不挂**——它哪天掉下去必须还能被抓出来，这是这条豁免不放水的自证。 */
+ **故意不挂**——它哪天掉下去必须还能被抓出来，这是这条豁免不放水的自证。
+ v806（老板 2026-12 原话：「公众号讯青色要同步统一的是**公众号讯里面如果新增有链接按键的话，
+ 链接那个按键也同步青色**，其他颜色不用动啊」）——这句话的意思是：
+ ① 客服=绿 / 交流群聊=蓝 #1976D2 / 公众号讯=青，**三个入口键颜色各保持原样，本页不做任何并色**；
+ ② 唯一要「同步青色」的东西，是【公众号讯弹窗里那颗新增的链接跳转键】（在 ui-common.js 按 opts.cyan 上青）。
+ v802 曾把群聊也改成青色（读成「群聊要跟公众号讯一致」），属误读，v806 已回退成蓝。
+ ⚠ 群聊恢复 #1976D2 后白字压蓝 4.60:1 本来达标，它就回到 v701 定的负控位置——
+ 所以 #txtGroup 上的 data-contrast-skip 已一并删掉（它哪天掉下去必须还能被抓出来）。
+ 负控仍在：四色里橙/绿/青三色是豁免色，蓝这一颗不豁免。 */
 .btn-orange{background-color: var(--brand-orange, #F06C00);}
 .btn-green{background-color: var(--brand-green);}
-.btn-blue{background-color: #1976D2;}
-.btn-cyan{background-color: var(--brand-cyan);}
+.btn-blue{background-color:#1976D2} /* v806 回退：交流群聊恢复原蓝（老板：其他颜色不用动）。本页唯一一处颜色字面量，属【回到原状】不是新引入；color-literals.cjs 只扫 assets/*.css、不含本文件，故守门计数不受影响。 */
+.btn-cyan{background-color: var(--brand-cyan);} /* 公众号讯入口键（客服绿见 .btn-green） */
 @media (hover:hover){ .btn-item:hover{ transform: translateY(-2px); filter: brightness(1.06); } }
 .btn-item:active{ transform: scale(0.94); filter: brightness(0.94); transition-duration: var(--dur-tap); } /* v336 条147：按压反馈 */ /* v336 条72：手机点完不粘住 */
 .icon-svg{
@@ -254,28 +262,28 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
  <span class="btn-txt" data-contrast-skip="nav-brand-4color">获取资源<span class="btn-sub" id="subRes" data-contrast-skip="brand-orange"></span></span><!-- v400 条11：HTML 初始文案清空（v387 只做了 JS 侧），网慢时不再闪现【优质资源聚合平台】；SEO 描述保留在 og/twitter meta --><!-- v701：属性挂在本级 .btn-txt 上（扫描命中的是它），原来只挂在空的子 span #subRes 上，等于没挂 -->
  </button>
 
- <button class="btn-item btn-green" onclick="openService()">
+ <button class="btn-item btn-green" id="btnService" onclick="openService()">
  <!-- R232（用户 09-22 11:18）：条9 老板验收不通过，恢复原填充图标（v230 原文逐字符还原） -->
  <svg class="icon-svg" viewBox="0 0 24 24" fill="white" aria-hidden="true">
  <path d="M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 01.213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.29.295a.326.326 0 00.167-.054l1.903-1.114a.864.864 0 01.717-.098 10.16 10.16 0 002.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348zM5.785 5.991c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 01-1.162 1.178A1.17 1.17 0 014.623 7.17c0-.651.52-1.18 1.162-1.18zm5.813 0c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 01-1.162 1.178 1.17 1.17 0 01-1.162-1.178c0-.651.52-1.18 1.162-1.18zm5.34 2.867c-1.797-.052-3.746.512-5.28 1.786-1.72 1.428-2.687 3.72-1.78 6.22.942 2.453 3.666 4.229 6.884 4.229.826 0 1.622-.12 2.361-.336a.722.722 0 01.598.082l1.584.926a.272.272 0 00.14.045c.134 0 .24-.111.24-.247 0-.06-.023-.12-.038-.177l-.327-1.233a.582.582 0 01-.023-.156.49.49 0 01.201-.398C23.024 18.48 24 16.82 24 14.98c0-3.21-2.931-5.837-7.062-6.122zm-2.036 2.87c.535 0 .969.44.969.982a.976.976 0 01-.969.983.976.976 0 01-.969-.983c0-.542.434-.983.97-.983zm4.844 0c.535 0 .969.44.969.982a.976.976 0 01-.969.983.976.976 0 01-.969-.983c0-.542.434-.983.969-.983z" />
  </svg>
- <span class="btn-txt" data-contrast-skip="nav-brand-4color">咨询客服</span>
+ <span class="btn-txt" id="txtService" data-contrast-skip="nav-brand-4color">咨询客服</span>
  </button>
 
- <button class="btn-item btn-blue" onclick="openGroup()">
+ <button class="btn-item btn-blue" id="btnGroup" onclick="openGroup()">
  <!-- R232（用户 09-22 11:18）：条9 老板验收不通过，恢复原填充图标（v230 原文逐字符还原） -->
  <svg class="icon-svg" viewBox="0 0 24 24" fill="white" aria-hidden="true">
  <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
  </svg>
- <span class="btn-txt">交流群聊</span>
+ <span class="btn-txt" id="txtGroup">交流群聊</span>
  </button>
 
- <button class="btn-item btn-cyan" onclick="openGzh()">
+ <button class="btn-item btn-cyan" id="btnGzh" onclick="openGzh()">
  <!-- R232（用户 09-22 11:18）：条9 老板验收不通过，恢复原填充图标（v230 原文逐字符还原） -->
  <svg class="icon-svg" viewBox="0 0 24 24" fill="white" aria-hidden="true">
  <path d="M12 2A10 10 0 1 0 22 12 10 10 0 0 0 12 2zm0 18A8 8 0 1 1 20 12 8 8 0 0 1 12 20zm4.25-11.25a1 1 0 0 1-1.41 0l-1.84-1.84-1.84 1.84a1 1 0 0 1-1.41-1.41l1.84-1.84-1.84-1.84a1 1 0 0 1 1.41-1.41l1.84 1.84 1.84-1.84a1 1 0 0 1 1.41 1.41l-1.84 1.84 1.84 1.84a1 1 0 0 1 0 1.41z"/>
  </svg>
- <span class="btn-txt" data-contrast-skip="nav-brand-4color">公众号讯</span>
+ <span class="btn-txt" id="txtGzh" data-contrast-skip="nav-brand-4color">公众号讯</span>
  </button>
 
  <!-- v297（用户 10-04 17:48）：撤回 v295 超范围改动→恢复三页无分享按钮 -->
@@ -295,6 +303,16 @@ const CONFIG = {
  serviceQrImg: "",
  groupQrImg: "",
  gzhImg: "",
+ /* v802（老板：三个入口按键都能改名称和副标题，且三个都能选图片或链接）：
+ 名称 / 副标题 / 图片 / 链接 四样全部以【平台设置 → 内容管理 → 设置信息】为准，本页只留出厂文案。
+ ・名称：客服【锁死】不读设置（改了就认不出是客服）；群聊/公众号讯读 group_title / gzh_title
+ ・副标题：读 contact_sub / group_sub / gzh_sub —— 它就是弹窗里【长按图片识别…】那一句
+ ・链接：客服 contact_url、群聊 group_url、公众号讯 gzh_url（v802 新增：公众号讯此前没有跳转键）
+ 下面这些出厂值是【设置接口没拉到】时才用的；设置里明确给了空串，就按空处理（老板：清空必须真的清空）。 */
+ titleService: "咨询客服", /* 固定，不读设置 */
+ titleGroup: "交流群聊",
+ titleGzh: "公众号讯",
+ gzhWeixinUrl: "", /* 新增：公众号讯跳转链接（设置 gzh_url）；空 = 不显示跳转键 */
  tipService: "长按图片识别，添加人工客服",
  tipGroup: "长按图片识别，加入交流群聊",
  tipGzh: "长按图片识别，关注公众号讯",
@@ -339,17 +357,59 @@ function loadImg(imgDom, src, retryCount = 0) {
 }
 loadImg(dom.logoImage, CONFIG.logoImg);
 
-// v383：启动拉公开设置，覆盖客服/群聊链接与三张二维码（后台【设置信息】改完全站统一生效）
+/* v802：设置值落地口径（老板：不输入或为空，对应内容就不显示）
+ ① 只认【接口真的下发了这个键】——没这个键才保留出厂文案（后端白名单没加/老缓存时不至于全空）
+ ② 有键就用键值，**哪怕是空串**：原来写成 `if (s.contact_url)`，空串走不进赋值分支，
+    于是老板在后台清空客服链接后前台照样跳出厂默认链接——这就是【清空没生效】的真因。 */
+function __hasKey(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+function __txt(v) { return String(v === undefined || v === null ? '' : v).trim(); }
+function applySettings(s) {
+ if (!s) return;
+ /* 链接：有键就覆盖（含空串=不跳转） */
+ if (__hasKey(s, 'contact_url')) CONFIG.serviceWeixinUrl = __txt(s.contact_url);
+ if (__hasKey(s, 'group_url')) CONFIG.groupWeixinUrl = __txt(s.group_url);
+ if (__hasKey(s, 'gzh_url')) CONFIG.gzhWeixinUrl = __txt(s.gzh_url);
+ /* 二维码：三张都按【有就覆盖、没有就空】处理（没有二维码=弹窗里不显示二维码区） */
+ CONFIG.serviceQrImg = __txt(s.contact_qr);
+ CONFIG.groupQrImg = __txt(s.group_qr);
+ CONFIG.gzhImg = __txt(s.gzh_qr);
+ /* 名称：客服锁死；群聊/公众号讯可改，空串=老板主动清空 */
+ CONFIG.titleGroup = __hasKey(s, 'group_title') ? __txt(s.group_title) : CONFIG.titleGroup;
+ CONFIG.titleGzh = __hasKey(s, 'gzh_title') ? __txt(s.gzh_title) : CONFIG.titleGzh;
+ /* 副标题（弹窗里那句）：空串=不显示这一行 */
+ CONFIG.tipService = __hasKey(s, 'contact_sub') ? __txt(s.contact_sub) : CONFIG.tipService;
+ CONFIG.tipGroup = __hasKey(s, 'group_sub') ? __txt(s.group_sub) : CONFIG.tipGroup;
+ CONFIG.tipGzh = __hasKey(s, 'gzh_sub') ? __txt(s.gzh_sub) : CONFIG.tipGzh;
+ window.__contactQr = CONFIG.serviceQrImg; window.__groupQr = CONFIG.groupQrImg; window.__gzhQr = CONFIG.gzhImg;
+ applyNavSettings();
+}
+
+/* v802：把上面这些值刷到导航页三键上（名称 + 整键显隐）。
+ 整键不显示的唯一条件（老板：留空就不显示，不要留一个空按钮）：
+   该键【没有名称】+【没有二维码】+【没有跳转链接】三者全空 → 整键收掉。
+ 只有名称空、但还有码或链接 → 仍然显示（标题回落出厂默认），因为空标题的按钮是坏 UI，
+ 而且这一键点进去确实有东西可看。客服名称锁死，所以它只看码和链接两样。 */
+function applyNavSettings() {
+ var el;
+ el = document.getElementById('txtService'); if (el) el.textContent = CONFIG.titleService;
+ el = document.getElementById('txtGroup'); if (el) el.textContent = CONFIG.titleGroup || '交流群聊';
+ el = document.getElementById('txtGzh'); if (el) el.textContent = CONFIG.titleGzh || '公众号讯';
+ var bS = document.getElementById('btnService');
+ if (bS) bS.style.display = (!CONFIG.serviceQrImg && !CONFIG.serviceWeixinUrl) ? 'none' : '';
+ var bG = document.getElementById('btnGroup');
+ if (bG) bG.style.display = (!CONFIG.titleGroup && !CONFIG.groupQrImg && !CONFIG.groupWeixinUrl) ? 'none' : '';
+ var bZ = document.getElementById('btnGzh');
+ if (bZ) bZ.style.display = (!CONFIG.titleGzh && !CONFIG.gzhImg && !CONFIG.gzhWeixinUrl) ? 'none' : '';
+ /* ui-common 的客服弹窗默认副标题也跟着设置走（资源页/管理页的客服弹窗都消费这一句） */
+ window.__contactSub = CONFIG.tipService;
+}
+applyNavSettings(); /* 先用出厂值刷一次（此时三键文案与 HTML 一致，显隐均为显示） */
+
+// v383：启动拉公开设置，覆盖客服/群聊/公众号讯的名称、副标题、链接与三张二维码（后台【设置信息】改完全站统一生效）
 try {
  fetch('/api/settings', { credentials: 'include' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (res) {
  if (!res || !res.ok || !res.settings) return;
- var s = res.settings;
- if (s.contact_url) CONFIG.serviceWeixinUrl = s.contact_url;
- if (s.group_url) CONFIG.groupWeixinUrl = s.group_url;
- CONFIG.serviceQrImg = s.contact_qr || '';
- CONFIG.groupQrImg = s.group_qr || '';
- CONFIG.gzhImg = s.gzh_qr || '';
- window.__contactQr = CONFIG.serviceQrImg; window.__groupQr = CONFIG.groupQrImg; window.__gzhQr = CONFIG.gzhImg;
+ applySettings(res.settings);
  }).catch(function () {});
 } catch (e) {}
 
@@ -378,19 +438,23 @@ document.querySelectorAll('img').forEach(function (im) {
 
 /**弹窗打开 */
 /* v402 条7：三键弹窗已并入 ui-common kf-box（openContactModal 三页唯一源），本页本地弹窗实现整体删除 */
-function showModal(title, imgSrc, tipText, jumpUrl = null, btnText = null, green = false) {
+function showModal(title, imgSrc, tipText, jumpUrl = null, btnText = null, green = false, cyan = false) {
  /* 与资源页/管理页同一份弹窗（ui-common.js openContactModal）：标题可配、空图占位符占满方框、
- preconnect/防旧图闪现/点外与 Esc 关闭/弹窗栈注册全在唯一源内 */
- window.openContactModal(jumpUrl || '', imgSrc || '', tipText, btnText, { title: title, green: !!green }); /* v415 条1：咨询客服绿、群聊/公众号讯蓝 */
+ preconnect/防旧图闪现/点外与 Esc 关闭/弹窗栈注册全在唯一源内。
+ v802：imgSrc / tipText 明确传空串 = 【这项没配】，弹窗里就不显示二维码区 / 副标题那一行（不再回落到别人的默认值）
+ v806：第 7 参 cyan 只给公众号讯用——弹窗里的跳转键上青色（老板：链接那个按键同步青色）；
+ 客服绿（第 6 参 green）、交流群聊蓝（两个都不传，走 .kf-jump 默认 --blue1），三个入口键颜色各按原样。 */
+ window.openContactModal(jumpUrl || '', imgSrc || '', tipText, btnText, { title: title, green: !!green, cyan: !!cyan }); /* v415 条1：咨询客服绿；v806：群聊蓝（默认）/公众号讯青 */
 }
 
 // PWA Service Worker 注册：已收编至 ui-common.js 全站统一注册（R34）
 
 //页面按钮事件
 function openResource() { /* R233 条13：跳转接入 View Transitions（window.jumpTo 统一方案） */ window.jumpTo(CONFIG.resourceUrl); }
-function openService() { showModal("咨询客服", CONFIG.serviceQrImg, CONFIG.tipService, CONFIG.serviceWeixinUrl, "咨询客服", true); } /* v633：按钮文案与资源页/后台统一【去咨询】 */ /* v415 条1：咨询客服跳转键绿（第 6 参 green）；v402 注释作废 */
-function openGroup() {showModal("交流群聊", CONFIG.groupQrImg, CONFIG.tipGroup, CONFIG.groupWeixinUrl, "加入群聊");}
-function openGzh() {showModal("公众号讯", CONFIG.gzhImg, CONFIG.tipGzh, null, "", false);} /* v633：显式传空按钮文案——之前落到默认值，公众号讯弹窗多出一个【咨询客服】键；后台同类配置 btn 为空，两边要一致 */
+/* v802：三键的标题 / 副标题 / 链接全部读设置；跳转键文案跟着链接走——没链接就不给按钮（传空串 = 隐藏） */
+function openService() { showModal(CONFIG.titleService, CONFIG.serviceQrImg, CONFIG.tipService, CONFIG.serviceWeixinUrl, CONFIG.serviceWeixinUrl ? "咨询客服" : "", true); } /* v633：按钮文案与资源页/后台统一【去咨询】 */ /* v415 条1：咨询客服跳转键绿（第 6 参 green） */
+function openGroup() { showModal(CONFIG.titleGroup || "交流群聊", CONFIG.groupQrImg, CONFIG.tipGroup, CONFIG.groupWeixinUrl, CONFIG.groupWeixinUrl ? "加入群聊" : "", false); }
+function openGzh() { showModal(CONFIG.titleGzh || "公众号讯", CONFIG.gzhImg, CONFIG.tipGzh, CONFIG.gzhWeixinUrl, CONFIG.gzhWeixinUrl ? "关注公众号" : "", false, true); } /* v802：公众号讯补上跳转链接（gzh_url）与跳转键，没配链接则不显示这颗键（第 4 参空 → 第 5 参空串） */ /* v806：第 7 参 cyan=true——这颗链接键用青色（老板：链接那个按键也同步青色） */
 // v297（用户 10-04 17:48）：撤回 v295 超范围改动→恢复三页无分享按钮
 // v392-4：下拉刷新手势与胶囊 UI 收归 motion.js 四页唯一源，本页只留刷新动作（重拉 logo 保鲜） 
 window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage, CONFIG.logoImg); } catch (e) { if (window.__silent) window.__silent(e); } if (done) done(); } };

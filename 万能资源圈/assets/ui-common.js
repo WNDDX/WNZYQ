@@ -170,9 +170,18 @@ if (!hide) __kfHiddenVideos = [];
 }
 window.__kfTipText = function () {
 try {
+var s = window.__contactSub;
+if (typeof s === 'string') return s;
 return '长按图片识别，添加人工客服';
 } catch (e) { return '长按图片识别，添加人工客服'; }
 };
+function __kfTipApply(el, text) {
+if (!el) return;
+var t = String(text === undefined || text === null ? '' : text).trim();
+el.textContent = t;
+el.style.display = t ? '' : 'none';
+el.hidden = !t;
+}
 function ensureKfModal() {
 if (document.getElementById('kfMask')) return;
 var m = document.createElement('div');
@@ -280,13 +289,14 @@ if (Date.now() - _qrWaitAt > 2000) { clearInterval(_qrWait); img.onerror(); }
 if (window.__bindQrLightbox) window.__bindQrLightbox(img);
 }
 var tipEl = document.getElementById('kfTip');
-if (tipEl) tipEl.textContent = tip || window.__kfTipText();
+__kfTipApply(tipEl, (tip === undefined || tip === null) ? window.__kfTipText() : tip);
 var btn = document.getElementById('kfJumpBtn');
 if (btn) {
 btn.style.display = btnText ? '' : 'none'; btn.hidden = !btnText;
 btn.textContent = btnText || '';
 btn.setAttribute('data-url', btnText ? (url || '') : '');
 btn.classList.toggle('kf-jump-green', !!(opts && opts.green));
+btn.style.background = (opts && opts.cyan) ? 'var(--brand-cyan)' : '';
 }
 var mask = document.getElementById('kfMask');
 if (!mask.classList.contains('open')) {
@@ -324,6 +334,7 @@ document.body.appendChild(m);
 m.addEventListener('click', function (e) { if (e.target === m) window.__kfFbClose(); });
 var fbBtn = m.querySelector('.kf-jump');
 if (fbBtn) fbBtn.classList.toggle('kf-jump-green', !!(opts && opts.green));
+if (fbBtn) fbBtn.style.background = (opts && opts.cyan) ? 'var(--brand-cyan)' : '';
 var im = document.getElementById('kfFallbackImg');
 if (im) im.onerror = function () { this.onerror = null; this.classList&&this.classList.add('media-fail'); this.src = KF_QRF(); };
 }
