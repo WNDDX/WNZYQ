@@ -416,7 +416,7 @@ if (im) im.onerror = function () { this.onerror = null; this.classList&&this.cla
 var jb = m.querySelector('button[data-u]');
 if (jb) jb.setAttribute('data-u', url || '');
 var im = document.getElementById('kfFallbackImg');
-if (im) { im.src = window.__kefuQrSrc() || KF_QRF(); }
+if (im) { var _fbQ = window.__kefuQrSrc() || ''; if (_fbQ && /^https?:\/\//i.test(_fbQ)) _fbQ = (typeof window.__imgSrcProxy === 'function') ? window.__imgSrcProxy(_fbQ) : ('/api/img-proxy?u=' + encodeURIComponent(_fbQ)); im.src = _fbQ || KF_QRF(); }
 try { document.querySelectorAll('video').forEach(function (v) { if (!v.closest('#kfFallback, .kf-box, .kf-mask, .modal-mask, .ann-modal, .share-mask, .lightbox, .stat-modal')) { v.dataset.__kfFbHid = '1'; try { v.pause(); } catch (e) { if (window.__silent) window.__silent(e); } v.style.visibility = 'hidden'; } }); } catch (e) { if (window.__silent) window.__silent(e); }
 m.style.display = 'flex';
 if (window.lockBodyScroll) window.lockBodyScroll(true);
