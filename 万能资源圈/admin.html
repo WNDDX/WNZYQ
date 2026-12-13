@@ -593,7 +593,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="info-item" id="infoItemContact">
  <div class="info-row-bar">
  <button type="button" class="btn-green" id="infoBtnContact">咨询客服</button>
- <button type="button" class="info-fold" id="infoFoldContact" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="info-fold" data-tip="展开或收起" id="infoFoldContact" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
 <div class="info-panel" id="infoPanelContact">
 <!-- v802（老板：三个入口按键都要能改名字/副标题，留空不显示）：
@@ -644,7 +644,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
 <div class="info-item" id="infoItemGroup">
 <div class="info-row-bar">
 <button type="button" class="btn-blue" id="infoBtnGroup">交流群聊</button><!-- v8xx-3 修：原来是 .btn-cyan —— v802 误把群聊当"跟公众号讯统一"改青，v806 只回退到前台首页，这颗行首键漏了。规范 3.6.5 现行口径：客服绿 / 群聊蓝 #1976D2 / 公众号讯青，三个入口键颜色各按原样。同文件下方注释（群聊那颗键是蓝的）本来就是这么写的。 -->
-<button type="button" class="info-fold" id="infoFoldGroup" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+<button type="button" class="info-fold" data-tip="展开或收起" id="infoFoldGroup" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
 </div>
 <div class="info-panel" id="infoPanelGroup">
 <!-- v802：名称 group_title / 副标题 group_sub 都可改，留空则不显示 -->
@@ -688,7 +688,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="info-item" id="infoItemGzh">
  <div class="info-row-bar">
  <button type="button" class="btn-cyan" id="infoBtnGzh">公众号讯</button>
- <button type="button" class="info-fold" id="infoFoldGzh" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="info-fold" data-tip="展开或收起" id="infoFoldGzh" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
 <div class="info-panel" id="infoPanelGzh">
 <!-- v802（老板：公众号讯要跟另外两个逻辑一致）：名称 gzh_title / 副标题 gzh_sub 都可改，
@@ -758,7 +758,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="info-item" id="ctDetailItem">
  <div class="info-row-bar">
  <span class="ct-detail-cap">分项动态</span>
- <button type="button" class="info-fold" id="ctFold" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="info-fold" data-tip="展开或收起" id="ctFold" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="info-panel" id="ctDetailPanel">
  <div class="ct-list" id="ctList"></div>
@@ -861,7 +861,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="info-item ed-contact" id="edContactItem">
  <div class="info-row-bar">
  <button type="button" class="btn-green" id="edContactBtn">咨询客服</button>
- <button type="button" class="info-fold" id="edContactFold" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="info-fold" data-tip="展开或收起" id="edContactFold" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="info-panel" id="edContactPanel">
 <!-- ===== v8xx（老板：编辑资源里的咨询客服也要能自定义，格式跟设置信息一样，但要带一个自己开关的总闸）=====
