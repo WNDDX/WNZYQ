@@ -304,7 +304,15 @@ if (this.dataset) this.dataset.__failed = '1';
 img.style.opacity = '';
 __qrBusy(false);
 };
-img.onload = function () { img.style.opacity = ''; void img.offsetWidth; img.classList.add('kf-qr-in'); __qrBusy(false); };
+img.onload = function () {
+img.style.opacity = '';
+
+try { if (img.classList) img.classList.remove('media-fail'); } catch (e0) {}
+try { if (img.dataset) { delete img.dataset.__failed; } } catch (e1) {}
+void img.offsetWidth;
+img.classList.add('kf-qr-in');
+__qrBusy(false);
+};
 
 
 var _qrSrc = qrImg;
