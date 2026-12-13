@@ -291,7 +291,8 @@ img.classList.remove('kf-qr-in');
 __qrBusy(true);
 img.onerror = function () {
 
-if (this.dataset && !this.dataset.__retried && _qrRaw && /^https?:\/\//i.test(_qrRaw) && String(this.src).indexOf('/api/img-proxy') >= 0) {
+
+if (this.dataset && !this.dataset.__retried && _qrProxied && _qrRaw && /^https?:\/\//i.test(_qrRaw)) {
 this.dataset.__retried = '1';
 this.src = _qrRaw;
 return;
@@ -310,7 +311,12 @@ var _qrSrc = qrImg;
 if (qrImg === undefined || qrImg === null) _qrSrc = window.__kefuQrSrc();
 
 var _qrRaw = _qrSrc;
-if (_qrSrc && /^https?:\/\//i.test(_qrSrc)) _qrSrc = '/api/img-proxy?u=' + encodeURIComponent(_qrSrc);
+
+var _qrProxied = false;
+if (_qrSrc && /^https?:\/\//i.test(_qrSrc)) {
+_qrSrc = (typeof window.__imgSrcProxy === 'function') ? window.__imgSrcProxy(_qrSrc) : ('/api/img-proxy?u=' + encodeURIComponent(_qrSrc));
+_qrProxied = true;
+}
 if (_qrSrc) {
 img.src = _qrSrc;
 if (img.complete) {
@@ -325,7 +331,11 @@ var _late = window.__kefuQrSrc();
 if (_late) {
 clearInterval(_qrWait);
 _qrRaw = _late;
-var _s2 = /^https?:\/\//i.test(_late) ? ('/api/img-proxy?u=' + encodeURIComponent(_late)) : _late;
+var _s2 = _late;
+if (/^https?:\/\//i.test(_late)) {
+_s2 = (typeof window.__imgSrcProxy === 'function') ? window.__imgSrcProxy(_late) : ('/api/img-proxy?u=' + encodeURIComponent(_late));
+_qrProxied = true;
+}
 img.src = _s2;
 if (img.complete && img.naturalWidth) { img.style.opacity = ''; img.classList.add('kf-qr-in'); __qrBusy(false); }
 return;
@@ -5059,7 +5069,8 @@ if (!src) { if (++_tries < 40) setTimeout(__warm, 150); return; }
 _done = true;
 try {
 
-var u = (src.slice(0, 4).toLowerCase() === 'http') ? ('/api/img-proxy?u=' + encodeURIComponent(src)) : src;
+var u = (typeof window.__imgSrcProxy === 'function') ? window.__imgSrcProxy(src)
+: ((src.slice(0, 4).toLowerCase() === 'http') ? ('/api/img-proxy?u=' + encodeURIComponent(src)) : src);
 var im = new Image();
 try { im.decoding = 'async'; } catch (e2) { if (window.__silent) window.__silent(e2); }
 im.onerror = function () {};
