@@ -94,7 +94,8 @@ CREATE TABLE IF NOT EXISTS admin_users (
   token      TEXT PRIMARY KEY,
   admin_id   INTEGER NOT NULL,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  expires_at TEXT NOT NULL
+  expires_at TEXT NOT NULL,
+  utype      TEXT NOT NULL DEFAULT 'a'
 );
 CREATE TABLE IF NOT EXISTS login_attempts (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -1403,7 +1403,7 @@ pts += (i === 0 ? 'M' : 'L') + x.toFixed(1) + ',' + y.toFixed(1) + ' ';
 if (n <= 12 || i === 0 || i === n - 1) dots += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="1.8" fill="rgba(255,255,255,0.95)"/>';
 }
 return '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="30" preserveAspectRatio="none" aria-hidden="true">' +
-'<path d="' + pts + '" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>' +
+'<path d="' + pts + '" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' +
 dots + '</svg>';
 }
 function toggleCardTrend(card, label) {

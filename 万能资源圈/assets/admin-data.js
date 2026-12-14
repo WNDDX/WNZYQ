@@ -374,7 +374,7 @@ var html = '';
 for (var g = 0; g <= 4; g++) {
 var gy = padT + (chartH / 4) * g;
 var gval = Math.round(maxVal - (maxVal / 4) * g);
-html += '<line x1="' + padL + '" y1="' + gy + '" x2="' + (W - padR) + '" y2="' + gy + '" stroke="var(--border)" stroke-width="1"/>';
+html += '<line x1="' + padL + '" y1="' + gy + '" x2="' + (W - padR) + '" y2="' + gy + '" stroke="var(--border)" stroke-width="2"/>';
 html += '<text x="' + (padL - 6) + '" y="' + (gy + 0.44 * _ax) + '" text-anchor="end" font-size="' + _ax + '" fill="var(--text-light)">' + gval + '</text>';
 }
 trend.forEach(function (d, i) {
@@ -399,16 +399,16 @@ html += '<path d="' + pPrev + '" fill="none" stroke="' + s.color + '" stroke-wid
 }
 var pathV = '';
 trend.forEach(function (d, i) { var p = pt(i, d.views); pathV += (i === 0 ? 'M' : 'L') + p.x + ',' + p.y + ' '; });
-html += '<path d="' + pathV + '" fill="none" stroke="#1976D2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+html += '<path d="' + pathV + '" fill="none" stroke="#1976D2" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
 var pathC = '';
 trend.forEach(function (d, i) { var p = pt(i, d.contacts); pathC += (i === 0 ? 'M' : 'L') + p.x + ',' + p.y + ' '; });
-html += '<path d="' + pathC + '" fill="none" stroke="#ff9900" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+html += '<path d="' + pathC + '" fill="none" stroke="#ff9900" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
 var pathR = '';
 trend.forEach(function (d, i) { var p = pt(i, d.resource_unlocks || 0); pathR += (i === 0 ? 'M' : 'L') + p.x + ',' + p.y + ' '; });
-html += '<path d="' + pathR + '" fill="none" stroke="#4CAF50" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+html += '<path d="' + pathR + '" fill="none" stroke="#4CAF50" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
 var pathF = '';
 trend.forEach(function (d, i) { var p = pt(i, d.favorites || 0); pathF += (i === 0 ? 'M' : 'L') + p.x + ',' + p.y + ' '; });
-html += '<path d="' + pathF + '" fill="none" stroke="' + __C_FAV + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+html += '<path d="' + pathF + '" fill="none" stroke="' + __C_FAV + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
 trend.forEach(function (d, i) {
 var pv = pt(i, d.views);
 var pc = pt(i, d.contacts);
