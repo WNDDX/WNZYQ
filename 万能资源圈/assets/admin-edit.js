@@ -2387,6 +2387,17 @@ document.getElementById('edContactBtnText'),
 document.getElementById('fContactUrl'),
 net
 ];
+
+var edTitleEl = document.getElementById('edContactTitle');
+var edBtnEl = document.getElementById('edContactBtn');
+function __edSyncEntryLabel() {
+if (!edBtnEl) return;
+var on = !!(fContactCustom && fContactCustom.checked);
+var v = edTitleEl ? String(edTitleEl.value || '').trim() : '';
+edBtnEl.textContent = (on && v) ? v : '咨询客服';
+}
+window.__edSyncEntryLabel = __edSyncEntryLabel;
+if (edTitleEl) edTitleEl.addEventListener('input', __edSyncEntryLabel);
 function __edContactLock() {
 var on = !!(fContactCustom && fContactCustom.checked);
 if (panel) panel.classList.toggle('is-off', !on);
@@ -2403,6 +2414,8 @@ var _note = document.getElementById('edContactCustomNote');
 if (_note) _note.textContent = on
 ? '当前：使用本资源专属客服（关掉右侧开关即回到系统）'
 : '当前：使用系统专属客服（点下面任意字段或在右侧开启开关，即可自定义本资源的弹窗）';
+
+__edSyncEntryLabel();
 }
 window.__edContactLock = __edContactLock;
 function __edContactRefresh() {

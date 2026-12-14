@@ -2007,6 +2007,18 @@ var pv = document.getElementById('previewContactBtn');
 if (pv) pv.textContent = __entryLabel('contact');
 }
 window.__syncEntryLabels = __syncEntryLabels;
+
+document.addEventListener('input', function (e) {
+var t = e.target;
+if (!t || !t.id) return;
+var m = /^(group|gzh)Title$/.exec(t.id);
+if (!m) return;
+var k = m[1];
+var btn = document.getElementById('infoBtn' + __infoCap(k));
+if (!btn) return;
+btn.textContent = String(t.value || '').trim() || __entryDefLabel[k];
+});
+
 var __infoPending = { contact: '', group: '', gzh: '' };
 
 window.__infoApply = function (s) {
