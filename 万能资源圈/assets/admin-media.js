@@ -1204,12 +1204,14 @@ dragBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="curre
 dragBtn.draggable = true;
 item.appendChild(dragBtn);
 item.addEventListener('click', function (e) {
-if (e.target.classList.contains('cg-del')) {
+var _del = (e.target && e.target.closest) ? e.target.closest('.cg-del') : null;
+if (_del) {
 e.stopPropagation();
-deleteCoverImage(parseInt(e.target.dataset.idx));
+deleteCoverImage(parseInt(_del.dataset.idx, 10));
 return;
 }
-if (e.target.classList.contains('cg-drag')) return;
+var _drag = (e.target && e.target.closest) ? e.target.closest('.cg-drag') : null;
+if (_drag) return;
 selectCoverImage(idx);
 });
 dragBtn.addEventListener('dragstart', function (e) {
@@ -1951,7 +1953,7 @@ if (e.target === document.getElementById('annMask')) { window.__annStash(); }
 
 
 var __infoCfg = {
-contact: { qrKey: 'contact_qr', urlKey: 'contact_url', subKey: 'contact_sub', titleKey: null, btnKey: null },
+contact: { qrKey: 'contact_qr', urlKey: 'contact_url', subKey: 'contact_sub', titleKey: null, btnKey: 'contact_btn' },
 group: { qrKey: 'group_qr', urlKey: 'group_url', subKey: 'group_sub', titleKey: 'group_title', btnKey: 'group_btn' },
 gzh: { qrKey: 'gzh_qr', urlKey: 'gzh_url', subKey: 'gzh_sub', titleKey: 'gzh_title', btnKey: 'gzh_btn' }
 };
@@ -1984,7 +1986,6 @@ window.__entrySub = __entrySub;
 
 function __entryBtnText(k) {
 var def = __entryDefBtn[k] || __entryDefBtn.contact;
-if (k === 'contact') return def;
 var bk = (__infoCfg[k] && __infoCfg[k].btnKey) || '';
 var v = bk ? String((window.__infoSettings && window.__infoSettings[bk]) || '').trim() : '';
 return v || def;
@@ -2075,7 +2076,7 @@ if (qr) {
 
 img.src = (window.__imgSrcProxy ? window.__imgSrcProxy(qr) : qr); img.style.display = ''; if (_tip) _tip.remove();
 }
-else { img.removeAttribute('src'); img.style.display = 'none'; if (!_tip && img.parentNode) { _tip = document.createElement('div'); _tip.id = 'infoQrTip' + C; _tip.style.cssText = 'font-size:12px;color:var(--text-light);padding:10px 0;line-height:1.7'; _tip.textContent = '该行暂无二维码。请在上方【上传二维码】中添加，访客长按图片即可识别'; img.parentNode.appendChild(_tip); } }
+else { img.removeAttribute('src'); img.style.display = 'none'; if (_tip) _tip.remove(); }
 }
 if (del) del.style.display = qr ? '' : 'none';
 if (add) add.style.display = qr ? 'none' : '';
@@ -2085,11 +2086,7 @@ if (window.__syncInfoSave) window.__syncInfoSave(k);
 function __infoPreview(k) {
 var c = __infoCfg[k], C = __infoCap(k);
 
-var _defTip = {
-contact: '长按图片识别，添加人工客服',
-group: '长按图片识别，加入交流群聊',
-gzh: '长按图片识别，关注公众号讯'
-};
+var _defTip = null;
 
 
 var _tInp = document.getElementById(k + 'Title');
@@ -2097,7 +2094,7 @@ var _custom = String((_tInp && _tInp.value) || '').trim() ||
 (c.titleKey ? String((window.__infoSettings[c.titleKey]) || '').trim() : '');
 var meta = {
 title: (k === 'contact' ? __entryDefLabel.contact : (_custom || __entryDefLabel[k])),
-tip: __entrySub(k) || _defTip[k],
+tip: __entrySub(k),
 
 btn: __entryBtnText(k),
 green: k === 'contact'
@@ -2136,7 +2133,7 @@ if (!__edContactCustomOn()) {
 var _gu = window.__infoContactUrl || '';
 var _gq = window.__kefuQrSrc() || '';
 if (window.openContactModal) {
-window.openContactModal(_gu, _gq || undefined, __entrySub('contact') || '长按图片识别，添加人工客服', _gu ? __entryBtnText('contact') : '', { title: __entryLabel('contact'), green: true });
+window.openContactModal(_gu, _gq || undefined, __entrySub('contact'), _gu ? __entryBtnText('contact') : '', { title: __entryLabel('contact'), green: true });
 if (window.__haptic) window.__haptic();
 }
 return;
@@ -2234,7 +2231,7 @@ var _si = document.getElementById(k + 'Sub');
 if (_si && document.activeElement !== _si) _si.value = c.subKey ? (window.__infoSettings[c.subKey] || '') : '';
 
 var _bi = document.getElementById(k + 'Btn');
-if (_bi) _bi.value = (k === 'contact') ? __entryDefBtn.contact : (c.btnKey ? (window.__infoSettings[c.btnKey] || '') : '');
+if (_bi) _bi.value = c.btnKey ? (window.__infoSettings[c.btnKey] || '') : '';
 }
 if (window.__haptic) window.__haptic();
 };
@@ -2353,8 +2350,7 @@ if (col) col.addEventListener('click', function () { toggle(); });
 var _ct = document.getElementById('contactTitle');
 if (_ct) _ct.value = __entryDefLabel.contact;
 
-var _cb = document.getElementById('contactBtn');
-if (_cb) _cb.value = __entryDefBtn.contact;
+
 __syncEntryLabels();
 })();
 })();

@@ -178,7 +178,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="tb-group g-search">
  <div class="admin-search" id="filterSearchBox">
  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
- <input type="search" id="adminSearch" maxlength="50" aria-label="搜索资源" placeholder="搜索资源名称" enterkeyhint="search" autocomplete="off" /><!-- v349 条4：与资源页搜索框同款——手机键盘直接显示【搜索】键、不弹历史记录 -->
+ <input type="text" id="adminSearch" maxlength="50" aria-label="搜索资源" placeholder="搜索资源名称" enterkeyhint="search" autocomplete="off" /><!-- v349 条4：与资源页搜索框同款——手机键盘直接显示【搜索】键、不弹历史记录 -->
  <button type="button" class="search-clear" id="adminSearchClear" title="清空" aria-label="清除搜索"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button><!-- v348 条26：与资源页同款图标按钮（原为文字 ×） -->
  </div>
  </div>
@@ -401,7 +401,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="toolbar">
  <div class="tb-row"><button class="btn-blue" id="addCatBtn" data-perm="cats.add">新增分类</button><label class="sel-all-lbl"><input type="checkbox" id="catSelectAll" /> 全选</label>
  <!-- v538（老板：分类也要能搜）——复用资源列表那个搜索框样式 -->
- <input class="input cat-search" id="catSearch" type="search" autocomplete="off" placeholder="搜索分类名称" aria-label="搜索分类名称" />
+ <input class="input cat-search" id="catSearch" type="text" data-wn-search autocomplete="off" placeholder="搜索分类名称" aria-label="搜索分类名称" />
  </div>
  
  </div>
@@ -596,45 +596,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="info-fold" data-tip="展开或收起" id="infoFoldContact" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
 <div class="info-panel" id="infoPanelContact">
-<!-- v802（老板：三个入口按键都要能改名字/副标题，留空不显示）：
-     名称·咨询客服 = 固定不可改（这个名字在导航页/资源页/管理页都用，改名会让人认不出是客服），
-     副标题 contact_sub 可改，留空则前台不显示副标题。 -->
-<div class="info-url-row">
-<label for="contactTitle">名称</label>
-<input class="input" id="contactTitle" maxlength="12" autocomplete="off" spellcheck="false" disabled aria-disabled="true" aria-describedby="contactTitleNote" placeholder="咨询客服" />
-<span id="contactTitleNote" style="display:block;margin-top:6px;font-size:12px;line-height:1.6;color:var(--text-light)">咨询客服名称固定不可修改</span>
-</div>
-<!-- v8xx（老板：输入顺序＝名称、+、图片网络地址、副标题、跳转链接）——图片区从【副标题之后】提到【名称之后】。
-     只调 DOM 顺序，id/class/placeholder/maxlength 一个字没动；admin-media.js 全都按 id 取值，与顺序无关。 -->
-<div class="info-qr-box">
- <img id="infoQrImgContact" loading="lazy" alt="咨询客服二维码" style="display:none" />
- <button type="button" class="info-qr-del" id="infoQrDelContact" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <div class="cg-add" id="infoQrAddContact" title="点击添加二维码">+</div>
- <input type="file" id="infoQrFileContact" accept="image/*" style="display:none" />
- </div>
- <div class="info-url-row">
- <label for="infoNetContact">图片网络地址</label>
- <input class="input" id="infoNetContact" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="二维码图片地址" />
- </div>
-<div class="info-url-row">
-<label for="contactSub">副标题</label>
-<input class="input" id="contactSub" maxlength="24" autocomplete="off" spellcheck="false" placeholder="留空则不显示" />
-</div>
-<!-- v8xx（老板：弹窗里那颗跳转键上显示的字要能改，输入框放在链接框之前；边框＝这颗键的主色）：
-     客服这颗固定不可改——【咨询客服】这四个字在导航页/资源页/管理页都用，改了访客认不出是客服。
-     边框色用行内 style 给这一个框上绿（--brand-green），不新增全局类。 -->
-<div class="info-url-row">
-<label for="contactBtn">按键文字</label>
-<input class="input" id="contactBtn" maxlength="8" autocomplete="off" spellcheck="false" disabled aria-disabled="true" aria-describedby="contactBtnNote" placeholder="咨询客服" style="border-color:var(--brand-green)" />
-<span id="contactBtnNote" style="display:block;margin-top:6px;font-size:12px;line-height:1.6;color:var(--text-light)">咨询客服按键文字固定</span>
-</div>
- <div class="info-url-row">
- <label for="infoUrlContact">跳转链接</label>
- <div class="info-url-flex">
- <input class="input" id="infoUrlContact" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://" />
- <button type="button" class="row-btn info-test" data-test="infoUrlContact">测试链接</button>
- </div>
- </div>
+<div data-fs="contact"></div>
  <div class="info-panel-btns">
  <button type="button" class="btn-blue" id="infoSaveContact">确定</button>
  <button type="button" class="modal-close btn-fit-soft" id="infoCollapseContact" data-pri="3"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg><span class="btn-lab">收起</span></button>
@@ -647,38 +609,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
 <button type="button" class="info-fold" data-tip="展开或收起" id="infoFoldGroup" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
 </div>
 <div class="info-panel" id="infoPanelGroup">
-<!-- v802：名称 group_title / 副标题 group_sub 都可改，留空则不显示 -->
-<div class="info-url-row">
-<label for="groupTitle">名称</label>
-<input class="input" id="groupTitle" maxlength="12" autocomplete="off" spellcheck="false" placeholder="交流群聊" />
-</div>
-<!-- v8xx：顺序同客服行——名称、+、图片网络地址、副标题、（按键文字）、跳转链接。只调 DOM 顺序。 -->
-<div class="info-qr-box">
- <img id="infoQrImgGroup" loading="lazy" alt="交流群聊二维码" style="display:none" />
- <button type="button" class="info-qr-del" id="infoQrDelGroup" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <div class="cg-add" id="infoQrAddGroup" title="点击添加二维码">+</div>
- <input type="file" id="infoQrFileGroup" accept="image/*" style="display:none" />
- </div>
- <div class="info-url-row">
- <label for="infoNetGroup">图片网络地址</label>
- <input class="input" id="infoNetGroup" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="二维码图片地址" />
- </div>
-<div class="info-url-row">
-<label for="groupSub">副标题</label>
-<input class="input" id="groupSub" maxlength="24" autocomplete="off" spellcheck="false" placeholder="留空则不显示" />
-</div>
-<!-- v8xx：群聊按键文字可改（群聊那颗键是蓝的，边框跟它走 --blue1）。留空＝回落出厂【加入群聊】，按键不能没有文字。 -->
-<div class="info-url-row">
-<label for="groupBtn">按键文字</label>
-<input class="input" id="groupBtn" maxlength="8" autocomplete="off" spellcheck="false" placeholder="加入群聊" style="border-color:var(--blue1)" />
-</div>
- <div class="info-url-row">
- <label for="infoUrlGroup">跳转链接</label>
- <div class="info-url-flex">
- <input class="input" id="infoUrlGroup" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://" />
- <button type="button" class="row-btn info-test" data-test="infoUrlGroup">测试链接</button>
- </div>
- </div>
+<div data-fs="group"></div>
  <div class="info-panel-btns">
  <button type="button" class="btn-blue" id="infoSaveGroup">确定</button>
  <button type="button" class="modal-close btn-fit-soft" id="infoCollapseGroup" data-pri="3"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg><span class="btn-lab">收起</span></button>
@@ -691,39 +622,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="info-fold" data-tip="展开或收起" id="infoFoldGzh" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
 <div class="info-panel" id="infoPanelGzh">
-<!-- v802（老板：公众号讯要跟另外两个逻辑一致）：名称 gzh_title / 副标题 gzh_sub 都可改，
-     并补上另外两行本来就有的【跳转链接 gzh_url】—— 此前这一行只有二维码，连不上链接，也不显示跳转键。 -->
-<div class="info-url-row">
-<label for="gzhTitle">名称</label>
-<input class="input" id="gzhTitle" maxlength="12" autocomplete="off" spellcheck="false" placeholder="公众号讯" />
-</div>
-<!-- v8xx：顺序同客服行——名称、+、图片网络地址、副标题、（按键文字）、跳转链接。只调 DOM 顺序。 -->
-<div class="info-qr-box">
- <img id="infoQrImgGzh" loading="lazy" alt="公众号二维码" style="display:none" />
- <button type="button" class="info-qr-del" id="infoQrDelGzh" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <div class="cg-add" id="infoQrAddGzh" title="点击添加二维码">+</div>
- <input type="file" id="infoQrFileGzh" accept="image/*" style="display:none" />
- </div>
- <div class="info-url-row">
- <label for="infoNetGzh">图片网络地址</label>
- <input class="input" id="infoNetGzh" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="二维码图片地址" />
- </div>
-<div class="info-url-row">
-<label for="gzhSub">副标题</label>
-<input class="input" id="gzhSub" maxlength="24" autocomplete="off" spellcheck="false" placeholder="留空则不显示" />
-</div>
-<!-- v8xx：公众号讯按键文字可改（这颗键是青的，边框跟它走 --brand-cyan）。留空＝回落出厂【关注公众号】。 -->
-<div class="info-url-row">
-<label for="gzhBtn">按键文字</label>
-<input class="input" id="gzhBtn" maxlength="8" autocomplete="off" spellcheck="false" placeholder="关注公众号" style="border-color:var(--brand-cyan)" />
-</div>
-<div class="info-url-row">
-<label for="infoUrlGzh">跳转链接</label>
-<div class="info-url-flex">
-<input class="input" id="infoUrlGzh" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://" />
-<button type="button" class="row-btn info-test" data-test="infoUrlGzh">测试链接</button>
-</div>
-</div>
+<div data-fs="gzh"></div>
 <div class="info-panel-btns">
 <button type="button" class="btn-blue" id="infoSaveGzh">确定</button>
  <button type="button" class="modal-close btn-fit-soft" id="infoCollapseGzh" data-pri="3"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg><span class="btn-lab">收起</span></button>
@@ -864,48 +763,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="info-fold" data-tip="展开或收起" id="edContactFold" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="info-panel" id="edContactPanel">
-<!-- ===== v8xx（老板：编辑资源里的咨询客服也要能自定义，格式跟设置信息一样，但要带一个自己开关的总闸）=====
-     开关名【自定义弹窗】：关（默认）= 完全用系统专属客服，下面 4 项一起禁用并置灰，但**不清值**；
-     开 = 4 项都能填，弹窗里就用这里的标题/副标题/按键文字 + 本资源的链接/二维码。
-     存量资源由迁移回填 contact_custom=1，所以老资源一个字没变；新建资源默认关 = 跟全局走。
-     ⚠ 顺序与设置信息那行逐项对齐（名称 / + / 图片网络地址 / 副标题 / 按键文字 / 跳转链接），
-       只是多了最上面那一行开关 —— 老板要的「一样的格式」就是这一条。
-     ⚠ 开关用全站现成的 .extc-sw（44×24 轨道 + 18×18 滑块，与外部采集那两颗同款），不另造控件；
-       置灰走 .is-off（与 .pm-chip.is-off / .pm-catrow.is-off 同一约定，数值取 1.5.1 唯一档 0.4）。 -->
- <div class="extc-sw-row">
-  <label class="extc-sw"><input type="checkbox" id="edContactCustom"><i><b></b></i><span>自定义弹窗</span></label>
- </div>
- <span id="edContactCustomNote" style="display:block;margin:-2px 0 10px;font-size:12px;line-height:1.6;color:var(--text-light)">关闭时使用系统专属客服，开启后可自定义本资源的弹窗内容</span>
- <div class="info-url-row">
-  <label for="edContactTitle">名称</label>
-  <input class="input" id="edContactTitle" maxlength="12" autocomplete="off" spellcheck="false" placeholder="咨询客服" />
- </div>
- <div class="info-qr-box">
- <img id="edContactQrImg" loading="lazy" alt="专属客服二维码" style="display:none" />
- <button type="button" class="info-qr-del" id="edContactQrDel" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <div class="cg-add" id="edContactQrAdd" title="点击添加二维码">+</div>
- <input type="file" id="edContactQrFile" accept="image/*" style="display:none" />
- </div>
- <div class="info-url-row">
- <label for="edContactNet">图片网络地址</label>
- <input class="input" id="edContactNet" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="二维码图片地址" />
- </div>
- <div class="info-url-row">
- <label for="edContactSub">副标题</label>
- <input class="input" id="edContactSub" maxlength="24" autocomplete="off" spellcheck="false" placeholder="留空则不显示" />
- </div>
- <!-- 按键文字＝弹窗里那颗跳转键上的字。边框色跟设置信息那颗一样上绿（行内 var(--brand-green)，不新增全局类）。
-      ⚠ 这颗只管【弹窗内】那颗跳转键；资源页底部那颗 #btnContact 与顶栏 tab 仍固定写【咨询客服】（老板口径）。 -->
- <div class="info-url-row">
- <label for="edContactBtnText">按键文字</label>
- <input class="input" id="edContactBtnText" maxlength="8" autocomplete="off" spellcheck="false" placeholder="咨询客服" style="border-color:var(--brand-green)" />
- </div>
- <div class="info-url-row">
- <label for="fContactUrl">跳转链接</label>
- <!-- v8xx：原来的 placeholder 是"不填则用平台设置"——开关打开后这句就不成立了（开着=自定义，不填就是没有跳转键，
-      不会偷偷回退平台那条）。改成两种状态都说得通的一句，不留"看着像会回退"的假承诺。 -->
- <input class="input" id="fContactUrl" maxlength="500" inputmode="url" autocomplete="off" spellcheck="false" placeholder="留空则不显示跳转键" />
- </div>
+<div data-fs="edcontact"></div>
  <div class="info-panel-btns is-single">
  <button type="button" class="modal-close btn-fit-soft" id="edContactCollapse" data-pri="3"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg><span class="btn-lab">收起</span></button>
  </div>
@@ -1180,6 +1038,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <!-- ============ 资源预览弹窗（资源页效果） ============ -->
  
  <script src="/assets/ui-common.js" defer></script>
+ <script src="/assets/wm-components.js" defer></script>
  <script src="/assets/motion.js" defer></script>
  <script src="/assets/qrcode.min.js" defer></script><!-- v349：同上，改 defer 不挡首屏 -->
  <script src="/assets/admin-shell.js" defer></script>

@@ -1933,7 +1933,7 @@ var mask = document.createElement('div');
 mask.className = 'modal-mask'; mask.id = 'recycleMask';
 mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="回收站点">' +
 (window.__frag ? window.__frag.modalHead('回收站点') : '<button class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16"><use href="#wn-ico-x"/></svg></button><h2 class="modal-title">回收站点</h2>') +
-'<div class="rc-tools"><label class="rc-all"><input type="checkbox" id="rcAll" aria-label="全选"> 全选</label><input class="input" id="rcQ" type="search" autocomplete="off" placeholder="搜索资源、分类或公告的名称"></div>' +
+'<div class="rc-tools"><label class="rc-all"><input type="checkbox" id="rcAll" aria-label="全选"> 全选</label><input class="input" id="rcQ" type="text" data-wn-search autocomplete="off" placeholder="搜索资源、分类或公告的名称"></div>' +
 
 '<div class="batch-bar" id="rcBar"><span class="batch-count-label">已选 <b id="rcCount">0</b> 项</span>' +
 '<div class="batch-group"><button type="button" class="batch-btn" id="rcRestoreAll">恢复选中</button>' +
@@ -2345,7 +2345,7 @@ mask.innerHTML = '<div class="modal-box modal-wide" role="dialog" aria-modal="tr
 '</div>' +
 '<div class="logs-daily" id="errSum">' + __phSkel(2, 'logs-d-empty') + '</div>' +
 '<div class="logs-tools">' +
-'<input class="input" id="errQ" type="search" autocomplete="off" placeholder="搜索报错内容或页面，比如 TypeError">' +
+'<input class="input" id="errQ" type="text" data-wn-search autocomplete="off" placeholder="搜索报错内容或页面，比如 TypeError">' +
 '<button type="button" class="btn-blue btn-inline" id="errGo">搜索</button>' +
 '</div>' +
 '<div class="logs-body" id="errBody">' + __phSkel(6) + '</div>' +
@@ -2501,7 +2501,7 @@ mask.innerHTML = '<div class="modal-box modal-wide" role="dialog" aria-modal="tr
 '</div>' +
 '<div class="logs-daily" id="logsDaily">' + __phSkel(2, 'logs-d-empty') + '</div>' +
 '<div class="logs-tools">' +
-'<input class="input" id="logsQ" type="search" autocomplete="off" placeholder="搜索动作或对象，比如 删除、分类、资源">' +
+'<input class="input" id="logsQ" type="text" data-wn-search autocomplete="off" placeholder="搜索动作或对象，比如 删除、分类、资源">' +
 '<button type="button" class="btn-blue btn-inline" id="logsGo">搜索</button>' +
 '</div>' +
 

@@ -324,6 +324,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <script src="/config.js"></script> <!-- v336 条32：改为同步加载，配置永不错位 -->
  <!-- R193：ui-common.js 必须先于 shop.js 加载（长按菜单组件 __ctxMenu 在 shop.js 解析时就要用） -->
  <script src="/assets/ui-common.js" defer></script>
+<script src="/assets/wm-components.js" defer></script>
  <script src="/assets/motion.js" defer></script>
  <script src="/assets/qrcode.min.js" defer></script><!-- v349：二维码库只在"长按存二维码"时才用得到，原来同步加载卡在所有访客的首屏渲染上；改 defer 后不挡首屏 -->
  <script src="/assets/shop.js" defer></script>

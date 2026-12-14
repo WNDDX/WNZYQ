@@ -1,0 +1,110 @@
+{
+ "ok": true,
+ "days": 7,
+ "total": 921,
+ "overall": {
+  "lcp": 6544,
+  "cls": 0.06,
+  "inp": 184,
+  "fcp": 2456,
+  "ttfb": 800
+ },
+ "grade": {
+  "lcp": "bad",
+  "cls": "good",
+  "inp": "good",
+  "ttfb": "good"
+ },
+ "good": {
+  "lcp": 28,
+  "cls": 92,
+  "inp": 81,
+  "ttfb": 75
+ },
+ "split": {
+  "mobile": {
+   "n": 101,
+   "lcp": 8380,
+   "cls": 0.04,
+   "inp": 136
+  },
+  "desktop": {
+   "n": 720,
+   "lcp": 6404,
+   "cls": 0.07,
+   "inp": 184
+  }
+ },
+ "pages": [
+  {
+   "path": "/shop",
+   "test": false,
+   "n": 632,
+   "lcp": 6504,
+   "cls": 0.04,
+   "inp": 88,
+   "ttfb": 682,
+   "mobile": 14
+  },
+  {
+   "path": "/admin",
+   "test": false,
+   "n": 167,
+   "lcp": 7024,
+   "cls": 0.08,
+   "inp": 248,
+   "ttfb": 1109,
+   "mobile": 4
+  },
+  {
+   "path": "/",
+   "test": false,
+   "n": 114,
+   "lcp": 5692,
+   "cls": 0.01,
+   "inp": null,
+   "ttfb": 1022,
+   "mobile": 3
+  },
+  {
+   "path": "/__p75_probe",
+   "test": true,
+   "n": 10,
+   "lcp": 8000,
+   "cls": 0.05,
+   "inp": null,
+   "ttfb": null,
+   "mobile": 0
+  },
+  {
+   "path": "/index",
+   "test": false,
+   "n": 8,
+   "lcp": 9960,
+   "cls": null,
+   "inp": 384,
+   "ttfb": 720,
+   "mobile": 25
+  },
+  {
+   "path": "/__probe_beacon",
+   "test": true,
+   "n": 1,
+   "lcp": 2345,
+   "cls": 0.03,
+   "inp": null,
+   "ttfb": 350,
+   "mobile": 0
+  },
+  {
+   "path": "/__probe_json",
+   "test": true,
+   "n": 1,
+   "lcp": 1234,
+   "cls": 0.02,
+   "inp": 120,
+   "ttfb": 300,
+   "mobile": 100
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+{
+ "fav": {
+  "row": {
+   "h": 22,
+   "top": 119,
+   "bottom": 141
+  },
+  "chips": {
+   "h": 22,
+   "scrollH": 22,
+   "clientH": 22,
+   "maxH": "none",
+   "sw": 388,
+   "cw": 208,
+   "top": 119,
+   "bottom": 141
+  },
+  "toggle": {
+   "h": 24,
+   "w": 44,
+   "mt": "-1px",
+   "mb": "-1px",
+   "slot": 22,
+   "alignSelf": "flow-start"
+  },
+  "arrow": {
+   "h": 20,
+   "topInRow": 1,
+   "bottomInRow": 21
+  },
+  "firstChip": {
+   "h": 22,
+   "top": 119,
+   "bottom": 141,
+   "clippedBy": 0
+  },
+  "label": {
+   "h": 22
+  },
+  "rowOverflowsChips": 0
+ }
+}

@@ -2370,7 +2370,8 @@ var qr = _pvOn ? fContactQr.value.trim() : '';
 if (!qr) qr = window.__kefuQrSrc();
 
 var _entryLab = (window.__entryLabel ? window.__entryLabel('contact') : '咨询客服');
-var _entryTip = (window.__entrySub ? window.__entrySub('contact') : '') || null;
+
+var _entryTip = window.__entrySub ? window.__entrySub('contact') : undefined;
 var _btnLab = (window.__entryBtnText ? window.__entryBtnText('contact') : '咨询客服');
 if (_pvOn) {
 _entryLab = _pvTxt('edContactTitle') || _entryLab;

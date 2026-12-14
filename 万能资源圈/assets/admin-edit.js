@@ -2398,6 +2398,11 @@ if (on) el.removeAttribute('aria-disabled'); else el.setAttribute('aria-disabled
 
 if (add) add.setAttribute('aria-disabled', on ? 'false' : 'true');
 if (del) del.setAttribute('aria-disabled', on ? 'false' : 'true');
+
+var _note = document.getElementById('edContactCustomNote');
+if (_note) _note.textContent = on
+? '当前：使用本资源专属客服（关掉右侧开关即回到系统）'
+: '当前：使用系统专属客服（点下面任意字段或在右侧开启开关，即可自定义本资源的弹窗）';
 }
 window.__edContactLock = __edContactLock;
 function __edContactRefresh() {
@@ -2413,9 +2418,12 @@ if (a) a.style.display = qr ? 'none' : '';
 window.__edContactRefresh = __edContactRefresh;
 
 function __edContactReset() {
-item.classList.remove('open');
-if (fold) fold.setAttribute('aria-expanded', 'false');
+
+item.classList.add('open');
+if (fold) fold.setAttribute('aria-expanded', 'true');
 if (net) net.value = (document.getElementById('fContactQr').value || '').trim();
+__edContactRefresh();
+__edContactLock();
 }
 window.__edContactReset = __edContactReset;
 var toggle = function () {
@@ -2435,6 +2443,18 @@ if (fold) fold.addEventListener('click', toggle);
 if (fContactCustom) fContactCustom.addEventListener('change', function () {
 __edContactLock();
 if (window.__haptic) window.__haptic();
+});
+
+if (panel) panel.addEventListener('click', function (e) {
+if (!panel.classList.contains('is-off')) return;
+if (e.target && e.target.closest && e.target.closest('.extc-sw')) return;
+if (fContactCustom && !fContactCustom.checked) {
+fContactCustom.checked = true;
+__edContactLock();
+if (window.__edContactRefresh) window.__edContactRefresh();
+if (typeof toast === 'function') toast('已开启自定义弹窗', 'info');
+if (window.__haptic) window.__haptic();
+}
 });
 
 if (add && fi) {

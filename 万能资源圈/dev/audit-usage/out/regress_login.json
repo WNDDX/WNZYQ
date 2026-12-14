@@ -1,0 +1,39 @@
+{
+ "login": {
+  "status": 200,
+  "body": "{\"ok\":true,\"username\":\"1747358421\"}"
+ },
+ "version": "v2p21_m20261206084020_c8_f1vn4wa3_skjn454_k60920261207010157",
+ "totalAfter": 6,
+ "loginRows": [],
+ "loginPeople": [
+  {
+   "who": "1747358421",
+   "n": 6
+  }
+ ],
+ "loginActions": [
+  {
+   "action": "创建子账号",
+   "n": 3
+  },
+  {
+   "action": "修改子账号权限",
+   "n": 2
+  },
+  {
+   "action": "删除子账号（已移入回收站）",
+   "n": 1
+  }
+ ],
+ "infoDeltaLogin": 0,
+ "infoRecentLoginRows": [],
+ "infoKeys": [
+  "ok",
+  "lastSeen",
+  "delta",
+  "today",
+  "recent",
+  "serverNow"
+ ]
+}

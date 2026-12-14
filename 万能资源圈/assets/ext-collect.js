@@ -370,7 +370,7 @@ var pfNote = cur && cur.note
 + '</div>'
 : '';
 var head = '<div class="extc-tools">' +
-'<input id="extcQ" class="input extc-search" type="search" autocomplete="off" placeholder="搜索标题、平台或链接" value="' + esc(S.q) + '">' +
+'<input id="extcQ" class="input extc-search" type="text" data-wn-search autocomplete="off" placeholder="搜索标题、平台或链接" value="' + esc(S.q) + '">' +
 '<select id="extcSt" class="extc-sel-input">' +
 '<option value="">全部状态</option>' +
 '<option value="new"' + (S.status === 'new' ? ' selected' : '') + '>未发布</option>' +

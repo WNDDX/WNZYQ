@@ -66,6 +66,15 @@ if (!__hasKey(settings, 'contact_sub')) return window.__contactSub;
 var v = settings.contact_sub;
 return String(v === undefined || v === null ? '' : v).trim();
 }
+function pickContactBtn(settings) {
+if (!__hasKey(settings, 'contact_btn')) return window.__contactBtn;
+var v = settings.contact_btn;
+return String(v === undefined || v === null ? '' : v).trim();
+}
+function resolveGlobalContactBtn() {
+var v = (typeof window.__contactBtn === 'string') ? window.__contactBtn.trim() : '';
+return v || '咨询客服';
+}
 function resolveGlobalContact() {
 return (typeof window._globalContact === 'string') ? window._globalContact : getDefaultContact();
 }
@@ -76,6 +85,10 @@ window._globalContact = String(v === null ? '' : v).trim();
 function applyCachedContactSub(v) {
 if (v === undefined) return;
 window.__contactSub = String(v === null ? '' : v).trim();
+}
+function applyCachedContactBtn(v) {
+if (v === undefined) return;
+window.__contactBtn = String(v === null ? '' : v).trim();
 }
 function __refreshContactBtnIfOpen() {
 try {
@@ -3872,7 +3885,7 @@ if (window.openContactModal) { window.openContactModal(url, _pq, _cm.sub, _cm.bt
 else { window.openContactFallback(url, { green: true }); }
 } else {
 var _qr = window.__kefuQrSrc() || '';
-if (window.openContactModal) { window.openContactModal(url, _qr || undefined, null, '咨询客服', { green: true }); } else { window.openContactFallback(url, { green: true }); }
+if (window.openContactModal) { window.openContactModal(url, _qr || undefined, null, resolveGlobalContactBtn(), { green: true }); } else { window.openContactFallback(url, { green: true }); }
 }
 };
 } else if (_qrNow) {
@@ -3979,7 +3992,7 @@ return __dedupFetch(qs, { cache: 'no-cache' }).then(function (r) { return r.ok ?
 var list = (res && res.list) || [];
 if (res && res.ok) {
 __pageCache[key] = { products: list, categories: DATA.categories, total: res.total || list.length, totalPages: res.total_pages || Math.max(1, Math.ceil(list.length / PAGE_SIZE)), page: 1, _backendPaged: true,
-announcement: DATA.announcement, announcementMode: DATA.announcementMode, announcements: DATA.announcements, shopName: DATA.shopName, _globalContact: window._globalContact, _contactSub: window.__contactSub, _changed: false, _wasSkel: false };
+announcement: DATA.announcement, announcementMode: DATA.announcementMode, announcements: DATA.announcements, shopName: DATA.shopName, _globalContact: window._globalContact, _contactBtn: window.__contactBtn, _contactSub: window.__contactSub, _changed: false, _wasSkel: false };
 }
 return list;
 }).catch(function () { return []; });
@@ -4390,7 +4403,7 @@ showToast('暂未设置客服链接', 'info');
 return;
 }
 topContactBtn.classList.add('active');
-if (url) { if (window.openContactModal) { window.openContactModal(url, _qr, null, '咨询客服', { green: true }); } else { window.openContactFallback(url, { green: true }); } }
+if (url) { if (window.openContactModal) { window.openContactModal(url, _qr, null, resolveGlobalContactBtn(), { green: true }); } else { window.openContactFallback(url, { green: true }); } }
 else if (window.openContactModal) window.openContactModal('', _qr, null, '', { green: true });
 else showToast('暂未设置客服链接', 'info');
 });
@@ -4713,7 +4726,7 @@ try { var mx = 0; c.announcements.forEach(function (a) { var v = parseInt(a && a
 }
 if (c.shop_name) DATA.shopName = c.shop_name;
 if (c._globalContact !== undefined) applyCachedContactUrl(c._globalContact);
-if (c._contactSub !== undefined) applyCachedContactSub(c._contactSub);
+if (c._contactSub !== undefined) applyCachedContactSub(c._contactSub); if (c._contactBtn !== undefined) applyCachedContactBtn(c._contactBtn);
 if (c._contactQr !== undefined) { window.__contactQr = c._contactQr || ''; window.__groupQr = c._groupQr || ''; window.__gzhQr = c._gzhQr || ''; }
 cachedVersion = c._homeVersion || '';
 usingRemote = true;
@@ -4792,7 +4805,7 @@ try {
 var _wc = JSON.parse(localStorage.getItem('wnzyq_shop_data') || 'null');
 if (_wc) {
 if (_wc._globalContact !== undefined) applyCachedContactUrl(_wc._globalContact);
-if (_wc._contactSub !== undefined) applyCachedContactSub(_wc._contactSub);
+if (_wc._contactSub !== undefined) applyCachedContactSub(_wc._contactSub); if (_wc._contactBtn !== undefined) applyCachedContactBtn(_wc._contactBtn);
 if (_wc._contactQr !== undefined) { window.__contactQr = _wc._contactQr || ''; window.__groupQr = _wc._groupQr || ''; window.__gzhQr = _wc._gzhQr || ''; }
 }
 } catch (eW) { if (window.__silent) window.__silent(eW); }
@@ -4823,7 +4836,7 @@ DATA.announcements = window.parseAnnouncements(res.settings, { filterHidden: tru
 try { var mx = 0; (DATA.announcements || []).forEach(function (a) { var v = parseInt(a && a.id) || 0; if (v > mx) mx = v; }); window.__annMaxId = mx; if (window.__annUnread) window.__annUnread(); } catch (e9) { if (window.__silent) window.__silent(e9); }
 if (res.settings.shop_name) DATA.shopName = res.settings.shop_name;
 window._globalContact = pickContactUrl(res.settings);
-window.__contactSub = pickContactSub(res.settings);
+window.__contactSub = pickContactSub(res.settings); window.__contactBtn = pickContactBtn(res.settings);
 window.__contactQr = res.settings.contact_qr || ''; window.__groupQr = res.settings.group_qr || ''; window.__gzhQr = res.settings.gzh_qr || '';
 __refreshContactBtnIfOpen();
 if (window.__kfPreconnect) window.__kfPreconnect(window._globalContact);
@@ -4843,7 +4856,7 @@ announcements: DATA.announcements,
 shop_name: DATA.shopName,
 _contactQr: window.__contactQr || '', _groupQr: window.__groupQr || '', _gzhQr: window.__gzhQr || '',
 _globalContact: window._globalContact || '',
-_contactSub: window.__contactSub,
+_contactBtn: window.__contactBtn, _contactSub: window.__contactSub,
 _homeVersion: res.version || ''
 });
 usingRemote = true;
@@ -4911,7 +4924,7 @@ total: (res[0] && res[0].total) || 0, totalPages: (res[0] && res[0].total_pages)
 announcement: DATA.announcement, announcementMode: DATA.announcementMode,
 announcements: DATA.announcements, shopName: DATA.shopName,
 _globalContact: window._globalContact,
-_contactSub: window.__contactSub,
+_contactBtn: window.__contactBtn, _contactSub: window.__contactSub,
 _contactQr: window.__contactQr || '', _groupQr: window.__groupQr || '', _gzhQr: window.__gzhQr || '',
 _changed: false, _wasSkel: false
 };
@@ -4949,7 +4962,7 @@ try { var mx = 0; (DATA.announcements || []).forEach(function (a) { var v = pars
 try { __mc.sets = res[2].settings || {}; __mc.t = Date.now(); } catch (e) { if (window.__silent) window.__silent(e); }
 if ((res[2].settings || {}).shop_name) { DATA.shopName = res[2].settings.shop_name; }
 window._globalContact = pickContactUrl(res[2].settings);
-window.__contactSub = pickContactSub(res[2].settings);
+window.__contactSub = pickContactSub(res[2].settings); window.__contactBtn = pickContactBtn(res[2].settings);
 window.__contactQr = (res[2].settings || {}).contact_qr || ''; window.__groupQr = (res[2].settings || {}).group_qr || ''; window.__gzhQr = (res[2].settings || {}).gzh_qr || '';
 __refreshContactBtnIfOpen();
 if (window.__kfPreconnect) window.__kfPreconnect(window._globalContact);
@@ -4976,7 +4989,7 @@ total: DATA.total, totalPages: DATA.totalPages, page: DATA.page, _backendPaged: 
 announcement: DATA.announcement, announcementMode: DATA.announcementMode,
 announcements: DATA.announcements, shopName: DATA.shopName,
 _globalContact: window._globalContact,
-_contactSub: window.__contactSub,
+_contactBtn: window.__contactBtn, _contactSub: window.__contactSub,
 _contactQr: window.__contactQr || '', _groupQr: window.__groupQr || '', _gzhQr: window.__gzhQr || '',
 _changed: _changed, _wasSkel: _wasSkel
 };
@@ -5001,7 +5014,7 @@ DATA.announcementMode = cached.announcementMode;
 DATA.announcements = cached.announcements;
 if (cached.shopName) DATA.shopName = cached.shopName;
 if (cached._globalContact !== undefined) applyCachedContactUrl(cached._globalContact);
-if (cached._contactSub !== undefined) applyCachedContactSub(cached._contactSub);
+if (cached._contactSub !== undefined) applyCachedContactSub(cached._contactSub); if (cached._contactBtn !== undefined) applyCachedContactBtn(cached._contactBtn);
 if (cached._contactQr !== undefined) { window.__contactQr = cached._contactQr || ''; window.__groupQr = cached._groupQr || ''; window.__gzhQr = cached._gzhQr || ''; }
 usingRemote = true;
 doRealFetch().then(function (res) {
@@ -5427,7 +5440,7 @@ __dedupFetch('/api/settings?_t=' + Date.now())
 .then(function (res) {
 if (res && res.settings) {
 window._globalContact = pickContactUrl(res.settings);
-window.__contactSub = pickContactSub(res.settings);
+window.__contactSub = pickContactSub(res.settings); window.__contactBtn = pickContactBtn(res.settings);
 window.__contactQr = res.settings.contact_qr || ''; window.__groupQr = res.settings.group_qr || ''; window.__gzhQr = res.settings.gzh_qr || '';
 if (window.__kfPreconnect) window.__kfPreconnect(window._globalContact);
 __refreshContactBtnIfOpen();

@@ -1,0 +1,155 @@
+{
+ "cards": [
+  {
+   "tag": "DIV",
+   "cls": "card-shell stagger-in wn-casc",
+   "id": "",
+   "w": 1168,
+   "h": 96,
+   "txt": "移动 19元190G 通用卡 19 元月租，190G 通用流量，首月免月租 ¥1"
+  },
+  {
+   "tag": "DIV",
+   "cls": "product-card",
+   "id": "",
+   "w": 1168,
+   "h": 96,
+   "txt": "移动 19元190G 通用卡 19 元月租，190G 通用流量，首月免月租 ¥1"
+  },
+  {
+   "tag": "IMG",
+   "cls": "card-img wn-lqip wn-lqip-in img-in",
+   "id": "",
+   "w": 96,
+   "h": 96,
+   "txt": ""
+  },
+  {
+   "tag": "DIV",
+   "cls": "card-body",
+   "id": "",
+   "w": 1072,
+   "h": 96,
+   "txt": "移动 19元190G 通用卡 19 元月租，190G 通用流量，首月免月租 ¥1"
+  },
+  {
+   "tag": "DIV",
+   "cls": "card-title",
+   "id": "",
+   "w": 970,
+   "h": 20,
+   "txt": "移动 19元190G 通用卡"
+  },
+  {
+   "tag": "DIV",
+   "cls": "card-desc",
+   "id": "",
+   "w": 970,
+   "h": 19,
+   "txt": "19 元月租，190G 通用流量，首月免月租"
+  }
+ ],
+ "favBtns": [
+  {
+   "tag": "BUTTON",
+   "cls": "fav-entry is-empty",
+   "id": "favEntry",
+   "w": 79,
+   "h": 22,
+   "txt": "收藏 0"
+  },
+  {
+   "tag": "svg",
+   "cls": "[object SVGAnimatedString]",
+   "id": "",
+   "w": 14,
+   "h": 14,
+   "txt": ""
+  },
+  {
+   "tag": "SPAN",
+   "cls": "fav-entry-label",
+   "id": "",
+   "w": 24,
+   "h": 12,
+   "txt": "收藏"
+  },
+  {
+   "tag": "SPAN",
+   "cls": "fav-entry-num",
+   "id": "favEntryNum",
+   "w": 7,
+   "h": 12,
+   "txt": "0"
+  }
+ ],
+ "cats": [
+  {
+   "tag": "DIV",
+   "cls": "category-tag active",
+   "id": "",
+   "w": 70,
+   "h": 40,
+   "txt": "全部"
+  },
+  {
+   "tag": "DIV",
+   "cls": "category-tag",
+   "id": "",
+   "w": 84,
+   "h": 40,
+   "txt": "流量卡"
+  },
+  {
+   "tag": "DIV",
+   "cls": "category-tag",
+   "id": "",
+   "w": 84,
+   "h": 40,
+   "txt": "物联卡"
+  },
+  {
+   "tag": "DIV",
+   "cls": "category-tag",
+   "id": "",
+   "w": 98,
+   "h": 40,
+   "txt": "宽带专线"
+  },
+  {
+   "tag": "DIV",
+   "cls": "cat-line",
+   "id": "",
+   "w": 70,
+   "h": 2,
+   "txt": ""
+  }
+ ],
+ "sortBtns": [],
+ "topbar": [
+  {
+   "tag": "BUTTON",
+   "cls": "tab btn-fit-soft",
+   "id": "topContact",
+   "w": 111,
+   "h": 40,
+   "txt": "咨询客服"
+  },
+  {
+   "tag": "BUTTON",
+   "cls": "tab btn-fit-soft",
+   "id": "topShare",
+   "w": 84,
+   "h": 40,
+   "txt": "分享"
+  },
+  {
+   "tag": "BUTTON",
+   "cls": "tab btn-fit-soft",
+   "id": "topAnn",
+   "w": 84,
+   "h": 40,
+   "txt": "公告"
+  }
+ ]
+}

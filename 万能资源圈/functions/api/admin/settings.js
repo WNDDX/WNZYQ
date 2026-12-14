@@ -15,7 +15,9 @@ import { parsePerms, can } from '../../_perms.js';
      就意味着"提交了会被静默丢弃、还返回 ok:true"（假成功），下面 onRequestPut 里专门拦成 400。
    v8xx-2（老板：弹窗里那颗跳转键上显示的字也要能改）：
    + group_btn / gzh_btn（群聊 / 公众号讯的按键文字）。contact_btn 同样不在白名单，见 LOCKED_KEYS。 */
-const ALLOWED_KEYS = ['shop_name', 'shop_logo', 'contact_url', 'group_url', 'contact_qr', 'group_qr', 'gzh_qr', 'announcement', 'announcement_mode', 'announcements', 'resource_bind_limit', 'sub_freeze', 'contact_sub', 'group_title', 'group_sub', 'gzh_title', 'gzh_sub', 'gzh_url', 'group_btn', 'gzh_btn'] /* R54：r2_public_base 已废弃删除（图片走 /img/ 路由，无需直连地址） */
+/* v816（A1）：contact_btn 解锁——弹窗里那颗跳转键的文字，后台可改、可保存、留空回落出厂「咨询客服」
+   （与 group_btn/gzh_btn 同一条口径 __btnText 的 v || def）。此前它在 LOCKED_KEYS 里、提交会 400。 */
+const ALLOWED_KEYS = ['shop_name', 'shop_logo', 'contact_url', 'group_url', 'contact_qr', 'group_qr', 'gzh_qr', 'announcement', 'announcement_mode', 'announcements', 'resource_bind_limit', 'sub_freeze', 'contact_sub', 'group_title', 'group_sub', 'gzh_title', 'gzh_sub', 'gzh_url', 'group_btn', 'gzh_btn', 'contact_btn'] /* R54：r2_public_base 已废弃删除（图片走 /img/ 路由，无需直连地址） */
 
 /* v8xx：老板锁死的键 —— 出现在请求体里就**显式 400**，不许静默丢弃。
    现状是「不在 ALLOWED_KEYS 就跳过、照样 ok:true」，于是任何人（或将来某个前端）
@@ -24,9 +26,9 @@ const ALLOWED_KEYS = ['shop_name', 'shop_logo', 'contact_url', 'group_url', 'con
    v8xx-2：contact_btn 并列进锁死表 —— 【咨询客服】这四个字在导航页/资源页/管理页都用，
    改了访客认不出是客服（老板原话）。它的出厂值在 _utils.js 的 CONTACT_BUTTON_DEFAULTS，
    读取时照常下发，只是**不接受写入**。 */
+/* v816（A1）：contact_btn 已从锁死表移除（改由 ALLOWED_KEYS 放行）。只剩 contact_title 锁死。 */
 const LOCKED_KEYS = {
   contact_title: { name: '咨询客服', msg: '咨询客服名称不可修改，只能改副标题' },
-  contact_btn: { name: '咨询客服', msg: '咨询客服按键文字固定不可修改' },
 };
 
 /* v8xx：三键文案的长度上限。依据是导航页按钮的实际宽度，不是拍脑袋：
@@ -41,9 +43,9 @@ const LOCKED_KEYS = {
 const TITLE_MAX = 12;
 const SUB_MAX = 20;
 const BTN_MAX = 8;
-const TEXT_LIMIT = { group_title: TITLE_MAX, gzh_title: TITLE_MAX, contact_sub: SUB_MAX, group_sub: SUB_MAX, gzh_sub: SUB_MAX, group_btn: BTN_MAX, gzh_btn: BTN_MAX };
+const TEXT_LIMIT = { group_title: TITLE_MAX, gzh_title: TITLE_MAX, contact_sub: SUB_MAX, group_sub: SUB_MAX, gzh_sub: SUB_MAX, group_btn: BTN_MAX, gzh_btn: BTN_MAX, contact_btn: BTN_MAX };
 /* 超长报错时怎么称呼这个键——写在一张表里，别在判断里堆三元表达式 */
-const TEXT_LABEL = { group_title: '名称', gzh_title: '名称', group_btn: '按键文字', gzh_btn: '按键文字' };
+const TEXT_LABEL = { group_title: '名称', gzh_title: '名称', group_btn: '按键文字', gzh_btn: '按键文字', contact_btn: '按键文字' };
 
 export async function onRequestGet(context) {
   const { env, request } = context;

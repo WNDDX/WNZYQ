@@ -260,6 +260,25 @@ try { window.open(u, '_blank'); } catch (e) { if (window.__silent) window.__sile
 window.closeContactModal = close;
 }
 
+
+function __kfQrBox(box, want, imgId, titleSel) {
+if (!box) return null;
+var qr = box.querySelector('.kf-qr');
+if (!want) {
+if (qr && qr.parentNode) qr.parentNode.removeChild(qr);
+return null;
+}
+if (!qr) {
+qr = document.createElement('div');
+qr.className = 'kf-qr';
+qr.innerHTML = '<img id="' + imgId + '" alt="二维码" />';
+var title = titleSel ? box.querySelector(titleSel) : null;
+if (title && title.parentNode) title.parentNode.insertBefore(qr, title.nextSibling);
+else box.insertBefore(qr, box.firstChild);
+}
+return qr.querySelector('img');
+}
+
 window.__kfPreconnect = function (url) {
 try {
 if (!url || !/^https?:\/\//.test(url)) return;
@@ -279,7 +298,9 @@ window.__kfPreconnect(url);
 ensureKfModal();
 var _tEl = document.getElementById('kfTitle');
 if (_tEl) _tEl.textContent = opts.title || '咨询客服';
-var img = document.getElementById('kfQrImg');
+var _kfBox = document.querySelector('#kfMask .kf-box');
+
+var img = __kfQrBox(_kfBox, qrImg !== '', 'kfQrImg', '#kfTitle');
 
 var _qrBoxEl = img ? img.parentNode : null;
 function __qrBusy(on) {
@@ -348,7 +369,7 @@ img.src = _s2;
 if (img.complete && img.naturalWidth) { img.style.opacity = ''; img.classList.add('kf-qr-in'); __qrBusy(false); }
 return;
 }
-if (Date.now() - _qrWaitAt > 2000) { clearInterval(_qrWait); img.onerror(); }
+if (Date.now() - _qrWaitAt > 2000) { clearInterval(_qrWait); __kfQrBox(_kfBox, false, 'kfQrImg', '#kfTitle'); }
 }, 150);
 } else { img.onerror(); }
 if (window.__bindQrLightbox) window.__bindQrLightbox(img);
@@ -415,8 +436,11 @@ if (im) im.onerror = function () { this.onerror = null; this.classList&&this.cla
 }
 var jb = m.querySelector('button[data-u]');
 if (jb) jb.setAttribute('data-u', url || '');
-var im = document.getElementById('kfFallbackImg');
-if (im) { var _fbQ = window.__kefuQrSrc() || ''; if (_fbQ && /^https?:\/\//i.test(_fbQ)) _fbQ = (typeof window.__imgSrcProxy === 'function') ? window.__imgSrcProxy(_fbQ) : ('/api/img-proxy?u=' + encodeURIComponent(_fbQ)); im.src = _fbQ || KF_QRF(); }
+var _fbBox = m.querySelector('.kf-box');
+var _fbQ = window.__kefuQrSrc() || '';
+
+var im = __kfQrBox(_fbBox, !!_fbQ, 'kfFallbackImg', '.kf-title');
+if (im) { if (_fbQ && /^https?:\/\//i.test(_fbQ)) _fbQ = (typeof window.__imgSrcProxy === 'function') ? window.__imgSrcProxy(_fbQ) : ('/api/img-proxy?u=' + encodeURIComponent(_fbQ)); im.onerror = function () { this.onerror = null; if (this.classList) this.classList.add('media-fail'); this.src = KF_QRF(); }; im.src = _fbQ; }
 try { document.querySelectorAll('video').forEach(function (v) { if (!v.closest('#kfFallback, .kf-box, .kf-mask, .modal-mask, .ann-modal, .share-mask, .lightbox, .stat-modal')) { v.dataset.__kfFbHid = '1'; try { v.pause(); } catch (e) { if (window.__silent) window.__silent(e); } v.style.visibility = 'hidden'; } }); } catch (e) { if (window.__silent) window.__silent(e); }
 m.style.display = 'flex';
 if (window.lockBodyScroll) window.lockBodyScroll(true);
