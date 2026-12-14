@@ -763,6 +763,10 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="info-fold" data-tip="展开或收起" id="edContactFold" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="info-panel" id="edContactPanel">
+ <div class="extc-sw-row">
+  <label class="extc-sw"><input type="checkbox" id="edContactCustom"><i><b></b></i><span>自定义弹窗</span></label>
+ </div>
+ <span id="edContactCustomNote" style="display:block;margin:-2px 0 10px;font-size:12px;line-height:1.6;color:var(--text-light)">关闭时使用系统专属客服，开启后可自定义本资源的弹窗内容</span>
 <div data-fs="edcontact"></div>
  <div class="info-panel-btns is-single">
  <button type="button" class="modal-close btn-fit-soft" id="edContactCollapse" data-pri="3"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg><span class="btn-lab">收起</span></button>
@@ -1047,6 +1051,9 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <script src="/assets/admin-media.js" defer></script>
  <script src="/assets/admin-data.js" defer></script><script src="/assets/admin-import.js" defer></script>
  <script src="/assets/ext-collect.js" defer></script>
+ <!-- v816d 兜底：客服字段组改由 wm-components.js 的 __wnFieldSet 生成。
+      若该脚本没加载成功（404 / 被拦），字段区会是空白——这里给一句可见提示，别让人对着空面板发呆。 -->
+ <script>window.addEventListener('load',function(){try{if(typeof window.__wnFieldBoot!=='function'){var h=document.querySelectorAll('[data-fs]');for(var i=0;i<h.length;i++){if(!h[i].children.length)h[i].innerHTML='<span style="display:block;padding:8px 0;font-size:12px;color:var(--text-light)">字段加载失败，请刷新页面重试</span>';}}}catch(e){}});</script>
  <!-- v307：bfcache 恢复时不再强制刷新——根治"切回来闪一下" -->
  <script>window.addEventListener('pageshow', function (e) { if (e.persisted) { try { if (window.__saveEditingDraft) window.__saveEditingDraft(); } catch (e) {} } });</script>
  <!-- 独立兜底登录脚本：仅当主脚本解析/加载失败时接管登录（双保险，不覆盖主脚本的正常 doLogin） -->
