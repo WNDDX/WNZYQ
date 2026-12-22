@@ -1551,13 +1551,16 @@ if (tg && window.__foldAnim) {
 
 var _tagCloseH = 0;
 try {
-var _tcs2 = getComputedStyle(tg);
-var _tmt2 = parseFloat(_tcs2.marginTop) || 0;
+
 var _tfc2 = tg.querySelector('.u-tag');
-var _tfh2 = _tfc2 ? _tfc2.getBoundingClientRect().height : 0;
-if (_tfh2 > 0) _tagCloseH = Math.round(_tmt2 + _tfh2);
+var _tfh2 = 0;
+if (_tfc2) {
+try { _tfh2 = parseFloat(getComputedStyle(_tfc2).height) || 0; } catch (eH6) { _tfh2 = 0; }
+if (!(_tfh2 > 0)) _tfh2 = _tfc2.offsetHeight || 0;
+}
+if (_tfh2 > 0) _tagCloseH = Math.ceil(_tfh2) + 1;
 } catch (eTH) { _tagCloseH = 0; }
-if (!_tagCloseH || _tagCloseH < 12) _tagCloseH = 25;
+if (!_tagCloseH || _tagCloseH < 12) _tagCloseH = 22;
 window.__foldAnim(tg, !clipped, function () { if (box) box.classList.toggle('is-clipped', clipped); }, { dur: 220, closedMaxHeight: _tagCloseH });
 } else if (box) {
 box.classList.toggle('is-clipped', clipped);

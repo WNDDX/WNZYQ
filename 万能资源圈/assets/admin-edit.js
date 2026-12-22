@@ -1558,13 +1558,17 @@ var willCollapse = !tb.classList.contains('rte-collapsed');
 var _closedH = 0;
 try {
 if (!willCollapse) {
-_closedH = Math.round(tb.getBoundingClientRect().height);
+
+var _h5 = 0;
+try { _h5 = parseFloat(getComputedStyle(tb).height) || 0; } catch (eH5) { _h5 = 0; }
+if (!(_h5 > 0)) _h5 = tb.offsetHeight || 0;
+_closedH = _h5 > 0 ? (Math.ceil(_h5) + 1) : 0;
 if (_closedH > 0) tb.dataset.foldClosedH = String(_closedH);
 } else {
 _closedH = Number(tb.dataset.foldClosedH || 0) || 0;
 }
 } catch (eCH) { _closedH = 0; }
-if (!(_closedH >= 20)) _closedH = 48;
+if (!(_closedH >= 20)) _closedH = 49;
 window.__foldAnim(tb, !willCollapse, function () { tb.classList.toggle('rte-collapsed'); }, { dur: 220, closedMaxHeight: _closedH });
 x.title = '展开或收起'; try { x.setAttribute('aria-label', '展开或收起'); } catch (eT) {}
 } catch (e0) { if (window.__silent) window.__silent(e0); try { tb.classList.toggle('rte-collapsed'); } catch (e0b) {} }

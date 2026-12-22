@@ -2312,10 +2312,12 @@ for (var _i = 0; _i < bar.children.length; _i++) {
 var _k = bar.children[_i];
 var _ks = getComputedStyle(_k);
 if (_ks.position === 'absolute' || _ks.position === 'fixed' || _ks.display === 'none') continue;
-var _kh = _k.getBoundingClientRect().height;
+var _kh = 0;
+try { _kh = parseFloat(getComputedStyle(_k).height) || 0; } catch (eKH) { _kh = 0; }
+if (!(_kh > 0)) _kh = _k.offsetHeight || 0;
 if (_kh > _mh) _mh = _kh;
 }
-if (_mh > 0) _line = Math.ceil(_pt + _mh);
+if (_mh > 0) _line = Math.ceil(_pt + _mh) + 1;
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 if (!_line) _line = 30;
 if (window.__foldAnim) window.__foldAnim(bar, open, function () { bar.classList.toggle('expanded', open); }, { closedMaxHeight: _line, dur: 220 });
@@ -5499,11 +5501,12 @@ var categoryBar = document.getElementById('categoryBar');
 catToggle.addEventListener('click', function () {
 var _overflow = categoryBar.scrollWidth > categoryBar.clientWidth + 2;
 catExpanded = _overflow ? !catExpanded : false;
+var __CAT_BAR_CLOSED_H = 58;
 if (window.__foldAnim) {
-window.__foldAnim(categoryBar, catExpanded, function () { categoryBar.classList.toggle('expanded', catExpanded); }, { closedMaxHeight: 56, extra: 16, dur: 220 });
+window.__foldAnim(categoryBar, catExpanded, function () { categoryBar.classList.toggle('expanded', catExpanded); }, { closedMaxHeight: __CAT_BAR_CLOSED_H, extra: 16, dur: 220 });
 } else {
 categoryBar.classList.toggle('expanded', catExpanded);
-try { categoryBar.style.maxHeight = catExpanded ? (categoryBar.scrollHeight + 16) + 'px' : '56px'; } catch (eMH) {}
+try { categoryBar.style.maxHeight = catExpanded ? (categoryBar.scrollHeight + 16) + 'px' : (__CAT_BAR_CLOSED_H + 'px'); } catch (eMH) {}
 }
 this.classList.toggle('open', catExpanded);
 if (!_overflow) { var _ar = this.querySelector('.toggle-arrow'); if (_ar) { _ar.style.transform = 'rotate(0deg)'; setTimeout(function () { if (!catExpanded && _ar) _ar.style.transform = 'rotate(-90deg)'; }, 280); } }
@@ -5541,22 +5544,28 @@ var _wasExpanded = subCategoryBar.classList.contains('expanded');
 if (_wasExpanded) subCategoryBar.classList.remove('expanded');
 var _cs2 = getComputedStyle(subCategoryBar);
 var _pad2 = (parseFloat(_cs2.paddingTop) || 0) + (parseFloat(_cs2.paddingBottom) || 0);
-var _cr2 = _sc.getBoundingClientRect();
-var _row2 = _cr2.height;
-var _tops2 = _cr2.top;
+var _scH2 = 0;
+try { _scH2 = parseFloat(getComputedStyle(_sc).height) || 0; } catch (eH2) { _scH2 = 0; }
+if (!(_scH2 > 0)) _scH2 = _sc.offsetHeight || 0;
+var _row2 = _scH2;
+var _minTop2 = _sc.offsetTop;
 var _kids2 = subCategoryBar.children;
 for (var _j2 = 0; _j2 < _kids2.length; _j2++) {
 var _kj2 = _kids2[_j2];
 var _kjs2 = getComputedStyle(_kj2);
 if (_kjs2.display === 'none' || _kjs2.position === 'absolute') continue;
-var _kjr2 = _kj2.getBoundingClientRect();
-if ((_kjr2.top - _tops2) < 1 && _kjr2.height > _row2) _row2 = _kjr2.height;
+if (_kj2.offsetTop <= _minTop2 + 1) {
+var _kh2 = 0;
+try { _kh2 = parseFloat(getComputedStyle(_kj2).height) || 0; } catch (eK2) { _kh2 = 0; }
+if (!(_kh2 > 0)) _kh2 = _kj2.offsetHeight || 0;
+if (_kh2 > _row2) _row2 = _kh2;
 }
-_lh = Math.ceil(_pad2 + _row2);
+}
+_lh = Math.ceil(_pad2 + _row2) + 1;
 if (_wasExpanded) subCategoryBar.classList.add('expanded');
 }
 } catch (e0) { if (window.__silent) window.__silent(e0); }
-if (!_lh) _lh = 36;
+if (!_lh) _lh = 37;
 if (window.__foldAnim) window.__foldAnim(subCategoryBar, subCatExpanded, function () { subCategoryBar.classList.toggle('expanded', subCatExpanded); }, { closedMaxHeight: _lh, extra: 12, dur: 220 });
 else {
 subCategoryBar.classList.toggle('expanded', subCatExpanded);
@@ -6459,8 +6468,10 @@ function syncFold() {
 var pills = tabs.children;
 var lineH = 0, multi = false;
 if (pills.length) {
-var first = pills[0].getBoundingClientRect();
-lineH = Math.ceil(first.height + 20);
+var _firstH = 0;
+try { _firstH = parseFloat(getComputedStyle(pills[0]).height) || 0; } catch (eFH) { _firstH = 0; }
+if (!(_firstH > 0)) _firstH = pills[0].offsetHeight || 0;
+lineH = Math.ceil(_firstH + 20);
 var multi = tabs.scrollWidth > tabs.clientWidth + 2;
 }
 fold.hidden = !multi;
@@ -6488,7 +6499,9 @@ for (var _ti = 0; _ti < tabs.children.length; _ti++) {
 var _tk = tabs.children[_ti];
 var _tks = getComputedStyle(_tk);
 if (_tks.position === 'absolute' || _tks.position === 'fixed' || _tks.display === 'none') continue;
-var _tkh = _tk.getBoundingClientRect().height;
+var _tkh = 0;
+try { _tkh = parseFloat(getComputedStyle(_tk).height) || 0; } catch (eTKH) { _tkh = 0; }
+if (!(_tkh > 0)) _tkh = _tk.offsetHeight || 0;
 if (_tkh > _tmh) _tmh = _tkh;
 }
 if (_tmh > 0) _closed = Math.ceil(_tp + _tmh);
