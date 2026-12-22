@@ -18,12 +18,20 @@
  *   → 200 { ok:true, code, name, count, updated_at, expires_at }
  *
  * GET /api/fav/share?code=A7K2M9QC
- *   → 200 { ok:true, code, name, ids:[...], count, updated_at, expires_at }
- *   → 400 格式错 / 404 不存在 / 410 已过期
+ *   v7.1（收藏/订阅一体化）：**先查新链接表 fav_links**，命中就现场去 fav_spaces 取实时内容
+ *     → 200 { ok:true, source:'space', code, boxId, name, items:[…], ids:[…], count, updated_at, isOwner }
+ *   没命中才回落下面的旧快照（老码继续能用）
+ *     → 200 { ok:true, source:'legacy', code, name, ids:[...], count, updated_at, expires_at, isOwner:false }
+ *   → 400 格式错 / 404 不存在
+ *   v7.1：**停用 30 天过期** —— 不再因为 expires_at 已过就返回 410 并把行删掉（那会让所有老码
+ *        在一夜之间集体失效）。现在过期只影响"要不要清理"，不影响"能不能打开"；已被删的旧码照旧 404。
  *
- * 表：fav_shares(code, ids, name, created_at, updated_at, expires_at)，懒建 + 幂等补列。
+ * 表：fav_links/fav_spaces（v7.1 新表，见 api/fav/space/_lib.js）+ fav_shares（旧快照，懒建 + 幂等补列）。
  */
 import { json, readJSON, rateLimit, genResourceCode } from '../../_utils.js';
+import {
+  ensureFavSpaceTables, readGid, readSpaceData, cleanItems,
+} from './space/_lib.js';
 
 const CODE_LEN = 8;               /* 新码长度＝资源解锁码长度（R221 口径） */
 const CODE_LEN_LEGACY = 6;        /* v740 及以前发出去的历史码，只判不改 */
@@ -96,8 +104,75 @@ function __cleanName(name) {
   let s = String(name == null ? '' : name).replace(/[\r\n\t]/g, ' ').trim().slice(0, 12);
   return s || '收藏夹';
 }
-async function __purgeExpired(env) {
-  try { await env.DB.prepare("DELETE FROM fav_shares WHERE expires_at < datetime('now','+8 hours')").run(); } catch (e) {}
+/* v7.1：__purgeExpired（到期即 DELETE 旧快照）已删除。
+   契约要求「停用 30 天过期」——老板的方案里旧码要有备无患地永久可用，
+   一旦这批行被主动清掉就再也找不回来了（用户拿旧链接来问"为什么失效"，运维也无从恢复）。
+   将来真要清理，交给离线的运维任务按明确名单做，不在读路径上做不可逆的删除。 */
+
+/* ===== v7.1：新链接（fav_links → fav_spaces）优先 =====================================
+   命中就返回实时内容（主人改了夹，订阅者立刻看到）；没命中返回 null，由调用方回落旧快照。
+   这里**任何异常都返回 null**（不是 500）：新表还没建、数据坏了，都不能让老码打不开。 */
+async function __getSpaceShare(env, request, code) {
+  let link = null;
+  try {
+    await ensureFavSpaceTables(env);
+    link = await env.DB.prepare('SELECT code, space_id, box_id, last_access_at FROM fav_links WHERE code = ?')
+      .bind(code).first();
+  } catch (e) {
+    return null;
+  }
+  if (!link) return null;
+
+  const boxId = String(link.box_id || '');
+  const gid = readGid(request);
+  const isOwner = !!gid && gid === String(link.space_id || '');
+
+  let space = null;
+  try {
+    space = await env.DB.prepare('SELECT id, data, updated_at FROM fav_spaces WHERE id = ?')
+      .bind(link.space_id).first();
+  } catch (e) { space = null; }
+
+  const data = readSpaceData(space && space.data);
+  const box = data.boxes.find((b) => b && typeof b === 'object' && String(b.id) === boxId) || null;
+
+  /* 访问时间：给"这个链接还有没有人在用"留依据（失败不算错，分享页照开） */
+  try {
+    await env.DB.prepare('UPDATE fav_links SET last_access_at = ? WHERE code = ?').bind(__bjNow(0), code).run();
+  } catch (e) {}
+
+  if (!box) {
+    /* 码是有效的，但那个夹已经被删了/还没上传过。**仍然 200**：让前端显示空态而不是"页面出错"。
+       注意 isOwner 在这里按契约固定 false —— 这个链接已经指向不到任何内容了。 */
+    return json({
+      ok: true,
+      source: 'space',
+      code: code,
+      boxId: boxId,
+      name: '收藏夹',
+      items: [],
+      ids: [],
+      count: 0,
+      updated_at: (space && space.updated_at) || '',
+      isOwner: false,
+    });
+  }
+
+  const c = cleanItems(box.items);
+  const items = c.items;
+  const ids = items.map((it) => it.id);
+  return json({
+    ok: true,
+    source: 'space',
+    code: code,
+    boxId: boxId,
+    name: String(box.name || '').trim() || '收藏夹',
+    items: items,
+    ids: ids,
+    count: items.length,
+    updated_at: (space && space.updated_at) || '',
+    isOwner: isOwner,
+  });
 }
 
 export async function onRequestPost(context) {
@@ -112,7 +187,7 @@ export async function onRequestPost(context) {
   if (!ids.length) return json({ ok: false, msg: '暂无可分享的收藏' }, 400);
 
   await ensureFavSharesTable(env);
-  await __purgeExpired(env);
+  /* v7.1：不再 __purgeExpired —— 到期只"不再清理"，不"不再可用"（见文件头注释与 __purgeExpired 处的说明） */
 
   const now = __bjNow(0);
   const exp = __bjNow(TTL_DAYS);
@@ -166,6 +241,11 @@ export async function onRequestGet(context) {
     return json({ ok: false, msg: '收藏码格式不正确' }, 400);
   }
 
+  /* v7.1 第 1 步：新链接优先（实时内容）。命中即返回，不再往下走旧快照。 */
+  const spaceShare = await __getSpaceShare(env, request, code);
+  if (spaceShare) return spaceShare;
+
+  /* v7.1 第 2 步：回落旧快照（老码继续能用），响应加 source:'legacy' */
   let row = null;
   try {
     row = await env.DB.prepare('SELECT code, ids, name, created_at, updated_at, expires_at FROM fav_shares WHERE code = ?')
@@ -177,21 +257,17 @@ export async function onRequestGet(context) {
   }
   if (!row) return json({ ok: false, msg: '收藏码不存在' }, 404);
 
-  let expired = false;
-  try {
-    const chk = await env.DB.prepare("SELECT (expires_at < datetime('now','+8 hours')) AS exp FROM fav_shares WHERE code = ?").bind(code).first();
-    expired = !!(chk && chk.exp);
-  } catch (e) { expired = false; }
-  if (expired) {
-    try { await env.DB.prepare('DELETE FROM fav_shares WHERE code = ?').bind(code).run(); } catch (e) {}
-    return json({ ok: false, msg: '收藏码已过期' }, 410);
-  }
+  /* v7.1：**不再判过期**。原来这里 expires_at 已过 → DELETE 行 + 410，
+     于是所有 30 天前发出去的收藏码集体失效且数据被抹掉，用户没有任何补救办法。
+     现在过期只是元信息，照常返回内容（老链接永久有效）。已被删掉的旧码自然还是 404。 */
 
   let ids = [];
   try { ids = JSON.parse(row.ids); } catch (e) { ids = []; }
   const clean = __cleanIds(ids);
   return json({
     ok: true,
+    source: 'legacy',
+    isOwner: false,
     code: code,
     name: row.name || '',
     ids: clean,
