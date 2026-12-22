@@ -5435,6 +5435,7 @@ if (window.__ctxMenu) setup(); else window.addEventListener('DOMContentLoaded', 
 })();
 renderShopInfo();
 updateTopbarHeight();
+window.showAnnDefault = (typeof showAnnDefault === 'function') ? showAnnDefault : window.showAnnDefault;
 initData();
 window.addEventListener('storage', function (e) {
 if (e.key === 'wnzyq_kf_url_updated') {

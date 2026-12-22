@@ -294,6 +294,8 @@ document.head.appendChild(lk);
 
 window.openContactModal = function (url, qrImg, tip, btnText, opts) {
 opts = opts || {};
+
+var _qrLateFn = (typeof opts.qrLate === 'function') ? opts.qrLate : null;
 window.__kfPreconnect(url);
 ensureKfModal();
 var _tEl = document.getElementById('kfTitle');
@@ -337,7 +339,8 @@ __qrBusy(false);
 
 
 var _qrSrc = qrImg;
-if (qrImg === undefined || qrImg === null) _qrSrc = window.__kefuQrSrc();
+
+if (qrImg === undefined || qrImg === null) _qrSrc = _qrLateFn ? _qrLateFn() : window.__kefuQrSrc();
 
 var _qrRaw = _qrSrc;
 
@@ -356,7 +359,8 @@ else { img.onerror(); }
 
 var _qrWaitAt = Date.now();
 var _qrWait = setInterval(function () {
-var _late = window.__kefuQrSrc();
+
+var _late = _qrLateFn ? _qrLateFn() : window.__kefuQrSrc();
 if (_late) {
 clearInterval(_qrWait);
 _qrRaw = _late;
@@ -369,6 +373,8 @@ img.src = _s2;
 if (img.complete && img.naturalWidth) { img.style.opacity = ''; img.classList.add('kf-qr-in'); __qrBusy(false); }
 return;
 }
+
+if (_qrLateFn && _late === '') { clearInterval(_qrWait); __kfQrBox(_kfBox, false, 'kfQrImg', '#kfTitle'); return; }
 if (Date.now() - _qrWaitAt > 2000) { clearInterval(_qrWait); __kfQrBox(_kfBox, false, 'kfQrImg', '#kfTitle'); }
 }, 150);
 } else { img.onerror(); }
