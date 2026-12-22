@@ -78,6 +78,9 @@ return v || '咨询客服';
 function resolveGlobalContact() {
 return (typeof window._globalContact === 'string') ? window._globalContact : getDefaultContact();
 }
+function __kefuQrArg() {
+return (window.__contactQr === undefined) ? undefined : (window.__kefuQrSrc() || '');
+}
 function applyCachedContactUrl(v) {
 if (v === undefined) return;
 window._globalContact = String(v === null ? '' : v).trim();
@@ -3884,8 +3887,8 @@ var _pq = String((currentProduct && currentProduct.contactQr) || '');
 if (window.openContactModal) { window.openContactModal(url, _pq, _cm.sub, _cm.btn, { title: _cm.title, green: true }); }
 else { window.openContactFallback(url, { green: true }); }
 } else {
-var _qr = window.__kefuQrSrc() || '';
-if (window.openContactModal) { window.openContactModal(url, _qr || undefined, null, resolveGlobalContactBtn(), { green: true }); } else { window.openContactFallback(url, { green: true }); }
+var _qr = __kefuQrArg();
+if (window.openContactModal) { window.openContactModal(url, _qr, null, resolveGlobalContactBtn(), { green: true }); } else { window.openContactFallback(url, { green: true }); }
 }
 };
 } else if (_qrNow) {
@@ -4397,7 +4400,7 @@ window.showToast = showToast;
 window.toast = showToast;
 topContactBtn.addEventListener('click', function () {
 var url = resolveGlobalContact();
-var _qr = window.__kefuQrSrc();
+var _qr = __kefuQrArg();
 if (!url && !_qr) {
 showToast('暂未设置客服链接', 'info');
 return;

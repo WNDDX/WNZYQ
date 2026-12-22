@@ -353,9 +353,6 @@ var list = filtered();
 if (!S.goods.length) {
 return empty('该列表暂无采集到的资源', '选一个平台点【采集】一次抓一批；抓不到的点【粘贴】，粘链接或整页内容一条条加');
 }
-if (!list.length) {
-return empty('暂无符合条件的资源', '请更换平台、清空关键词，或将状态切回【全部】后重试');
-}
 var n = selIds().length;
 var cur = S.platforms.filter(function (p) { return Number(p.id) === Number(S.curPf); })[0];
 var pfNote = cur && cur.note
@@ -378,6 +375,9 @@ var head = '<div class="extc-tools">' +
 '</select>' +
 '<span class="extc-cnt">' + list.length + ' 个' + (n ? '，已选 <b>' + n + '</b>' : '') + '</span>' +
 '</div>';
+if (!list.length) {
+return pfNote + head + empty('暂无符合条件的资源', '请更换平台、清空关键词，或将状态切回【全部】后重试');
+}
 var total = list.length;
 var pages = Math.max(1, Math.ceil(total / S.pageSize));
 if (S.page > pages) S.page = pages;
