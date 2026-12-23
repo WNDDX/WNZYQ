@@ -139,6 +139,18 @@ return '<div class="cp-item' + (on ? ' selected' : '') + '" role="option" aria-s
 }).join('');
 var cur = sel.options[sel.selectedIndex] || sel.options[0];
 if (cur) txt.textContent = cur.textContent;
+var syncFromSel = function () {
+var it0 = sel.options[sel.selectedIndex] || sel.options[0] || null;
+txt.textContent = it0 ? it0.textContent : '';
+txt.classList.toggle('placeholder', !sel.value);
+var v0 = String(sel.value == null ? '' : sel.value);
+Array.prototype.forEach.call(panel.querySelectorAll('.cp-item'), function (e2) {
+var on0 = String(e2.getAttribute('data-v') || '') === v0;
+e2.classList.toggle('selected', on0);
+if (e2.getAttribute('role') === 'option') e2.setAttribute('aria-selected', on0 ? 'true' : 'false');
+});
+};
+syncFromSel();
 var closeSelf = function () {
 pk.classList.remove('open');
 panel.classList.remove('open');
@@ -159,6 +171,7 @@ if (!pn && p2.dataset && p2.dataset.pickerId) pn = document.querySelector('.cat-
 if (pn) pn.classList.remove('open');
 });
 if (!willOpen) { closeSelf(); return; }
+syncFromSel();
 if (panel.parentNode !== document.body) document.body.appendChild(panel);
 pk.classList.add('open');
 panel.classList.add('open');
@@ -172,16 +185,10 @@ var it = e.target.closest ? e.target.closest('.cp-item') : null;
 if (!it) return;
 e.preventDefault(); e.stopPropagation();
 sel.value = it.getAttribute('data-v');
-txt.textContent = it.textContent;
-txt.classList.toggle('placeholder', !sel.value);
-panel.querySelectorAll('.cp-item').forEach(function (e2) {
-e2.classList.remove('selected');
-if (e2.getAttribute('role') === 'option') e2.setAttribute('aria-selected', 'false');
-});
-it.classList.add('selected');
-if (it.getAttribute('role') === 'option') it.setAttribute('aria-selected', 'true');
 closeSelf();
 try { sel.dispatchEvent(new Event('change', { bubbles: true })); } catch (e2) {}
+syncFromSel();
+try { setTimeout(syncFromSel, 0); } catch (eT) {}
 try { if (editor) editor.focus({ preventScroll: true }); } catch (e3) {}
 });
 });
