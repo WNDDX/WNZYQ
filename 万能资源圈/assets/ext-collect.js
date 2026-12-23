@@ -971,9 +971,12 @@ try { _ex = JSON.parse(g.extra || '{}') || {}; } catch (eX) { _ex = {}; }
 var _kv = Object.keys(_ex).filter(function (k) { return k !== 'raw' && _ex[k] !== '' && _ex[k] != null; });
 var _rawText = String(_ex.raw || '');
 var _buy = String(g.buy_url || g.src_url || '');
-var _badge = Number(g.missing || 0) >= 1
+var _missN = Number(g.missing || 0);
+var _badge = _missN >= 2
 ? '<span class="extc-badge bad">源站已移除</span>'
-: (g.status === 'used' ? '<span class="extc-badge ok">已发布</span>' : '<span class="extc-badge">未发布</span>');
+: (_missN === 1
+? '<span class="extc-badge">本轮未见到（下轮复核）</span>'
+: (g.status === 'used' ? '<span class="extc-badge ok">已发布</span>' : '<span class="extc-badge">未发布</span>'));
 var _meta = [esc(g.platform || '未归平台'), g.collected_at ? ('采集于 ' + esc(String(g.collected_at))) : ''].filter(Boolean).join('，');
 var NAMES = { price: '价格', pid: '源站编号（pid）', k: '店铺参数（k）', title: '原标题', shop: '店铺名', uid: '分销号（uid）' };
 var _kvHtml = _kv.map(function (k) {

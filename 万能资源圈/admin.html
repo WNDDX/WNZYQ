@@ -179,7 +179,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="admin-search" id="filterSearchBox">
  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
  <input type="text" id="adminSearch" maxlength="50" aria-label="搜索资源" placeholder="搜索资源名称" enterkeyhint="search" autocomplete="off" /><!-- v349 条4：与资源页搜索框同款——手机键盘直接显示【搜索】键、不弹历史记录 -->
- <button type="button" class="search-clear" id="adminSearchClear" title="清空" aria-label="清除搜索"><svg class="sc-ico" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><use href="#wn-ico-xc"/></svg></button><!-- v7.9（老板 12-23【全站搜索框 × 一直不在圈中心】）：与 shop.html #searchClear / wm-components SVG_X 同一段模板（单 svg 内圆+×，同一光栅化不偏移） -->
+ <button type="button" class="search-clear" id="adminSearchClear" title="清空" aria-label="清除搜索"><svg class="sc-ico" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><use href="#wn-ico-xc"/></svg></button><!-- v7.9（老板 12-23【全站搜索框 × 一直不在圈中心】）：与 shop.html #searchClear / wm-components SVG_X 同引公共 symbol #wn-ico-xc（圆+× 一个 symbol 一次光栅化），颜色走 .search-clear 的 --sc-bg/--sc-x -->
  </div>
  </div>
  </div>
