@@ -2,7 +2,7 @@
  * GET /api/admin/stats
  * 数据统计（需登录）
  */
-import { bjDayEndUtcExclusive, bjDayStartUtc, bjRangeFilter, ensureBindingsTable, ensureSoftDelete, json, requirePerm, toUtcStamp, RETENTION_DAYS } from '../../_utils.js';
+import { bjDayEndUtcExclusive, bjDayStartUtc, bjNow, bjRangeFilter, bjToday, ensureBindingsTable, ensureSoftDelete, json, requirePerm, toUtcStamp, RETENTION_DAYS } from '../../_utils.js';
 
 /* v616：60 秒同参记忆。
    背景：2026-11-12 线上 D1 免费额度（每日 500 万行读取）被用光，全站接口 500。
@@ -57,8 +57,8 @@ export async function onRequestGet(context) {
 
   // R168-③：时区统一北京时间口径（全系统统一，一天为北京时间 0:00-24:00）——
   // 存储仍为 UTC，所有按日/按小时聚合一律 date(x, '+8 hours') 切日；"今天/30天前"的默认范围也按北京日期取
-  const bjOffsetMs = 8 * 3600 * 1000;
-  const todayBJ = new Date(Date.now() + bjOffsetMs).toISOString().slice(0, 10);
+  // v7.8：北京"今天"用全站唯一实现（原 `new Date(Date.now() + 8*3600*1000)…` 本地写法已收敛）
+  const todayBJ = bjToday();
 
   // 日期范围参数
   const url = new URL(request.url);
@@ -80,8 +80,9 @@ export async function onRequestGet(context) {
   const startDate = _isDay(_rawStart) ? _rawStart : '';
   const endDate = _isDay(_rawEnd) ? _rawEnd : '';
 
-  // 计算30天前的日期（最大可查范围，北京口径）
-  const maxStartStr = new Date(Date.now() + bjOffsetMs - 29 * 86400000).toISOString().slice(0, 10);
+  // 计算30天前的日期（最大可查范围，北京口径）—— v7.8：`bjNow(-29).slice(0,10)` 与原来的
+  // `new Date(Date.now() + 8*3600*1000 - 29*86400000).toISOString().slice(0,10)` 逐字节相同
+  const maxStartStr = bjNow(-29).slice(0, 10);
 
   // 日期范围：自定义则用自定义，但开始日期不能早于30天前；否则默认近30天（均按北京日期）
   let effectiveStart = maxStartStr;

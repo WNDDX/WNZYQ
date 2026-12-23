@@ -428,10 +428,11 @@ totalPages = state.totalPages || 1;
 pageList = list;
 start = 0;
 } else {
-totalPages = Math.ceil(list.length / ADMIN_PAGE_SIZE);
-if (adminPage > totalPages) adminPage = totalPages;
+var __st = window.__slicePage(list, adminPage, ADMIN_PAGE_SIZE);
+totalPages = __st.totalPages;
+adminPage = __st.page;
 start = (adminPage - 1) * ADMIN_PAGE_SIZE;
-pageList = list.slice(start, start + ADMIN_PAGE_SIZE);
+pageList = __st.items;
 }
 __adminTotalPages = totalPages;
 function __buildProductRow(p, idx, catNameMap, searchKw) {
@@ -545,7 +546,7 @@ var _ut = '';
 if (_ua) {
 try {
 var _d = new Date(_ua.replace(' ', 'T') + 'Z');
-if (!isNaN(_d.getTime())) { _d = new Date(_d.getTime() + 8 * 3600e3); _ut = _d.toISOString().slice(5, 16).replace('T', ' '); }
+if (!isNaN(_d.getTime())) { _ut = window.bjFromMs(_d.getTime()).slice(5, 16); }
 } catch (eT) { if (window.__silent) window.__silent(eT); }
 }
 if (_ub) _segs.push({ cls: 'p-edit-by', text: _ub, title: '最后一次修改的账号：' + _ub });

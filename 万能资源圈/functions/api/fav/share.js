@@ -31,9 +31,9 @@
  *
  * 表：fav_links/fav_spaces（v7.1 新表，见 api/fav/space/_lib.js）+ fav_shares（旧快照，懒建 + 幂等补列）。
  */
-import { json, readJSON, rateLimit, genResourceCode } from '../../_utils.js';
+import { json, readJSON, rateLimit, genResourceCode, bjNow } from '../../_utils.js';
 import {
-  ensureFavSpaceTables, readGid, readSpaceData, cleanItems, hydrateItems,
+  ensureFavSpaceTables, readGid, readSpaceData, cleanItems, hydrateItems, readSpaceDataRaw,
 } from './space/_lib.js';
 
 const CODE_LEN = 8;               /* 新码长度＝资源解锁码长度（R221 口径） */
@@ -74,9 +74,10 @@ async function ensureFavSharesTable(env) {
   }
 }
 
+/* v7.8：北京时间收敛到 `_utils.js` 的 bjNow()（全站唯一实现）。保留函数名当薄包装，
+   __getSpaceShare / onRequestPost 里的调用点一个字都不用改。 */
 function __bjNow(offsetDays) {
-  const ms = Date.now() + 8 * 3600 * 1000 + (Number(offsetDays) || 0) * 86400 * 1000;
-  return new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+  return bjNow(offsetDays);
 }
 function __genCode() {
   /* v745：直接调资源解锁码那一支（functions/_utils.js · genResourceCode）——8 位、[A-Z0-9]、
@@ -136,7 +137,11 @@ async function __getSpaceShare(env, request, code) {
       .bind(link.space_id).first();
   } catch (e) { space = null; }
 
-  const data = readSpaceData(space && space.data);
+  /* v7.8：这行可能被冷归档了（data = `{"_archived":1}`，正文在 R2 fav-cold/<gid>.json）。
+     分享是**路人只读**路径 → restore:false：从 R2 读回来用，但**不写回 D1**
+     （不能因为有人点了分享就去改别人的行；主人下次 init 时才会自愈写回）。 */
+  const raw = space ? await readSpaceDataRaw(env, space, { restore: false }) : '{}';
+  const data = readSpaceData(raw);
   const box = data.boxes.find((b) => b && typeof b === 'object' && String(b.id) === boxId) || null;
 
   /* 访问时间：给"这个链接还有没有人在用"留依据（失败不算错，分享页照开） */

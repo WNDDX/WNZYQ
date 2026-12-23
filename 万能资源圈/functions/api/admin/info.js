@@ -3,9 +3,7 @@
  * 信息中心（需登录）：距上次查看的增量 + 今日概览 + 明细列表（谁/什么时候/做了什么）
  * 数据源：stats 表（view/contact/resource_unlock）+ resource_bindings 表（领取绑定），不建新表
  */
-import { json, requireAuth, requirePerm, ensureAdminUsers, ensureBindingsTable, ensureStatsColumns } from '../../_utils.js';
-
-const BJ = 8 * 3600 * 1000;
+import { json, requireAuth, requirePerm, ensureAdminUsers, ensureBindingsTable, ensureStatsColumns, bjToday } from '../../_utils.js';
 
 export async function onRequestGet(context) {
   try { /* v440 自诊断壳：线上真库错误直出 */
@@ -32,7 +30,7 @@ export async function onRequestGet(context) {
   if (last < floor) last = floor;
   /* v454：明细流窗口 = 最近 7 天（和【距上次查看】解耦） */
   // 今日 0 点（北京口径，与统计页一致）
-  const todayBJ = new Date(Date.now() + BJ).toISOString().slice(0, 10);
+  const todayBJ = bjToday(); /* v7.8：全站唯一实现（原 new Date(Date.now() + BJ)… 本地写法已收敛） */
   const todayStartUTC = new Date(new Date(todayBJ + 'T00:00:00+08:00').getTime() - 0).toISOString().slice(0, 19).replace('T', ' ');
 
   /* v587 用户 11-08：【全部统一 0 点刻度】。明细窗口原为【最近 24 小时】滚动窗口，与【今日概览】的自然日口径对不上，两个数永远打架。 */

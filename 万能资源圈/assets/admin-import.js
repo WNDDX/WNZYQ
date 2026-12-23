@@ -647,7 +647,7 @@ localStorage.setItem(IMP_HIST_KEY, JSON.stringify(a));
 } catch (e) {}
 }
 function bjNow() {
-return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(5, 16).replace('T', ' ');
+return window.bjNow().slice(5, 16);
 }
 function renderImpHist(host) {
 if (!host) return;
@@ -2181,7 +2181,7 @@ line.push('<div class="cs-row"><span>上次自动</span><b>' + st.last.at + '，
 
 var dT = new Date(String(st.lastAutoAt).replace(' ', 'T') + 'Z');
 var txt = isNaN(dT.getTime()) ? String(st.lastAutoAt).slice(5, 16)
-: new Date(dT.getTime() + 8 * 3600 * 1000).toISOString().slice(5, 16).replace('T', ' ');
+: window.bjFromMs(dT.getTime()).slice(5, 16);
 line.push('<div class="cs-row"><span>上次自动</span><b>' + txt + '</b></div>');
 }
 host.innerHTML = line.join('');
@@ -2368,7 +2368,7 @@ var days = 1, page = 1, q = '';
 function bjTime(v) {
 var d = new Date(String(v || '').replace(' ', 'T') + 'Z');
 if (isNaN(d.getTime())) return String(v || '');
-return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+return window.bjFromMs(d.getTime()).slice(0, 16);
 }
 var KIND_TXT = { js: '脚本错', promise: '异步错', resource: '加载失败', custom: '业务错' };
 
@@ -2589,7 +2589,7 @@ var RANGE_TXT = { 1: '1 天', 7: '7 天', 30: '30 天' };
 function bjTime(v) {
 var d = new Date(String(v || '').replace(' ', 'T') + 'Z');
 if (isNaN(d.getTime())) return String(v || '');
-return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+return window.bjFromMs(d.getTime()).slice(0, 16);
 }
 
 

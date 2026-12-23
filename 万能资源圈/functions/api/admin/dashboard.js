@@ -5,7 +5,7 @@
  * 重的统计明细（byProduct/trend/recent/hourly）留给用户切到 stats tab 时通过 admin/stats 拉取
  * 带版本号：客户端传 ?v=lastVersion，没变则返回 { unchanged: true }
  */
-import { bjRangeFilter, cleanProduct, ensureProductColumns, ensureSoftDelete, ensureVariantColumns, json, requirePerm, versionSuffix, versionToken } from '../../_utils.js';
+import { bjRangeFilter, bjToday, cleanProduct, ensureProductColumns, ensureSoftDelete, ensureVariantColumns, json, requirePerm, versionSuffix, versionToken } from '../../_utils.js';
 import { can, catScopeSQL, maskProductList, parsePerms } from '../../_perms.js';
 import { attachEnrich } from '../../_enrich.js';
 
@@ -141,8 +141,8 @@ export async function onRequestGet(context) {
   await ensureProductColumns(env);
   await ensureVariantColumns(env);
 
-  const bjOffsetMs = 8 * 3600 * 1000;
-  const todayBJ = new Date(Date.now() + bjOffsetMs).toISOString().slice(0, 10);
+  /* v7.8：北京"今天"用全站唯一实现 `_utils.bjToday()`（原 `new Date(Date.now() + 8*3600*1000)…` 本地写法） */
+  const todayBJ = bjToday();
   /* v8xx（性能问题 1：4 条 date() 毁索引）：
      原来这 4 条 COUNT 写的是
        `WHERE type='view' AND date(created_at,'+8 hours') >= ? AND date(created_at,'+8 hours') <= ?`

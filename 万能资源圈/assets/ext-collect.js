@@ -6,7 +6,8 @@ mask: null, busy: false, hint: '',
 q: '', status: '', page: 1, pageSize: (window.LIST_PAGE_SIZE || 20),
 pfPage: 1, runsPage: 1,
 runs: [], cats: [],
-goodsTotal: 0, goodsTrunc: false, goodsLimit: 0
+goodsTotal: 0, goodsTrunc: false, goodsLimit: 0,
+goodsTotalPages: 1, byPlatform: {}, byId: {}
 };
 var esc = window.escapeHtml || function (s) {
 return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -31,7 +32,7 @@ function bjShort(v) {
 var s = String(v == null ? '' : v); if (!s) return '';
 var d = new Date(s.replace(' ', 'T') + 'Z');
 if (isNaN(d.getTime())) return s.slice(5, 16);
-return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().slice(5, 16).replace('T', ' ');
+return window.bjFromMs(d.getTime()).slice(5, 16);
 }
 function bindSelects(root) {
 if (!root) return;
@@ -54,6 +55,22 @@ rows += '<div class="sk-line" style="height:13px;width:' + w + ';margin:9px 0"><
 return '<div class="extc-loading" aria-busy="true"><div class="skel" aria-hidden="true">' + rows + '</div></div>';
 }
 function selIds() { return Object.keys(S.sel).filter(function (k) { return S.sel[k]; }).map(Number); }
+function goodById(id) {
+var k = Number(id) || 0;
+var cur = (S.goods || []).filter(function (x) { return Number(x.id) === k; })[0];
+return cur || (S.byId && S.byId[k]) || null;
+}
+function goodsQuery(page) {
+return {
+op: 'goods.list',
+page: Number(page) > 0 ? Number(page) : S.page,
+page_size: S.pageSize,
+platform_id: Number(S.curPf) || 0,
+status: S.status || '',
+q: String(S.q || '').trim()
+};
+}
+function totalShown() { return Number(S.goodsTotal || 0) || (S.goods || []).length; }
 function nowStr() {
 var d = new Date(), p = function (n) { return n < 10 ? '0' + n : '' + n; };
 return p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
@@ -215,10 +232,22 @@ m.classList.remove('open');
 S.mask = null;
 setTimeout(function () { m.remove(); if (window.syncBodyLock) window.syncBodyLock(); }, 180);
 }
+function applyGoods(r) {
+if (!r || !r.ok) return;
+S.goods = r.goods || [];
+S.goodsTotal = Number(r.total || 0) || S.goods.length;
+S.goodsPage = Number(r.page || S.page) || 1;
+S.page = S.goodsPage;
+S.goodsTotalPages = Number(r.totalPages || 0) || Math.max(1, Math.ceil(S.goodsTotal / (S.pageSize || 20)));
+S.goodsTrunc = !!r.truncated;
+S.goodsLimit = Number(r.limit || 0) || 0;
+if (r.byPlatform && typeof r.byPlatform === 'object') S.byPlatform = r.byPlatform;
+(S.goods || []).forEach(function (g) { if (g && g.id != null) S.byId[g.id] = g; });
+}
 function loadAll() {
 return Promise.all([
 api('admin/external').catch(function () { return { ok: false }; }),
-api('admin/external', { method: 'POST', body: { op: 'goods.list' } }).catch(function () { return { ok: false }; })
+api('admin/external', { method: 'POST', body: goodsQuery() }).catch(function () { return { ok: false }; })
 ]).then(function (r) {
 if (r[0] && r[0].ok) {
 S.platforms = r[0].platforms || [];
@@ -226,39 +255,17 @@ S.me = r[0].me || null;
 if (!S.platforms.length) S.hint = '请点击右上角【+ 添加平台】，填写平台名称与商城地址';
 else if (S.curPf && !S.platforms.some(function (p) { return Number(p.id) === Number(S.curPf); })) S.curPf = 0;
 }
-if (r[1] && r[1].ok) {
-S.goods = r[1].goods || [];
-S.goodsTotal = Number(r[1].total || 0) || S.goods.length;
-S.goodsTrunc = !!r[1].truncated;
-S.goodsLimit = Number(r[1].limit || 0) || 0;
-}
+applyGoods(r[1]);
 render();
 });
 }
 function loadGoods() {
-return api('admin/external', { method: 'POST', body: { op: 'goods.list' } }).then(function (r) {
-if (r && r.ok) {
-S.goods = r.goods || [];
-S.goodsTotal = Number(r.total || 0) || S.goods.length;
-S.goodsTrunc = !!r.truncated;
-S.goodsLimit = Number(r.limit || 0) || 0;
-}
+return api('admin/external', { method: 'POST', body: goodsQuery() }).then(function (r) {
+applyGoods(r);
 render();
 });
 }
-function filtered() {
-var q = S.q.trim().toLowerCase();
-return S.goods.filter(function (g) {
-if (S.curPf && Number(g.platform_id) !== Number(S.curPf)) return false;
-if (S.status === 'new' && g.status === 'used') return false;
-if (S.status === 'used' && g.status !== 'used') return false;
-if (q) {
-var hay = (g.title || '') + ' ' + (g.platform || '') + ' ' + (g.src_url || '');
-if (hay.toLowerCase().indexOf(q) < 0) return false;
-}
-return true;
-});
-}
+function filtered() { return S.goods || []; }
 function render() {
 if (!S.mask) return;
 var m = S.mask;
@@ -278,7 +285,7 @@ var lab = btn.querySelector('.btn-lab');
 if (lab) lab.textContent = label + ' ' + n;
 else btn.textContent = label + ' ' + n;
 };
-__setTab('goods', '采集到的资源', S.goods.length);
+__setTab('goods', '采集到的资源', totalShown());
 __setTab('pf', '平台台账', S.platforms.length);
 __setTab('runs', '采集记录', S.runs.length);
 var nR = m.querySelector('#extcNRuns'); if (nR) nR.textContent = S.runs.length;
@@ -325,10 +332,11 @@ onPage: function (p4) { S.pfPage = p4; render(); }
 }
 var pagerEl = body.querySelector('#extcPager');
 if (pagerEl && window.buildUniPager) {
-var _t = filtered().length;
+var _t = totalShown();
+var _tp = Number(S.goodsTotalPages || 0) || Math.max(1, Math.ceil(_t / S.pageSize));
 window.buildUniPager(pagerEl, {
-page: S.page, totalPages: Math.max(1, Math.ceil(_t / S.pageSize)), total: _t, unit: '个',
-onPage: function (p2) { S.page = p2; render(); }
+page: S.page, totalPages: _tp, total: _t, unit: '个',
+onPage: function (p2) { S.page = p2; loadGoods(); }
 });
 }
 updateBatch();
@@ -356,14 +364,11 @@ function refreshSelUI() {
 if (!S.mask) return;
 var n = selIds().length;
 var cnt = S.mask.querySelector('.extc-cnt');
-if (cnt) cnt.innerHTML = filtered().length + ' 个' + (n ? '，已选 <b>' + n + '</b>' : '');
+if (cnt) cnt.innerHTML = totalShown() + ' 个' + (n ? '，已选 <b>' + n + '</b>' : '');
 updateBatch();
 }
 function renderGoods() {
 var list = filtered();
-if (!S.goods.length) {
-return empty('该列表暂无采集到的资源', '选一个平台点【采集】一次抓一批；抓不到的点【粘贴】，粘链接或整页内容一条条加');
-}
 var n = selIds().length;
 var cur = S.platforms.filter(function (p) { return Number(p.id) === Number(S.curPf); })[0];
 var pfNote = cur && cur.note
@@ -384,18 +389,17 @@ var head = '<div class="extc-tools">' +
 '<option value="new"' + (S.status === 'new' ? ' selected' : '') + '>未发布</option>' +
 '<option value="used"' + (S.status === 'used' ? ' selected' : '') + '>已发布</option>' +
 '</select>' +
-'<span class="extc-cnt">' + list.length + ' 个' + (n ? '，已选 <b>' + n + '</b>' : '') + '</span>' +
+'<span class="extc-cnt">' + totalShown() + ' 个' + (n ? '，已选 <b>' + n + '</b>' : '') + '</span>' +
 '</div>';
 var truncNote = S.goodsTrunc
 ? '<div class="extc-trunc">数据较多，仅显示最近 ' + (S.goodsLimit || S.goods.length) + ' 条（共 ' + (S.goodsTotal || S.goods.length) + ' 条）</div>'
 : '';
+var hasFilter = !!(String(S.q || '').trim() || S.status || Number(S.curPf) || 0);
 if (!list.length) {
+if (!hasFilter) return empty('该列表暂无采集到的资源', '选一个平台点【采集】一次抓一批；抓不到的点【粘贴】，粘链接或整页内容一条条加');
 return pfNote + head + truncNote + empty('暂无符合条件的资源', '请更换平台、清空关键词，或将状态切回【全部】后重试');
 }
-var total = list.length;
-var pages = Math.max(1, Math.ceil(total / S.pageSize));
-if (S.page > pages) S.page = pages;
-var slice = list.slice((S.page - 1) * S.pageSize, S.page * S.pageSize);
+var slice = list;
 var cards = slice.map(function (g) {
 var on = !!S.sel[g.id];
 var used = g.status === 'used';
@@ -451,7 +455,8 @@ return empty('该列表暂无平台', '点右上【+ 添加平台】，填写平
 var stp = window.__slicePage(S.platforms, S.pfPage, window.LIST_PAGE_SIZE || 20);
 S.pfPage = stp.page;
 var rows = stp.items.map(function (p) {
-var cnt = S.goods.filter(function (g) { return Number(g.platform_id) === Number(p.id); }).length;
+var _bp = S.byPlatform || {};
+var cnt = (_bp[String(p.id)] != null) ? Number(_bp[String(p.id)]) : S.goods.filter(function (g) { return Number(g.platform_id) === Number(p.id); }).length;
 var last = S.runs.filter(function (x) { return Number(x.pid) === Number(p.id); })[0];
 var meta = [];
 meta.push('<i class="extc-auto">每天自动</i>');
@@ -493,12 +498,12 @@ refreshSelUI();
 return;
 }
 if (act === 'selpage') {
-filtered().slice((S.page - 1) * S.pageSize, S.page * S.pageSize).forEach(function (g) { S.sel[g.id] = true; });
+(S.goods || []).forEach(function (g) { S.sel[g.id] = true; });
 render(); return;
 }
 if (act === 'selnone') { S.sel = {}; render(); return; }
-if (act === 'prev') { S.page = Math.max(1, S.page - 1); render(); return; }
-if (act === 'next') { S.page = S.page + 1; render(); return; }
+if (act === 'prev') { S.page = Math.max(1, S.page - 1); loadGoods(); return; }
+if (act === 'next') { S.page = S.page + 1; loadGoods(); return; }
 if (act === 'use') { useGoods(id); return; }
 if (act === 'batchuse') { useBatch(selIds()); return; }
 if (act === 'edit') { editForm(id); return; }
@@ -508,7 +513,7 @@ if (!window.showConfirm) { toast(window.T('needRefresh'), 'error'); return; }
 window.showConfirm('删除资源', '删除后不影响源站', function (done) {
 done();
 api('admin/external', { method: 'POST', body: { op: 'goods.del', id: id } }).then(function (r) {
-if (r && r.ok) { delete S.sel[id]; S.goods = S.goods.filter(function (g) { return Number(g.id) !== id; }); render(); }
+if (r && r.ok) { delete S.sel[id]; loadGoods(); }
 else toast((r && r.msg) || '未成功删除，请重试', 'error');
 });
 });
@@ -521,15 +526,15 @@ if (!window.showConfirm) { toast(window.T('needRefresh'), 'error'); return; }
 window.showConfirm('批量删除', '共 ' + ids.length + ' 条，删除后不影响源站', function (done) {
 done();
 Promise.all(ids.map(function (x) { return api('admin/external', { method: 'POST', body: { op: 'goods.del', id: x } }); })).then(function (reses) {
-S.sel = {};
+var savedSel = S.sel;
 var okIds = ids.filter(function (x, i) { return reses[i] && reses[i].ok; });
 var failN = ids.length - okIds.length;
+S.sel = {};
+Object.keys(savedSel || {}).forEach(function (k) { if (savedSel[k] && okIds.indexOf(Number(k)) < 0) S.sel[k] = true; });
 if (!failN) {
-S.goods = S.goods.filter(function (g) { return ids.indexOf(Number(g.id)) < 0; });
-render(); toast('已删除 ' + ids.length + ' 条', 'success');
+loadGoods(); toast('已删除 ' + ids.length + ' 条', 'success');
 } else if (okIds.length) {
-S.goods = S.goods.filter(function (g) { return okIds.indexOf(Number(g.id)) < 0; });
-render(); toast('已删除 ' + okIds.length + ' 条，' + failN + ' 条未删除', 'error');
+loadGoods(); toast('已删除 ' + okIds.length + ' 条，' + failN + ' 条未删除', 'error');
 } else {
 render(); toast('未删除任何条目', 'error');
 }
@@ -540,21 +545,24 @@ render(); toast(window.T('netFail'), 'error');
 return;
 }
 if (act === 'delunused') {
-var unused = (S.goods || []).filter(function (g) { return g.status !== 'used'; });
+api('admin/external', { method: 'POST', body: { op: 'goods.list' } }).then(function (all0) {
+var all = (all0 && all0.ok && all0.goods) || [];
+var unused = all.filter(function (g) { return g.status !== 'used'; });
 if (!unused.length) { toast('没有可清理的资源', 'info'); return; }
 if (!window.showConfirm) { toast(window.T('needRefresh'), 'error'); return; }
 window.showConfirm('清理未发布',
-'将删除 ' + unused.length + ' 条【还没发布】的采集记录。已发布的 ' + ((S.goods || []).length - unused.length) + ' 条不会动，源站也不受影响。',
+'将删除 ' + unused.length + ' 条【还没发布】的采集记录。已发布的 ' + (all.length - unused.length) + ' 条不会动，源站也不受影响。',
 function (done) {
 done();
 var uids = unused.map(function (g) { return Number(g.id); });
 Promise.all(uids.map(function (x) { return api('admin/external', { method: 'POST', body: { op: 'goods.del', id: x } }); }))
 .then(function () {
-S.goods = (S.goods || []).filter(function (g) { return uids.indexOf(Number(g.id)) < 0; });
-S.sel = {}; render();
+S.sel = {};
+loadGoods();
 toast('已清理 ' + uids.length + ' 条未发布记录', 'success');
 });
 });
+}).catch(function () { toast(window.T('netFail'), 'error'); });
 return;
 }
 if (act === 'gopf' || act === 'runpf' || act === 'editpf' || act === 'delpf') {
@@ -604,11 +612,20 @@ Array.prototype.forEach.call(S.mask.querySelectorAll('.extc-tab'), function (x) 
 render(); return;
 }
 }
+var __extcQTimer = 0;
 function onBodyInput(e) {
 var t = e.target;
 if (!t || !t.id) return;
-if (t.id === 'extcQ') { S.q = t.value; S.page = 1; render(); restoreFocus('extcQ', t.value.length); }
-if (t.id === 'extcSt') { S.status = t.value; S.page = 1; render(); }
+if (t.id === 'extcQ') {
+S.q = t.value; S.page = 1;
+var caret = t.value.length;
+if (__extcQTimer) clearTimeout(__extcQTimer);
+__extcQTimer = setTimeout(function () {
+__extcQTimer = 0;
+loadGoods().then(function () { restoreFocus('extcQ', caret); });
+}, 250);
+}
+if (t.id === 'extcSt') { S.status = t.value; S.page = 1; loadGoods(); }
 }
 function restoreFocus(id, caret) {
 setTimeout(function () {
@@ -738,7 +755,7 @@ toast('再点一次试试', 'error');
 window.__extPendingGoods = Number(g.id) || 0;
 }
 function useGoods(id) {
-var g = S.goods.filter(function (x) { return Number(x.id) === id; })[0];
+var g = goodById(id);
 if (!g) return;
 if (g.detail_html) { goEdit(g, g.detail_html); return; }
 if (!g.src_url) { goEdit(g, ''); return; }
@@ -761,7 +778,7 @@ function useBatch(ids) {
 ids = (ids || []).filter(Boolean);
 if (!ids.length) { toast('请先选择资源', 'error'); return; }
 if (ids.length > 1) toast('批量会逐条打开', 'info');
-var g = S.goods.filter(function (x) { return Number(x.id) === Number(ids[0]); })[0];
+var g = goodById(Number(ids[0]));
 if (g) useGoods(Number(g.id));
 }
 function pasteForm() {
@@ -1007,7 +1024,7 @@ fetchDetail(g);
 });
 }
 function seeForm(id) {
-var g = S.goods.filter(function (x) { return Number(x.id) === id; })[0];
+var g = goodById(id);
 if (!g) return;
 var uniq = seeImgList(g);
 var mSee = mkModal('extcSeeMask', '采集预览', 'modal-wide', seeBodyHtml(g, uniq), seeFootHtml(g, uniq));
@@ -1016,7 +1033,7 @@ bindSeeFetch(mSee, g);
 if (!g.__fetching && uniq.length <= 1 && g.src_url && !Number(g.__tried)) fetchDetail(g);
 }
 function editForm(id) {
-var g = S.goods.filter(function (x) { return Number(x.id) === id; })[0];
+var g = goodById(id);
 if (!g) return;
 var m = mkModal('extcEditMask', '编辑资源', '',
 '<label>标题</label><input class="input" id="edTitle" maxlength="90" value="' + esc(g.title || '') + '">' +
@@ -1165,7 +1182,8 @@ var gid = Number(window.__extPendingGoods || 0);
 if (!gid) return;
 window.__extPendingGoods = 0;
 api('admin/external', { method: 'POST', body: { op: 'goods.use', id: gid, product_id: Number(productId) || 0 } }).then(function () {
-S.goods.forEach(function (x) { if (Number(x.id) === gid) { x.status = 'used'; x.used_product_id = Number(productId) || 0; } });
+(S.goods || []).forEach(function (x) { if (Number(x.id) === gid) { x.status = 'used'; x.used_product_id = Number(productId) || 0; } });
+if (S.byId && S.byId[gid]) { S.byId[gid].status = 'used'; S.byId[gid].used_product_id = Number(productId) || 0; }
 if (S.mask) render();
 });
 };
@@ -1195,12 +1213,8 @@ try { if (typeof window.__extOpenCollect === 'function') window.__extOpenCollect
 window.__extOpenCollect = open;
 window.__extcGoodsUrl = function (id) {
 var gid = Number(id) || 0;
-var list = (S && S.goods) || [];
-for (var i = 0; i < list.length; i++) {
-if (Number(list[i].id) === gid) {
-return String(list[i].src_url || list[i].buy_url || '').trim();
-}
-}
+var g0 = (typeof goodById === 'function') ? goodById(gid) : null;
+if (g0) return String(g0.src_url || g0.buy_url || '').trim();
 return '';
 };
 })();

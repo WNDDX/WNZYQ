@@ -956,6 +956,7 @@ render();
 
 window.LIST_PAGE_SIZE = (window.WN_CONST && window.WN_CONST.ADMIN_PAGE_SIZE) || 20;
 
+
 window.__slicePage = function (list, page, size) {
 var arr = list || [];
 size = Math.max(1, size || window.LIST_PAGE_SIZE);
@@ -1009,6 +1010,59 @@ var reduced = false;
 try { reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { if (window.__silent) window.__silent(e); }
 if (reduced) { window.location.href = href; return; }
 window.location.href = href;
+};
+
+
+window.bjToday = function (offsetDays) { return new Date(Date.now() + 8 * 3600 * 1000 + (Number(offsetDays) || 0) * 86400000).toISOString().slice(0, 10); };
+window.bjNow = function (offsetDays) { return new Date(Date.now() + 8 * 3600 * 1000 + (Number(offsetDays) || 0) * 86400000).toISOString().slice(0, 19).replace('T', ' '); };
+window.bjFromMs = function (ms) { return new Date(Number(ms) + 8 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' '); };
+
+
+window.LS_KEYS = {
+
+'wnzyq_recent': '最近浏览的 id 数组（v7.6 封顶 100）',
+'wnzyq_fav': '收藏夹 + 订阅的本地镜像（v7.6 起只存 id 指针；云端单空间上限 480KB）',
+'wnzyq_fav_cur': '当前选中的自建收藏夹 id',
+'wnzyq_fav_default': '默认收藏夹 id（点星直接进它）',
+'wnzyq_fav_fold': '收藏夹/订阅胶囊行的折叠状态（展开 true / 收起 false）',
+'wnzyq_fav_sort': '每个收藏夹的排序口径（time / name / cat）',
+'wnzyq_shop_view': '资源页视图模式（list / grid）',
+'wnzyq_shop_category': '资源页当前一级分类 id',
+'wnzyq_shop_search': '资源页当前搜索词',
+'wnzyq_shop_search_hist': '资源页搜索历史（pushSearchHist，封顶 8 条）',
+'wnzyq_shop_scroll': '资源页滚动位置（返回时复位）',
+'wnzyq_shop_data': '资源页列表首屏缓存（加速二次进入）',
+'wnzyq_skel_hint': '骨架屏数量提示（{k,t,at}，预估首屏卡片数）',
+'wnzyq_ann_read3': '公告已读指纹（sha 指纹数组，v7.6 封顶 200）',
+'wnzyq_ann_read': '① 兼容旧键：老访客的公告已读（只读一次迁移，不再写入）',
+'wnzyq_ann_seen': '① 兼容旧键：老访客的公告已读（只读一次迁移，不再写入）',
+'wnzyq_ann_date': '今天是否已弹过公告（按日期字符串）',
+'wnzyq_ann_session': '本次会话内公告是否已弹过（防同会话反复弹）',
+'wnzyq_visits': '访客累计访问次数（数字）',
+'wnzyq_last_user': '上次登录后台的账号名（登录框回填）',
+'wnzyq_login_at': '上次登录时间戳（会话过期提示用）',
+'wnzyq_gid': '匿名空间 id（v7.1 收藏/订阅云端同步的身份 cookie 镜像）',
+'wnzyq_cmp': '资源对比清单（sessionStorage，最多 3 个）',
+'wnzyq_unlock_': '「解锁资源」缓存，键名拼成 wnzyq_unlock_<pid>_<vid>（按资源/类型分别记）',
+'wnzyq_a2d_ok': '添加到桌面：用户已同意过，不再提示',
+'wnzyq_a2d_never': '添加到桌面：用户选了「不再提示」',
+'wnzyq_kf_url_updated': '客服跳转链接最后一次更新时间戳（后台改完用来失效前台缓存）',
+'wnzyq_rte_expand_guide': '富文本工具栏「可展开」引导是否已看过',
+'wnzyq_autocheck_day': '系统体检自动跑批的日期（同一天只自动跑一次）',
+'wnzyq_syscheck_alert': '体检异常提示（{day,n}，同一天只提示一次）',
+
+'wnzyq_admin_product_view': '后台资源列表视图模式（list / grid）',
+'wnzyq_admin_filter': '后台资源列表筛选条件（注意：不落盘，刷新后会被记忆值盖回旧筛选）',
+'wnzyq_admin_search_hist': '后台资源搜索历史（封顶 8 条）',
+'wnzyq_admin_scroll_y': '后台列表滚动位置',
+'wnzyq_admin_last_seen': '后台「最近有新数据」红点用的上次查看时间',
+'wnzyq_admin_bindings': '绑定关系缓存（sessionStorage，避免重复拉取）',
+'wnzyq_admin_data': '后台首页数据缓存（sessionStorage，先渲染再回填）',
+'wnzyq_editing_draft': '编辑资源未保存草稿（会话过期/误关后可恢复）',
+'wnzyq_variant_draft': '类型变体编辑的暂存草稿',
+'wnzyq_filter_mem': '后台列表筛选记忆（sessionStorage）',
+'wnzyq_import_hist': '批量导入历史记录（封顶 10 条）',
+'wnzyq_thumb_ok': '已确认「有小图」的封面 URL 清单（封顶 500，避免反复 HEAD 探测）'
 };
 
 

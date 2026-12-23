@@ -10,7 +10,7 @@
  * 只取标题 / 封面 / 描述（文字 + 图或视频链接），**不取价格**。
  * 状态判定按关键词表（方案 v3 第四节）：已售出 > 已删除 > 已下架 > 需登录 > 在售 > 判不出。
  */
-import { ensureAdminUsers, json, readJSON, requireAuth, requirePerm, audit } from '../../_utils.js';
+import { ensureAdminUsers, json, readJSON, requireAuth, requirePerm, audit, bjToday, bjNow } from '../../_utils.js';
 import { parsePerms } from '../../_perms.js';
 
 /* ===== v781 数据安全：两张表的状态必须同进同退 =====
@@ -256,7 +256,8 @@ export async function onRequestGet(context) {
         lines.push([l.platform, l.title, ST[l.status] || l.status, l.url, l.url_backup, l.cover, l.desc_text, media, l.note, l.last_checked, l.created_at, l.created_by].map(cell).join(','));
       });
       const csv = '\ufeff' + lines.join('\r\n');
-      const fn = '外部链接-' + new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) + '.csv';
+      /* v7.8：北京时间用 `_utils.bjToday()`（原 `new Date(Date.now() + 8*3600000)…` 本地写法） */
+      const fn = '外部链接-' + bjToday() + '.csv';
       return new Response(csv, {
         status: 200,
         headers: {
@@ -903,21 +904,62 @@ export async function onRequestPost(context) {
       if (authG instanceof Response) return authG;
       const pid = Number(b.platform_id || 0) || 0;
       const st = String(b.status || '').slice(0, 12);
+      /* v7.8（审计 B 尾巴）：支持**服务端真分页** —— 传 `page`（≥1）才启用：
+           入参 page / page_size（clamp 1..100，默认 20）/ q（≤60 字，title|platform|src_url 模糊）/ platform_id / status
+           回参 { ok, goods, total, page, page_size, totalPages }
+         **不传 page 的老调用（脚本 / 其它入口）行为一字不变**：LIMIT 300 + total/limit/truncated（见下）。 */
+      const pageReq = Math.floor(Number(b.page || 0));
+      const usePaging = pageReq > 0;
+      const pageSize = Math.min(100, Math.max(1, Math.floor(Number(b.page_size || 20)) || 20));
       let whereG = '1=1';
       const binds = [];
       if (pid) { whereG += ' AND platform_id = ?' + (binds.length + 1); binds.push(pid); }
       if (st) { whereG += ' AND status = ?' + (binds.length + 1); binds.push(st); }
       if (auth0.role !== 'super') { whereG += ' AND created_by = ?' + (binds.length + 1); binds.push(auth0.username); }
-      /* v7.7（审计 B）：原来 LIMIT 300 静默截断（超 300 条就丢、前端也不知道「还有更多」）。
-         现在补：total = 同一个 WHERE 的 COUNT(*)、truncated = total > limit。
-         真分页（按页取）留待以后 —— 现在前端本来就是拿到整包后在本地 20/页 翻，
-         这里只解决「静默丢数据」这一件事。 */
-      const GOODS_LIMIT = 300;
+      /* 搜索只在服务端分页路径生效（老的「不带 page」调用不传 q，口径不变） */
+      const qs = String(b.q || '').trim().slice(0, 60);
+      if (usePaging && qs) {
+        const n = binds.length + 1;
+        whereG += ' AND (title LIKE ?' + n + ' OR platform LIKE ?' + (n + 1) + ' OR src_url LIKE ?' + (n + 2) + ')';
+        binds.push('%' + qs + '%', '%' + qs + '%', '%' + qs + '%');
+      }
       const fromG = ' FROM external_goods WHERE ' + whereG;
       const cntStmtG = binds.length ? env.DB.prepare('SELECT COUNT(*) AS n' + fromG).bind(...binds) : env.DB.prepare('SELECT COUNT(*) AS n' + fromG);
       const cntRowG = await cntStmtG.first();
       const goodsTotal = Number((cntRowG && cntRowG.n) || 0);
 
+      if (usePaging) {
+        /* 页码夹在 [1, totalPages]：越界页不报错，等价于最后一页（前端会拿回 page 自校正） */
+        const totalPages = Math.max(1, Math.ceil(goodsTotal / pageSize));
+        const page = Math.min(pageReq, totalPages);
+        const offset = (page - 1) * pageSize;
+        const qp = 'SELECT *' + fromG + ' ORDER BY id DESC LIMIT ?' + (binds.length + 1) + ' OFFSET ?' + (binds.length + 2);
+        const rsP = await env.DB.prepare(qp).bind(...binds, pageSize, offset).all();
+        /* v7.8：前端「平台台账」每个平台的『N 个资源』原来数的是已载入的整包；分页后只能数当前页 →
+           这里给一份按 platform_id 分组的**全量**计数（只受 created_by 权限范围约束，不受当前筛选影响，
+           与改造前 S.goods 的口径一致）。失败就给空对象（前端退回数当前页）。 */
+        let byPlat = {};
+        try {
+          const bpSql = 'SELECT platform_id AS pid, COUNT(*) AS n FROM external_goods WHERE 1=1'
+            + (auth0.role !== 'super' ? ' AND created_by = ?1' : '') + ' GROUP BY platform_id';
+          const bpStmt = auth0.role !== 'super' ? env.DB.prepare(bpSql).bind(auth0.username) : env.DB.prepare(bpSql);
+          const bpr = await bpStmt.all();
+          ((bpr && bpr.results) || []).forEach(function (x) { byPlat[String(x.pid)] = Number(x.n) || 0; });
+        } catch (eBP) { byPlat = {}; }
+        return json({
+          ok: true,
+          goods: (rsP && rsP.results) || [],
+          total: goodsTotal,
+          page: page,
+          page_size: pageSize,
+          totalPages: totalPages,
+          byPlatform: byPlat
+        });
+      }
+
+      /* 老路径（不带 page）：仍是一次最多 300 条 + total/limit/truncated。
+         v7.7（审计 B）：原来 LIMIT 300 静默截断（超 300 条就丢、前端也不知道「还有更多」）。 */
+      const GOODS_LIMIT = 300;
       const q = 'SELECT *' + fromG + ' ORDER BY id DESC LIMIT ' + GOODS_LIMIT;
       const stmt = binds.length ? env.DB.prepare(q).bind(...binds) : env.DB.prepare(q);
       const { results } = await stmt.all();
@@ -1085,7 +1127,7 @@ export async function onRequestPost(context) {
       if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
       const text = String(b.text || '').slice(0, 20000);
       const j = judgeStatus(text);
-      const when = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 16).replace('T', ' ');
+      const when = bjNow().slice(0, 16); /* v7.8：`bjNow()` 是 'YYYY-MM-DD HH:MM:SS'，截 16 位与原写法逐字节相同 */
       const row = await env.DB.prepare('SELECT note, status, status_hit FROM external_links WHERE id=? AND deleted_at IS NULL').bind(id).first();
       if (!row) return json({ ok: false, msg: '该链接已失效' }, 404);
       let noteLine;

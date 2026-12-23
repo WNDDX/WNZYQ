@@ -34,10 +34,20 @@
  *   runRetentionCleanup   完整跑一遍（不判断"今天清过没"）—— 手动入口 / 运维脚本直接用
  *   maybeDailyCleanup     「跨天一次」+ 进程内 10 分钟节流 —— 埋点顺带触发用
  *   purgeExpiredRecycle   「到期彻底清」（回收站那批：资源/分类/账号/公告），recycle.js 也直接调它
+ *   archiveColdSpaces / runFavStorageGuard   长期存储自动护栏（v7.8，见「三·补」那一段）
  * 另外导出 dbBatch / transferOwnedToSuper / purgeOneProduct：它们是「彻底清」的必要零件，回收站手动彻底删也用同一份
  *   （原来这几个函数只活在 admin/recycle.js 或各写一套，到期清理归一后必须共用，否则就是两份实现）。
+ *
+ * ══════════════════════════════════════════════════════════════════════════════
+ * 护栏（v7.8 · 长期存储保证第二步）：每日 check → 70% 提醒写入 settings.storage_alert +
+ * client_errors（后台「前端报错」页可见，同一档位只写一次）；≥85% 加压归档（每次 1000 个，
+ * 平时每天 200 个）；沉睡 > 365 天且未归档的收藏空间，把 data 明文搬到 R2
+ * `fav-cold/<gid>.json`，D1 那一行只留 15 字节 `{"_archived":1}`。
+ * 读取自动透明还原（见 `api/fav/space/_lib.js` 的 readSpaceDataRaw：主人 init 会写回 D1 自愈，
+ * 分享 GET 只读不写回）。
+ * ══════════════════════════════════════════════════════════════════════════════
  */
-import { deleteBucketImages, RETENTION_DAYS } from './_utils.js';
+import { deleteBucketImages, RETENTION_DAYS, bjNow, bjToday } from './_utils.js';
 
 /* v7.7（审计 A1）：`RETENTION_DAYS` 的**定义**搬到了 `functions/_utils.js`（唯一常量，见那里的说明）——
    因为本文件要用 `_utils.js` 的 deleteBucketImages，常量若留在本文件就会两边互相 import（循环依赖）。
@@ -424,7 +434,8 @@ async function writeStorageReport(env) {
         ext = [r ? (Number(r.n) || 0) : 0, r ? (Number(r.b) || 0) : 0];
       } catch (eX) {}
     }
-    const at = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
+    /* v7.8：北京时间统一走 _utils.js 的 bjNow()（全站唯一实现，不再手写 +8 小时偏移） */
+    const at = bjNow();
     const report = { at: at, tables: counts, fav: fav, ext: ext };
     await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('storage_report', ?)")
       .bind(JSON.stringify(report)).run();
@@ -436,6 +447,181 @@ async function writeStorageReport(env) {
 }
 
 /* ══════════════════════════════════════════════════════════════════════════════
+   三·补、长期存储自动护栏（v7.8 · 长期存储保证第二步）
+   （放在「四、对外入口」之前，因为它被 runRetentionCleanup 调用）
+   ① 每日 check（runFavStorageGuard）：收藏空间字节占比 → ok / warn(≥70%) / crit(≥85%)
+      · 每次跑都写 settings.storage_alert（当前水位快照）
+      · 只有**跨档那一刻**（warn/crit 且与上次 level 不同）才往 client_errors 写一条提醒
+        —— 那是后台「前端报错」页看得见的红字，用来告诉人"空间快满了"，同档不重复刷屏
+   ② 冷归档（archiveColdSpaces）：沉睡 > 365 天且没归档过的空间，data 原文搬到
+      R2 `fav-cold/<gid>.json`，D1 那行只留 `{"_archived":1}`（15 字节）。
+      读取侧透明还原，见 api/fav/space/_lib.js 的 readSpaceDataRaw。
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+/** D1 免费单库容量（500MB）——阈值提醒的分母。 */
+export const D1_FREE_TOTAL = 500 * 1024 * 1024;
+const ARCHIVE_DAYS = 365;        /* 沉睡超过这么久才搬（不是 60 天：60 天是"记录类"保留期，收藏空间是用户的长期数据） */
+const ARCHIVE_BASE_MAX = 200;    /* 平时每天最多搬多少个空间 */
+const ARCHIVE_HOT_MAX = 1000;    /* ≥85%（crit）时加班 */
+const ARCHIVE_PREFIX = 'fav-cold/';
+const ARCHIVED_MARK = '{"_archived":1}'; /* 归档标记：15 字节，也是读侧判定「这行正文在 R2」的依据 */
+
+/** 单个空间归档后的标记串（写成函数是为了和 _lib.js 里的判定字面量对得上：都叫 `_archived`）。 */
+function archivedMark() { return ARCHIVED_MARK; }
+
+/**
+ * 冷归档：把沉睡很久的收藏空间的 data 搬进 R2（`fav-cold/<gid>.json`，明文 JSON）。
+ *
+ * 顺序：**先 put 成功、再改行**。反过来（先改行后 put）一旦 put 失败，那一行的正文就没了。
+ * 改行用 `UPDATE fav_spaces SET data = ? WHERE id = ?`（只把 data 换成标记，其它列不动，
+ * last_seen_at 不变 → 下次按 last_seen_at 排序时它仍是最老的那批，但 data 已带 `_archived` 会被排除）。
+ *
+ * @param {object} env Workers 环境（要 env.DB / env.IMAGE_BUCKET）
+ * @param {{limit?:number, favBytes?:number}} [opts]
+ * @returns {Promise<{ok:boolean, scanned:number, archived:number, errors:string[], reason:string}>}
+ */
+export async function archiveColdSpaces(env, opts) {
+  const out = { ok: false, scanned: 0, archived: 0, errors: [], reason: '' };
+  if (!env || !env.DB) { out.reason = 'no-db'; return out; }
+  const bucket = env.IMAGE_BUCKET;
+  if (!bucket || typeof bucket.put !== 'function') { out.reason = 'no-bucket'; return out; }
+
+  const o = opts || {};
+  const favBytes = Number(o.favBytes) || 0;
+  const archiveBytes = Number(env.FAV_ARCHIVE_BYTES) || Math.round(D1_FREE_TOTAL * 0.85);
+  const limit = Math.max(1, Number(o.limit) || (favBytes >= archiveBytes ? ARCHIVE_HOT_MAX : ARCHIVE_BASE_MAX));
+
+  /* last_seen_at 存的是**北京时间的字符串**（见 _lib.js 的 bjNow）——所以截止串也必须用 bjNow(-365)，
+     拿 UTC 的 datetime('now') 去比会差 8 小时（边界那一天的行会被误判/漏判）。 */
+  const cutoff = bjNow(-ARCHIVE_DAYS);
+
+  let rows = [];
+  try {
+    const r = await env.DB.prepare(
+      "SELECT id, data FROM fav_spaces WHERE last_seen_at < ? AND data NOT LIKE '%\"_archived\"%' ORDER BY last_seen_at ASC LIMIT ?"
+    ).bind(cutoff, limit).all();
+    rows = (r && r.results) || [];
+  } catch (e) {
+    out.reason = 'query-failed';
+    out.errors.push('查询候选失败: ' + ((e && e.message) || ''));
+    console.error('冷归档：查询候选失败:', e && e.message);
+    return out;
+  }
+  out.scanned = rows.length;
+  if (!rows.length) { out.ok = true; return out; }
+
+  /* 并发 ≤10：R2 put 是网络调用，串行 1000 个会超时；但完全并发又会同时打穿 R2 的速率限制。
+     每 10 个一批、批内 Promise.all、批间串行 —— 顺序确定、日志好读，失败也只影响自己那条。 */
+  const marked = [];
+  for (let i = 0; i < rows.length; i += 10) {
+    const chunk = rows.slice(i, i + 10);
+    await Promise.all(chunk.map(async (r) => {
+      const id = String((r && r.id) || '');
+      const raw = String((r && r.data) == null ? '' : r.data).trim();
+      /* 空 / 空壳 / 解析不了 / 已归档 —— 一律跳过（不动它，留给人工看或下一次） */
+      if (!id || !raw || raw === '{}') return;
+      let parsed = null;
+      try { parsed = JSON.parse(raw); } catch (e) { return; }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+      if (parsed._archived) return;
+
+      const key = ARCHIVE_PREFIX + id + '.json';
+      try {
+        await bucket.put(key, raw);
+      } catch (eP) {
+        out.errors.push(id + ' put: ' + ((eP && eP.message) || ''));
+        console.error('冷归档：写入 R2 失败（跳过该行）', key, eP && eP.message);
+        return;
+      }
+      marked.push(id);
+    }));
+  }
+
+  /* 每 100 条一批 UPDATE（D1 的 batch 上限内）—— 只有 put 成功的才改行 */
+  for (let i = 0; i < marked.length; i += 100) {
+    const chunk = marked.slice(i, i + 100);
+    try {
+      const stmts = chunk.map((id) => env.DB.prepare('UPDATE fav_spaces SET data = ? WHERE id = ?').bind(archivedMark(), id));
+      await dbBatch(env, stmts);
+      out.archived += chunk.length;
+    } catch (eU) {
+      /* 这一批没改成功 → 这些行 data 还是原文（重了 R2 一份拷贝，无害）；下一轮不会重复搬
+         （因为 R2 已存在同名 key，put 覆盖同内容），但行仍是原文 → 下次还会再搬一次，最终一致。 */
+      out.errors.push('mark: ' + ((eU && eU.message) || ''));
+      console.error('冷归档：回写归档标记失败（R2 已写入，D1 原文保留）:', eU && eU.message);
+    }
+  }
+  out.ok = true;
+  return out;
+}
+
+/**
+ * 每日存储护栏：算水位 → 跨档写一条提醒（client_errors，后台「前端报错」页可见）→ 每天都跑一次冷归档。
+ *
+ * ⚠ 冷归档**不管档位每天都跑**：日常把 >365 天的沉睡空间搬走（200 个/天），
+ *   到 crit 档就加班（1000 个/天）——不能等满了才第一次搬（那就来不及了）。
+ *
+ * @param {object} env Workers 环境（要 env.DB；可选 env.IMAGE_BUCKET）
+ * @param {object|null} report writeStorageReport 的返回（fav[0]=行数, fav[1]=字节数）
+ * @returns {Promise<{level:string, favBytes:number, warnBytes:number, archiveBytes:number, archived:number, alerted:boolean, errors?:string[]}>}
+ */
+export async function runFavStorageGuard(env, report) {
+  const out = { level: 'ok', favBytes: 0, warnBytes: 0, archiveBytes: 0, archived: 0, alerted: false };
+  if (!env || !env.DB) return out;
+  try {
+    /* 阈值可被 env 覆盖（本地测试把 500MB 的 70%/85% 缩成几百字节才测得动） */
+    const warnBytes = Number(env.FAV_WARN_BYTES) || Math.round(D1_FREE_TOTAL * 0.70);
+    const archiveBytes = Number(env.FAV_ARCHIVE_BYTES) || Math.round(D1_FREE_TOTAL * 0.85);
+    const favBytes = report && report.fav ? (Number(report.fav[1]) || 0) : 0;
+    const favRows = report && report.fav ? (Number(report.fav[0]) || 0) : 0;
+    const level = favBytes >= archiveBytes ? 'crit' : (favBytes >= warnBytes ? 'warn' : 'ok');
+    out.level = level; out.favBytes = favBytes; out.warnBytes = warnBytes; out.archiveBytes = archiveBytes;
+
+    /* 上一档水位（用于「跨档那一刻才提醒」）——读不到就当空（第一次会写一条，这是对的） */
+    let prevLevel = '';
+    try {
+      const prev = await env.DB.prepare("SELECT value FROM settings WHERE key = 'storage_alert'").first();
+      if (prev && prev.value) { try { prevLevel = String((JSON.parse(prev.value) || {}).level || ''); } catch (e) { prevLevel = ''; } }
+    } catch (e) { prevLevel = ''; }
+
+    /* 不管阈值每天都跑一次冷归档；crit 时加班 */
+    const arch = await archiveColdSpaces(env, { limit: level === 'crit' ? ARCHIVE_HOT_MAX : ARCHIVE_BASE_MAX, favBytes });
+    out.archived = Number((arch && arch.archived) || 0);
+    if (arch && arch.errors && arch.errors.length) out.errors = arch.errors.slice(0, 5);
+
+    /* 总是写回当前快照（不管 ok/warn/crit）—— 运维/前端要能随时看到"现在多少、阈值多少" */
+    try {
+      const payload = { at: bjNow(), favBytes: favBytes, favRows: favRows, warnBytes: warnBytes, archiveBytes: archiveBytes, level: level, archived: out.archived };
+      await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('storage_alert', ?)").bind(JSON.stringify(payload)).run();
+    } catch (eS) { console.error('storage_alert 写入失败（继续）:', eS && eS.message); }
+
+    /* 提醒：只有非 ok 且档位变了才写一条（同档不重复；从 crit 回到 warn 也是一次新跨档 → 会再写一条，
+       这是对的：说明确实退了一档）。从非 ok 回到 ok 只更新 storage_alert，不写红字。 */
+    if (level !== 'ok' && level !== prevLevel) {
+      try {
+        const hasCE = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'client_errors'").first();
+        if (hasCE) {
+          /* 体积按量级挑单位：≥1MB 用 MB（生产常态），不足 1MB 用 KB ——
+             否则阈值被 env 压到几百字节做测试时会印出「收藏空间 0 MB」这种读不出信息的字。 */
+          const sz = (n) => (n >= 1048576 ? (Math.round(n / 1048576 * 10) / 10) + ' MB' : Math.round(n / 1024) + ' KB');
+          const rawPct = favBytes / D1_FREE_TOTAL * 100;
+          const pct = rawPct >= 1 ? Math.round(rawPct) : Math.round(rawPct * 100) / 100;
+          const msg = ('【提醒】云空间占用已达 ' + pct + '%（收藏空间 ' + sz(favBytes) + '，提醒线 ' + sz(warnBytes)
+            + ' / 归档线 ' + sz(archiveBytes) + '）；已自动冷归档 ' + out.archived + ' 个沉睡空间').slice(0, 200);
+          await env.DB.prepare(
+            "INSERT INTO client_errors (kind, msg, page, ua, ip_hash, cnt) VALUES ('custom', ?, '/api/_cleanup', 'system', '', 1)"
+          ).bind(msg).run();
+          out.alerted = true;
+        }
+      } catch (eA) { console.error('存储护栏提醒写入 client_errors 失败（不影响清理）:', eA && eA.message); }
+    }
+  } catch (e) {
+    console.error('收藏存储护栏异常（不影响清理主流程）:', e && e.message);
+  }
+  return out;
+}
+
+/* ══════════════════════════════════════════════════════════════════════════════
    四、对外入口
    ══════════════════════════════════════════════════════════════════════════════ */
 
@@ -444,10 +630,10 @@ async function writeStorageReport(env) {
  * 手动入口（GET /api/cleanup）用它；每日任务也用它。
  *
  * @param {object} env Workers 环境（要 env.DB）
- * @returns {Promise<{deleted: object, recycled: object, favSpaces: number, storage: object|null, errors: string[]}>}
+ * @returns {Promise<{deleted: object, recycled: object, favSpaces: number, storage: object|null, guard: object|null, errors: string[]}>}
  */
 export async function runRetentionCleanup(env) {
-  const summary = { deleted: {}, recycled: null, favSpaces: 0, storage: null, errors: [] };
+  const summary = { deleted: {}, recycled: null, favSpaces: 0, storage: null, guard: null, errors: [] };
   if (!env || !env.DB) { summary.errors.push('no-db'); return summary; }
   const exp = expiredExpr();
   const exist = await tableSet(env);
@@ -477,6 +663,10 @@ export async function runRetentionCleanup(env) {
   /* ④ 存储报告 */
   summary.storage = await writeStorageReport(env);
 
+  /* ⑤ 长期存储自动护栏（v7.8）：阈值提醒 + 沉睡空间冷归档到 R2。
+     必须排在 storage 之后 —— 水位就是 report.fav[1]（收藏空间字节数）。 */
+  summary.guard = await runFavStorageGuard(env, summary.storage);
+
   return summary;
 }
 
@@ -499,7 +689,8 @@ export async function maybeDailyCleanup(env) {
   if (Date.now() - __cleanupTryAt < 10 * 60 * 1000) return { skipped: 'throttle' };
   __cleanupTryAt = Date.now();
   try {
-    const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    /* v7.8：北京时间统一走 _utils.js 的 bjToday() */
+    const today = bjToday();
     const last = await env.DB.prepare("SELECT value FROM settings WHERE key = 'last_cleanup_date'").first();
     if (last && last.value === today) return { skipped: 'done-today' };
     const r = await runRetentionCleanup(env);

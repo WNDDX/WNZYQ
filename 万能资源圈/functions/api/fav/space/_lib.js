@@ -8,9 +8,14 @@
  *   ① 两张表的建表语句（fav_spaces / fav_links，懒建 + 幂等）
  *   ② 匿名身份 cookie（名、格式、下发头）—— 读写只有这一处
  *   ③ data JSON 的清洗口径与上限 —— save 用它拦脏数据，GET 分享用它洗下游数据
+ *
+ * v7.8 加第 ④ 件：**冷归档行的读侧还原**（`readSpaceDataRaw`）。
+ *   归档标记：D1 `fav_spaces.data` = `{"_archived":1}`（15 字节，见 `_cleanup.js` 的 archiveColdSpaces）
+ *   正文位置：R2 `fav-cold/<gid>.json`（<gid> = fav_spaces.id），内容是**明文 JSON**、与归档前 data 一致
+ *   调用方：`init.js`（restore:true，取回并写回 D1 自愈）、`share.js`（restore:false，只读不写回）
  */
 
-import { getCookie } from '../../../_utils.js';
+import { getCookie, bjNow as _bjNow } from '../../../_utils.js';
 
 /* ── 匿名身份 ─────────────────────────────────────────────────────────────── */
 export const GID_COOKIE = 'wnzyq_gid';
@@ -40,11 +45,12 @@ export function gidCookieHeader(id) {
 }
 
 /* ── 时间 ─────────────────────────────────────────────────────────────────── */
-/** 北京时间 `YYYY-MM-DD HH:MM:SS`（同 fav/share.js 的 __bjNow 口径；D1 的 datetime('now') 是 UTC，
-    全站展示口径统一按北京时间存字符串，避免"差 8 小时"的两套时间混着比）。 */
+/** 北京时间 `YYYY-MM-DD HH:MM:SS`（D1 的 datetime('now') 是 UTC，全站展示口径统一按北京时间存字符串，
+    避免"差 8 小时"的两套时间混着比）。
+    v7.8：实现收敛到 `functions/_utils.js` 的 `bjNow()`（全站唯一），这里只留同名薄包装 —— 调用方
+    （init.js / save.js / share.js）仍写 `bjNow(0)`，不用改签名；本文件不再手写 +8 小时偏移。 */
 export function bjNow(offsetDays) {
-  const ms = Date.now() + 8 * 3600 * 1000 + (Number(offsetDays) || 0) * 86400 * 1000;
-  return new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+  return _bjNow(offsetDays);
 }
 
 /* ── 码格式 ───────────────────────────────────────────────────────────────── */
@@ -321,4 +327,77 @@ export async function getSpace(env, gid) {
   } catch (e) {
     return null;
   }
+}
+
+/* ── v7.8：冷归档（沉睡空间正文搬到 R2）的读侧还原 ─────────────────────────────
+   归档形态（写入方：`functions/_cleanup.js` 的 `archiveColdSpaces`）：
+     · D1 `fav_spaces.data` = 恰好 `{"_archived":1}` —— 15 字节的**标记**，正文没了
+     · R2 对象 key = `fav-cold/<gid>.json`（<gid> 就是 fav_spaces.id，也是 cookie 里那个 32 位 hex）
+     · R2 内容 = **明文 JSON 原文**（与归档前 data 逐字节一致，不是压缩字节流）
+   读侧只要见到 `_archived` 就去 R2 取回；调用方不用知道这行的正文在哪。 */
+
+/** 归档标记里的对象 key 前缀（与 _cleanup.js 的 ARCHIVE_PREFIX 同值，两边必须一致）。 */
+export const ARCHIVE_KEY_PREFIX = 'fav-cold/';
+
+/**
+ * 读一行 `fav_spaces` 的 data **原文**；若这行是归档标记（`{"_archived":1}`）→ 从 R2 取回正文。
+ *
+ * @param {object} env Workers 环境（要 env.DB；归档行还需要 env.IMAGE_BUCKET）
+ * @param {object} row fav_spaces 的一行（至少要有 id / data）
+ * @param {{restore?: boolean}} [opts] restore=true → 取回后**写回 D1**（自愈，下次不用再去 R2）
+ *        · 主人 init 回来用 true（这行本来就该活着了）
+ *        · 分享 GET 用 false（只读，别因为路人打开分享就改别人的行）
+ * @returns {Promise<string>} data 原文（还原失败/无 bucket → `'{}'`，绝不让调用方收到 undefined）
+ */
+export async function readSpaceDataRaw(env, row, opts) {
+  const raw = String((row && row.data) == null ? '' : row.data);
+  let obj = null;
+  try { obj = JSON.parse(raw || '{}'); } catch (e) { obj = null; }
+  /* 不是归档行（含解析失败）→ 原文照旧交出去，交给下游 readSpaceData 兜底 */
+  if (!obj || typeof obj !== 'object' || !obj._archived) return raw === '' ? '{}' : raw;
+
+  const o = opts || {};
+  const bucket = env && env.IMAGE_BUCKET;
+  if (!bucket || typeof bucket.get !== 'function') {
+    console.error('收藏空间归档还原失败：没有 IMAGE_BUCKET 绑定', row && row.id);
+    return '{}';
+  }
+  const key = (obj && obj.key) || (ARCHIVE_KEY_PREFIX + String((row && row.id) || '') + '.json');
+
+  /* 取文本要兼容两种 get 返回：
+       · 真实 R2 / KV：对象本身有 .text()
+       · 本地桩 `dev/_local_backend/storage.mjs`：返回 { body: Blob, arrayBuffer() }，没有 .text()
+     三态兜底，缺一个就会在某个环境下"读得到对象却读不出文字"。 */
+  let text = '';
+  try {
+    const got = await bucket.get(key);
+    if (got) {
+      if (typeof got.text === 'function') text = await got.text();
+      else if (got.body && typeof got.body.text === 'function') text = await got.body.text();
+      else if (typeof got.arrayBuffer === 'function') text = new TextDecoder().decode(await got.arrayBuffer());
+    }
+  } catch (eG) {
+    console.error('收藏空间归档读回失败（' + key + '）:', eG && eG.message);
+    return '{}';
+  }
+
+  let usable = false;
+  try {
+    const p = JSON.parse(text || '');
+    usable = !!p && typeof p === 'object' && !Array.isArray(p);
+  } catch (eJ) { usable = false; }
+  if (!usable) {
+    console.error('收藏空间归档内容不可用（' + key + '）：空或不是 JSON 对象');
+    return '{}';
+  }
+
+  if (o.restore) {
+    /* 自愈：把正文写回 D1（下次直接读，不用再打 R2）。写回失败不算致命 —— 本次内容照样返回。 */
+    try {
+      await env.DB.prepare('UPDATE fav_spaces SET data = ? WHERE id = ?').bind(text, row && row.id).run();
+    } catch (eU) {
+      console.error('收藏空间归档还原写回失败（' + key + '）:', eU && eU.message);
+    }
+  }
+  return text;
 }

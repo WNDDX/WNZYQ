@@ -11,6 +11,7 @@
  *       与手动采集是同一套实现，不复制解析逻辑，避免两套漂移（v496 教训）。
  */
 import { ensureCollect, tryHaokaWeb, parseGoodsList, fetchPage } from './api/admin/external.js';
+import { bjToday, bjNow } from './_utils.js'; /* v7.8：北京时间统一实现（本地那份 bjToday 已删） */
 
 const CAP = 120;              /* 单平台单次最多入库条数 */
 const BUDGET_MS = 15000;      /* 单次后台任务的时间预算（留余量给 CF 的 30 秒限） */
@@ -20,10 +21,7 @@ const LOCK_KEY = 'auto_collect_lock';
 const LAST_KEY = 'auto_collect_last';
 const FALLBACK_TITLE = '未命名资源';
 
-/* 北京时间【今天】，与 stats.js / track.js 完全一致的固定 +8 写法 */
-export function bjToday() {
-  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
-}
+/* v7.8：原先这里自备的 bjToday() 已删 —— 统一 import { bjToday, bjNow } from './_utils.js'（全站唯一实现） */
 
 async function readSetting(env, key) {
   try {
@@ -152,7 +150,7 @@ export async function runAutoCollect(env, opt) {
   try {
     const fails = detail.filter(function (x) { return !x.ok; }).map(function (x) { return String(x.name || '').slice(0, 20); });
     await writeSetting(env, LAST_KEY, JSON.stringify({
-      at: new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' '),
+      at: bjNow().slice(0, 16), /* v7.8：原 new Date(Date.now() + 8*3600*1000).toISOString().slice(0,16).replace('T',' ') */
       platforms: detail.length, added: added, fails: fails.slice(0, 8)
     }));
   } catch (e) {}

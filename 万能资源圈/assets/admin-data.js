@@ -612,7 +612,7 @@ if (r2 && r2.trend) renderDaySum(r2.trend);
 }
 box.hidden = true; return;
 }
-var bj = function (d) { return new Date(d.getTime() + 8 * 3600e3).toISOString().slice(0, 10); };
+var bj = function (d) { return window.bjFromMs(d.getTime()).slice(0, 10); };
 var yest = bj(new Date(Date.now() - 86400e3));
 var idx = -1;
 for (var i = 0; i < list.length; i++) { if (String(list[i].day) === yest) { idx = i; break; } }
@@ -682,7 +682,7 @@ cbox.appendChild(d);
 
 }
 
-function __bjToday() { return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10); }
+function __bjToday() { return window.bjToday(); }
 function __statsRangeDays(days) {
 var end = __bjToday();
 var ms = Date.parse(end + 'T00:00:00Z') - (days - 1) * 86400000;
@@ -2612,7 +2612,7 @@ b.title = '点击切换为' + (on ? '隐藏（资源页不显示）' : '显示')
 function __bjTime(v) {
 var d = new Date(String(v || '').replace(' ', 'T') + 'Z');
 if (isNaN(d.getTime())) return String(v || '');
-return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+return window.bjFromMs(d.getTime()).slice(0, 16);
 }
 
 function __copyAllFn(p) {

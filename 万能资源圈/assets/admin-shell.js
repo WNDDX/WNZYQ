@@ -140,9 +140,7 @@ window.__utcToLocal = function (ts) {
 if (!ts || typeof ts !== 'string') return ts || '-';
 var m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})/.exec(ts.trim());
 if (!m) return ts;
-var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) + 8 * 3600 * 1000);
-var p2 = function (n) { return String(n).padStart(2, '0'); };
-return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()) + ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ':' + p2(d.getUTCSeconds());
+return window.bjFromMs(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
 };
 document.addEventListener('error', function (e) {
 var t = e.target;
@@ -1359,7 +1357,7 @@ return String(Date.now());
 function logBjTime(v) {
 var d = new Date(String(v || '').replace(' ', 'T') + 'Z');
 if (isNaN(d.getTime())) return String(v || '');
-return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+return window.bjFromMs(d.getTime()).slice(0, 16);
 }
 function statsDaysNow() {
 try { return Number((window.state && window.state.statsDays) || 1) || 1; } catch (e) { return 1; }

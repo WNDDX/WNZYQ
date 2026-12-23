@@ -17,6 +17,7 @@
 import { json, rateLimit } from '../../../_utils.js';
 import {
   ensureFavSpaceTables, readGid, newSpaceId, gidCookieHeader, bjNow, getSpace, readSpaceData,
+  readSpaceDataRaw,
 } from './_lib.js';
 
 export async function onRequestPost(context) {
@@ -53,7 +54,10 @@ export async function onRequestPost(context) {
   /* 老身份：只刷新"最近出现"，不动 updated_at（updated_at 是内容变更时间，取回不算改内容） */
   try { await env.DB.prepare('UPDATE fav_spaces SET last_seen_at = ? WHERE id = ?').bind(now, gid).run(); } catch (e) {}
 
-  const data = readSpaceData(row && row.data);
+  /* v7.8：这行可能是**冷归档**的（`{"_archived":1}`，正文在 R2 fav-cold/<gid>.json）。
+     主人回来 → restore:true：从 R2 取回并**写回 D1**（自愈，下次不用再去 R2）。
+     取不到/没有 bucket 时 readSpaceDataRaw 返回 '{}' → hasData=false，等于空夹（不会 500）。 */
+  const data = readSpaceData(await readSpaceDataRaw(env, row, { restore: true }));
   const hasData = data.boxes.length > 0 || data.subs.length > 0;
   const updatedAt = (row && row.updated_at) || now;
 

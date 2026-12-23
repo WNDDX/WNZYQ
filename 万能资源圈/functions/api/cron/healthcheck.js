@@ -31,7 +31,7 @@
  *   · 不返回任何密钥、cookie、表内容；
  *   · 响应带 Cache-Control: no-store，避免被 CDN 缓存成假状态。
  */
-import { json, getAuthAdmin } from '../../_utils.js';
+import { json, getAuthAdmin, bjNow, bjFromMs } from '../../_utils.js';
 
 const STATE_KEY = 'alert_state';       // settings 里的键：上一次检查状态（JSON）
 const LAST_KEY = 'alert_last';         // settings 里的键：最近一次告警摘要（给界面读）
@@ -41,10 +41,7 @@ const ALERT_GAP_MS = 30 * 60 * 1000;   // 同一故障 30 分钟内不重复写
 const TIMEOUT_MS = 8000;               // 自检请求超时
 const ALERT_PREFIX = '【告警】';        // 后台按这个词搜就能筛出所有告警
 
-/** 北京时间（与全站其它模块同一口径：固定 +8） */
-function bjNow() {
-  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
-}
+/* v7.8：本地 bjNow 定义已删 —— 统一用 `_utils.bjNow()` / `_utils.bjFromMs(ms)`（全站唯一实现） */
 
 async function readSetting(env, key) {
   try {
@@ -213,9 +210,9 @@ async function statusOnly(env) {
     op: 'status',
     ready: st.ready,
     fails: st.fails,
-    lastCheckAt: st.at ? new Date(st.at + 8 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ') : '',
+    lastCheckAt: st.at ? bjFromMs(st.at) : '',
     lastError: st.err,
-    lastAlertAt: st.alertAt ? new Date(st.alertAt + 8 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ') : '',
+    lastAlertAt: st.alertAt ? bjFromMs(st.alertAt) : '',
     last: lastObj,
     recent: await recentAlerts(env, 10),
     threshold: FAIL_THRESHOLD,
@@ -258,7 +255,7 @@ async function main(context) {
       fails: prev.fails,
       skipped: 'throttle',
       msg: prev.ready ? '正常（' + Math.round((now - prev.at) / 1000) + ' 秒前刚查过）' : (ALERT_PREFIX + '健康检查异常（' + Math.round((now - prev.at) / 1000) + ' 秒前的结果）：' + (prev.err || '')),
-      lastAlertAt: prev.alertAt ? new Date(prev.alertAt + 8 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ') : '',
+      lastAlertAt: prev.alertAt ? bjFromMs(prev.alertAt) : '',
       recorded: false,
     }, 200, headers);
   }
@@ -309,7 +306,7 @@ async function main(context) {
     msg: r.ok
       ? (alertMsg || '正常')
       : (recorded ? (ALERT_PREFIX + alertMsg) : (ALERT_PREFIX + '健康检查失败第 ' + fails + ' 次（未到告警阈值 ' + FAIL_THRESHOLD + '）：' + (r.err || ''))),
-    lastAlertAt: alertAt ? new Date(alertAt + 8 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ') : '',
+    lastAlertAt: alertAt ? bjFromMs(alertAt) : '',
   }, 200, headers);
 }
 

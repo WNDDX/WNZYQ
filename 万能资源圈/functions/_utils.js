@@ -986,10 +986,22 @@ export function toUtcStamp(ms) {
 }
 
 /** 北京"今天"的日期串 'YYYY-MM-DD'。
- *  注：track.js / stats.js / _autocollect.js 里各有一份等价的本地写法（历史原因），
- *  本轮只把新代码统一到这里；以后动到那几处时顺手收敛，别再新增第 5 份。 */
+ *  v7.8：track.js / admin/stats.js / admin/dashboard.js / admin/info.js / admin/export.js /
+ *  admin/external.js / cron/healthcheck.js / _autocollect.js 里那几份「本地 +8 写法」已全部收敛到
+ *  本文件的 bjToday / bjNow / bjFromMs（grep `8 * 3600` 只剩 BJ_OFFSET_MS 一处定义）。 */
 export function bjToday() {
   return new Date(Date.now() + BJ_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** 北京时间 'YYYY-MM-DD HH:MM:SS'（可加 offsetDays，单位天）——v7.8 全站唯一实现，不许再写 8*3600 硬编码。
+ *  前端同名实现见 assets/ui-common.js 的 window.bjNow / bjToday / bjFromMs（输出逐字节同格式）。 */
+export function bjNow(offsetDays) {
+  return new Date(Date.now() + BJ_OFFSET_MS + (Number(offsetDays) || 0) * 86400000).toISOString().slice(0, 19).replace('T', ' ');
+}
+
+/** 毫秒时间戳 → 北京时间 'YYYY-MM-DD HH:MM:SS'。 */
+export function bjFromMs(ms) {
+  return new Date(Number(ms) + BJ_OFFSET_MS).toISOString().slice(0, 19).replace('T', ' ');
 }
 
 /** 北京日 'YYYY-MM-DD' 当天 00:00:00 对应的 UTC 文本（= 该北京日起点，闭区间下界）。 */

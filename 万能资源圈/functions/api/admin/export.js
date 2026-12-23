@@ -14,7 +14,7 @@
  *   recent    访问记录明细（stats 全量：时间/资源/类型/IP）
  * 纯技术表（admins / sessions / login_attempts）含敏感凭据，不导出。
  */
-import { ensureAdminUsers, ensureBindingsTable, ensureCodeIssuesTable, ensureProductColumns, ensureSoftDelete, ensureVariantColumns, json, requirePerm, RETENTION_DAYS } from '../../_utils.js';
+import { ensureAdminUsers, ensureBindingsTable, ensureCodeIssuesTable, ensureProductColumns, ensureSoftDelete, ensureVariantColumns, json, requirePerm, RETENTION_DAYS, bjToday } from '../../_utils.js';
 
 /* R307（用户 09-30 拍板【不再做限制，没有封顶】）：访问记录明细不再封顶 10000 条——
    RECENT_LIMIT 人为上限已移除，改为 id 游标分批全量拉取（每批 5000 条拼接），
@@ -201,7 +201,7 @@ export async function onRequestGet(context) {
     });
     const days = Object.keys(byDay).sort();
     const d = new Date(days[0] + 'T00:00:00Z');
-    const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const today = bjToday(); /* v7.8：全站唯一实现（原 new Date(Date.now() + 8*3600*1000)… 本地写法已收敛） */
     for (; d.toISOString().slice(0, 10) <= today; d.setDate(d.getDate() + 1)) {
       const day = d.toISOString().slice(0, 10);
       const row = byDay[day] || { views: 0, contacts: 0, resource_unlocks: 0, favorites: 0 };
