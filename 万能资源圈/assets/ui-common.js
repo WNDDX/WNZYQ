@@ -2548,8 +2548,6 @@ if (__hit) { try { __a.cancel(); } catch (eCn) {} }
 __killMaskAnims();
 
 try { for (var __ki2 = 0; __ki2 < children.length; __ki2++) children[__ki2].style.setProperty('animation', 'none', 'important'); } catch (eAni) {}
-
-try { for (var __ki2 = 0; __ki2 < children.length; __ki2++) children[__ki2].style.setProperty('animation', 'none', 'important'); } catch (eAni) {}
 var firstStates = children.map(function (el) {
 var r = el.getBoundingClientRect();
 return { el: el, x: r.left, y: r.top, w: r.width, h: r.height };

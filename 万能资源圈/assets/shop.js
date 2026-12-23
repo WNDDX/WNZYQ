@@ -2684,7 +2684,7 @@ mask.innerHTML = '<div class="modal-box fav-box">'
 + '<svg class="fav-empty-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + FAV_STAR_PATH + '"/></svg>'
 + '<div class="fav-empty-t">该收藏夹暂无内容</div>'
 + '</div>'
-+ '<div class="fav-foot">收藏保存在本机浏览器，换设备或清除缓存会丢失</div>'
++ '<div class="fav-foot">收藏已自动保存</div>'
 + '</div></div>';
 document.body.appendChild(mask);
 mask.addEventListener('click', function (ev) { if (ev.target === mask) closeFavModal(); });
