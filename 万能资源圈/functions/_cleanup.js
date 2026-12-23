@@ -527,6 +527,9 @@ export async function archiveColdSpaces(env, opts) {
 
       const key = ARCHIVE_PREFIX + id + '.json';
       try {
+        /* 不调 recordUpload（uploads 台账只记用户上传，见 dev/tests/upload-ledger.cjs 的 NON_UPLOAD_EXEMPT 白名单）：
+           这里写的是系统冷归档 fav-cold/<gid>.json，不是用户上传；它也不会被「清理无用文件」误删
+           （global-cleanup.js 的候选正则只认 images|videos|files/YYYY/MM/<uuid>.<ext>，fav-cold/ 前缀不进候选）。 */
         await bucket.put(key, raw);
       } catch (eP) {
         out.errors.push(id + ' put: ' + ((eP && eP.message) || ''));

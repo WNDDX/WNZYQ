@@ -107,6 +107,13 @@ async function ensureExternal(env) {
   try { await env.DB.prepare("ALTER TABLE external_links ADD COLUMN req_id TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
   try { await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_ext_pf_req ON external_platforms(req_id) WHERE req_id <> ''").run(); } catch (e) {}
   try { await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_ext_lk_req ON external_links(req_id) WHERE req_id <> ''").run(); } catch (e) {}
+  /* v79c 外链巡检证据（老板：判下架/失效容易判错）：
+     · check_fails   连续「抓取失败」次数（网络/超时/403/5xx/验证页/空响应）——只累计，不改状态
+     · last_reason   上一次判定依据（给人和日志看懂为什么判成这样）
+     · next_check_at 下次建议重试时间（按失败次数退避） */
+  try { await env.DB.prepare('ALTER TABLE external_links ADD COLUMN check_fails INTEGER NOT NULL DEFAULT 0').run(); } catch (e) {}
+  try { await env.DB.prepare("ALTER TABLE external_links ADD COLUMN last_reason TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
+  try { await env.DB.prepare("ALTER TABLE external_links ADD COLUMN next_check_at TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
 }
 
 /* ===== 状态关键词表（方案 v3 第四节；顺序即优先级） ===== */
@@ -119,22 +126,151 @@ const KW = {
   needlogin: ['请先登录', '请登录', '登录后查看', '需要登录', '安全验证', '滑动验证', '人机验证', '访问验证', '验证码'],
   onsale: ['立即购买', '马上抢', '加入购物车', '拍下', '立即下单', '剩余', '库存', '在售', '可购买']
 };
-const KW_ORDER = ['sold', 'deleted', 'offdown', 'needlogin', 'onsale'];
+/* v79c：KW_ORDER 不再用（判定顺序改成「标题/状态区强证据 → 正文弱证据」，见 judgeLinkPage） */
 const KW_LABEL = { sold: '已售出', deleted: '已下架', offdown: '已下架', needlogin: '待核对', onsale: '在售' };
+const LINK_STATUS_LABEL = { onsale: '在售', sold: '已售出', offdown: '已下架', broken: '链接失效', check: '待核对' };
 
-/* 返回 { status, hit, label }；status 为空=没看出状态（不改原状态） */
-function judgeStatus(text) {
-  const t = String(text || '');
-  if (!t) return { status: '', hit: '', label: '' };
-  for (const k of KW_ORDER) {
-    for (const w of KW[k]) {
-      if (t.indexOf(w) >= 0) {
-        const st = k === 'deleted' ? 'offdown' : (k === 'needlogin' ? 'check' : k);
-        return { status: st, hit: w, label: KW_LABEL[k] };
+/* ===== v79c 外链巡检判定（老板：判错才是大问题）=====
+   原则：**抓取失败 / 被拦截 / 超时 / 验证页 / 空响应 ≠ 失效**；**正文里飘过一句下架词 ≠ 失效**。
+   证据分三档：
+     ① 强证据：关键词出现在【标题】或【商品状态区】（class/id 带 status/shelf/stock/tag/badge 等的小元素）
+        → 明确写「已售出 / 已下架 / 已删除」才判对应状态；明确写「在售 / 立即购买…」才恢复 onsale；
+     ② 弱证据：下架词只出现在正文其它位置（推荐位、页脚、活动文案）→ 只记原因，**不改状态**；
+     ③ 不确定：网络/超时/403/5xx/验证页/空响应 → 保留原状态，只累计 check_fails 并给下次重试时间；
+        HTTP 404/410 连续 2 次才判 broken（一次可能是假 404/反爬）；
+        「需登录/验证页」记为 check（待核对），但不把已判定的 sold/offdown/broken 降回 check。
+   所有判定都带 reason，写进 last_reason + 备注。 */
+export const LINK_CHECK = {
+  NOTFOUND_CONFIRM: 2,          /* 连续 2 次 HTTP 404/410 才认定链接失效（broken） */
+  BASE_BACKOFF_MIN: 10,         /* 第一次失败 10 分钟后重试，之后翻倍 */
+  MAX_BACKOFF_MIN: 240,
+  OK_BACKOFF_MIN: 720           /* 判定成功后 12 小时内不必再看 */
+};
+const LINK_FAIL_LABEL = {
+  timeout: '抓取超时', network: '网络连不上', blocked: '被源站拦截', verify: '验证页拦截',
+  empty: '页面空响应', http_403: 'HTTP 403 禁止访问', forbidden: 'HTTP 403 禁止访问',
+  http_429: 'HTTP 429 被限流', http_5xx: 'HTTP 5xx 服务端错误', server: 'HTTP 5xx 服务端错误',
+  http_404: 'HTTP 404 页面不存在', http_410: 'HTTP 410 页面已删除', notfound: 'HTTP 404 页面不存在'
+};
+const LINK_NOTFOUND = { http_404: 1, http_410: 1, notfound: 1 };
+
+/* 把入参里的抓取失败归成一类（兼容 result/fail 字符串 或 status 数字） */
+export function linkFailKind(b) {
+  let kind = String((b && (b.result || b.fail)) || '').trim().toLowerCase();
+  const status = Number((b && b.status) || 0) || 0;
+  if (!kind && status) {
+    if (status === 401 || status === 403) kind = 'http_403';
+    else if (status === 404) kind = 'http_404';
+    else if (status === 410) kind = 'http_410';
+    else if (status === 429) kind = 'http_429';
+    else if (status >= 500) kind = 'http_5xx';
+  }
+  if (!kind) return '';
+  if (LINK_FAIL_LABEL[kind]) return kind;
+  if (/timeout|abort|timed/.test(kind)) return 'timeout';
+  if (/404/.test(kind)) return 'http_404';
+  if (/410/.test(kind)) return 'http_410';
+  if (/429/.test(kind)) return 'http_429';
+  if (/40[13]|forbid/.test(kind)) return 'http_403';
+  if (/5\d\d|server|error/.test(kind)) return 'http_5xx';
+  if (/verify|login|captcha|challenge/.test(kind)) return 'verify';
+  if (/empty/.test(kind)) return 'empty';
+  return 'network';
+}
+
+/* 从页面原文里切出三块：标题 / 商品状态区 / 正文（HTML 才分层；纯文本整段当标题区，兼容老「粘贴文本」调用） */
+export function inspectLinkHtml(raw) {
+  const s = String(raw || '');
+  const isHtml = /<[a-z!/][^>]*>/i.test(s);
+  if (!isHtml) {
+    const lines = s.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
+    const compact = s.replace(/\s+/g, '');
+    return {
+      kind: 'text',
+      title: lines[0] || '',
+      statusZone: compact.length <= 400 ? s : lines.slice(0, 2).join(' '),
+      body: s
+    };
+  }
+  const clean = s.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ');
+  const pick = function (re) {
+    const mm = clean.match(re);
+    return mm ? plainText(mm[1]) : '';
+  };
+  const title = (pick(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']{0,200})["']/i)
+    || pick(/<meta[^>]+content=["']([^"']{0,200})["'][^>]+property=["']og:title["']/i)
+    || pick(/<title[^>]*>([\s\S]{0,200}?)<\/title>/i)
+    || pick(/<h1[^>]*>([\s\S]{0,200}?)<\/h1>/i)).slice(0, 200);
+  /* 商品状态区：class/id 里带 status / shelf / soldout / stock / state / tag / badge / label 的小元素文本 */
+  const ZONE_ATTR_RE = /(?:class|id)\s*=\s*["'][^"']*(?:goods-?status|item-?status|product-?status|status|shelf|sold-?out|soldout|stock|state|tag|badge|label|notice)[^"']*["']/i;
+  const ZONE_TAG_RE = /<(span|div|p|em|i|strong|b|small|li|dd|td)\b([^>]*)>([\s\S]{0,400}?)<\/\1>/gi;
+  const zone = [];
+  let zm, guard = 0;
+  while ((zm = ZONE_TAG_RE.exec(clean)) && zone.length < 12 && guard < 400) {
+    guard++;
+    if (!ZONE_ATTR_RE.test(zm[2] || '')) continue;
+    const t = plainText(zm[3]);
+    if (t && t.length <= 120) zone.push(t);
+  }
+  const body = plainText(clean).slice(0, 12000);
+  return { kind: 'html', title: title, statusZone: zone.join(' | ').slice(0, 800), body: body };
+}
+
+/* 只看页面内容：返回 { verdict, fail, status, hit, label, zone, reason } */
+export function judgeLinkPage(raw) {
+  const page = inspectLinkHtml(raw);
+  const zoneText = (page.title + ' ' + page.statusZone).trim();
+  const body = page.body || '';
+  const plainLen = body.replace(/\s+/g, '').length;
+
+  const find = function (txt, keys) {
+    for (const k of keys) {
+      for (const w of KW[k]) {
+        if (txt.indexOf(w) >= 0) return { key: k, word: w };
       }
     }
+    return null;
+  };
+
+  if (plainLen === 0 && page.kind === 'html') {
+    return { verdict: 'uncertain', fail: 'empty', status: '', hit: '', label: '', zone: '', reason: '页面没有可读内容（空响应），不判失效' };
   }
-  return { status: '', hit: '', label: '' };
+
+  /* 验证页 / 需登录：只看标题，或者整页很短（正常商品页也常藏一个登录框，不能拿正文里的登录词当验证页） */
+  let verifyHit = '';
+  for (const w of KW.needlogin) { if (page.title.indexOf(w) >= 0) { verifyHit = w; break; } }
+  if (!verifyHit && plainLen < 600) { for (const w of KW.needlogin) { if (body.indexOf(w) >= 0) { verifyHit = w; break; } } }
+  if (verifyHit) {
+    return { verdict: 'needlogin', fail: '', status: 'check', hit: verifyHit, label: '待核对', zone: '标题/验证页', reason: '页面要求登录或验证（' + verifyHit + '），不判失效，记为待核对' };
+  }
+
+  /* 强证据：标题 / 商品状态区 */
+  const zGone = find(zoneText, ['sold', 'deleted', 'offdown']);
+  if (zGone) {
+    const st = zGone.key === 'deleted' ? 'offdown' : zGone.key;
+    return { verdict: 'gone', fail: '', status: st, hit: zGone.word, label: KW_LABEL[zGone.key], zone: '标题/状态区', reason: '标题或商品状态区明确写着【' + zGone.word + '】' };
+  }
+  const zSale = find(zoneText, ['onsale']);
+  if (zSale) {
+    return { verdict: 'onsale', fail: '', status: 'onsale', hit: zSale.word, label: '在售', zone: '标题/状态区', reason: '标题或商品状态区显示【' + zSale.word + '】' };
+  }
+
+  /* 弱证据：只在正文其它位置出现 → 只记录，不改状态 */
+  const bGone = find(body, ['sold', 'deleted', 'offdown']);
+  if (bGone) {
+    return { verdict: 'weak_gone', fail: '', status: '', hit: bGone.word, label: '', zone: '正文', reason: '只在正文出现【' + bGone.word + '】（不在标题/状态区），证据不足，保持原状态' };
+  }
+  const bSale = find(body, ['onsale']);
+  if (bSale) {
+    return { verdict: 'weak_onsale', fail: '', status: '', hit: bSale.word, label: '', zone: '正文', reason: '正文出现【' + bSale.word + '】，未出现在标题/状态区，保持原状态' };
+  }
+  return { verdict: 'none', fail: '', status: '', hit: '', label: '', zone: '', reason: '页面里没看出明确状态，保持原状态' };
+}
+
+/* 旧函数名保留（其它地方若调用按强证据口径走）：返回 { status, hit, label }，空 status = 不改原状态 */
+function judgeStatus(text) {
+  const j = judgeLinkPage(text);
+  return { status: j.verdict === 'gone' || j.verdict === 'onsale' ? j.status : '', hit: j.hit, label: j.label };
 }
 
 /* ===== 链接形态：是不是【商品详情页】（只提示不拦，老板说判不准别卡他） ===== */
@@ -625,8 +761,12 @@ export async function onRequestPost(context) {
       /* v501：先走商站接口（uni-app 那类站 HTML 里永远是 0 条），不行再解析 HTML，最后同域探测 */
       let list = [];
       let via = 'html';
+      let apiTotal = 0;   /* v79c：接口/页面声明的总数（用于盘点时判断「是否只抓了第一页」） */
       const apiHit = await tryHaokaWeb(mall);
-      if (apiHit && apiHit.items.length) { list = apiHit.items; via = 'api'; }
+      if (apiHit && apiHit.items.length) {
+        list = apiHit.items; via = 'api';
+        apiTotal = Number(apiHit.total || 0) || 0;
+      }
       if (!list.length) { list = parseGoodsList(pg.text, mall); }
 
       /* v546u（实测 47 个真实号卡平台）：这个行业几乎都是同一套模板站——
@@ -650,9 +790,9 @@ export async function onRequestPost(context) {
             try { pg2 = await fetchPage(cand, 8000, { retry: false }); } catch (e) { continue; }
             if (!pg2.ok) continue;
             const api2 = await tryHaokaWeb(cand);
-            if (api2 && api2.items.length > list.length) { list = api2.items; via = 'api'; fixedAddr = cand; break; }
+            if (api2 && api2.items.length > list.length) { list = api2.items; via = 'api'; apiTotal = Number(api2.total || 0) || 0; fixedAddr = cand; break; }
             const l2 = parseGoodsList(pg2.text, cand);
-            if (l2.length > list.length && l2.length >= 3) { list = l2; fixedAddr = cand; break; }
+            if (l2.length > list.length && l2.length >= 3) { list = l2; apiTotal = 0; fixedAddr = cand; break; }
           }
         } catch (e) {}
       }
@@ -756,128 +896,22 @@ export async function onRequestPost(context) {
       try { _ownN = (function () { const u = new URL(fixedAddr || mall); return ['k','shop_id','mall_id','agent_id','promoCode','userCode'].filter(function (k) { return u.searchParams.get(k); }).length; })(); } catch (e) {}
       const _ownList = list.filter(function (g) { return /[?&](k|promoCode|shop_id|mall_id|agent_id)=/i.test(g.link || ''); }).length;
 
-      /* 入库：同平台 + 同标题 视为同一个（封面可能变） */
-      let added = 0, dup = 0;
-      const cap = Math.min(list.length, 120);
-      for (let i = 0; i < cap; i++) {
-        const g = list[i];
-        try {
-          const hit = await env.DB.prepare('SELECT id FROM external_goods WHERE platform_id=? AND title=?')
-            .bind(pid, g.title).first();
-          if (hit) {
-            if (g.gone) { /* v590（第 6 条）：对方页面自己标了【已下架/售罄/失效】——按采不到处理 */
-              try { await env.DB.prepare('UPDATE external_goods SET missing = missing + 1 WHERE id=?').bind(hit.id).run(); } catch (eG) {}
-              continue;
-            }
-            /* v587 用户 11-08（第 3 条【我再次点击采集如果有更新的话就要更新啊，我看怎么没变化】）：
-               原来命中就只 dup++ 跳过，对方改了封面/价格/详情，我们这边永远是第一次采到的老样子。
-               现在按【以对方平台实时信息为主】覆盖：封面、描述、下单链接、详情图文、附加参数全部刷新。
-               标题不动——标题是用户可能手动改过的，也是最容易误伤的一项。 */
-            dup++;
-            const _dHtmlOld = (g.detail && g.detail.length)
-              ? g.detail.map(function (u) { return '<p><img src="' + u + '"></p>'; }).join('')
-              : '';
-            try {
-              await env.DB.prepare(
-                "UPDATE external_goods SET last_seen_at=datetime('now'), missing=0, cover=?, descr=?, buy_url=?, detail_html=?, detail_media=?, extra=? WHERE id=?"
-              ).bind(
-                g.cover || '', g.desc || '', g.buy || g.link || '',
-                _dHtmlOld, JSON.stringify(g.detail || []), g.extra || '', hit.id
-              ).run();
-            } catch (eUP) {
-              try { await env.DB.prepare("UPDATE external_goods SET last_seen_at=datetime('now'), missing=0 WHERE id=?").bind(hit.id).run(); } catch (eUP2) {}
-            }
-            continue;
-          }
-          const dHtml = (g.detail && g.detail.length)
-            ? g.detail.map(function (u) { return '<p><img src="' + u + '"></p>'; }).join('')
-            : '';
-          if (g.gone) continue; /* v590（第 6 条）：新采到的这条页面自己写着已下架，不入库 */
-          await env.DB.prepare('INSERT INTO external_goods (platform_id, platform, src_url, title, cover, descr, buy_url, detail_html, detail_media, extra, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-            .bind(pid, p.name, g.link || '', g.title, g.cover, g.desc || '', g.buy || g.link || '', dHtml,
-              JSON.stringify(g.detail || []), g.extra || '', auth0.username).run();
-          added++;
-        } catch (eI) { /* 单条失败不影响整体 */ }
-      }
+      /* ===== v79c 入库 + 盘点：与后台自动采集共用一套（ingestGoodsList） =====
+         旧实现三处硬伤（详见 ingestGoodsList 注释）：只按标题认人（改个标题 → 新增一条 + 旧条判下架）、
+         新插入的行没写 last_seen_at（同一次盘点立刻把新行算成 missing=1）、missing>=1 就自动隐藏
+         （一次偶然没采到/只抓了一页就藏）。现在统一走 ingestGoodsList。 */
+      const _ing = await ingestGoodsList(env, { id: pid, name: p.name, auto_hide: p.auto_hide }, list, {
+        username: auth0.username, via: via, html: pg.text, declaredTotal: via === 'api' ? apiTotal : 0,
+        cap: 120, source: 'collect'
+      });
+      const added = _ing.added;
+      const dup = _ing.dup;
+      const cap = Math.min(list.length, 120); /* 返回值沿用：saved = 本次最多入库条数 */
       /* v495/v501：探到真列表页就写回平台档案——下次不用重探，平台上显示的也是能抓的那个地址 */
       if (fixedAddr) {
         try { await env.DB.prepare('UPDATE external_platforms SET mall_url=? WHERE id=?').bind(fixedAddr, pid).run(); } catch (e) {}
       }
-      /* ===== v587 用户 11-08（第 9 条）：采完做一次盘点 =====
-         【以对方平台实时信息为主】——这次没采到的，说明对方那边可能没了。
-         判定口径：
-           ① 只盘【采到过的】（last_seen_at 非空），老数据第一次采之前不算缺失，避免误报
-           ② 最后一次见到早于 5 分钟前 → missing + 1（5 分钟是给同一次采集留的余量）
-           ③ **1 次缺失就认定【对方已下架】**（用户 2026-11-09 明确要求：宁可误报也别漏报，宁可我们这边先藏起来）
-           ④ 平台开了 auto_hide 且这条已经上架过 → 把我们这边的资源也自动藏起来
-        不清空、不删除：数据还在，只是标记 + 隐藏，对方恢复后下次采集会自动恢复。 */
-      let _missMarked = 0, _autoHidden = 0;
-      /* v781：这里原来整段套在 `catch (eAudit) {}` 里，任何失败都被吞掉、接口照样报 ok:true。
-         现在把「可以容忍但要报出来」的失败收进 _syncErr，最后随返回带给前端/日志。 */
-      const _syncErr = [];
-      /* v590（老板 11-09 第 6 条）：分页保护——很多平台一页 20 条、要翻页才全。
-         只抓到第一页就按【没出现＝下架】判定，会把第 2 页起的所有商品误判成下架。
-         规则：这个平台原本有 ≥8 条在架，而这次采到的条数不到原来的 6 成 → 认为没抓全，本轮不判定。 */
-      let _partial = false;
-      try {
-        const _alive = await env.DB.prepare("SELECT COUNT(*) AS n FROM external_goods WHERE platform_id=? AND missing=0 AND last_seen_at<>''").bind(pid).first();
-        const _n0 = (_alive && Number(_alive.n)) || 0;
-        if (_n0 >= 8 && list.length < Math.ceil(_n0 * 0.6)) _partial = true;
-      } catch (ePA) { _syncErr.push('分页保护判断失败：' + ((ePA && ePA.message) || '未知错误')); }
-      try {
-        if (_partial) throw { __skip: 1 };
-        /* 注：这条 missing 累加本来就是**单条批量 UPDATE**（一条 SQL 覆盖该平台所有未采到的条目），
-           不是逐行循环，不需要再拆。它必须在下面的恢复/隐藏之前跑完——两处都依赖它的结果。 */
-        const _upd = await env.DB.prepare(
-          /* v591（老板 11-09 第 6 条【很多下架了，你还有数据的】）：
-             原来这条判据要求 `last_seen_at <> ''`——也就是【从没被采集确认过】的条目**永远不参与判定**。
-             实测平台 1 有 3 条正是这种（当初手工/导入进来的，last_seen_at 为空），对方页面早没了，
-             我们这边永远显示在架。现在把空值也纳入：本次采到的条目已被刷新成当前时间，
-             剩下的空值/旧时间就说明【这次确实没见到】→ 记一次缺失。 */
-          "UPDATE external_goods SET missing = missing + 1 WHERE platform_id = ? AND (last_seen_at = '' OR last_seen_at < datetime('now', '-5 minutes')) AND missing < 99"
-        ).bind(pid).run();
-        _missMarked = (_upd && _upd.meta && _upd.meta.changes) || 0;
-        /* 上次见到过、这次又见到 → 恢复：清零缺失，并把系统自动藏的资源放出来 */
-        try {
-          const _back = await env.DB.prepare(
-            "SELECT id, used_product_id FROM external_goods WHERE platform_id = ? AND missing = 0 AND auto_hidden = 1"
-          ).bind(pid).all();
-          for (const g of (_back.results || [])) {
-            try {
-              /* v781：两条 UPDATE → 一次 batch（原子）。没上架的（used_product_id=0）只改采集池。 */
-              await setAutoHidden(env, g.id, Number(g.used_product_id) || 0, 0);
-            } catch (eB) {
-              _syncErr.push('放开采集#' + g.id + '：' + ((eB && eB.message) || '未知错误'));
-            }
-          }
-        } catch (eBack) {
-          _syncErr.push('查询待放开的采集资源失败：' + ((eBack && eBack.message) || '未知错误'));
-        }
-        if (p && Number(p.auto_hide)) {
-          const _bad = await env.DB.prepare(
-            "SELECT id, used_product_id FROM external_goods WHERE platform_id = ? AND missing >= 1 AND used_product_id > 0 AND auto_hidden = 0"
-          ).bind(pid).all();
-          for (const g of (_bad.results || [])) {
-            try {
-              const r = await setAutoHidden(env, g.id, Number(g.used_product_id) || 0, 1);
-              /* changes 校验：两条 UPDATE 都真的落地了才算这次隐藏成功。
-                 单条「没改到行」不会抛错（SQLite 认为 0 行也算执行成功），所以这里主动看 changes。 */
-              if (!r.goods || !r.product) {
-                _syncErr.push('隐藏采集#' + g.id + '：目标行不存在（采集标记改 ' + r.goods + ' 行 / 资源改 ' + r.product + ' 行），本次未计入');
-                continue;
-              }
-              _autoHidden++;
-            } catch (eH) {
-              _syncErr.push('隐藏采集#' + g.id + '：' + ((eH && eH.message) || '未知错误'));
-            }
-          }
-        }
-      } catch (eSync) {
-        /* `__skip` 是分页保护的正常跳过，不是错误 */
-        if (!(eSync && eSync.__skip)) {
-          _syncErr.push('盘点/自动上下架失败：' + ((eSync && eSync.message) || '未知错误'));
-        }
-      }
+      const _syncErr = _ing.sync_errors || [];
       if (_syncErr.length) {
         /* 留痕：以前这些错误一声不响，线上只能靠「老板说前台看不到」倒查 */
         try { await audit(env, request, '采集后自动上下架未全部成功', '#' + pid + ' ' + _syncErr.slice(0, 5).join(' | ').slice(0, 200)); } catch (eAS) {}
@@ -885,7 +919,9 @@ export async function onRequestPost(context) {
 
       return json({
         ok: true, found: list.length, added, dup, saved: cap, bytes: pg.text.length,
-        missing_marked: _missMarked, auto_hidden: _autoHidden, partial: _partial,
+        missing_marked: _ing.missing_marked, auto_hidden: _ing.auto_hidden, partial: _ing.partial,
+        partial_reason: _ing.partial_reason || '', restored: _ing.restored,
+        alive: _ing.alive, matched: _ing.matched,
         /* v781：同步失败如实上报。**刻意不用 ok:false**——采集本身是成功的（商品已入库），
            回 ok:false 会让老板以为一条都没采到、反复重采；而同步是派生状态，下次采集会重算重试。
            这里给 warn 是为了让这条错误在界面上有地方露出来（前端读 d.warn 就显示提示）。 */
@@ -1121,23 +1157,69 @@ export async function onRequestPost(context) {
       return json({ ok: true });
     }
 
-    /* 状态判定：前端把粘贴到的文字/巡检文本交上来，后端按关键词表判并写备注 */
+    /* 状态判定（v79c 证据分级）：
+       入参可以用 b.text/b.html（页面原文）或 b.result/b.status（抓取层结果：timeout/network/403/5xx…）。
+       规则见 judgeLinkPage / linkFailKind：抓取失败/被拦/验证页/空响应只累计 check_fails、保留原状态；
+       只有标题或商品状态区明确写「已售出/已下架/已删除」才判对应状态；正文里出现的下架词不改状态。 */
     if (op === 'link.check') {
       const id = Number(b.id || 0) || 0;
       if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
-      const text = String(b.text || '').slice(0, 20000);
-      const j = judgeStatus(text);
       const when = bjNow().slice(0, 16); /* v7.8：`bjNow()` 是 'YYYY-MM-DD HH:MM:SS'，截 16 位与原写法逐字节相同 */
-      const row = await env.DB.prepare('SELECT note, status, status_hit FROM external_links WHERE id=? AND deleted_at IS NULL').bind(id).first();
+      const row = await env.DB.prepare('SELECT * FROM external_links WHERE id=? AND deleted_at IS NULL').bind(id).first();
       if (!row) return json({ ok: false, msg: '该链接已失效' }, 404);
-      let noteLine;
-      if (j.status) noteLine = when + ' 巡检：命中【' + j.hit + '】→ ' + j.label;
-      else noteLine = when + ' 巡检：这次没看出状态（保持原样）';
+      const cur = String(row.status || 'onsale');
+      const prevFails = Number(row.check_fails || 0) || 0;
+
+      const failKind = linkFailKind(b);
+      let status = cur, fails = 0, hit = '', label = '', verdict = '', reason = '', uncertain = false;
+      if (failKind) {
+        uncertain = true;
+        fails = prevFails + 1;
+        verdict = 'uncertain';
+        reason = (LINK_FAIL_LABEL[failKind] || '抓取失败') + ' → 不确定，保留原状态（连续第 ' + fails + ' 次）';
+        if (LINK_NOTFOUND[failKind] && fails >= LINK_CHECK.NOTFOUND_CONFIRM) {
+          verdict = 'notfound_confirmed';
+          status = 'broken';
+          reason = (LINK_FAIL_LABEL[failKind] || 'HTTP 404') + ' 连续 ' + fails + ' 次 → 判定链接失效';
+        }
+      } else {
+        const j = judgeLinkPage(String(b.text || b.html || '').slice(0, 20000));
+        verdict = j.verdict; hit = j.hit; label = j.label; reason = j.reason;
+        if (j.fail) {
+          uncertain = true;
+          fails = prevFails + 1;
+          verdict = 'uncertain';
+          reason = j.reason + '（连续第 ' + fails + ' 次）';
+        } else if (j.verdict === 'gone') {
+          status = j.status; fails = 0;
+        } else if (j.verdict === 'onsale') {
+          status = 'onsale'; fails = 0;
+        } else if (j.verdict === 'needlogin') {
+          /* 需登录/验证：只在「没结论/在售/待核对」时记 check，不把已判定的已售出/已下架/失效降级 */
+          status = (cur === '' || cur === 'onsale' || cur === 'check') ? 'check' : cur;
+          fails = 0;
+        } else {
+          /* weak_gone / weak_onsale / none：证据不足，不动状态；weak 也不计入抓取失败 */
+          status = cur; fails = 0;
+        }
+      }
+
+      let noteLine = when + ' 巡检：' + reason + (hit ? '（命中【' + hit + '】）' : '');
+      if (status !== cur) {
+        noteLine += '；状态：' + (LINK_STATUS_LABEL[cur] || cur) + ' → ' + (LINK_STATUS_LABEL[status] || status);
+      }
       const newNote = ((row.note || '') + '\n' + noteLine).trim().slice(-4000);
-      const newStatus = j.status || row.status || 'check';
-      await env.DB.prepare("UPDATE external_links SET status=?, status_hit=?, note=?, last_checked=datetime('now') WHERE id=?")
-        .bind(newStatus, j.hit || (row.status_hit || ''), newNote, id).run();
-      return json({ ok: true, status: newStatus, hit: j.hit, label: j.label, note: noteLine });
+      /* 下次建议重试：失败按 10/20/40… 分钟退避（上限 240），成功一次 12 小时后再看 */
+      const backoff = fails > 0
+        ? Math.min(LINK_CHECK.MAX_BACKOFF_MIN, LINK_CHECK.BASE_BACKOFF_MIN * Math.pow(2, Math.min(fails - 1, 5)))
+        : LINK_CHECK.OK_BACKOFF_MIN;
+      await env.DB.prepare(
+        "UPDATE external_links SET status=?, status_hit=?, last_reason=?, check_fails=?, next_check_at=datetime('now', ?), note=?, last_checked=datetime('now') WHERE id=?"
+      ).bind(status, hit || (row.status_hit || ''), String(reason).slice(0, 200), fails, '+' + backoff + ' minutes', newNote, id).run();
+      return json({
+        ok: true, status: status, prev_status: cur, hit: hit, label: label, verdict: verdict,
+        reason: reason, fails: fails, uncertain: uncertain, next_check_min: backoff, note: noteLine
+      });
     }
 
     return json({ ok: false, msg: '未知操作：' + op }, 400);
@@ -1215,6 +1297,356 @@ export async function ensureCollect(env) {
   try { await env.DB.prepare("ALTER TABLE external_goods ADD COLUMN buy_url TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
   /* v512：接口给的其它有用字段（月租/流量/通话/归属/标签）存下来，上架填不进去的至少能看 */
   try { await env.DB.prepare("ALTER TABLE external_goods ADD COLUMN extra TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
+  /* v79c 采集匹配 & 多轮确认（老板：资源采集里下架/失效判错太多）：
+     · src_key  商品链接归一化指纹（去 tracking 参数 / 尾斜杠 / # 路由参数排序）——
+                源站改了标题也能凭链接认回同一条，不再「新增一条 + 旧条判下架」 */
+  try { await env.DB.prepare("ALTER TABLE external_goods ADD COLUMN src_key TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
+  try { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ext_goods_srckey ON external_goods(platform_id, src_key)').run(); } catch (e) {}
+}
+
+/* ===== v79c 采集入库 + 盘点（手动采集与后台自动采集共用同一套） =====
+   老板原话：「很多链接失效了 / 很多资源下架或失效，之前说过下架失效的处理方式，你都没处理好，
+   主要的问题是你判断下架和失效都容易判断错」。
+
+   旧实现（v587~v597）三处硬伤，逐条对应修法：
+     ① 认人只靠 [platform_id + title] → 源站改个标题就变成「新增一条 + 旧条目再也没见过 → 判下架」。
+        → 现在先按归一化链接（src_key）认人，再退回标题；凭链接命中时顺便把标题刷新成源站新标题，不新增。
+     ② INSERT 没写 last_seen_at（默认 ''），同一次请求末尾的批量盘点立刻把它算成 missing=1 ——
+        新采的资源一入库就挂着【源站已移除】，上架后还会被自动隐藏。
+        → 新行插入时直接写 last_seen_at=datetime('now')；盘点改成「显式见到才清零，没见到才 +1」。
+     ③ missing >= 1 就自动隐藏（ensureCollect 注释写的是「连续 2 次」，代码是 1 次）——
+        一次偶然没采到、少抓一页、源站改版就会把在售资源藏掉。
+        → 连续 MISSING_HIDE_THRESHOLD（=2）轮 missing 才隐藏；1 轮只记 missing=1 给后台看，不动前台。
+     另外补完整性保护（不只看「60%」那一条）：本轮条数 < 上次在架一半、命中旧条目不足 6 成、
+   或页面/接口声明总数大于本轮解析条数 → 本轮视为「没抓全」，不记缺失、不隐藏。
+   所有判定可自愈：下次采到 → missing=0 / auto_hidden=0 / products.is_hidden=0。 */
+export const MISSING_HIDE_THRESHOLD = 2;   /* 连续 2 轮没采到才自动隐藏 */
+const MISSING_CAP = 99;                     /* missing 上限，防无限累加 */
+const TRACK_PARAM_RE = /^(?:utm_[a-z0-9_]*|gclid|fbclid|msclkid|spm|scm|from|share|share_from|source|ref|refer|referrer|_t|ts|timestamp|scene|clicktime|sdclkid|isappinstalled|_openid)$/i;
+
+/* 商品链接归一化：协议、www、尾斜杠、tracking 参数都不算区别；参数排序（hash 路由里的 goodsId/promoCode 同理） */
+export function normSrcUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    const normParams = function (pairs) {
+      const arr = [];
+      for (const kv of pairs) {
+        const k = String(kv[0] || '').toLowerCase();
+        if (!k || TRACK_PARAM_RE.test(k)) continue;
+        arr.push(k + '=' + String(kv[1] == null ? '' : kv[1]));
+      }
+      arr.sort();
+      return arr.join('&');
+    };
+    const host = u.hostname.toLowerCase().replace(/^www\./, '');
+    const path = (u.pathname || '/').replace(/\/+$/, '') || '/';
+    const search = normParams(u.searchParams.entries());
+    let hash = '';
+    if (u.hash && u.hash.length > 1) {
+      const h = u.hash.replace(/^#/, '');
+      const qi = h.indexOf('?');
+      const hp = (qi >= 0 ? h.slice(0, qi) : h).replace(/\/+$/, '').toLowerCase();
+      const hq = qi >= 0 ? normParams(new URLSearchParams(h.slice(qi + 1)).entries()) : '';
+      hash = '#' + hp + (hq ? '?' + hq : '');
+    }
+    return host + path + (search ? '?' + search : '') + hash;
+  } catch (e) { return s.toLowerCase(); }
+}
+
+function normTitleKey(t) { return String(t || '').replace(/\s+/g, '').toLowerCase(); }
+
+/* 页面/接口里声明的商品总数（用来识别「只抓到了第一页」）。
+   认：共 N 条 / 共 N 篇 / 共 N 页（>1 页时按 页数×本轮条数 估一个总数）；
+   认不出就返回 0（不参与保护判断）。保守方向：宁可判成「没抓全」也不误藏。 */
+export function declaredTotalFromHtml(html, listLen) {
+  const t = String(html || '');
+  const n0 = Number(listLen) || 0;
+  const cnt = t.match(/共\s*(\d{1,5})\s*[条个件篇]/) || t.match(/(?:totalCount|totalNum|total_count|total)["']?\s*[:=]\s*["']?(\d{1,5})/i);
+  if (cnt) {
+    const n = Number(cnt[1]) || 0;
+    if (n > 0 && n <= 9999) return n;
+  }
+  const pg = t.match(/共\s*(\d{1,3})\s*页/);
+  if (pg) {
+    const pages = Number(pg[1]) || 0;
+    if (pages >= 2 && pages <= 200) return Math.max(pages * Math.max(n0, 1), n0 + 1);
+  }
+  return 0;
+}
+
+/**
+ * 本轮看到的商品列表 → 入库 / 刷新 + 盘点（缺失、自动隐藏、恢复）。
+ * @param {object} env Workers 环境（要 env.DB）
+ * @param {object} pf 平台档案（至少 { id, name }；auto_hide 未传时从库里读）
+ * @param {Array} list 本轮解析出的商品数组（title/link/cover/desc/buy/detail/extra/gone）
+ * @param {object} opt { username, via, html, declaredTotal, cap, source }
+ * @returns {Promise<object>} 统计（added/dup/seen/missing_marked/auto_hidden/restored/partial/sync_errors…）
+ */
+export async function ingestGoodsList(env, pf, list, opt) {
+  opt = opt || {};
+  const pid = Number(pf && pf.id) || 0;
+  const items = Array.isArray(list) ? list : [];
+  const out = {
+    added: 0, dup: 0, seen: 0, missing_marked: 0, auto_hidden: 0, restored: 0,
+    partial: false, partial_reason: '', sync_errors: [], alive: 0, matched: 0, via: String(opt.via || '')
+  };
+  if (!pid || !items.length) return out;
+
+  /* 平台名 + 是否开启「对方下架时自动隐藏我们这边」（auto_hide 列由 ensureCollect 保证存在） */
+  let pfName = String((pf && pf.name) || '');
+  let autoHide = (pf && pf.auto_hide != null) ? !!Number(pf.auto_hide) : false;
+  try {
+    const pRow = await env.DB.prepare('SELECT name, auto_hide FROM external_platforms WHERE id=?').bind(pid).first();
+    if (pRow) {
+      if (pRow.name) pfName = String(pRow.name);
+      autoHide = !!Number(pRow.auto_hide || 0);
+    }
+  } catch (eP) { /* 读不到就按不自动隐藏（宁可不藏） */ }
+
+  /* 现有采集池一次读全，内存里认人：先 src_key/链接，再标题 */
+  let rows = [], hasSrcKey = true;
+  try {
+    const r = await env.DB.prepare('SELECT id, title, src_url, src_key, last_seen_at, missing, auto_hidden, used_product_id FROM external_goods WHERE platform_id=?').bind(pid).all();
+    rows = (r && r.results) || [];
+  } catch (e1) {
+    hasSrcKey = false;
+    try {
+      const r2 = await env.DB.prepare("SELECT id, title, src_url, '' AS src_key, last_seen_at, missing, auto_hidden, used_product_id FROM external_goods WHERE platform_id=?").bind(pid).all();
+      rows = (r2 && r2.results) || [];
+    } catch (e2) {
+      out.sync_errors.push('读取采集池失败：' + ((e2 && e2.message) || '未知错误'));
+      return out;
+    }
+  }
+  const bySrc = new Map(), byTitle = new Map();
+  rows.forEach(function (row) {
+    const k = String(row.src_key || '') || normSrcUrl(row.src_url);
+    if (k) bySrc.set(k, row);
+    const t = normTitleKey(row.title);
+    if (t && !byTitle.has(t)) byTitle.set(t, row);
+  });
+
+  const seenIds = new Set();
+  let goneSeen = 0;   /* 本轮「明确标了已下架/已售出」的已存在条目数（盘点时也算有效证据，不当成「没抓全」） */
+  const MAX_SCAN = 200;                                        /* 与解析器上限一致 */
+  const MAX_ADD = Number(opt.cap) > 0 ? Number(opt.cap) : 120; /* 单轮最多新增条数（沿用原 120 上限） */
+  const scan = items.slice(0, MAX_SCAN);
+
+  for (let i = 0; i < scan.length; i++) {
+    const g = scan[i] || {};
+    const title = String(g.title || '').trim().slice(0, 90);
+    if (!title) continue;
+    const link = String(g.link || '').trim().slice(0, 1200);
+    const key = normSrcUrl(link);
+    const tKey = normTitleKey(title);
+    const urlRow = key ? bySrc.get(key) : null;
+    const titleRow = tKey ? byTitle.get(tKey) : null;
+    const hit = urlRow || titleRow || null;
+    const byUrl = !!(urlRow && urlRow === hit);
+    const detail = Array.isArray(g.detail) ? g.detail : [];
+    const dHtml = detail.length ? detail.map(function (u) { return '<p><img src="' + u + '"></p>'; }).join('') : '';
+
+    if (hit) {
+      out.dup++;
+      if (g.gone) { goneSeen++; continue; }   /* 对方页面自己写着已下架/售出：这轮不算「见到」，让盘点记一次缺失（连续 2 轮才藏） */
+      seenIds.add(hit.id);
+      /* 标题：凭链接认回来且源站改了标题 → 跟着更新（标题漂移不再产生重复条目）；
+         凭标题认回说明标题没变（可能有空白/大小写差异），保留原样，避免覆盖老板手改的标题。 */
+      const newTitle = (byUrl && title) ? title : (hit.title || title);
+      const cover = String(g.cover || '').slice(0, 800);
+      const descr = String(g.desc || '').slice(0, 1200);
+      const buy = String(g.buy || g.link || '').slice(0, 1200);
+      const media = detail.length ? JSON.stringify(detail) : '';
+      const extra = String(g.extra || '').slice(0, 600);
+      const srcUrl = link || String(hit.src_url || '');
+      const srcKey = key || String(hit.src_key || '');
+      const sql = 'UPDATE external_goods SET title=?, last_seen_at=datetime(\'now\'), missing=0,'
+        + ' cover = CASE WHEN ?<>\'\' THEN ? ELSE cover END,'
+        + ' descr = CASE WHEN ?<>\'\' THEN ? ELSE descr END,'
+        + ' buy_url = CASE WHEN ?<>\'\' THEN ? ELSE buy_url END,'
+        + ' detail_html = CASE WHEN ?<>\'\' THEN ? ELSE detail_html END,'
+        + ' detail_media = CASE WHEN ?<>\'\' THEN ? ELSE detail_media END,'
+        + ' extra = CASE WHEN ?<>\'\' THEN ? ELSE extra END,'
+        + ' src_url = CASE WHEN ?<>\'\' THEN ? ELSE src_url END'
+        + (hasSrcKey ? ', src_key = CASE WHEN ?<>\'\' THEN ? ELSE src_key END' : '')
+        + ' WHERE id=?';
+      const binds = [newTitle, cover, cover, descr, descr, buy, buy, dHtml, dHtml, media, media, extra, extra, srcUrl, srcUrl];
+      if (hasSrcKey) binds.push(srcKey, srcKey);
+      binds.push(hit.id);
+      try {
+        await env.DB.prepare(sql).bind(...binds).run();
+      } catch (eU) {
+        try { await env.DB.prepare("UPDATE external_goods SET last_seen_at=datetime('now'), missing=0 WHERE id=?").bind(hit.id).run(); } catch (eU2) {}
+      }
+      if (byUrl) { hit.title = newTitle; }
+      if (key) { hit.src_key = key; hit.src_url = srcUrl; }
+      continue;
+    }
+
+    /* 新增：页面自己写着已下架的（新采到就是下架状态）不入库 */
+    if (g.gone) continue;
+    if (out.added >= MAX_ADD) continue;
+    let nid = 0;
+    const insertSql = 'INSERT INTO external_goods (platform_id, platform, src_url, '
+      + (hasSrcKey ? 'src_key, ' : '')
+      + 'title, cover, descr, buy_url, detail_html, detail_media, extra, created_by, last_seen_at) '
+      + 'VALUES (?,?,?,' + (hasSrcKey ? '?,' : '') + '?,?,?,?,?,?,?,?, datetime(\'now\'))';
+    const insBinds = hasSrcKey
+      ? [pid, pfName, link, key, title, String(g.cover || '').slice(0, 800), String(g.desc || '').slice(0, 1200), String(g.buy || g.link || '').slice(0, 1200), dHtml, JSON.stringify(detail), String(g.extra || '').slice(0, 600), String(opt.username || 'auto')]
+      : [pid, pfName, link, title, String(g.cover || '').slice(0, 800), String(g.desc || '').slice(0, 1200), String(g.buy || g.link || '').slice(0, 1200), dHtml, JSON.stringify(detail), String(g.extra || '').slice(0, 600), String(opt.username || 'auto')];
+    try {
+      const r = await env.DB.prepare(insertSql).bind(...insBinds).run();
+      nid = Number((r && r.meta && r.meta.last_row_id) || 0) || 0;
+    } catch (eIns) {
+      out.sync_errors.push('新增采集「' + title.slice(0, 20) + '」失败：' + ((eIns && eIns.message) || '未知错误'));
+    }
+    if (!nid) {
+      /* 极端情况拿不到 last_row_id：按链接/标题回查一次，避免刚入库的行被当成「没见到」记缺失 */
+      try {
+        const back = hasSrcKey
+          ? await env.DB.prepare('SELECT id FROM external_goods WHERE platform_id=? AND (src_key=? OR title=?) ORDER BY id DESC LIMIT 1').bind(pid, key, title).first()
+          : await env.DB.prepare('SELECT id FROM external_goods WHERE platform_id=? AND title=? ORDER BY id DESC LIMIT 1').bind(pid, title).first();
+        if (back && back.id) nid = Number(back.id) || 0;
+      } catch (eB) {}
+    }
+    if (nid) {
+      seenIds.add(nid);
+      const row = { id: nid, title: title, src_url: link, src_key: key };
+      if (key) bySrc.set(key, row);
+      if (tKey) byTitle.set(tKey, row);
+      out.added++;
+    }
+  }
+
+  out.seen = seenIds.size;
+  const rec = await reconcilePlatform(env, pid, seenIds, {
+    rows: rows,
+    listLen: items.length,
+    declaredTotal: Number(opt.declaredTotal) || declaredTotalFromHtml(opt.html || '', items.length),
+    autoHide: autoHide,
+    explicitGone: goneSeen
+  });
+  out.partial = rec.partial;
+  out.partial_reason = rec.partial_reason || '';
+  out.missing_marked = rec.missing_marked || 0;
+  out.auto_hidden = rec.auto_hidden || 0;
+  out.restored = rec.restored || 0;
+  out.alive = rec.alive || 0;
+  out.matched = rec.matched || 0;
+  (rec.sync_errors || []).forEach(function (m) { out.sync_errors.push(m); });
+  return out;
+}
+
+/**
+ * 盘点一个平台：本轮没见到的记一次缺失；连续 MISSING_HIDE_THRESHOLD 轮才自动隐藏；再见到就恢复。
+ * @param {object} env Workers 环境
+ * @param {number} pid 平台 id
+ * @param {Set|Array} seenIds 本轮「确实见到」的 external_goods.id
+ * @param {object} opt { rows?, listLen?, declaredTotal?, autoHide?, explicitGone? }
+ * @returns {Promise<object>} { partial, partial_reason, missing_marked, auto_hidden, restored, alive, matched, sync_errors }
+ */
+export async function reconcilePlatform(env, pid, seenIds, opt) {
+  opt = opt || {};
+  const out = { partial: false, partial_reason: '', missing_marked: 0, auto_hidden: 0, restored: 0, sync_errors: [], alive: 0, matched: 0 };
+  const pidN = Number(pid) || 0;
+  if (!pidN) return out;
+  const seen = (seenIds instanceof Set) ? seenIds : new Set(Array.isArray(seenIds) ? seenIds : []);
+  let rows = Array.isArray(opt.rows) ? opt.rows : null;
+  if (!rows) {
+    try {
+      const r = await env.DB.prepare('SELECT id, title, src_url, last_seen_at, missing, auto_hidden, used_product_id FROM external_goods WHERE platform_id=?').bind(pidN).all();
+      rows = (r && r.results) || [];
+    } catch (e) {
+      out.sync_errors.push('读取采集池失败：' + ((e && e.message) || '未知错误'));
+      return out;
+    }
+  }
+  if (!rows.length) return out;
+  let autoHide = !!opt.autoHide;
+  if (opt.autoHide == null) {
+    try {
+      const p = await env.DB.prepare('SELECT auto_hide FROM external_platforms WHERE id=?').bind(pidN).first();
+      autoHide = !!(p && Number(p.auto_hide));
+    } catch (e) { autoHide = false; }
+  }
+  const listLen = Number(opt.listLen) || 0;
+  const declaredTotal = Number(opt.declaredTotal) || 0;
+
+  const confirmed = rows.filter(function (r) { return String(r.last_seen_at || '') !== ''; });
+  const alive = confirmed.length;
+  const matched = rows.filter(function (r) { return seen.has(r.id) && String(r.last_seen_at || '') !== ''; }).length;
+  out.alive = alive; out.matched = matched;
+  /* 明确标了「已下架/已售出」的条目不算「命中」，但它是有效证据：
+     全是这种条目时不能判成「没抓全」，否则这些条目永远攒不到 missing 阈值。 */
+  const explicitGone = Number(opt.explicitGone) || 0;
+
+  /* 完整性保护（证据不足就不判缺失）：四条任一命中 → 本轮只当「没抓全」 */
+  let partial = false, why = '';
+  if (!seen.size && !explicitGone) { partial = true; why = '本轮没有任何匹配到的条目'; }
+  else if (declaredTotal > 0 && listLen < declaredTotal) { partial = true; why = '页面/接口声明共 ' + declaredTotal + ' 条，本轮只解析到 ' + listLen + ' 条（像只采了第一页）'; }
+  else if (alive >= 3 && listLen < Math.ceil(alive * 0.5)) { partial = true; why = '本轮只解析到 ' + listLen + ' 条，不足上次在架 ' + alive + ' 条的一半（像只采了第一页）'; }
+  else if (alive >= 8 && (matched + explicitGone) < Math.ceil(alive * 0.6)) { partial = true; why = '只认回 ' + (matched + explicitGone) + '/' + alive + ' 条旧商品，低于 6 成（抓取不完整或源站改版）'; }
+  out.partial = partial; out.partial_reason = why;
+
+  const plan = rows.map(function (r) {
+    const old = Number(r.missing || 0) || 0;
+    const isSeen = seen.has(r.id);
+    const next = isSeen ? 0 : (partial ? old : Math.min(MISSING_CAP, old + 1));
+    return { id: r.id, old: old, next: next, seen: isSeen, autoHidden: Number(r.auto_hidden || 0) || 0, usedPid: Number(r.used_product_id || 0) || 0 };
+  });
+
+  const stmts = [];
+  if (!partial) {
+    /* 先全平台 +1（missing<99 才加），随后把本轮见到的清零 —— 两条都在同一个 batch 里，原子 */
+    stmts.push(env.DB.prepare('UPDATE external_goods SET missing = missing + 1 WHERE platform_id = ? AND missing < ' + MISSING_CAP).bind(pidN));
+  }
+  const seenArr = Array.from(seen);
+  for (let i = 0; i < seenArr.length; i += 80) {
+    const chunk = seenArr.slice(i, i + 80);
+    const ph = chunk.map(function () { return '?'; }).join(',');
+    stmts.push(env.DB.prepare("UPDATE external_goods SET missing = 0, last_seen_at = datetime('now') WHERE id IN (" + ph + ')').bind(...chunk));
+  }
+  if (stmts.length) {
+    try { await dbBatch(env, stmts); } catch (eM) {
+      out.sync_errors.push('盘点写入失败：' + ((eM && eM.message) || '未知错误'));
+      return out;
+    }
+  }
+  out.missing_marked = plan.filter(function (x) { return x.next > x.old; }).length;
+
+  /* 恢复：本轮见到（missing 归零）或历史上被系统自动藏过但现在没有缺失证据 → 放出来。
+     两条 UPDATE（auto_hidden + products.is_hidden）仍走 setAutoHidden 的一次 batch，保持同进同退。 */
+  for (const x of plan) {
+    if (x.next === 0 && x.autoHidden === 1) {
+      try {
+        const r = await setAutoHidden(env, x.id, x.usedPid, 0);
+        if (!r.goods || (x.usedPid > 0 && !r.product)) {
+          out.sync_errors.push('放开采集#' + x.id + '：目标行不存在（采集标记改 ' + r.goods + ' 行 / 资源改 ' + r.product + ' 行）');
+          continue;
+        }
+        out.restored++;
+      } catch (eR) { out.sync_errors.push('放开采集#' + x.id + '：' + ((eR && eR.message) || '未知错误')); }
+    }
+  }
+  /* 隐藏：平台开了 auto_hide + 本轮不是「没抓全」+ 连续缺失达到阈值 + 已上架 + 之前不是自动藏。
+     1 轮缺失只记 missing=1（后台卡片上能看到「源站已移除」提醒），达到 2 轮才动前台可见性。 */
+  if (autoHide && !partial) {
+    for (const x of plan) {
+      if (x.next >= MISSING_HIDE_THRESHOLD && x.usedPid > 0 && x.autoHidden === 0) {
+        try {
+          const r = await setAutoHidden(env, x.id, x.usedPid, 1);
+          if (!r.goods || !r.product) {
+            out.sync_errors.push('隐藏采集#' + x.id + '：目标行不存在（采集标记改 ' + r.goods + ' 行 / 资源改 ' + r.product + ' 行），本次未计入');
+            continue;
+          }
+          out.auto_hidden++;
+        } catch (eH) { out.sync_errors.push('隐藏采集#' + x.id + '：' + ((eH && eH.message) || '未知错误')); }
+      }
+    }
+  }
+  return out;
 }
 
 /* ===== v473 解析器（真实数据驱动：上一版 77 个站只命中 21 个，其中 5 个标题是脏的）=====
@@ -1343,7 +1775,10 @@ export function parseGoodsList(html, baseUrl) {
        原来拿【商品图周边一整块上下文】去测下架词，隔壁商品/筛选栏上有个【已下架】，
        这一条就被标成下架——于是整页商品全变【对方已下架】。
        现在只认【标题里写着已下架/售罄/失效】的，页面其它位置的字不再牵连。 */
-    const GONE_RE = /已下架|已售罄|售罄|已抢光|已抢完|暂停销售|已失效|已删除|活动结束|该商品不存在|商品已过期/i;
+    /* v79c（老板：判断下架容易判错）：原正则带【活动结束 / 已过期 / 暂停销售 / 售罄（单独）】这些
+       营销/时效文案——商品标题里带「活动结束」不等于这个商品下架；而且 v597 之后它只看标题，
+       不会再把隔壁推荐位/筛选栏的字算进来。现在只留【明确的商品已没了】的词。 */
+    const GONE_RE = /已下架|已售罄|已售完|已抢光|已抢完|已删除|商品不存在|该商品不存在|宝贝不存在|已失效|商品已失效/;
     const _gone = GONE_RE.test(title) ? 1 : 0;
     const rec = { title: title.slice(0, 90), cover: src, link: link || '', buy: _buy, pid: '', gone: _gone };
     seen[key] = rec;
@@ -1388,7 +1823,9 @@ export function parseGoodsByLinks(html, baseUrl) {
     const img = (inner.match(/<img[^>]*(?:data-src|data-original|data-lazy-src|src)=["']([^"']+)["']/i) || [])[1] || '';
     if (seen[href]) continue;
     seen[href] = 1;
-    out.push({ title: title.slice(0, 90), cover: absUrl(img, baseUrl), link: href, buy: href, pid: '', gone: 0 });
+    out.push({ title: title.slice(0, 90), cover: absUrl(img, baseUrl), link: href, buy: href, pid: '',
+      /* v79c：按链接抓的这条路原来永远 gone:0，同一套标题标准要一致（只认标题里的明确下架词） */
+      gone: /已下架|已售罄|已售完|已抢光|已抢完|已删除|商品不存在|该商品不存在|宝贝不存在|已失效/.test(title) ? 1 : 0 });
     if (out.length >= 200) break;
   }
   return out.length >= 3 ? out : [];
@@ -1483,7 +1920,10 @@ export async function tryHaokaWeb(mall) {
         extra: exTxt.slice(0, 600)
       };
     }).filter(function (x) { return x.title && x.title.length >= 3; });
-    if (items.length) return { items: items, code: c, origin: origin };
+    if (items.length) {
+      /* v79c：把接口声明的总数一并带回（total/totalCount/count），盘点时用来识别「只拿到第一页」 */
+      return { items: items, code: c, origin: origin, total: Number(j.data.total || j.data.totalCount || j.data.count || 0) || 0 };
+    }
   }
   return null;
 }

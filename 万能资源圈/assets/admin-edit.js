@@ -502,10 +502,9 @@ var disp = picker.querySelector('.cat-picker-display');
 if (!panel || !disp) return;
 var r = disp.getBoundingClientRect();
 
-var mb = picker.closest ? picker.closest('.modal-box') : null;
-var mbr = mb ? mb.getBoundingClientRect() : null;
-var limTop = mbr ? Math.max(8, mbr.top + 8) : 8;
-var limBot = mbr ? Math.min((window.innerHeight || 900) - 8, mbr.bottom - 8) : (window.innerHeight || 900) - 8;
+
+var limTop = 8;
+var limBot = (window.innerHeight || 900) - 8;
 var want = (typeof wantOverride === 'number' && wantOverride > 0) ? wantOverride : (panel.scrollHeight || 240);
 var spaceBelow = limBot - (r.bottom + 4);
 var spaceAbove = (r.top - 4) - limTop;
@@ -515,7 +514,8 @@ var __CP_ROW = 42;
 var __CP_ROW_GAP = 2;
 var __CP_PAD = 10;
 var __CP_ITEM = __CP_ROW + __CP_ROW_GAP;
-var __CP_MIN_USABLE = __CP_ITEM + __CP_PAD;
+
+var __CP_MIN_USABLE = __CP_ITEM;
 var __CP_MIN_H = __CP_ITEM;
 if (spaceBelow >= want) {
 
@@ -569,6 +569,8 @@ left = Math.max(8, Math.min(left, (window.innerWidth || 390) - w - 8));
 panel.style.left = left + 'px';
 panel.style.width = w + 'px';
 }
+
+window.__wnPositionPicker = positionCatPanel;
 var spRefs = new Map();
 
 function makeSelectPicker(sel, opts) {
@@ -1682,12 +1684,33 @@ function rteClosePop() { if (RTE_POP) { RTE_POP.remove(); RTE_POP = null; } }
 function rtePlacePop(pop, anchor) {
 pop.__anchor = anchor;
 document.body.appendChild(pop);
+
+var __popLim = 8;
+var __popGap = 6;
+var __vw = window.innerWidth || 390;
+var __vh = window.innerHeight || 900;
+pop.style.maxHeight = '';
 var r = anchor.getBoundingClientRect();
 var pw = pop.offsetWidth, ph = pop.offsetHeight;
 var left = r.left + r.width / 2 - pw / 2;
-left = Math.max(8, Math.min(left, window.innerWidth - pw - 8));
-var top = r.bottom + 6;
-if (top + ph > window.innerHeight - 8) top = Math.max(8, r.top - ph - 6);
+left = Math.max(__popLim, Math.min(left, __vw - pw - __popLim));
+var spaceBelow = __vh - __popLim - (r.bottom + __popGap);
+var spaceAbove = (r.top - __popGap) - __popLim;
+var __popCap = __vh - __popLim * 2;
+var maxH, top;
+if (ph <= spaceBelow) {
+
+maxH = ph; top = r.bottom + __popGap;
+} else if (spaceBelow >= 120 || spaceBelow >= spaceAbove) {
+
+maxH = Math.max(48, Math.min(spaceBelow, __popCap));
+top = Math.max(__popLim, Math.min(r.bottom + __popGap, __vh - __popLim - maxH));
+} else {
+
+maxH = Math.max(48, Math.min(spaceAbove, __popCap));
+top = Math.max(__popLim, r.top - __popGap - maxH);
+}
+if (maxH < ph) pop.style.maxHeight = maxH + 'px';
 pop.style.left = left + 'px'; pop.style.top = top + 'px';
 }
 
@@ -2458,8 +2481,8 @@ window.__edContactRefresh = __edContactRefresh;
 
 function __edContactReset() {
 
-item.classList.add('open');
-if (fold) fold.setAttribute('aria-expanded', 'true');
+item.classList.remove('open');
+if (fold) fold.setAttribute('aria-expanded', 'false');
 if (net) net.value = (document.getElementById('fContactQr').value || '').trim();
 __edContactRefresh();
 __edContactLock();

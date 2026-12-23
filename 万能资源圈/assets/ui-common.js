@@ -73,6 +73,7 @@ box.setAttribute('aria-hidden', 'true');
 box.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
 box.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">'
 + '<symbol id="wn-ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>'
++ '<symbol id="wn-ico-xc" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="var(--sc-bg)"/><path d="M6.8 6.8l6.4 6.4M13.2 6.8l-6.4 6.4" fill="none" stroke="var(--sc-x)" stroke-width="1.7" stroke-linecap="round"/></symbol>'
 + '<symbol id="wn-ico-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>'
 + '</svg>';
 host.insertBefore(box, host.firstChild);
@@ -1080,11 +1081,7 @@ if (window.jumpTo) window.jumpTo(href); else window.location.href = href;
 return;
 }
 window.__jumpAvatarState = { href: href, at: now };
-var msg = /admin/i.test(href) ? '再点一次进入管理页' : '再点一次回到资源页';
-if (typeof window.showToast === 'function') { window.showToast(msg, 'info'); return; }
-if (typeof window.uiToast === 'function') { window.uiToast(msg, 'info'); return; }
 
-if (el && el.setAttribute) { try { el.setAttribute('title', msg); } catch (e1) {} }
 } catch (e) { if (window.__silent) window.__silent(e); }
 };
 window.addEventListener('pageshow', function (e) {
@@ -2879,7 +2876,10 @@ var __own = function (b0) {
 try { return b0.closest('.btn-fit-group, .batch-group'); } catch (e) { return grp; }
 };
 var btns = Array.prototype.slice.call(grp.querySelectorAll('.btn-fit[data-pri], .btn-fit-soft[data-pri]')).filter(function (b2) {
-return __own(b2) === grp && !b2.__busy && !b2.classList.contains('is-busy');
+if (__own(b2) !== grp || b2.__busy || b2.classList.contains('is-busy')) return false;
+
+try { if (getComputedStyle(b2).display === 'none' || b2.getClientRects().length === 0) return false; } catch (eV) {}
+return true;
 });
 if (!btns.length) { grp.__bfKey = key; continue; }
 btns.sort(function (a, b) { return (Number(a.dataset.pri) || 99) - (Number(b.dataset.pri) || 99); });
@@ -2966,6 +2966,7 @@ var __btnClipped = function () {
 for (var n = 0; n < btns.length; n++) {
 var bn = btns[n];
 if (bn.classList.contains('ico-only')) continue;
+if (bn.getClientRects().length === 0) continue;
 var hid = __hideDeco(bn);
 var over = bn.scrollWidth > bn.clientWidth + 2;
 if (!over) {
@@ -4418,6 +4419,24 @@ if (!el) return;
 var o = opts || {};
 var DUR = o.dur || 220;
 
+var _arrow = null;
+try {
+_arrow = o.arrow || el.querySelector('.toggle-arrow');
+if (!_arrow) {
+var _sib = el.previousElementSibling;
+if (_sib) {
+if (_sib.classList && _sib.classList.contains('toggle-arrow')) _arrow = _sib;
+else if (_sib.querySelector) _arrow = _sib.querySelector('.toggle-arrow');
+}
+if (!_arrow && el.parentElement) _arrow = el.parentElement.querySelector('.toggle-arrow');
+}
+} catch (eAr) { _arrow = null; }
+if (_arrow && _arrow.style) { try { _arrow.style.transform = open ? 'rotate(0deg)' : 'rotate(-90deg)'; } catch (eAs) {} }
+var _arrowRelease = function () {
+
+if (_arrow && _arrow.style && applyState) { try { _arrow.style.transform = ''; } catch (eAc) {} }
+};
+
 var _cssProps = '';
 var _readCssProps = function () {
 try {
@@ -4470,7 +4489,7 @@ el.style.overflow = 'hidden';
 el.style.maxHeight = from + 'px';
 void el.offsetHeight;
 
-if (open && applyState) { try { applyState(); } catch (e1) { if (window.__silent) window.__silent(e1); } }
+if (open && applyState) { try { applyState(); } catch (e1) { if (window.__silent) window.__silent(e1); } _arrowRelease(); }
 var to;
 if (open) {
 to = window.__foldHeight(el, o.extra || 0) || 0;
@@ -4492,7 +4511,7 @@ el.style.maxHeight = open
 : (o.closedMaxHeight != null ? o.closedMaxHeight + 'px' : '');
 } catch (e4) {}
 
-if (!open && applyState) { try { applyState(); } catch (e6) { if (window.__silent) window.__silent(e6); } }
+if (!open && applyState) { try { applyState(); } catch (e6) { if (window.__silent) window.__silent(e6); } _arrowRelease(); }
 if (o.onDone) { try { o.onDone(); } catch (e5) { if (window.__silent) window.__silent(e5); } }
 }, DUR + 20);
 };

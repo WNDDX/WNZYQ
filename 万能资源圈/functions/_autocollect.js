@@ -10,7 +10,7 @@
  * 复用：抓取/解析全部 import 自 admin/external.js（tryHaokaWeb / parseGoodsList / fetchPage），
  *       与手动采集是同一套实现，不复制解析逻辑，避免两套漂移（v496 教训）。
  */
-import { ensureCollect, tryHaokaWeb, parseGoodsList, fetchPage } from './api/admin/external.js';
+import { ensureCollect, tryHaokaWeb, parseGoodsList, fetchPage, ingestGoodsList } from './api/admin/external.js';
 import { bjToday, bjNow } from './_utils.js'; /* v7.8：北京时间统一实现（本地那份 bjToday 已删） */
 
 const CAP = 120;              /* 单平台单次最多入库条数 */
@@ -19,7 +19,8 @@ const LOCK_MS = 120000;       /* 正在跑的锁：2 分钟内不再起第二个
 const STATE_KEY = 'auto_collect_state';
 const LOCK_KEY = 'auto_collect_lock';
 const LAST_KEY = 'auto_collect_last';
-const FALLBACK_TITLE = '未命名资源';
+/* v79c：原 FALLBACK_TITLE（空标题补成「未命名资源」）已不需要——
+   入库统一走 external.js 的 ingestGoodsList，空标题直接跳过，不再造「未命名资源」这种假条目 */
 
 /* v7.8：原先这里自备的 bjToday() 已删 —— 统一 import { bjToday, bjNow } from './_utils.js'（全站唯一实现） */
 
@@ -57,51 +58,55 @@ async function lockFresh(env) {
   return isFinite(t) && (Date.now() - t) < LOCK_MS;
 }
 
-/* 采一个平台：接口优先 → 页面解析 → 入库（按标题去重）。与 cron/collect.js 原来那段一字不差 */
+/* 采一个平台：接口优先 → 页面解析 → 入库 + 盘点（与手动采集走同一套 ingestGoodsList，避免两套规则漂移） */
 export async function collectOne(env, p) {
   const mall = String(p.mall_url || '').trim();
   if (!mall) return { id: p.id, name: p.name, ok: false, msg: '未填写商城地址' };
 
   let list = [];
   let via = 'api';
+  let declaredTotal = 0;
+  let pageHtml = '';
   try {
     const apiHit = await tryHaokaWeb(mall);
-    if (apiHit && apiHit.items && apiHit.items.length) list = apiHit.items;
+    if (apiHit && apiHit.items && apiHit.items.length) {
+      list = apiHit.items;
+      declaredTotal = Number(apiHit.total || 0) || 0;
+    }
   } catch (e) {}
   if (!list.length) {
     via = 'html';
     try {
       const pg = await fetchPage(mall, 12000, { retry: false });
-      if (pg && pg.ok) list = parseGoodsList(pg.text, mall);
+      if (pg && pg.ok) {
+        pageHtml = String(pg.text || '');
+        list = parseGoodsList(pageHtml, mall);
+      }
     } catch (e) {}
   }
   if (!list.length) {
+    /* 抓不到（超时/被拦/空响应）≠ 对方下架：直接返回，不做任何盘点判定 */
     try { await env.DB.prepare("UPDATE external_platforms SET last_auto_at = datetime('now') WHERE id=?").bind(p.id).run(); } catch (e) {}
     return { id: p.id, name: p.name, ok: false, msg: '本次未采集到资源（源站改版或访问被拦截）', found: 0 };
   }
 
-  let added = 0, dup = 0;
-  const capped = list.slice(0, CAP);
-  for (const g of capped) {
-    const title = String(g.title || '').trim().slice(0, 90) || FALLBACK_TITLE;
-    let hit = null;
-    try {
-      hit = await env.DB.prepare('SELECT id FROM external_goods WHERE platform_id=? AND title=?').bind(p.id, title).first();
-    } catch (e) {}
-    if (hit) { dup++; continue; }
-    const dHtml = (Array.isArray(g.detail) && g.detail.length)
-      ? g.detail.map(function (u) { return '<p><img src="' + u + '"></p>'; }).join('')
-      : '';
-    try {
-      await env.DB.prepare('INSERT INTO external_goods (platform_id, platform, src_url, title, cover, descr, buy_url, detail_html, detail_media, extra, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-        .bind(p.id, p.name, g.link || '', title, g.cover || '', g.desc || '', g.buy || g.link || '',
-          dHtml, JSON.stringify(g.detail || []), g.extra || '', 'auto').run();
-      added++;
-    } catch (e) { /* 单条失败不拖垮整批 */ }
-  }
+  /* v79c：原来这里只「新增」（按标题判重），既不刷新已存在条目，也不做 missing 盘点/自动隐藏——
+     手动采集会盘点、后台自动采集不会，同一套规则两样结果。现在统一走 ingestGoodsList：
+     先按归一化链接再按标题认人、新行写 last_seen_at、连续 2 轮没采到才自动隐藏、再出现自动恢复。 */
+  const ing = await ingestGoodsList(env, { id: p.id, name: p.name }, list, {
+    username: 'auto', via: via, html: pageHtml, declaredTotal: via === 'api' ? declaredTotal : 0,
+    cap: CAP, source: 'autocollect'
+  });
 
   try { await env.DB.prepare("UPDATE external_platforms SET last_auto_at = datetime('now') WHERE id=?").bind(p.id).run(); } catch (e) {}
-  return { id: p.id, name: p.name, ok: true, found: list.length, added, dup, via };
+  const sc = (ing.sync_errors || []);
+  return {
+    id: p.id, name: p.name, ok: true, found: list.length, added: ing.added, dup: ing.dup, via: via,
+    missing_marked: ing.missing_marked, auto_hidden: ing.auto_hidden, restored: ing.restored,
+    partial: ing.partial, partial_reason: ing.partial_reason || '',
+    sync_failed: sc.length, sync_errors: sc.slice(0, 5),
+    warn: sc.length ? ('采集完成，但有 ' + sc.length + ' 处自动上下架没同步成功，下次采集会自动重试') : ''
+  };
 }
 
 export async function listAutoPlatforms(env) {

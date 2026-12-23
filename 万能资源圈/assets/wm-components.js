@@ -1,7 +1,7 @@
 (function () {
 'use strict';
 if (window.__wnSearchBox) return;
-var SVG_X = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M18.3 5.71 12 12l6.29 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.3 9.17 12 2.89 5.71 4.3 4.29l6.3 6.3 6.3-6.3z"/></svg>';
+var SVG_X = '<svg class="sc-ico" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><use href="#wn-ico-xc"/></svg>';
 function __wnSearchBox(input) {
 if (!input || input.nodeType !== 1) return null;
 if (input.dataset && input.dataset.wnSb === '1') return input.parentNode;

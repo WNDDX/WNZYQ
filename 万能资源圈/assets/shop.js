@@ -4343,6 +4343,9 @@ else window.openContactModal('', _qr2, null, '', { green: true });
 btnContact.style.setProperty('display', 'none', 'important');
 btnContact.onclick = null;
 }
+var __bfG = btnContact.closest && btnContact.closest('.btn-fit-group, .batch-group');
+if (__bfG) __bfG.__bfKey = null;
+try { if (window.__btnFit) window.__btnFit(); } catch (eBF) {}
 }
 var __codeDraft = null;
 function __tryRefillCode() {
