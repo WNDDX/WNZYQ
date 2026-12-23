@@ -1569,7 +1569,29 @@ _closedH = Number(tb.dataset.foldClosedH || 0) || 0;
 }
 } catch (eCH) { _closedH = 0; }
 if (!(_closedH >= 20)) _closedH = 49;
-window.__foldAnim(tb, !willCollapse, function () { tb.classList.toggle('rte-collapsed'); }, { dur: 220, closedMaxHeight: _closedH });
+
+function __rteSwapFlash(tb) {
+if (!tb) return;
+var kids = tb.children || [];
+for (var i = 0; i < kids.length; i++) {
+if (kids[i].classList && kids[i].classList.contains('rte-expand')) { kids[i].style.animationDelay = ''; continue; }
+kids[i].style.animationDelay = Math.min(i * 12, 120) + 'ms';
+}
+if (tb.__rteSwapT) { try { clearTimeout(tb.__rteSwapT); } catch (eT0) {} tb.__rteSwapT = 0; }
+tb.classList.remove('rte-swap');
+void tb.offsetHeight;
+tb.classList.add('rte-swap');
+tb.__rteSwapT = setTimeout(function () {
+tb.__rteSwapT = 0;
+tb.classList.remove('rte-swap');
+var ks = tb.children || [];
+for (var k = 0; k < ks.length; k++) ks[k].style.animationDelay = '';
+}, 200 + 120 + 60);
+}
+var _arrowCls = 'rte-arrow-collapsing';
+if (willCollapse) tb.classList.add(_arrowCls); else tb.classList.remove(_arrowCls);
+try { __rteSwapFlash(tb); } catch (eSW) { if (window.__silent) window.__silent(eSW); }
+window.__foldAnim(tb, !willCollapse, function () { tb.classList.toggle('rte-collapsed'); tb.classList.remove(_arrowCls); }, { dur: 220, closedMaxHeight: _closedH });
 x.title = '展开或收起'; try { x.setAttribute('aria-label', '展开或收起'); } catch (eT) {}
 } catch (e0) { if (window.__silent) window.__silent(e0); try { tb.classList.toggle('rte-collapsed'); } catch (e0b) {} }
 setTimeout(function () {

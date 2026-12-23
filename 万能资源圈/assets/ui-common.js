@@ -2516,12 +2516,47 @@ this.isAnimating = true;
 var gen = ++this._gen;
 window.__flipAnimating = true;
 this.container.style.pointerEvents = 'none';
+
 var children = Array.prototype.slice.call(this.container.children, 0, 20);
+
+var __killMaskAnims = function () {
+try {
+for (var __ci = 0; __ci < children.length; __ci++) {
+var __anims = children[__ci].getAnimations ? children[__ci].getAnimations() : null;
+if (!__anims) continue;
+for (var __ai = 0; __ai < __anims.length; __ai++) {
+var __a = __anims[__ai];
+if (!__a) continue;
+var __hit = false;
+
+try { if (__a.animationName && /^(wnCasc|staggerIn)$/.test(__a.animationName)) __hit = true; } catch (eNm) {}
+
+if (!__hit) {
+try {
+var __fill = __a.effect && __a.effect.getTiming ? String(__a.effect.getTiming().fill || '') : '';
+if (__fill === 'both' || __fill === 'forwards') {
+var __kf = __a.effect.getKeyframes ? __a.effect.getKeyframes() : null;
+if (__kf) { for (var __ki = 0; __ki < __kf.length; __ki++) { if (__kf[__ki] && ('transform' in __kf[__ki] || 'translate' in __kf[__ki])) { __hit = true; break; } } }
+}
+} catch (eKf) {}
+}
+if (__hit) { try { __a.cancel(); } catch (eCn) {} }
+}
+}
+} catch (eWnCasc) {}
+};
+__killMaskAnims();
+
+try { for (var __ki2 = 0; __ki2 < children.length; __ki2++) children[__ki2].style.setProperty('animation', 'none', 'important'); } catch (eAni) {}
+
+try { for (var __ki2 = 0; __ki2 < children.length; __ki2++) children[__ki2].style.setProperty('animation', 'none', 'important'); } catch (eAni) {}
 var firstStates = children.map(function (el) {
 var r = el.getBoundingClientRect();
 return { el: el, x: r.left, y: r.top, w: r.width, h: r.height };
 });
 mutateFn();
+
+try { __killMaskAnims(); } catch (eKm2) {}
 firstStates.forEach(function (st) {
 var r = st.el.getBoundingClientRect();
 var dx = st.x - r.left, dy = st.y - r.top;
@@ -2536,14 +2571,25 @@ void this.container.offsetHeight;
 requestAnimationFrame(function () {
 requestAnimationFrame(function () {
 if (gen !== self._gen) return;
+
+var __ease = easing;
+if (/var\(/.test(String(__ease))) {
+try {
+var __tn = String(__ease).replace(/^var\(\s*/, '').replace(/\s*\)$/, '');
+var __rv = String(getComputedStyle(document.documentElement).getPropertyValue(__tn) || '').trim();
+if (__rv) __ease = __rv;
+} catch (eEase) {}
+if (/var\(/.test(String(__ease))) __ease = 'cubic-bezier(0.2,0,0,1)';
+}
+var __live = [];
 firstStates.forEach(function (st, i) {
 if (st.skip) return;
 var delay = Math.min(i * stagger, maxStagger);
-var s = st.el.style;
-s.setProperty('transition', 'transform ' + duration + 'ms ' + easing, 'important');
-s.setProperty('transition-delay', delay + 'ms', 'important');
-s.removeProperty('transform');
+st.el.style.setProperty('transition', 'transform ' + duration + 'ms ' + __ease + ' ' + delay + 'ms', 'important');
+__live.push(st.el);
 });
+if (__live.length) { try { void self.container.offsetHeight; } catch (eRef) {} }
+for (var __li = 0; __li < __live.length; __li++) __live[__li].style.removeProperty('transform');
 });
 });
 this._animEls = children;
@@ -2553,6 +2599,8 @@ st.el.style.removeProperty('transition');
 st.el.style.removeProperty('transition-delay');
 st.el.style.removeProperty('transform');
 st.el.style.removeProperty('transform-origin');
+st.el.style.removeProperty('animation');
+st.el.style.removeProperty('animation');
 });
 self.container.style.pointerEvents = '';
 self.isAnimating = false;

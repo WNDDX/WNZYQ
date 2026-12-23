@@ -2348,7 +2348,7 @@ var n = window.__favTotal();
 var num = node.querySelector('.fav-entry-num') || document.getElementById('favEntryNum');
 if (num) num.textContent = String(n);
 node.classList.toggle('is-empty', n === 0);
-node.setAttribute('aria-label', '收藏夹，共 ' + n + ' 条');
+node.setAttribute('aria-label', '收藏夹 · ' + n);
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 window.__favUpdateEntry = __favUpdateEntry;
@@ -2674,8 +2674,8 @@ mask.innerHTML = '<div class="modal-box fav-box">'
 + '<div class="fav-chips" id="favChips"></div>'
 + '<button type="button" class="fav-row-toggle" id="favToggleBox" title="' + window.__foldTipText() + '" aria-label="' + window.__foldTipText() + '" aria-expanded="true" aria-controls="favChips" hidden></button>'
 + '</div>'
-+ '<div class="fav-row" id="favRowSub">'
-+ '<button type="button" class="fav-row-label fav-row-add" id="favSubLabel" data-act="addsub" title="订阅收藏夹">+ 订阅 0</button>'
++ '<div class="fav-row" id="favRowSub" hidden>'
++ '<button type="button" class="fav-row-label fav-row-add" id="favSubLabel" title="查看订阅">订阅 0</button>'
 + '<div class="fav-chips" id="favChipsSub"></div>'
 + '<button type="button" class="fav-row-toggle" id="favToggleSub" title="' + window.__foldTipText() + '" aria-label="' + window.__foldTipText() + '" aria-expanded="true" aria-controls="favChipsSub" hidden></button>'
 + '</div>'
@@ -2700,7 +2700,13 @@ var tgBox = mask.querySelector('#favToggleBox');
 var __lb = mask.querySelector('#favBoxLabel');
 if (__lb) __lb.addEventListener('click', function (ev) { ev.preventDefault(); __favPrompt('新建收藏夹', '夹名（最多 12 字）', '', function (name) { var id = window.__favAddBox(name); if (id) { __favView = { mode: 'box' }; __renderFavModal(); } }); });
 var __ls = mask.querySelector('#favSubLabel');
-if (__ls) __ls.addEventListener('click', function (ev) { ev.preventDefault(); __favSubModal(); });
+if (__ls) __ls.addEventListener('click', function (ev) {
+ev.preventDefault();
+var s0 = window.__favSubs()[0];
+if (!s0) { __favView = { mode: 'box' }; __renderFavModal(); return; }
+__favView = { mode: 'subs', code: s0.code };
+__renderFavModal();
+});
 __favLabelAddInit = 1;
 if (tgBox) tgBox.addEventListener('click', function (ev) { ev.preventDefault(); __favRowFold('box', !tgBox.classList.contains('open')); });
 var tgSub = mask.querySelector('#favToggleSub');
@@ -2719,14 +2725,15 @@ var hostId = String(t.parentNode.id || '');
 if (hostId !== 'favChips' && hostId !== 'favChipsSub') return;
 var act = t.getAttribute('data-act');
 if (act === 'subs') {
-__favView = { mode: 'subs', code: (window.__favSubs()[0] || {}).code || '' };
+var __s0 = window.__favSubs()[0];
+if (!__s0) { __favView = { mode: 'box' }; __renderFavModal(); return; }
+__favView = { mode: 'subs', code: __s0.code };
 __renderFavModal();
-if (!window.__favSubs().length) __favSubModal();
 return;
 }
 if (act === 'backbox') { __favView = { mode: 'box' }; __renderFavModal(); return; }
 if (act === 'addbox') { __favPrompt('新建收藏夹', '夹名（最多 12 字）', '', function (name) { var id = window.__favAddBox(name); if (id) { __favView = { mode: 'box' }; __renderFavModal(); } }); return; }
-if (act === 'addsub') { __favSubModal(); return; }
+if (act === 'addsub') { return; }
 var boxId = t.getAttribute('data-box');
 if (boxId) {
 var curId = window.__favCurrentBoxId();
@@ -2794,7 +2801,7 @@ mask.id = 'favShareModal';
 mask.setAttribute('role', 'dialog'); mask.setAttribute('aria-modal', 'true');
 mask.innerHTML = '<div class="modal-box" style="max-width:var(--modal-w-sm,480px)">'
 + '<button class="modal-close-x" type="button" aria-label="关闭">' + __FAV_X_SVG + '</button>'
-+ '<div class="modal-content"><div class="modal-title-row"><div class="modal-title">分享</div></div>'
++ '<div class="modal-content"><div class="modal-title-row"><div class="modal-title" id="favShareTitle">' + __favEsc(((box && box.name) ? box.name : '收藏夹') + '-分享') + '</div></div>'
 + '<div class="fav-share-sec"><div class="fav-share-head"><div class="fav-share-lab">链接</div>'
 + '<button type="button" class="btn-ghost" id="favShareCopyLink">复制链接</button></div>'
 + '<div class="share-link" id="favShareLinkVal" role="button" tabindex="0" aria-label="点击复制链接">正在生成</div></div>'
@@ -2905,6 +2912,7 @@ return null;
 }
 function __renderFavChips() {
 try {
+__favViewNormalize();
 var el = document.getElementById('favChips');
 var elSub = document.getElementById('favChipsSub');
 if (el) {
@@ -2923,8 +2931,14 @@ var labBox = document.getElementById('favBoxLabel');
 if (labBox) labBox.textContent = '+ 收藏 ' + window.__favBoxes().length;
 }
 if (elSub) {
-elSub.textContent = '';
 var subs = window.__favSubs();
+elSub.textContent = '';
+var rowSub = document.getElementById('favRowSub');
+if (rowSub) rowSub.hidden = (subs.length === 0);
+if (!subs.length) {
+var lab0 = document.getElementById('favSubLabel');
+if (lab0) lab0.textContent = '订阅 0';
+} else {
 subs.forEach(function (s) {
 var chip = document.createElement('button');
 chip.type = 'button';
@@ -2934,7 +2948,8 @@ chip.innerHTML = '<span class="fav-chip-name">' + __favEsc(s.name) + '</span><sp
 elSub.appendChild(chip);
 });
 var lab = document.getElementById('favSubLabel');
-if (lab) lab.textContent = '+ 订阅 ' + subs.length;
+if (lab) lab.textContent = '订阅 ' + subs.length;
+}
 }
 __scrollIntoCenter(el && el.querySelector ? el.querySelector('.fav-chip.is-active') : null);
 __scrollIntoCenter(elSub && elSub.querySelector ? elSub.querySelector('.fav-chip.is-active') : null);
@@ -3015,16 +3030,25 @@ grid.appendChild(shell);
 });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
+function __favViewNormalize() {
+if (__favView.mode === 'subs' && !window.__favSubGet(__favView.code || '')) {
+__favView = { mode: 'box' };
+}
+return __favView;
+}
+function __favCounted(name, n) { return (name || '收藏夹') + ' · ' + Number(n || 0); }
 function __renderFavModal() {
 try {
 var mask = document.getElementById('favModal');
 if (!mask) return;
+__favViewNormalize();
 var title = mask.querySelector('#favTitle');
 if (__favView.mode === 'subs') {
-if (title) title.textContent = '订阅收藏夹（' + window.__favSubs().length + '）';
+var subCur = window.__favSubGet(__favView.code || '');
+if (title) title.textContent = __favCounted(subCur && subCur.name ? subCur.name : '订阅', subCur ? (subCur.items || []).length : 0);
 } else {
 var box = window.__favCurrentBox();
-if (title) title.textContent = (box ? box.name : '收藏夹') + '（' + (box ? (box.items || []).length : 0) + '）';
+if (title) title.textContent = __favCounted(box ? box.name : '收藏夹', box ? (box.items || []).length : 0);
 }
 __renderFavChips();
 __renderFavGrid();
@@ -3394,7 +3418,7 @@ bar.id = 'favShareBar';
 bar.className = 'fav-share-bar';
 bar.setAttribute('role', 'status');
 var namePart = window.__favShareName ? ('【' + __favEsc(window.__favShareName) + '】') : '';
-bar.innerHTML = '<span class="fav-share-bar-text">' + namePart + '分享的收藏（' + Number(n || 0) + ' 条）</span>'
+bar.innerHTML = '<span class="fav-share-bar-text">' + namePart + '分享的收藏 · ' + Number(n || 0) + '</span>'
 + '<span class="fav-share-bar-actions">'
 + (window.__favShareCode ? '<button type="button" class="fav-share-bar-back fav-share-bar-sub" id="favShareSubBtn">订阅该收藏夹</button>' : '')
 + '<button type="button" class="fav-share-bar-back" id="favShareBackBtn">返回收藏夹</button>'
@@ -3676,7 +3700,7 @@ try {
 var el = __favLandingEnsure();
 var t = el.querySelector('#favLandTitle');
 var n = (meta.items && meta.items.length) || 0;
-if (t) t.textContent = (meta.name || '收藏夹') + '（共 ' + n + ' 条）';
+if (t) t.textContent = (meta.name || '收藏夹') + ' · ' + n;
 var body = el.querySelector('#favLandingBody');
 if (!body) return;
 if (!n) {
@@ -5832,7 +5856,21 @@ var hasSkel = grid.querySelectorAll('.card-skeleton').length > 0;
 if (hasSkel) renderSkeleton();
 __ncSyncLater(grid);
 }
+function __dropCardCascade() {
+try {
+var g = document.getElementById('productGrid');
+if (!g || !g.children) return;
+for (var i = 0; i < g.children.length; i++) {
+var el = g.children[i];
+if (!el.getAnimations) continue;
+el.getAnimations().forEach(function (a) {
+if (a && a.animationName === 'wnCasc') { try { a.cancel(); } catch (eC) {} }
+});
+}
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
 function flipSetShopView(view) {
+__dropCardCascade();
 window.flipViewSwitch('productGrid', view, {
 btnA: 'viewListBtn', btnB: 'viewGridBtn',
 flipperKey: '__shopFlipper',
