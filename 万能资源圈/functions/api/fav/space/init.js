@@ -2,16 +2,17 @@
  * POST /api/fav/space/init —— 匿名收藏空间：认身份 / 建身份 / 取回整包
  *
  * 用途：收藏不再只存在浏览器 localStorage 里。首次打开页面时调一次，服务端发一个
- *       匿名 id（cookie `wnzyq_gid`）并建一行空的 fav_spaces；之后 save 都认这个 id。
+ *       匿名 id（cookie `wnzyq_gid`）；之后 save 都认这个 id。
  *       前端拿到 `hasData` 决定「用服务端覆盖本地」/「把本地传上去」/「两边合并」。
  *
  * 请求：无需 body（空 {} 也行）。带 cookie 就走"取回"，不带就"新建并发 cookie"。
  * 200：{ ok:true, fresh, hasData, data:{boxes:[],subs:[]}, updated_at }
- *   · fresh = 这次新建了空间行（前端可据此知道刚发的 cookie 是新的）
+ *   · fresh = 这个身份还没有云端空间行（前端可据此知道刚发的 cookie 是新的）
  *   · hasData = boxes.length>0 || subs.length>0
  *
- * 幂等：重复调只会刷新 last_seen_at；cookie 里的 id 在库里查不到时，**沿用这个 id** 建行
- *       （不另发新 id）——否则用户被清过库后，页面上的旧 id 与新 id 会打架。
+ * 幂等：重复调只会刷新 last_seen_at；cookie 里的 id 在库里查不到时，**沿用这个 id**（不另发新 id）
+ *       —— 否则用户被清过库后，页面上的旧 id 与新 id 会打架。
+ * v7.6：**这个接口不再下发建行**（见下面 !row 分支的注释）——行只在 save 时按需建。
  */
 import { json, rateLimit } from '../../../_utils.js';
 import {
@@ -28,7 +29,6 @@ export async function onRequestPost(context) {
   const now = bjNow(0);
   let gid = readGid(request);
   let row = await getSpace(env, gid);
-  let fresh = false;
 
   if (!gid) {
     /* 没有合法 cookie（首次访问 / 被清过）→ 新身份 */
@@ -37,24 +37,21 @@ export async function onRequestPost(context) {
   }
 
   if (!row) {
-    fresh = true;
-    try {
-      await env.DB.prepare('INSERT INTO fav_spaces (id, data, created_at, updated_at, last_seen_at) VALUES (?, ?, ?, ?, ?)')
-        .bind(gid, '{}', now, now, now).run();
-    } catch (e) {
-      /* 同一 cookie 并发调两次：另一路已经插好了。这里的 INSERT 没有主键冲突处理，
-         所以失败后**再读一次**——读到就当已有（fresh=false），读不到才是真的失败。 */
-      row = await getSpace(env, gid);
-      if (!row) {
-        console.error('fav_spaces 建行失败:', e && e.message);
-        return json({ ok: false, msg: '初始化失败，请重试' }, 500);
-      }
-      fresh = false;
-    }
-  } else {
-    /* 老身份：只刷新"最近出现"，不动 updated_at（updated_at 是内容变更时间，取回不算改内容） */
-    try { await env.DB.prepare('UPDATE fav_spaces SET last_seen_at = ? WHERE id = ?').bind(now, gid).run(); } catch (e) {}
+    /* v7.6【懒建行】：这里原来会 INSERT 一行 data='{}' 的空空间 —— 而 /shop 每打开一次就调本接口，
+       从不点收藏的访客也会永久留一行（审计《长期存储与冗余 v1》§1.2 的 A 处：10 万新访客 ≈ 15~30 MB 纯空行）。
+       现在**一行都不建**：行在第一次真正 save 时才 INSERT OR IGNORE 建出来（见 save.js）。
+       前端拿到的语义不变：fresh=true（这个身份还没有云端数据）+ 空 data + updated_at=''。
+       带 cookie 但库里查不到行（被清过 / 还没存过东西）→ 同样 fresh=true，并且**沿用这个 gid**
+       （不另发新 id，否则页面上的旧 id 与新 id 会打架）。 */
+    return json(
+      { ok: true, fresh: true, hasData: false, data: { boxes: [], subs: [] }, updated_at: '' },
+      200,
+      { 'Set-Cookie': gidCookieHeader(gid) }
+    );
   }
+
+  /* 老身份：只刷新"最近出现"，不动 updated_at（updated_at 是内容变更时间，取回不算改内容） */
+  try { await env.DB.prepare('UPDATE fav_spaces SET last_seen_at = ? WHERE id = ?').bind(now, gid).run(); } catch (e) {}
 
   const data = readSpaceData(row && row.data);
   const hasData = data.boxes.length > 0 || data.subs.length > 0;
@@ -62,7 +59,7 @@ export async function onRequestPost(context) {
 
   /* 每次都给一遍 Set-Cookie：Max-Age 2 年从这次访问重新起算（用户常来就永不过期） */
   return json(
-    { ok: true, fresh: fresh, hasData: hasData, data: data, updated_at: updatedAt },
+    { ok: true, fresh: false, hasData: hasData, data: data, updated_at: updatedAt },
     200,
     { 'Set-Cookie': gidCookieHeader(gid) }
   );

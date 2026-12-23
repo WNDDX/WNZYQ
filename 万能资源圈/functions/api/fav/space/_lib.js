@@ -107,17 +107,21 @@ function num(v) {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** 单条收藏快照清洗。id 不是正整数 → 返回 null（这条丢掉：没有 id 的资源点不开也用不了）。 */
+/** 单条收藏快照清洗。id 不是正整数 → 返回 null（这条丢掉：没有 id 的资源点不开也用不了）。
+ *
+ * v7.6【收藏只存指针，不存资料】——这里**不再保存** title / price / cid / img，只留 `{ id, at, note }`（约 40 B/条约）。
+ *   为什么：原来每条收藏都把整套商品资料复制一份（标题 + 价格 + 分类 + 最长 500 字的图片地址，
+ *   ≈160~250 B/条），一个 300 条的满夹就是 50~70 KB，订阅还要把整个夹再复制一遍
+ *   （审计《长期存储与冗余 v1》§1.2 的 B、C 两处增长点）。展示时按 id 去 products 现取即可
+ *   （见本文件 hydrateItems 与 api/fav/share.js），用户看到的完全一样；商品被后台删了就显示"已下架"（与改动前一致）。
+ *   旧数据（含 title/img 的完整快照）读时照旧认得：readSpaceData 原样返回，下一次 save 自动变成本形态,
+ *   不做一次性批量迁移（无停机、无失败面）。 */
 export function cleanItem(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const id = Number(raw.id);
   if (!Number.isInteger(id) || id <= 0) return null;
   return {
     id: id,
-    title: str(raw.title, LIMITS.title),
-    price: num(raw.price),
-    cid: num(raw.cid),
-    img: str(raw.img, LIMITS.img),
     at: num(raw.at),
     note: str(raw.note, LIMITS.note),
   };
@@ -140,6 +144,63 @@ export function cleanItems(arr) {
     if (out.length > LIMITS.itemsPerBox) return { items: out, over: true };
   }
   return { items: out, over: false };
+}
+
+/* ── v7.6：展示时现取资料 ─────────────────────────────────────────────────────
+   库里只存指针 `{id, at, note}`（见 cleanItem），要给人看的时候才按 id 去 products 补
+   title / price / cid / img —— 这就是"去长期冗余"落地的那一步：资料只有一份（在 products 里），
+   收藏里不再复制。只被 api/fav/share.js 的分享读取用到。 */
+/* D1 单条 SQL 的绑定参数上限是 100 → 每批 90 个 id、留 10 个余量；空数组直接返回、一条查询都不发。
+   查不到商品（被删 / 已下架）→ 回落条目自己带过的旧字段（老数据里可能还留着），再没有就空串 / 0。
+   **不筛** is_online / is_hidden / deleted_at：这里只负责"补资料"，要不要显示【已下架】
+   由前端按 DATA.products 判断（与改动前同口径）——筛掉反而会让前端连标题都拿不到、显示成空白。 */
+const HYDRATE_BATCH = 90;
+
+/**
+ * 按 ids 批量补齐收藏条目要展示的字段。
+ * @param {object} env Workers 环境（要 env.DB）
+ * @param {Array} items 指针条目（也可带旧字段；带了就用作回落）
+ * @returns {Promise<Array>} [{ id, title, price, cid, img, at, note }]（顺序与入参一一对应）
+ */
+export async function hydrateItems(env, items) {
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length) return [];
+  const map = new Map();
+  try {
+    const ids = [];
+    const seen = new Set();
+    for (let i = 0; i < list.length; i++) {
+      const id = Number(list[i] && list[i].id);
+      if (Number.isInteger(id) && id > 0 && !seen.has(id)) { seen.add(id); ids.push(id); }
+    }
+    for (let i = 0; i < ids.length; i += HYDRATE_BATCH) {
+      const chunk = ids.slice(i, i + HYDRATE_BATCH);
+      const ph = chunk.map(() => '?').join(',');
+      try {
+        const r = await env.DB.prepare('SELECT id, title, price, cid, img FROM products WHERE id IN (' + ph + ')')
+          .bind(...chunk).all();
+        for (const p of ((r && r.results) || [])) map.set(Number(p.id), p);
+      } catch (e) {
+        /* 单批失败只影响这一批：这批条目回落旧字段，整份分享照常返回（分享页不能因为"补资料"打不开） */
+        console.error('v7.6 收藏资料批量补齐失败（本批回落旧字段）:', e && e.message);
+      }
+    }
+  } catch (e) {
+    console.error('v7.6 收藏资料批量补齐异常（全部回落旧字段）:', e && e.message);
+  }
+  return list.map((it) => {
+    const id = Number(it && it.id) || 0;
+    const p = map.get(id) || null;
+    return {
+      id: id,
+      title: p ? String(p.title == null ? '' : p.title) : String((it && it.title) || ''),
+      price: p ? (Number(p.price) || 0) : (Number(it && it.price) || 0),
+      cid: p ? (Number(p.cid) || 0) : (Number(it && it.cid) || 0),
+      img: p ? String(p.img == null ? '' : p.img) : String((it && it.img) || ''),
+      at: Number(it && it.at) || 0,
+      note: String((it && it.note) || ''),
+    };
+  });
 }
 
 /** 分享码字段清洗：格式不对一律置空（不是报错——脏码不能拿去发链接，但整份收藏不该因此存不下）。 */
@@ -173,6 +234,8 @@ function cleanSub(raw) {
      所以这里比契约更严一点——不合法的 code 直接把整条丢弃（不是置空保留）。
      注：正常流程里 code 都是本服务发出去的，只有手改 localStorage 才会撞上这条。 */
   if (!code) return null;
+  /* v7.6：订阅的 items 与收藏夹走同一个 cleanItems ⇒ 同样只存指针（{id,at,note}）。
+     原来订阅会把对方整个夹的完整资料副本再存一份（审计 §1.2 的 C 处增长点），现在不再复制资料。 */
   const c = cleanItems(raw.items);
   return {
     sub: {

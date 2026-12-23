@@ -112,7 +112,15 @@ export async function onRequestPost(context) {
              所以**必须排在数组最后**：万一某个库还没建过它们，这里会抛 no such table，
              而整个循环共用外层一个 try——放最后就不会连累前面的表清不掉。 */
           { name: 'web_vitals', dateCol: 'created_at' },
-          { name: 'client_errors', dateCol: 'created_at' }
+          { name: 'client_errors', dateCol: 'created_at' },
+          /* v7.6（老板 12-23 拍板，审计 §5.1）：采集库也按 60 天滚动清理——**未发布(status='new')与已发布
+             (status='used')一律按 60 天删**，同一把尺。时间列是 collected_at（不是 created_at）。
+             表是"用到才建"的（external.js 里 CREATE TABLE IF NOT EXISTS），所以和上面两张一样排在数组最后；
+             不存在时下面的 __exist 会直接跳过。
+             已知副作用（老板已知悉并接受）：已发布商品对应的采集行超过 60 天被删后，该商品不再参与
+             「源站列表消失 → 自动隐藏」联动（admin/external.js 依赖 external_goods.used_product_id）；
+             商品本身照常展示、可手动上下架。 */
+          { name: 'external_goods', dateCol: 'collected_at' }
         ];
         /* v439 复检修正：回收站到期彻底删除时联动清理派生数据——
            ① 先收集到期资源的图仓 key 并删除（否则 R2 永久孤儿占存储）
@@ -167,6 +175,99 @@ export async function onRequestPost(context) {
             }
           }
         }
+        /* ═════════ v7.6：下面三件事都挂在「每日一次」这个分支里，**各自独立 try/catch** ——
+           任何一件失败都不影响上面的例行清理，也不影响埋点（外层还有一层 try 兜底）。 ═════════ */
+
+        /* ① 空收藏空间回收（审计 §1.2 的 A 处）。
+              v7.6 起 init 不再建空行，但历史遗留的空行还在（以前每打开一次 /shop 就建一行 data='{}'）。
+              这里回收「data 是空壳 + 至少 1 天没来过」的行，**每天限 500 行**（日更一批，量会很快收敛）。
+              ⚠ 被 fav_links 引用的行**不删**：链接是「码 → 空间」的占位，删了空间行就等于让旧码指向空处、
+                或被后来者的新夹占用（老板明确要求留占位）。
+              ⚠ last_seen_at 存的是北京时间字符串（_lib.bjNow），datetime('now') 是 UTC —— 实际门槛约 32 小时，
+                比字面上的 1 天更保守（宁可不删），不会误伤刚用过 1 天的空行。 */
+        try {
+          if (!__exist || __exist.has('fav_spaces')) {
+            const hasLinks = !__exist || __exist.has('fav_links');
+            const __er2 = await env.DB.prepare(
+              "SELECT id FROM fav_spaces WHERE (data = '' OR data = '{}' OR data IS NULL) AND last_seen_at < datetime('now', '-1 day') LIMIT 500"
+            ).all();
+            for (const r of ((__er2 && __er2.results) || [])) {
+              try {
+                if (hasLinks) {
+                  await env.DB.prepare(
+                    'DELETE FROM fav_spaces WHERE id = ? AND NOT EXISTS (SELECT 1 FROM fav_links WHERE space_id = ?)'
+                  ).bind(r.id, r.id).run();
+                } else {
+                  await env.DB.prepare('DELETE FROM fav_spaces WHERE id = ?').bind(r.id).run();
+                }
+              } catch (eL) { console.error('v7.6 空收藏空间回收单条失败（继续）:', eL && eL.message); }
+            }
+          }
+        } catch (eC) { console.error('v7.6 空收藏空间回收失败（继续）:', eC && eC.message); }
+
+        /* ② 软删公告物理清（60 天）。公告存在 settings 的 announcements JSON 里，没有表可删。
+              软删字段就是 `deleted`（布尔）+ `deletedAt`（ISO 时间串）—— 与 admin/recycle.js 回收站列表
+              同一份口径（那里读 `a.deleted` / `a.deletedAt`，物理清那一段也在 recycle.js 的 60 天分支里）。
+              有变化才写回，没变化一个字节都不动。 */
+        try {
+          const annRow = await env.DB.prepare("SELECT value FROM settings WHERE key = 'announcements'").first();
+          if (annRow && annRow.value) {
+            let arr = [];
+            try { arr = JSON.parse(annRow.value) || []; } catch (eJ) { arr = []; }
+            if (Array.isArray(arr) && arr.length) {
+              const cut = Date.now() - 60 * 86400000;
+              const kept = arr.filter((a) => !(a && a.deleted && a.deletedAt && new Date(a.deletedAt).getTime() < cut));
+              if (kept.length !== arr.length) {
+                await env.DB.prepare("UPDATE settings SET value = ? WHERE key = 'announcements'").bind(JSON.stringify(kept)).run();
+              }
+            }
+          }
+        } catch (eA2) { console.error('v7.6 软删公告 60 天物理清失败（继续）:', eA2 && eA2.message); }
+
+        /* ③ 存储报告（审计 §5.2 的自动护栏第一步）：把「各表行数 + fav_spaces 行数/字节 + external_goods 行数/字节」
+              写进 settings.storage_report。后面「到 70% 提醒、85% 冷归档」就有数据可依，不靠人猜。
+              纯只读统计，不改任何业务数据；整段失败只留日志。 */
+        try {
+          const __tr = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
+          const names = ((__tr && __tr.results) || [])
+            .map((r) => String((r && r.name) || ''))
+            .filter((n) => n && n.indexOf('sqlite_') !== 0);
+          const counts = {};
+          for (const n of names) {
+            try {
+              const c = await env.DB.prepare('SELECT COUNT(*) AS n FROM "' + n + '"').first();
+              counts[n] = c ? (Number(c.n) || 0) : 0;
+            } catch (eT) { /* 单表统计失败就跳过这一张，不连累其它表 */ }
+          }
+          let fav = [0, 0];
+          if (names.indexOf('fav_spaces') !== -1) {
+            try {
+              const r = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(data)), 0) AS b FROM fav_spaces").first();
+              fav = [r ? (Number(r.n) || 0) : 0, r ? (Number(r.b) || 0) : 0];
+            } catch (eF) {}
+          }
+          let ext = [0, 0];
+          if (names.indexOf('external_goods') !== -1) {
+            /* 只统计真正吃存储的几列（详情 HTML / 媒体清单 / 描述 / 封面）。
+               descr 是后补列（external.js 里 ALTER 加的），老库可能还没有 → 先看 PRAGMA 再拼 SUM，
+               否则 SUM 里写了个不存在的列会让整条 SQL 报 no such column（那就永远拿不到这个数）。 */
+            let cols = [];
+            try {
+              cols = (((await env.DB.prepare('PRAGMA table_info(external_goods)').all()).results) || []).map((c) => c.name);
+            } catch (eP) { cols = []; }
+            const want = ['detail_html', 'detail_media', 'descr', 'cover']
+              .filter((c) => !cols.length || cols.indexOf(c) !== -1);
+            const sumExpr = want.length ? want.map((c) => 'COALESCE(LENGTH("' + c + '"), 0)').join(' + ') : '0';
+            try {
+              const r = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(' + sumExpr + '), 0) AS b FROM external_goods').first();
+              ext = [r ? (Number(r.n) || 0) : 0, r ? (Number(r.b) || 0) : 0];
+            } catch (eX) {}
+          }
+          const __at = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 19).replace('T', ' ');
+          await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('storage_report', ?)")
+            .bind(JSON.stringify({ at: __at, tables: counts, fav: fav, ext: ext })).run();
+        } catch (eR) { console.error('v7.6 storage_report 生成失败（继续）:', eR && eR.message); }
+
         await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('last_cleanup_date', ?)").bind(today).run();
       }
     } catch (e) { console.error('每日清理失败（不影响埋点):', e); }

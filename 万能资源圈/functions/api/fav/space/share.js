@@ -4,7 +4,8 @@
  * 请求：{ "boxId": "b_default", "code": "UELX2ZYK"（可选，本地已有分享码就带上） }（带 cookie）
  * 200：{ ok:true, code:'XXXXXXXX', created:true|false }
  * 400：{ ok:false, msg:'收藏码已被占用' | '缺少收藏夹' }
- * 401：{ ok:false, code:'NO_SPACE', msg:'请刷新页面' }
+ * 401：{ ok:false, code:'NO_SPACE', msg:'请刷新页面' }   ← 只有"没有合法 gid cookie"才 401
+ *     （v7.6：懒建行 —— 库里没这一行不再 401，先 INSERT OR IGNORE 补一行 data='{}' 再往下走）
  *
  * 与旧 `POST /api/fav/share`（快照）的本质区别：这里**不存内容**，只记「哪个码 → 哪个空间 / 哪个夹」。
  * 打开分享链接时现场去 fav_spaces.data 里取，所以主人改了夹，订阅者立刻看到最新内容。
@@ -33,10 +34,25 @@ export async function onRequestPost(context) {
   const wantCode = String((body && body.code) || '').trim().toUpperCase();
 
   await ensureFavSpaceTables(env);
-  const space = await getSpace(env, gid);
-  if (!space) return json({ ok: false, code: 'NO_SPACE', msg: '请刷新页面' }, 401);
-
   const now = bjNow(0);
+  /* v7.6【懒建行】：init 不再建空行（见 space/init.js），所以"还没 save 过就点分享"是可能发生的
+     —— 那一刻库里根本没有这一行。原来这里 getSpace 查不到就 401，等于把第一次分享的人挡在门外。
+     现在与 save 同口径：**有合法 gid cookie 就允许**，行不存在先 INSERT OR IGNORE 补一行 data='{}'
+     （并发两次也只建一行），再照旧往下走 —— 下面的"回写 shareCode"本来就在找不到 box 时静默跳过
+     （契约允许：夹可能还只在本地）。
+     仍然只有"连合法 gid cookie 都没有"才 401（就是本函数开头那一处）。 */
+  let space = await getSpace(env, gid);
+  if (!space) {
+    try {
+      await env.DB.prepare(
+        'INSERT OR IGNORE INTO fav_spaces (id, data, created_at, updated_at, last_seen_at) VALUES (?, ?, ?, ?, ?)'
+      ).bind(gid, '{}', now, now, now).run();
+    } catch (e) {
+      console.error('v7.6 fav_spaces 懒建行失败（继续尝试读取）:', e && e.message);
+    }
+    space = await getSpace(env, gid);
+  }
+  if (!space) return json({ ok: false, code: 'NO_SPACE', msg: '请刷新页面' }, 401);
 
   /* ① / ② 带 code 的先判归属 */
   if (wantCode && RE_CODE.test(wantCode)) {

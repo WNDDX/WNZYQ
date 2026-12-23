@@ -25,12 +25,15 @@
  *   → 400 格式错 / 404 不存在
  *   v7.1：**停用 30 天过期** —— 不再因为 expires_at 已过就返回 410 并把行删掉（那会让所有老码
  *        在一夜之间集体失效）。现在过期只影响"要不要清理"，不影响"能不能打开"；已被删的旧码照旧 404。
+ *   v7.6：收藏条目**只存指针**（{id,at,note}，见 space/_lib.js 的 cleanItem），
+ *        GET 这里按 ids 去 products 现补 title/price/cid/img（hydrateItems，每批 ≤90 个 id）。
+ *        响应结构与字段名完全不变，只是资料改成"现取"而非"库里存的那份快照"。
  *
  * 表：fav_links/fav_spaces（v7.1 新表，见 api/fav/space/_lib.js）+ fav_shares（旧快照，懒建 + 幂等补列）。
  */
 import { json, readJSON, rateLimit, genResourceCode } from '../../_utils.js';
 import {
-  ensureFavSpaceTables, readGid, readSpaceData, cleanItems,
+  ensureFavSpaceTables, readGid, readSpaceData, cleanItems, hydrateItems,
 } from './space/_lib.js';
 
 const CODE_LEN = 8;               /* 新码长度＝资源解锁码长度（R221 口径） */
@@ -159,7 +162,23 @@ async function __getSpaceShare(env, request, code) {
   }
 
   const c = cleanItems(box.items);
-  const items = c.items;
+  /* v7.6：库里只存指针（{id,at,note}），展示要的 title/price/cid/img 在这里按 id 去 products 现取。
+     **响应结构一个字不变**（items 仍是 {id,title,price,cid,img,at,note}）——前端不用改。
+     查不到的条目回落旧字段 / 空值，由前端按 DATA.products 判"已下架"。 */
+  /* 旧数据（v7.6 之前存的）里可能还带着完整快照：cleanItems 会把它们剥掉（库里不该再存资料），
+     但如果那个资源已经被后台删了，现取也取不到 —— 这时拿旧快照的标题/封面兜一下底，
+     比给用户一行空标题好（前端照样按 DATA.products 标"已下架"）。
+     只作为 hydrateItems 查不到时的回落：把旧字段按 id 贴回指针再交给它，取值优先级仍是"现取的优先"。 */
+  const __oldSnap = new Map();
+  if (Array.isArray(box.items)) {
+    for (const raw of box.items) {
+      const id = Number(raw && raw.id);
+      if (!Number.isInteger(id) || id <= 0 || __oldSnap.has(id)) continue;
+      __oldSnap.set(id, { title: raw.title, price: raw.price, cid: raw.cid, img: raw.img });
+    }
+  }
+  const __itemsIn = c.items.map((it) => Object.assign({}, __oldSnap.get(it.id) || {}, it));
+  const items = await hydrateItems(env, __itemsIn);
   const ids = items.map((it) => it.id);
   return json({
     ok: true,

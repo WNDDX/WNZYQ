@@ -1371,14 +1371,7 @@ function __favNormItem(x) {
 if (!x) return null;
 var id = Number(x.id != null ? x.id : 0);
 if (!id) return null;
-var __it = {
-id: id,
-title: String(x.title != null ? x.title : (x.t || '')).slice(0, 120),
-price: Number(x.price != null ? x.price : (x.p || 0)) || 0,
-cid: Number(x.cid != null ? x.cid : (x.c || 0)) || 0,
-img: String(x.img != null ? x.img : (x.i || '')),
-at: Number(x.at || 0) || Date.now()
-};
+var __it = { id: id, at: Number(x.at || 0) || Date.now() };
 var __note = String(x.note == null ? '' : x.note).trim();
 if (__note) __it.note = __note.slice(0, 40);
 return __it;
@@ -1439,6 +1432,7 @@ if (__FAV_OK) { var s = localStorage.getItem(__FAV_KEY); if (s) raw = JSON.parse
 else raw = __FAV_MEM;
 } catch (e) { raw = null; }
 __FAV = __favNormStore(raw);
+try { if (__FAV_OK && raw && JSON.stringify(raw) !== JSON.stringify(__FAV)) localStorage.setItem(__FAV_KEY, JSON.stringify(__FAV)); } catch (eW) {}
 return __FAV;
 }
 function __favInvalidate() { __FAV = null; __FAV_IDS = null; }
@@ -1561,14 +1555,7 @@ return { init: init, schedule: schedule, saveNow: saveNow };
 function __favCloudTouch() { try { if (__favCloud && __favCloud.schedule) __favCloud.schedule(); } catch (e) {} }
 try { setTimeout(function () { try { __favCloud.init(); } catch (e) {} }, 0); } catch (e) {}
 function __favSnap(p) {
-return {
-id: Number(p && p.id || 0),
-title: String(p && p.title || '').slice(0, 120),
-price: Number(p && p.price || 0),
-cid: Number(p && p.cid || 0),
-img: String(p && p.img || ''),
-at: Date.now()
-};
+return { id: Number(p && p.id || 0), at: Date.now() };
 }
 function __favPaint(el, on) {
 if (!el) return;
@@ -1725,7 +1712,9 @@ localStorage.setItem(__FAV_SORT_KEY, JSON.stringify(all));
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 function __favNameCmp(a, b) {
-var x = String((a && a.title) || ''), y = String((b && b.title) || '');
+var __la = (a && typeof __favLiveOf === 'function') ? __favLiveOf(a.id) : null;
+var __lb = (b && typeof __favLiveOf === 'function') ? __favLiveOf(b.id) : null;
+var x = String((__la && __la.title) || (a && a.title) || ''), y = String((__lb && __lb.title) || (b && b.title) || '');
 var r = 0;
 try { r = x.localeCompare(y, 'zh-Hans-CN'); } catch (e) { r = x.localeCompare(y); }
 if (r !== 0) return r;
@@ -1999,6 +1988,7 @@ if (!window.__shopPainted && (DATA.products || []).length && !window.__skelPhase
 } catch (e) { if (window.__silent) window.__silent(e); }
 }, 2500);
 function renderProducts() {
+try { if (__favLiveMiss) __favLiveRefresh(); } catch (eFR) { if (window.__silent) window.__silent(eFR); }
 if (window.__favLandingActive) {
 window.__shopPainted = true;
 try {
@@ -2230,9 +2220,11 @@ if (!id) return;
 var arr = JSON.parse(localStorage.getItem('wnzyq_recent') || '[]');
 arr = arr.filter(function (x) { return x !== id; });
 arr.unshift(id);
+arr = arr.slice(0, 100);
 localStorage.setItem('wnzyq_recent', JSON.stringify(arr));
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
+window.__pushRecent = __pushRecent;
 window.__recentRemove = function (id) {
 var rid = Number(id) || 0;
 if (!rid) return false;
@@ -2965,6 +2957,20 @@ __scrollIntoCenter(document.querySelector('#favChips .fav-chip.is-active'));
 __scrollIntoCenter(document.querySelector('#favChipsSub .fav-chip.is-active'));
 }
 window.__favRowReflow = __favRowReflow;
+var __favLiveMiss = false;
+function __favLiveRefresh() {
+try {
+if (!__favLiveMiss) return;
+var pool = (DATA && DATA.products) || [];
+if (!pool.length) return;
+__favLiveMiss = false;
+var mask = document.getElementById('favModal');
+if (mask && mask.classList.contains('open')) { __renderFavModal(); return; }
+var land = document.getElementById('favLanding');
+if (land && window.__favLandingMeta) { __favLandingShow(window.__favLandingMeta); return; }
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+window.__favLiveRefresh = __favLiveRefresh;
 function __renderFavGrid() {
 try {
 var grid = document.getElementById('favGrid');
@@ -3002,7 +3008,8 @@ if (empty) empty.hidden = true;
 var newSet = (source === 'sub') ? (__favNewMap[__favView.code] || {}) : {};
 items.forEach(function (fav) {
 var live = __favLiveOf(fav.id);
-var data = live || { id: fav.id, title: fav.title, price: fav.price, cid: fav.cid, img: fav.img, desc: '' };
+if (!live && !((DATA && DATA.products) || []).length) __favLiveMiss = true;
+var data = live || { id: fav.id, title: '资源已下架', price: 0, cid: 0, img: '', desc: '' };
 var shell = buildProductCard(data, !live, true);
 shell.classList.add('fav-slot');
 if (!live) {
@@ -3329,7 +3336,9 @@ var pending = __favPendingSub;
 var m = document.getElementById('favCodeModal');
 var go = m ? m.querySelector('#favCodeInGo') : null; var tip = m ? m.querySelector('#favCodeInTip') : null;
 if (go) { go.disabled = true; if (window.__btnBusy) window.__btnBusy(go, '订阅中'); }
-__favFetchSnapshots(pending.ids, function (snaps) {
+var __pNow = Date.now();
+var snaps = (pending.ids || []).map(Number).filter(Number).map(function (id) { return { id: id, at: __pNow }; });
+(function (snaps) {
 var r = window.__favSubAdd({ code: pending.code, name: pending.name, items: snaps });
 if (go) { if (window.__btnIdle) window.__btnIdle(go); go.disabled = false; go.textContent = '订阅'; }
 if (r.ok) {
@@ -3343,7 +3352,7 @@ __renderFavModal();
 if (tip) { tip.textContent = r.msg || '订阅失败'; tip.classList.add('is-error'); }
 if (window.showToast) window.showToast(r.msg || '订阅失败', r.dup ? 'info' : 'error');
 }
-});
+})(snaps);
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 function __favFetchSnapshots(ids, done) {
@@ -3377,15 +3386,14 @@ var localById = {};
 (sub.items || []).forEach(function (it) { localById[String(it.id)] = it; });
 var added = [];
 serverIds.forEach(function (id) { if (!localById[String(id)]) added.push(id); });
-function apply(newSnaps) {
-var byId = {};
-(newSnaps || []).forEach(function (s) { byId[String(s.id)] = s; });
-var items = serverIds.map(function (id) { return byId[String(id)] || localById[String(id)]; }).filter(Boolean);
+var __sNow = Date.now();
+var items = serverIds.map(function (id) {
+var had = localById[String(id)];
+return had ? __favNormItem(had) : { id: id, at: __sNow };
+}).filter(Boolean);
 window.__favSubUpdate(sub.code, { name: serverName, items: items, lastSync: Date.now(), hasNew: added.length ? true : sub.hasNew });
 if (added.length) { __favNewMap[sub.code] = {}; added.forEach(function (id) { __favNewMap[sub.code][String(id)] = 1; }); }
 cb && cb();
-}
-if (added.length) __favFetchSnapshots(added, apply); else apply([]);
 })
 .catch(function () { cb && cb(); });
 } catch (e) { if (window.__silent) window.__silent(e); cb && cb(); }
@@ -3472,7 +3480,9 @@ if (!code || !ids || !ids.length) return;
 var btn = document.getElementById('favShareSubBtn');
 __favShareSubPending = true;
 if (btn) { if (btn.classList) btn.classList.add('is-busy'); btn.setAttribute('aria-busy', 'true'); btn.textContent = '订阅中'; }
-__favFetchSnapshots(ids, function (snaps) {
+var __subNow = Date.now();
+var snaps = (ids || []).map(Number).filter(Number).map(function (id) { return { id: id, at: __subNow }; });
+(function (snaps) {
 __favShareSubPending = false;
 var nm = String(name || '订阅').slice(0, 12);
 var r = window.__favSubAdd({ code: code, name: nm, items: snaps });
@@ -3480,7 +3490,7 @@ __favShareSyncSubBtn();
 try { if (document.getElementById('favChips')) __renderFavChips(); } catch (eC) { if (window.__silent) window.__silent(eC); }
 if (r.ok) { if (window.showToast) window.showToast('已订阅【' + nm + '】', 'success'); }
 else { if (window.showToast) window.showToast(r.msg || '订阅失败', r.dup ? 'info' : 'error'); }
-});
+})(snaps);
 }
 function __favShareFetchMissing() {
 var ids = window.__favShareIds || [];
@@ -3609,7 +3619,8 @@ var id = Number(it.id) || 0;
 if (!id) return;
 var live = __favLandingLive(id);
 var data = live || it;
-var __hasSnap = !!(it && it.title);
+if (!live && !((DATA && DATA.products) || []).length) __favLiveMiss = true;
+var __hasSnap = !!(it && (it.title || it.price || it.img));
 var __offline = !live && !__hasSnap;
 var shell = buildProductCard(data, __offline);
 shell.classList.add('fav-slot');
@@ -3696,6 +3707,7 @@ else if (window.showToast) { window.showToast((r && r.msg) || '订阅失败', (r
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 function __favLandingShow(meta) {
+try { window.__favLandingMeta = meta; } catch (eM) {}
 try {
 var el = __favLandingEnsure();
 var t = el.querySelector('#favLandTitle');
@@ -7203,7 +7215,8 @@ g.textAlign = 'left';
 g.font = '22px system-ui, "Microsoft YaHei", sans-serif';
 var topN = items.slice(0, 3);
 for (var i = 0; i < topN.length; i++) {
-var t = String((topN[i] && topN[i].title) || '（资源已下架）');
+var __pt = (topN[i] && typeof __favLiveOf === 'function') ? __favLiveOf(topN[i].id) : null;
+var t = String((topN[i] && topN[i].title) || (__pt && __pt.title) || '（资源已下架）');
 if (t.length > 20) t = t.slice(0, 20) + '…';
 g.fillStyle = '#1976D2';
 g.fillText((i + 1) + '.', 52, 218 + i * 54);
@@ -7271,7 +7284,8 @@ var n = 0, min = 0, max = 0, cats = {}, m = 0, k;
 for (var i = 0; i < items.length; i++) {
 var it = items[i] || {};
 n++;
-var ck = String(Number(it.cid) || 0);
+var __lc = __favLiveOf(it.id);
+var ck = String(Number((__lc && __lc.cid) || it.cid) || 0);
 if (!cats[ck]) { cats[ck] = 1; m++; }
 var t = Number(it.at) || 0;
 if (t > 0) { if (!min || t < min) min = t; if (t > max) max = t; }
@@ -7286,7 +7300,9 @@ var items = (box.items || []).slice();
 if (items.length < 2) return items.length;
 var groups = {}, order = [], first = {}, i, k;
 for (i = 0; i < items.length; i++) {
-k = String(Number(items[i] && items[i].cid) || 0);
+var __ri = items[i] || {};
+var __rl = __favLiveOf(__ri.id);
+k = String(Number((__rl && __rl.cid) || __ri.cid) || 0);
 if (!groups[k]) { groups[k] = []; order.push(k); first[k] = i; }
 groups[k].push(items[i]);
 }
@@ -7384,12 +7400,8 @@ else if (e.key === 'Escape') { e.preventDefault(); close(); }
 window.__ctxFavNoteEdit = __ctxFavNoteEdit;
 function __ctxFavSource(itemId, boxId) {
 var hit = __ctxFavFindItem(itemId, boxId);
-var cid = 0;
-if (hit && hit.item) cid = Number(hit.item.cid) || 0;
-else {
-var live = __ctxLiveProduct(itemId);
-if (live) cid = Number(live.cid) || 0;
-}
+var __pl = __ctxLiveProduct(itemId) || (typeof __favLiveOf === 'function' ? __favLiveOf(itemId) : null);
+var cid = Number((__pl && __pl.cid) || (hit && hit.item && hit.item.cid) || 0);
 __ctxToast2('来自分类：' + __ctxCatName(cid), 'info');
 }
 window.__ctxFavSource = __ctxFavSource;
