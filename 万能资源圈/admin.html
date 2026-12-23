@@ -98,7 +98,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <!-- ============ 登录视图 ============ -->
  <div id="loginView" class="login-view">
  <div class="login-card">
- <a class="login-logo-link" href="shop" title="回到资源首页" onclick="event.preventDefault();window.jumpTo(this.getAttribute('href'))">
+ <a class="login-logo-link" href="shop" title="回到资源首页" onclick="event.preventDefault();window.jumpAvatar(this)">
  <div class="login-logo">
  <img src="/assets/images/logo.png?v=330" alt="" decoding="async" style="opacity:0" onload="var _i=this,_p=this.parentNode,_s=function(){_i.style.opacity='1';_p.style.opacity='1';if(_p&&!_p.classList.contains('logo-enter'))_p.classList.add('logo-enter');};if(_i.decode){_i.decode().then(_s,function(){_s();});}else{_s();}" onerror='this.parentNode.style.opacity="1";this.onerror=null;this.classList&&this.classList.add("media-fail");this.src=(window.WN_MEDIA_FALLBACK||'')' />
  </div>
@@ -121,7 +121,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <header class="topbar">
  <div class="topbar-inner">
  <div class="topbar-brand">
- <a class="topbar-logo-link" href="shop" title="回到资源首页" onclick="event.preventDefault();window.jumpTo(this.getAttribute('href'))">
+ <a class="topbar-logo-link" href="shop" title="回到资源首页" onclick="event.preventDefault();window.jumpAvatar(this)">
  <img class="topbar-logo" src="/assets/images/logo.png?v=330" alt="" decoding="async" style="opacity:0" onload="var _i=this,_p=this.parentNode,_s=function(){_i.style.opacity='1';_p.style.opacity='1';if(_p&&!_p.classList.contains('logo-enter'))_p.classList.add('logo-enter');};if(_i.decode){_i.decode().then(_s,function(){_s();});}else{_s();}" onerror='this.parentNode.style.opacity="1";this.style.opacity="1";this.onerror=null;this.classList&&this.classList.add("media-fail");this.src=(window.WN_MEDIA_FALLBACK||'')' />
  </a>
  <span>万能资源圈・管理</span>

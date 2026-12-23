@@ -3,7 +3,9 @@
  * DELETE /api/admin/errors                 —— 清空已读（老板看完了想归零时用）
  *
  * 权限：sensitive.super（与【清空数据】同级）——报错里有页面路径和 UA，属运维信息，只给超级管理员。
- * 保留：60 天。这个清理挂在每天的 stats 清理里没必要重复做，这里读取时顺手删一次旧的（有 30 分钟节流）。
+ * 保留：60 天。**v7.7 起本文件不再自己 DELETE** —— 清理由 `functions/_cleanup.js` 统一负责
+ *       （SIMPLE_TABLES: `{ name: 'client_errors', dateCol: 'last_at' }`，每日 maybeDailyCleanup 触发）。
+ *       改造前这里按 last_at 删、track.js 按 created_at 删，同一张表两套口径。
  */
 import { json, requirePerm, audit } from '../../_utils.js';
 
@@ -34,15 +36,10 @@ export async function onRequestGet(context) {
     )`).run();
   } catch (e) {}
 
-  /* 顺手清理 60 天前的（节流：settings 里记上次清理日，跨天才删一次） */
-  try {
-    const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
-    const last = await env.DB.prepare("SELECT value FROM settings WHERE key = 'client_err_cleanup'").first();
-    if (!last || last.value !== today) {
-      await env.DB.prepare("DELETE FROM client_errors WHERE last_at < datetime('now','-60 day')").run();
-      await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('client_err_cleanup', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(today).run();
-    }
-  } catch (e) {}
+  /* v7.7（老板 12-23 第 1 条【同类逻辑必须归一成一套标准】）：这里的"读取时顺手删一次"已删除。
+     原因：它和每日任务对同一张表两套口径 —— 这里按 `last_at`、track.js 按 `created_at`，谁先跑到就按谁的删。
+     现在 client_errors 的 60 天清理由 `functions/_cleanup.js` 统一负责（SIMPLE_TABLES 里
+     `{ name: 'client_errors', dateCol: 'last_at' }`，每日 maybeDailyCleanup 触发），本接口只读不删。 */
 
   const RANGE = days === 1
     ? "last_at >= datetime('now', '+8 hours', 'start of day', '-8 hours')"

@@ -2,6 +2,22 @@
  * 共享工具函数（被各个 API 引用）
  */
 
+/* ══════════════════════════════════════════════════════════════════════════════
+   全站唯一「保留期」常量（v7.7 · 老板 12-23 第 1 条【同类逻辑必须归一成一套标准】）
+   ══════════════════════════════════════════════════════════════════════════════
+   60 天这一个数，管的是这些事（**改保留期只改这一行**，不许再到接口里写 60 / '-60 days' 字面量）：
+     · `_cleanup.js` 的 SIMPLE_TABLES：stats / sessions / login_attempts / code_issues /
+       audit_log / admin_logins / web_vitals / client_errors / external_goods 滚动清理；
+     · `_cleanup.js` 的 purgeExpiredRecycle：回收站软删满 60 天彻底清（资源/分类/子账号/软删公告）；
+     · 资源码的「60 天可兑换窗口」（`unlock.js` 验码、`_utils.js` 的 issueCodeForVariant）；
+     · `admin/stats.js` 的浏览记录 60 天窗口、`shop/hot.js` 的热度统计保留期断言。
+
+   **为什么放在 _utils.js（而不是 _cleanup.js）**：`_cleanup.js` 要用 `_utils.js` 的
+   `deleteBucketImages()`，若常量放 `_cleanup.js` 就会两边互相 import（循环依赖）。
+   现在 `_cleanup.js` 从本文件 import 并原样 `export { RETENTION_DAYS }`（旧导出名保留）。
+*/
+export const RETENTION_DAYS = 60;
+
 // 返回 JSON 响应（自动带 CORS 头）
 export function json(data, status = 200, extraHeaders, request) {
   /* v336 条17：新增 request 透传——未来跨域部署时 CORS 凭据头能真正写进响应（当前全同源不受影响） */
@@ -626,7 +642,7 @@ export async function issueCodeForVariant(env, variantId, issuedBy) {
   if (!oldCode) return { ok: false, msg: '请先设置资源码' };
   await ensureCodeIssuesTable(env);
   const active = await env.DB.prepare(
-    "SELECT id FROM code_issues WHERE variant_id = ? AND code = ? AND status = 'issued' AND issued_at >= datetime('now','-60 days') LIMIT 1"
+    "SELECT id FROM code_issues WHERE variant_id = ? AND code = ? AND status = 'issued' AND issued_at >= datetime('now','-" + RETENTION_DAYS + " days') LIMIT 1"
   ).bind(variantId, oldCode).first();
   if (!active) {
     await env.DB.prepare('INSERT INTO code_issues (variant_id, product_id, code, issued_by) VALUES (?, ?, ?, ?)').bind(variantId, v.product_id || 0, oldCode, String(issuedBy || '')).run();

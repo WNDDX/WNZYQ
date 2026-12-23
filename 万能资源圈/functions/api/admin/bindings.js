@@ -4,7 +4,7 @@
  *   device 显示为【设备 + token 前 6 位】（v386 与信息中心统一口径；完整 token 不下发，避免被拿到后伪造设备）
  * R303（09-30）：支持分页按页拉取（page + page_size）
  */
-import { ensureBindingsTable, ensureCodeIssuesTable, ensureSoftDelete, ensureVariantColumns, getSetting, json, requireAuth } from '../../_utils.js';
+import { ensureBindingsTable, ensureCodeIssuesTable, ensureSoftDelete, ensureVariantColumns, getSetting, json, requireAuth, RETENTION_DAYS } from '../../_utils.js';
 import { parsePerms, visibleCode, catScopeSQL } from '../../_perms.js';
 
 /* #116 复检修正：绑定明细接口的码可见锁——此前任何登录者都能拿全站所有资源码明文（绕过码可见范围） */
@@ -20,8 +20,10 @@ function maskCode(auth, perms, code, createdBy, cid) {
 
 // R223：发码记录展示口径（原与 _utils.recentIssues 一致，R307 已删该函数）——
 // status='issued' 待用 / 'bound' 已用；【已过期】按 issued_at 距今超 60 天动态判定。
+// v7.7（审计 A1）：这里的 60 不再写死，用全站唯一保留期常量 `RETENTION_DAYS`（functions/_utils.js）——
+//   与「资源码 60 天可兑换窗口」（unlock.js 验码 / _utils.issueCodeForVariant）是同一个数，三处同源。
 function issueView(row) {
-  let ageDays = 60;
+  let ageDays = RETENTION_DAYS;
   try {
     const t = new Date(String(row.issued_at).replace(' ', 'T') + 'Z').getTime();
     ageDays = Math.floor((Date.now() - t) / 86400000);
@@ -29,8 +31,8 @@ function issueView(row) {
   } catch (e) { /* 时间解析失败按满窗计 */ }
   let statusText = '待用';
   if (row.status === 'bound') statusText = '已用';
-  else if (ageDays >= 60) statusText = '已过期';
-  return { code: row.code, issued_at: row.issued_at, remaining_days: Math.max(0, 60 - ageDays), status: statusText };
+  else if (ageDays >= RETENTION_DAYS) statusText = '已过期';
+  return { code: row.code, issued_at: row.issued_at, remaining_days: Math.max(0, RETENTION_DAYS - ageDays), status: statusText };
 }
 
 /* v666（老板裁定【A 统一打码，但超级管理员能看到所有人的码，不打码】）：

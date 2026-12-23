@@ -13,19 +13,23 @@
  *   - 结果走 Cache API 缓存 300 秒，一个边缘节点 5 分钟只查一次 D1；
  *   - 查询失败一律返回空列表 + 200，前台自动退回【默认排序】，不弹错。
  */
-import { json } from '../../_utils.js';
+import { json, RETENTION_DAYS } from '../../_utils.js';
 
 const DAYS = 30;
 const CACHE_SECONDS = 300;
 
 /* v735 补充（团队复核意见 ②）：把【保留期】也变成代码里的常量 + 启动断言。
-   下面 STATS_RETENTION_DAYS 必须与 track.js 清理任务里的 `datetime('now','-60 days')` 保持一致；
-   一旦有人把 DAYS 调到超过它，窗口内早期的行已经被清掉 ⇒ 热度静默偏小、还查不出原因。
-   注释挡不住改代码，所以这里加一条运行期断言，改错立刻在日志里喊出来。 */
-const STATS_RETENTION_DAYS = 60;
+   v7.7（老板 12-23 第 1 条【同类逻辑必须归一成一套标准】）：
+     原来这里自备一份 `STATS_RETENTION_DAYS = 60`，注释还写着「与 track.js 清理任务里的
+     `datetime('now','-60 days')` 保持一致」—— 那句话早过时了：track.js 已经不自己删表，
+     统一清理搬到了 `functions/_cleanup.js`（清单 SIMPLE_TABLES）。
+     现在保留期只在 **`functions/_utils.js` 的 `RETENTION_DAYS`** 一处定义（`_cleanup.js` 也用它），
+     这里 import 过来用；名字保留 `STATS_RETENTION_DAYS` 只为可读性（= RETENTION_DAYS）。
+   断言的意义不变：一旦有人把 DAYS 调到超过保留期，窗口内早期的行已经被清掉 ⇒ 热度静默偏小、还查不出原因。 */
+const STATS_RETENTION_DAYS = RETENTION_DAYS;
 if (DAYS > STATS_RETENTION_DAYS) {
   console.warn('[shop/hot] 热度统计窗口 ' + DAYS + ' 天 超过 stats 保留期 ' + STATS_RETENTION_DAYS +
-    ' 天：窗口内早期数据已被清理，热度会偏小。请同时放宽 track.js 的清理保留期。');
+    ' 天：窗口内早期数据已被清理，热度会偏小。要放宽请改 functions/_utils.js 的 RETENTION_DAYS。');
 }
 
 /* ============================================================================

@@ -1989,15 +1989,6 @@ if (!window.__shopPainted && (DATA.products || []).length && !window.__skelPhase
 }, 2500);
 function renderProducts() {
 try { if (__favLiveMiss) __favLiveRefresh(); } catch (eFR) { if (window.__silent) window.__silent(eFR); }
-if (window.__favLandingActive) {
-window.__shopPainted = true;
-try {
-var __lg = document.getElementById('productGrid'); if (__lg) __lg.style.display = 'none';
-var __le = document.getElementById('emptyTip'); if (__le) __le.classList.remove('show');
-var __lp = document.getElementById('pager'); if (__lp && __lp.parentNode) __lp.parentNode.removeChild(__lp);
-} catch (eLg) { if (window.__silent) window.__silent(eLg); }
-return;
-}
 var __sharing = !!(window.__favShareIds && window.__favShareIds.length);
 var __sim = !!(window.__simList && window.__simList.length);
 var __sorted = false;
@@ -2349,6 +2340,8 @@ var __favView = { mode: 'box' };
 var __favNewMap = {};
 var __favPendingSub = null;
 var __favSyncRunning = false;
+var __favPage = 1;
+var __favPageKey = '';
 function __favEsc(s) {
 try {
 if (window.escapeHtml) return window.escapeHtml(String(s == null ? '' : s));
@@ -2672,6 +2665,7 @@ mask.innerHTML = '<div class="modal-box fav-box">'
 + '<button type="button" class="fav-row-toggle" id="favToggleSub" title="' + window.__foldTipText() + '" aria-label="' + window.__foldTipText() + '" aria-expanded="true" aria-controls="favChipsSub" hidden></button>'
 + '</div>'
 + '<div class="fav-grid" id="favGrid"></div>'
++ '<div class="uni-pager fav-pager" id="favPager"></div>'
 + '<div class="fav-empty" id="favEmpty" hidden>'
 + '<svg class="fav-empty-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + FAV_STAR_PATH + '"/></svg>'
 + '<div class="fav-empty-t">该收藏夹暂无内容</div>'
@@ -2967,7 +2961,7 @@ __favLiveMiss = false;
 var mask = document.getElementById('favModal');
 if (mask && mask.classList.contains('open')) { __renderFavModal(); return; }
 var land = document.getElementById('favLanding');
-if (land && window.__favLandingMeta) { __favLandingShow(window.__favLandingMeta); return; }
+if (land && land.classList.contains('open') && window.__favLandingMeta) { __favLandingShow(window.__favLandingMeta); return; }
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 window.__favLiveRefresh = __favLiveRefresh;
@@ -2997,6 +2991,8 @@ if (__sortMode === 'name' && window.__favNameCmp) items.sort(window.__favNameCmp
 else if (__sortMode !== 'cat') items.sort(function (x, y) { return (y.at || 0) - (x.at || 0); });
 if (!items.length) {
 grid.hidden = true;
+var pg0 = document.getElementById('favPager');
+if (pg0) { pg0.style.display = 'none'; pg0.innerHTML = ''; }
 if (empty) {
 empty.hidden = false;
 var t = empty.querySelector('.fav-empty-t'); if (t) t.textContent = emptyT;
@@ -3005,8 +3001,17 @@ return;
 }
 grid.hidden = false;
 if (empty) empty.hidden = true;
+var __pgSize = Number(window.LIST_PAGE_SIZE) || 20;
+var __pgKey = (__favView.mode === 'subs') ? ('subs:' + (__favView.code || '')) : ('box:' + String((window.__favCurrentBoxId && window.__favCurrentBoxId()) || ''));
+if (__pgKey !== __favPageKey) { __favPageKey = __pgKey; __favPage = 1; }
+var __pgTotal = items.length;
+var __pgPages = Math.max(1, Math.ceil(__pgTotal / __pgSize));
+if (__favPage > __pgPages) __favPage = __pgPages;
+if (__favPage < 1) __favPage = 1;
+var __pgFrom = (__favPage - 1) * __pgSize;
+var __pgItems = items.slice(__pgFrom, __pgFrom + __pgSize);
 var newSet = (source === 'sub') ? (__favNewMap[__favView.code] || {}) : {};
-items.forEach(function (fav) {
+__pgItems.forEach(function (fav) {
 var live = __favLiveOf(fav.id);
 if (!live && !((DATA && DATA.products) || []).length) __favLiveMiss = true;
 var data = live || { id: fav.id, title: '资源已下架', price: 0, cid: 0, img: '', desc: '' };
@@ -3035,6 +3040,18 @@ shell.appendChild(nbd);
 }
 grid.appendChild(shell);
 });
+var __pgEl = document.getElementById('favPager');
+if (__pgEl && window.buildUniPager) {
+try {
+window.buildUniPager(__pgEl, {
+page: __favPage,
+totalPages: __pgPages,
+total: __pgTotal,
+unit: '条',
+onPage: function (p) { __favPage = p; __renderFavGrid(); }
+});
+} catch (ePg) { if (window.__silent) window.__silent(ePg); }
+}
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 function __favViewNormalize() {
@@ -3561,9 +3578,6 @@ return null;
 }
 function __hideNormalGrid() {
 try { window.__favLandingActive = true; } catch (e) {}
-try { var g = document.getElementById('productGrid'); if (g) g.style.display = 'none'; } catch (e) {}
-try { var e0 = document.getElementById('emptyTip'); if (e0) e0.classList.remove('show'); } catch (e) {}
-try { var p = document.getElementById('pager'); if (p && p.parentNode) p.parentNode.removeChild(p); } catch (e) {}
 }
 function __favLandingLive(id) {
 try {
@@ -3571,6 +3585,19 @@ var pool = (DATA && DATA.products) || [];
 for (var i = 0; i < pool.length; i++) { if (pool[i] && Number(pool[i].id) === Number(id)) return pool[i]; }
 } catch (e) {}
 return null;
+}
+function __favLandingClose() {
+try {
+var el = document.getElementById('favLanding');
+window.__favLandingMeta = null;
+if (el) {
+try { el.classList.remove('open'); } catch (eC0) {}
+try { if (el.parentNode) el.parentNode.removeChild(el); } catch (eC1) {}
+}
+try { if (window.lockBodyScroll) window.lockBodyScroll(false); } catch (eC2) {}
+try { if (window.syncBodyLock) window.syncBodyLock(); } catch (eC3) {}
+try { window.__favLandingActive = false; } catch (eC4) {}
+} catch (e) { if (window.__silent) window.__silent(e); }
 }
 function __favLandingEnsure() {
 var el = document.getElementById('favLanding');
@@ -3585,13 +3612,15 @@ el.innerHTML = '<div class="modal-box fav-box">'
 + '<div class="modal-content fav-content">'
 + '<div class="modal-title-row fav-title-row">'
 + '<div class="modal-title" id="favLandTitle">分享的收藏</div>'
-+ '<div class="fav-topkeys"><button type="button" class="modal-close-x" id="favLandCloseX" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button></div>'
++ '<div class="fav-topkeys"><button type="button" class="modal-close-x" id="favLandCloseX" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button></div>'
 + '</div>'
 + '<div id="favLandingBody"></div>'
 + '</div></div>';
 document.body.appendChild(el);
 var cx = el.querySelector('#favLandCloseX');
-if (cx) cx.addEventListener('click', function (ev) { ev.preventDefault(); try { window.location.href = '/shop'; } catch (e0) { if (window.__silent) window.__silent(e0); } });
+if (cx) cx.addEventListener('click', function (ev) { ev.preventDefault(); __favLandingClose(); });
+el.addEventListener('click', function (ev) { if (ev.target === el) { ev.preventDefault(); __favLandingClose(); } });
+try { if (window.__modalKit) window.__modalKit.register(el, { discard: __favLandingClose, stash: __favLandingClose }); } catch (eK) { if (window.__silent) window.__silent(eK); }
 try { if (window.lockBodyScroll) window.lockBodyScroll(true); } catch (eL) { if (window.__silent) window.__silent(eL); }
 return el;
 }
@@ -3613,7 +3642,15 @@ function __favLandingRenderCards(items, meta) {
 var grid = document.getElementById('favLandingGrid');
 if (!grid) return;
 grid.textContent = '';
-(items || []).forEach(function (it) {
+var __lSize = Number(window.LIST_PAGE_SIZE) || 20;
+var __lAll = (items || []).filter(function (x) { return x && Number(x.id); });
+var __lTotal = __lAll.length;
+var __lPages = Math.max(1, Math.ceil(__lTotal / __lSize));
+if (window.__favLandPage > __lPages) window.__favLandPage = __lPages;
+if (!(window.__favLandPage >= 1)) window.__favLandPage = 1;
+var __lFrom = (window.__favLandPage - 1) * __lSize;
+var __lPage = __lAll.slice(__lFrom, __lFrom + __lSize);
+__lPage.forEach(function (it) {
 if (!it) return;
 var id = Number(it.id) || 0;
 if (!id) return;
@@ -3633,6 +3670,18 @@ shell.appendChild(tag);
 }
 grid.appendChild(shell);
 });
+var __lpEl = document.getElementById('favLandPager');
+if (__lpEl && window.buildUniPager) {
+try {
+window.buildUniPager(__lpEl, {
+page: window.__favLandPage,
+totalPages: __lPages,
+total: __lTotal,
+unit: '条',
+onPage: function (p) { window.__favLandPage = p; __favLandingRenderCards(items, meta); }
+});
+} catch (eLp) { if (window.__silent) window.__silent(eLp); }
+}
 }
 function __favLandingBar(meta) {
 try {
@@ -3710,6 +3759,8 @@ function __favLandingShow(meta) {
 try { window.__favLandingMeta = meta; } catch (eM) {}
 try {
 var el = __favLandingEnsure();
+if (window.__favLandKey !== String(meta.code || '')) { window.__favLandKey = String(meta.code || ''); window.__favLandPage = 1; }
+if (!(window.__favLandPage >= 1)) window.__favLandPage = 1;
 var t = el.querySelector('#favLandTitle');
 var n = (meta.items && meta.items.length) || 0;
 if (t) t.textContent = (meta.name || '收藏夹') + ' · ' + n;
@@ -3720,6 +3771,7 @@ body.innerHTML = '<div class="fav-land-state"><div class="fav-land-msg">该收�
 return;
 }
 body.innerHTML = '<div class="fav-grid fav-land-grid" id="favLandingGrid"></div>'
++ '<div class="uni-pager fav-pager" id="favLandPager"></div>'
 + '<div class="fav-land-bar" id="favLandingBar"></div>';
 __favLandingRenderCards(meta.items, meta);
 __favLandingBar(meta);

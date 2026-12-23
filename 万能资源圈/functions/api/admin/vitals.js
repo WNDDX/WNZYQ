@@ -11,11 +11,12 @@
  *   INP ≤200  好 / ≤500  待改进 / >500  差
  *
  * 权限：sensitive.super（和前端报错同级——这是运维数据）
- * 保留：90 天，读取时顺手清理一次（节流到每天一次）
+ * 保留：**60 天**（v7.7 统一；改造前这里是 90 天，与全站 60 天口径不一致）。
+ *       v7.7 起本文件不再自己 DELETE —— 清理由 `functions/_cleanup.js` 统一负责
+ *       （SIMPLE_TABLES: `{ name: 'web_vitals', dateCol: 'created_at' }`，每日 maybeDailyCleanup 触发）。
  */
 import { json, requirePerm } from '../../_utils.js';
 
-const KEEP_DAYS = 90;
 const MAX_ROWS = 5000; /* 样本上限：几百条就足够看 p75，取太多没意义还费 CPU */
 
 function p75(arr) {
@@ -54,15 +55,10 @@ export async function onRequestGet(context) {
     )`).run();
   } catch (e) {}
 
-  /* 顺手清理超期数据（每天一次） */
-  try {
-    const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
-    const last = await env.DB.prepare("SELECT value FROM settings WHERE key = 'vitals_cleanup'").first();
-    if (!last || last.value !== today) {
-      await env.DB.prepare("DELETE FROM web_vitals WHERE created_at < datetime('now','-" + KEEP_DAYS + " day')").run();
-      await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('vitals_cleanup', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(today).run();
-    }
-  } catch (e) {}
+  /* v7.7（老板 12-23 第 1 条【同类逻辑必须归一成一套标准】）：这里的"读取时顺手删超期数据"已删除。
+     原来这里按 KEEP_DAYS=90 删，而全站统一口径是 60 天 —— 同一件事两个天数。
+     现在 web_vitals 的 60 天清理由 `functions/_cleanup.js` 统一负责（SIMPLE_TABLES 里
+     `{ name: 'web_vitals', dateCol: 'created_at' }`，每日 maybeDailyCleanup 触发），本接口只读不删。 */
 
   const RANGE = days === 1
     ? "created_at >= datetime('now', '+8 hours', 'start of day', '-8 hours')"

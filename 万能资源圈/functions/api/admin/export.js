@@ -14,7 +14,7 @@
  *   recent    访问记录明细（stats 全量：时间/资源/类型/IP）
  * 纯技术表（admins / sessions / login_attempts）含敏感凭据，不导出。
  */
-import { ensureAdminUsers, ensureBindingsTable, ensureCodeIssuesTable, ensureProductColumns, ensureSoftDelete, ensureVariantColumns, json, requirePerm } from '../../_utils.js';
+import { ensureAdminUsers, ensureBindingsTable, ensureCodeIssuesTable, ensureProductColumns, ensureSoftDelete, ensureVariantColumns, json, requirePerm, RETENTION_DAYS } from '../../_utils.js';
 
 /* R307（用户 09-30 拍板【不再做限制，没有封顶】）：访问记录明细不再封顶 10000 条——
    RECENT_LIMIT 人为上限已移除，改为 id 游标分批全量拉取（每批 5000 条拼接），
@@ -211,23 +211,24 @@ export async function onRequestGet(context) {
   }
 
   // 发码记录：状态文案与剩余天数（口径与 unlock.js 的 60 天窗口一致）
+  // v7.7（审计 A1）：三处 60 改成全站唯一常量 `RETENTION_DAYS`（functions/_utils.js），与 unlock 验码窗口同源。
   const nowMs = Date.now();
   const issues = (issuesRes.results || []).map((r) => {
-    let ageDays = 60;
+    let ageDays = RETENTION_DAYS;
     try {
       const t = new Date(String(r.issued_at).replace(' ', 'T') + 'Z').getTime();
       ageDays = Math.max(0, Math.floor((nowMs - t) / 86400000));
     } catch (e) { /* 解析失败按满窗计 */ }
     let statusText = '待用';
     if (r.status === 'bound') statusText = '已用';
-    else if (ageDays >= 60) statusText = '已过期';
+    else if (ageDays >= RETENTION_DAYS) statusText = '已过期';
     return {
       product_title: r.product_title || '（已删除）',
       variant_name: r.variant_name || '（已删除）',
       code: r.code,
       issued_at: r.issued_at,
       status: statusText,
-      remaining_days: Math.max(0, 60 - ageDays),
+      remaining_days: Math.max(0, RETENTION_DAYS - ageDays),
       bound_at: r.bound_at || '',
     };
   });

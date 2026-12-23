@@ -1173,7 +1173,7 @@ if (_wasClosed) {
 
 var _m0 = document.getElementById('sysCheckMask'); if (_m0) _m0.remove(); return; }
 mask.className = 'modal-mask'; mask.id = 'sysCheckMask';
-mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="系统体检" style="max-width:var(--modal-w-xl)"><button class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16"><use href="#wn-ico-x"/></svg></button>' +
+mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="系统体检"><button class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16"><use href="#wn-ico-x"/></svg></button>' +
 '<h2 class="modal-title">系统体检</h2>' +
 '<div class="chk-sum">' + chips + '</div>' +
 '<div class="chk-scroll">' + body + '</div></div>';
@@ -1730,7 +1730,7 @@ parentOpts += '<option value="' + xid + '" data-parent="' + xpid + '"' + (isEdit
 
 
 setTimeout(function () { try { if (window.__wrapSelects) window.__wrapSelects(mask); } catch (e) {} }, 30);
-mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="子账号编辑" style="max-width:var(--modal-w-lg)">'
+mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="子账号编辑">'
 + '<button class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16"><use href="#wn-ico-x"/></svg></button>'
 + '<h2 class="modal-title" style="margin-bottom:10px">' + (isEdit ? '编辑账号：' + esc(u.username) : '新增账号') + '</h2>'
 + '<div class="form usf-body" id="usFormBody">'
@@ -2219,7 +2219,7 @@ function openVitals() {
 var old = document.getElementById('vitalsMask'); if (old) old.remove();
 var mask = document.createElement('div');
 mask.className = 'modal-mask'; mask.id = 'vitalsMask';
-mask.innerHTML = '<div class="modal-box modal-wide" role="dialog" aria-modal="true" aria-label="性能实测">' +
+mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="性能实测">' +
 '<button type="button" class="modal-close-x" aria-label="关闭" data-x="1"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
 '<div class="modal-title">性能实测（真实访客）</div>' +
 '<p class="imp-lead">取访客真实数据，数值越小越好<br>' +
@@ -2336,7 +2336,7 @@ function openErrs() {
 var old = document.getElementById('errMask'); if (old) old.remove();
 var mask = document.createElement('div');
 mask.className = 'modal-mask'; mask.id = 'errMask';
-mask.innerHTML = '<div class="modal-box modal-wide" role="dialog" aria-modal="true" aria-label="前端报错">' +
+mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="前端报错">' +
 (window.__frag ? window.__frag.modalHead('前端报错') : '<button type="button" class="modal-close-x" aria-label="关闭" data-x="1"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button><div class="modal-title">前端报错</div>') +
 
 '<div class="logs-range" id="errRange">' +
@@ -2490,7 +2490,7 @@ function openLogs() {
 var old = document.getElementById('logsMask'); if (old) old.remove();
 var mask = document.createElement('div');
 mask.className = 'modal-mask'; mask.id = 'logsMask';
-mask.innerHTML = '<div class="modal-box modal-wide" role="dialog" aria-modal="true" aria-label="操作日志">' +
+mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="操作日志">' +
 (window.__frag ? window.__frag.modalHead('操作日志') : '<button type="button" class="modal-close-x" aria-label="关闭" data-x="1"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button><div class="modal-title">操作日志</div>') +
 '<p class="imp-lead"></p>' +
 

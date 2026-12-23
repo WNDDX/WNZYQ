@@ -204,29 +204,40 @@ export async function onRequestGet(context) {
        FROM external_platforms p ORDER BY p.sort ASC, p.id ASC`
     ).all();
 
-    let sql = `SELECT * FROM external_links WHERE deleted_at IS NULL`;
+    /* v7.7（审计 B）：外链列表 —— 两处修正：
+       ① 截断不再静默：`total`（同一个 WHERE 的 COUNT(*)）+ `truncated`（total > limit）+ `limit` 随响应回；
+       ② 子账号「只看自己登记的」从「SQL 之后 JS 过滤」挪进 SQL —— 否则 LIMIT 500 是按全站先取的，
+          自己那条排在第 501 位就永远看不到；总数也用同一个 WHERE 数。 */
+    let where = 'deleted_at IS NULL';
     const binds = [];
-    if (pf) { sql += ' AND platform_id = ?' + (binds.length + 1); binds.push(pf); }
-    if (status) { sql += ' AND status = ?' + (binds.length + 1); binds.push(status); }
+    if (pf) { where += ' AND platform_id = ?' + (binds.length + 1); binds.push(pf); }
+    if (status) { where += ' AND status = ?' + (binds.length + 1); binds.push(status); }
     if (q) {
       const n = binds.length + 1;
       /* 三个独立编号各绑一次：D1 的 bind 是按位置走的，同一个 ?n 复用有风险 */
-      sql += ` AND (title LIKE ?${n} OR note LIKE ?${n + 1} OR url LIKE ?${n + 2})`;
+      where += ` AND (title LIKE ?${n} OR note LIKE ?${n + 1} OR url LIKE ?${n + 2})`;
       binds.push('%' + q + '%', '%' + q + '%', '%' + q + '%');
     }
+    const isSuper = auth.role === 'super';
+    /* 子账号：只给自己登记的（后续可扩到下级；先按最小权限来） */
+    if (!isSuper) { where += ' AND created_by = ?' + (binds.length + 1); binds.push(auth.username); }
+
+    const LINK_LIMIT = 500;
+    const fromSql = ' FROM external_links WHERE ' + where;
+    const cntStmtX = binds.length ? env.DB.prepare('SELECT COUNT(*) AS n' + fromSql).bind(...binds) : env.DB.prepare('SELECT COUNT(*) AS n' + fromSql);
+    const cntRowX = await cntStmtX.first();
+    const linkTotal = Number((cntRowX && cntRowX.n) || 0);
+
     /* 排序：优先失效/待核对，其次最久没巡检的 */
-    sql += ` ORDER BY CASE status WHEN 'offdown' THEN 0 WHEN 'broken' THEN 0 WHEN 'check' THEN 1 ELSE 2 END ASC,
-             COALESCE(last_checked, '1970-01-01') ASC, sort ASC, id DESC LIMIT 500`;
+    const sql = 'SELECT *' + fromSql + ` ORDER BY CASE status WHEN 'offdown' THEN 0 WHEN 'broken' THEN 0 WHEN 'check' THEN 1 ELSE 2 END ASC,
+             COALESCE(last_checked, '1970-01-01') ASC, sort ASC, id DESC LIMIT ` + LINK_LIMIT;
 
     const stmt = binds.length ? env.DB.prepare(sql).bind(...binds) : env.DB.prepare(sql);
     const { results } = await stmt.all();
 
     const perms = parsePerms(typeof auth.perms === 'string' ? auth.perms : JSON.stringify(auth.perms || {}));
-    const isSuper = auth.role === 'super';
 
-    /* 子账号：只给自己登记的（后续可扩到下级；先按最小权限来） */
-    let links = results || [];
-    if (!isSuper) links = links.filter(l => String(l.created_by) === String(auth.username));
+    const links = results || [];
 
     const counts = { all: links.length, onsale: 0, sold: 0, offdown: 0, broken: 0, check: 0 };
     links.forEach(l => { if (counts[l.status] != null) counts[l.status]++; });
@@ -259,6 +270,10 @@ export async function onRequestGet(context) {
       ok: true,
       platforms: pfRes.results || [],
       links,
+      /* v7.7（审计 B）：截断如实告知 —— total 是同一 WHERE 的 COUNT(*)，truncated = total > limit（本次 500） */
+      total: linkTotal,
+      limit: LINK_LIMIT,
+      truncated: linkTotal > LINK_LIMIT,
       counts,
       me: { username: auth.username, role: auth.role, perms }
     });
@@ -888,15 +903,31 @@ export async function onRequestPost(context) {
       if (authG instanceof Response) return authG;
       const pid = Number(b.platform_id || 0) || 0;
       const st = String(b.status || '').slice(0, 12);
-      let q = 'SELECT * FROM external_goods WHERE 1=1';
+      let whereG = '1=1';
       const binds = [];
-      if (pid) { q += ' AND platform_id = ?' + (binds.length + 1); binds.push(pid); }
-      if (st) { q += ' AND status = ?' + (binds.length + 1); binds.push(st); }
-      if (auth0.role !== 'super') { q += ' AND created_by = ?' + (binds.length + 1); binds.push(auth0.username); }
-      q += ' ORDER BY id DESC LIMIT 300';
+      if (pid) { whereG += ' AND platform_id = ?' + (binds.length + 1); binds.push(pid); }
+      if (st) { whereG += ' AND status = ?' + (binds.length + 1); binds.push(st); }
+      if (auth0.role !== 'super') { whereG += ' AND created_by = ?' + (binds.length + 1); binds.push(auth0.username); }
+      /* v7.7（审计 B）：原来 LIMIT 300 静默截断（超 300 条就丢、前端也不知道「还有更多」）。
+         现在补：total = 同一个 WHERE 的 COUNT(*)、truncated = total > limit。
+         真分页（按页取）留待以后 —— 现在前端本来就是拿到整包后在本地 20/页 翻，
+         这里只解决「静默丢数据」这一件事。 */
+      const GOODS_LIMIT = 300;
+      const fromG = ' FROM external_goods WHERE ' + whereG;
+      const cntStmtG = binds.length ? env.DB.prepare('SELECT COUNT(*) AS n' + fromG).bind(...binds) : env.DB.prepare('SELECT COUNT(*) AS n' + fromG);
+      const cntRowG = await cntStmtG.first();
+      const goodsTotal = Number((cntRowG && cntRowG.n) || 0);
+
+      const q = 'SELECT *' + fromG + ' ORDER BY id DESC LIMIT ' + GOODS_LIMIT;
       const stmt = binds.length ? env.DB.prepare(q).bind(...binds) : env.DB.prepare(q);
       const { results } = await stmt.all();
-      return json({ ok: true, goods: results || [] });
+      return json({
+        ok: true,
+        goods: results || [],
+        total: goodsTotal,
+        limit: GOODS_LIMIT,
+        truncated: goodsTotal > GOODS_LIMIT
+      });
     }
 
     /* 粘一条 / 手动加一条进池（find.one 抓到的东西落库） */

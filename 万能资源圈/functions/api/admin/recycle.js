@@ -3,88 +3,16 @@
  * POST   /api/admin/recycle          → { op: 'restore' | 'purge', kind: 'product' | 'category' | 'ann', id }
  * v439 #68：删除全部走软删除进回收站，保 60 天（复用 60 天自动清理口径：到期彻底清）
  * v687（老板 11-21 04:10）：**彻底删除账号前，先把名下资源/分类归属转给超级管理员，再删账号**（顺序不能反，见 transferOwnedToSuper）
+ * v7.7（老板 12-23 第 1 条「同类逻辑归一成一套标准」）：到期清理走 `functions/_cleanup.js` 统一标准
+ *   （`purgeExpiredRecycle`）；`dbBatch` / `transferOwnedToSuper` 也改成 import 同一份，本文件不再自留副本。
  */
-import { json, requireAuth, requirePerm, ensureSoftDelete, ensureAdminUsers, audit, clearPublicCache, deleteBucketImages, scheduleSql } from '../../_utils.js';
+import { json, requireAuth, requirePerm, ensureSoftDelete, ensureAdminUsers, audit, clearPublicCache, scheduleSql } from '../../_utils.js';
 import { parsePerms, can, catScopeSQL } from '../../_perms.js';
+import { purgeExpiredRecycle, purgeOneProduct, dbBatch, transferOwnedToSuper } from '../../_cleanup.js';
 
-/**
- * 执行一组语句，尽量原子。
- *
- * D1 没有交互式 BEGIN/COMMIT，`DB.batch()` 是唯一可靠的原子手段（多条语句一个隐式事务，
- * 任一失败整体回滚）。本地测试/旧运行时不提供 batch 时退化成逐条执行：此时没有原子性，
- * 但失败会照常抛出，由调用方决定中止——绝不吞掉。
- *
- * @param {object} env Workers 环境（要 env.DB）
- * @param {Array} stmts 已 bind 好的语句数组
- * @returns {Promise<Array>} 每条语句的结果（含 meta.changes）
- */
-async function dbBatch(env, stmts) {
-  if (typeof env.DB.batch === 'function') return await env.DB.batch(stmts);
-  const out = [];
-  for (const s of stmts) out.push(await s.run());
-  return out;
-}
-
-/**
- * v687（老板 11-21 04:10 拍板）：【改成不会继承，那些资源都会到我超级管理员这里继承，资源状态不变】。
- * 彻底删除账号**之前**，把它名下的资源/分类归属转给超级管理员。
- *
- * 为什么必须【先转再删】：`products.created_by` / `categories.created_by` 存的是**用户名**（不是 id），
- * 账号一旦 DELETE 掉就再也查不到它叫过什么 → 顺序反了这批资源就永远查不出归属，成了"无主"。
- *
- * 只改 `created_by` 一个字段：**status / deleted_at / 价格 / 分类 一律不动**（老板明确【资源状态不变】）。
- * 转给超级管理员后，用同名新账号"继承"旧资源这件事天然不成立（`created_by` 已经不是那个用户名了），
- * 所以**不写任何继承逻辑**。
- *
- * ===== v781 数据安全整改：转归属从「尽力而为」升级成「前置硬条件」 =====
- * 原实现两张表各 try-catch，失败只打一行 console 就往下走，调用方也不看结果继续删账号 ——
- * 于是「取不到超管」「UPDATE 失败」两种情况下账号照样被删，资源永久无主且**不可恢复**
- * （`created_by` 存的是用户名，账号没了就再也对不上人）。
- *
- * 现在：两张表的 UPDATE 用一次 `batch()` 提交（要么都转、要么都不转），并且把结果
- * 明确报给调用方 —— `ok === false` 就是「不许删」。
- *
- * @param {object} env Workers 环境（要 env.DB）
- * @param {string} username 即将被彻底删除的账号用户名
- * @returns {Promise<{ok:boolean, to:string, products:number, categories:number, reason:string}>}
- *   `ok` = 归属已经安全落地（含"无需转移"的情况）；`reason` = 失败原因（人话，直接进提示语）
- */
-async function transferOwnedToSuper(env, username) {
-  const name = String(username || '').trim();
-  const out = { ok: false, to: '', products: 0, categories: 0, reason: '' };
-  if (!name) { out.reason = '账号用户名为空，无法定位它名下的资源'; return out; }
-
-  /* 超级管理员在 `admins` 表里，不在 `admin_users`（子账号表）—— 取 id 最小的那条，与全站其它【超级管理员是谁】口径一致 */
-  try {
-    const r = await env.DB.prepare('SELECT username FROM admins ORDER BY id LIMIT 1').first();
-    out.to = r && r.username ? String(r.username) : '';
-  } catch (e) {
-    out.to = '';
-    out.reason = '读取超级管理员失败：' + ((e && e.message) || '未知错误');
-    return out;
-  }
-  /* 取不到超级管理员（admins 表是空的 / 读不出来）→ 不能转，也不能删：
-     把归属改成空串等于制造新的无主资源，所以这里返回 ok:false，让调用方中止删除。 */
-  if (!out.to) { out.reason = '系统里还没有超级管理员账号'; return out; }
-  if (out.to === name) { out.ok = true; out.reason = '该账号本身即超级管理员，无需转移'; return out; }
-
-  try {
-    const res = await dbBatch(env, [
-      env.DB.prepare('UPDATE products SET created_by = ? WHERE created_by = ?').bind(out.to, name),
-      env.DB.prepare('UPDATE categories SET created_by = ? WHERE created_by = ?').bind(out.to, name)
-    ]);
-    out.products = Number((res && res[0] && res[0].meta && res[0].meta.changes) || 0);
-    out.categories = Number((res && res[1] && res[1].meta && res[1].meta.changes) || 0);
-    out.ok = true;
-  } catch (e) {
-    /* 一次 batch = 一个隐式事务：要么 (products, categories) 都转成功，要么都不转。
-       绝不允许「资源转了、分类没转」这种半截状态。 */
-    out.ok = false;
-    out.reason = '转移归属失败：' + ((e && e.message) || '未知错误');
-    console.error('彻底删除账号：转移归属失败，已中止删除:', out.reason);
-  }
-  return out;
-}
+/* 说明：`dbBatch`（D1 的 batch() 原子提交）与 `transferOwnedToSuper`（彻底删账号前先转归属给超管）
+   已搬到 `functions/_cleanup.js`（v7.7 统一标准），这里只 import，**不再留副本**——
+   两份实现 = 迟早打架。原因与不变量见 `_cleanup.js` 里这两个函数的注释。 */
 
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -96,75 +24,10 @@ export async function onRequestGet(context) {
   const myPerms = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
   const scope = catScopeSQL(auth.role, myPerms);
 
-  /* 满 60 天的回收站条目彻底清除（资源联动清类型/统计/图仓文件；分类直接删；公告从 JSON 摘除） */
-  try {
-    const expired = await env.DB.prepare("SELECT id FROM products WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', '-60 days')").all();
-    for (const r of (expired.results || [])) {
-      /* v790 修（fix-rest 发现）：原来只取 products 的图，没取 variant 的 img/video -> 到期清理时类型里的图变 R2 永久孤儿。
-         和 track.js 的到期清理口径对齐（那边是 join product_variants 取的）。 */
-      const row = await env.DB.prepare('SELECT p.img, p.detail, p.detail_images, p.detail_videos, v.img AS vimg, v.video AS vvideo FROM products p LEFT JOIN product_variants v ON v.product_id = p.id WHERE p.id = ?').bind(r.id).first();
-      await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(r.id).run();
-      await env.DB.prepare('DELETE FROM product_variants WHERE product_id = ?').bind(r.id).run();
-      await env.DB.prepare('DELETE FROM stats WHERE product_id = ?').bind(r.id).run();
-      /* v790：到期清理漏了这两张（purge 那条路早就补了，到期这条路没跟上） */
-      try { await env.DB.prepare('DELETE FROM resource_bindings WHERE product_id = ?').bind(r.id).run(); } catch (e1) { console.error('到期清理：清除绑定失败:', e1 && e1.message); }
-      try { await env.DB.prepare('DELETE FROM code_issues WHERE product_id = ?').bind(r.id).run(); } catch (e2) { console.error('到期清理：清除发码失败:', e2 && e2.message); }
-      const sources = [];
-      if (row) sources.push(row.img, row.detail, row.detail_images, row.detail_videos, row.vimg, row.vvideo);
-      if (sources.length) await deleteBucketImages(env, sources);
-    }
-    /* v684（复查 #5）：账号也必须 60 天到期清理，否则【保留 60 天】只是半句承诺，账号永远占在回收站里。
-       track.js 的每日清单里没有 admin_users（grep = 0），所以放在这里保证一打开回收站就清。 */
-    try {
-      const expiredAcc = await env.DB.prepare("SELECT id, username FROM admin_users WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', '-60 days') AND role <> 'super'").all();
-      for (const a of (expiredAcc.results || [])) {
-        /* v687（老板 11-21 04:10）：到期自动彻底删除也必须**先转归属、再上移下级、最后删账号**，
-           否则这些老账号名下的资源会因为【用户名查不到了】永远无主。顺序与手动彻底删除完全一致。
-           v781：转归属失败（取不到超管 / 两条 UPDATE 没落地）→ **这一轮跳过，不删账号**。
-           代价只是这行在回收站里多待一天（下次打开还会重试），换来的是绝不产生查不到归属的资源。 */
-        const movedAcc = await transferOwnedToSuper(env, a.username);
-        if (!movedAcc.ok) {
-          console.error('回收站到期清理：跳过账号 ' + a.username + '（' + movedAcc.reason + '）');
-          continue;
-        }
-        try {
-          /* 一次 batch：下级上移 + 清会话 + 删账号，三条要么都生效要么都不生效（D1 无交互式事务） */
-          await dbBatch(env, [
-            env.DB.prepare('UPDATE admin_users SET parent_id = 0 WHERE parent_id = ?').bind(a.id),
-            env.DB.prepare('DELETE FROM sessions WHERE admin_id = ? AND utype = ?').bind(a.id, 'u'),
-            env.DB.prepare('DELETE FROM admin_users WHERE id = ?').bind(a.id)
-          ]);
-        } catch (e1) {
-          /* 整体回滚：账号还在、下级还在、会话还在——不会留下半截状态。下一轮会自动重试。 */
-          console.error('回收站到期清理：删除账号 ' + a.username + ' 失败（已回滚）:', e1 && e1.message);
-        }
-      }
-    } catch (e) { /* 迁移/清理失败不阻塞列表 */ }
-    const expiredCats = await env.DB.prepare("SELECT id FROM categories WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', '-60 days')").all();
-    for (const r of (expiredCats.results || [])) {
-      /* v789（与手动彻底删同一口径）：到期物理删分类前，先把资源 cid、子分类 parent_id 摘干净，
-         否则 window 内留下"cid 指向不存在分类 / parent_id 指向不存在分类"的孤儿。
-         三件事一次 batch（D1 无交互式事务）。单条失败只影响这条分类，不阻塞后续。 */
-      try {
-        await dbBatch(env, [
-          env.DB.prepare("UPDATE products SET cid = 0, updated_at = datetime('now') WHERE cid = ?").bind(r.id),
-          env.DB.prepare('UPDATE categories SET parent_id = 0 WHERE parent_id = ?').bind(r.id),
-          env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(r.id)
-        ]);
-      } catch (eC) { console.error('到期清理分类失败（跳过该条，不影响后续）:', eC && eC.message); }
-    }
-    /* 公告软删条目同口径：deletedAt 满 60 天物理摘除（公告存 JSON，无表可删） */
-    const annRow = await env.DB.prepare("SELECT value FROM settings WHERE key = 'announcements'").first().catch(() => null);
-    if (annRow && annRow.value) {
-      let arr = [];
-      try { arr = JSON.parse(annRow.value) || []; } catch (e) { arr = []; }
-      const cut = Date.now() - 60 * 86400000;
-      const kept = arr.filter(a => !(a && a.deleted && a.deletedAt && new Date(a.deletedAt).getTime() < cut));
-      if (kept.length !== arr.length) {
-        await env.DB.prepare("UPDATE settings SET value = ? WHERE key = 'announcements'").bind(JSON.stringify(kept)).run();
-      }
-    }
-  } catch (e) { /* 清理失败不阻塞列表 */ }
+  /* 满 60 天的回收站条目彻底清除 —— v7.7 起统一走 `functions/_cleanup.js` 的 purgeExpiredRecycle()
+     （资源联动清类型/统计/绑定/发码/图仓文件；子账号先转归属再删；分类摘 cid 与 parent_id 后删；软删公告从 JSON 摘除）。
+     这里不再自写 DELETE：保留期口径全站只有一份（老板 12-23 第 1 条）。清理失败不阻塞列表。 */
+  try { await purgeExpiredRecycle(env); } catch (e) { console.error('回收站到期清理失败（不阻塞列表）:', e && e.message); }
 
   let prows;
   if (scope) {
@@ -323,19 +186,19 @@ export async function onRequestPost(context) {
         msg: msg
       });
     } else if (op === 'purge') {
-      const row = await env.DB.prepare('SELECT img, detail, detail_images, detail_videos FROM products WHERE id = ?').bind(id).first();
-      await env.DB.prepare('DELETE FROM products WHERE id = ?').bind(id).run();
-      await env.DB.prepare('DELETE FROM product_variants WHERE product_id = ?').bind(id).run();
-      await env.DB.prepare('DELETE FROM stats WHERE product_id = ?').bind(id).run();
-      /* v633：补删派生数据——原来只清了 products/variants/stats，
-         绑定设备（resource_bindings）和发码记录（code_issues）留成永远查不到资源的孤儿行：
-         后台绑定清单里出现"标题为空"的设备、发码台账里挂着已不存在的资源，而且白占表空间。
-         track.js 的 60 天自动清理本来就会删这两张，手动"彻底删除"必须同一口径。 */
-      try { await env.DB.prepare('DELETE FROM resource_bindings WHERE product_id = ?').bind(id).run(); } catch (e1) { console.error('彻底删除：清除绑定失败:', e1 && e1.message); }
-      try { await env.DB.prepare('DELETE FROM code_issues WHERE product_id = ?').bind(id).run(); } catch (e2) { console.error('彻底删除：清除发码失败:', e2 && e2.message); }
-      const sources = [];
-      if (row) sources.push(row.img, row.detail, row.detail_images, row.detail_videos);
-      if (sources.length) await deleteBucketImages(env, sources);
+      /* v7.7（老板 12-23 第 1 条 · 审计 A5）：彻底删一条资源改调 `purgeOneProduct(env, id)`（`_cleanup.js`）——
+         与「到期自动清」共用同一份 DELETE 序列，不再两处各写一套。
+         改造前这里只取 products 自己的 img/detail/detail_images/detail_videos 去清图仓，
+         而到期那套连【变体里的 img/video/desc/resource_content】一起取 →
+         手动彻底删会在图仓留下变体图的永久孤儿。现在统一按更全的那份口径。
+         删除动作本身（删哪 5 张表 / 先删行后清图仓）都在 purgeOneProduct 里；本文件只留业务壳：
+         失败如实报 500（不假装成功）+ 审计。 */
+      const pr = await purgeOneProduct(env, id);
+      if (!pr || !pr.ok) {
+        const why = (pr && pr.error) || '未知错误';
+        try { await audit(env, request, '回收站彻底删除资源失败', '#' + id + '（' + why + '）'); } catch (eA3) {}
+        return json({ ok: false, msg: '彻底删除资源失败：' + why }, 500);
+      }
       await audit(env, request, '回收站彻底删除资源', '#' + id);
     }
   } else if (kind === 'category') {

@@ -2,7 +2,7 @@
  * GET /api/admin/stats
  * 数据统计（需登录）
  */
-import { bjDayEndUtcExclusive, bjDayStartUtc, bjRangeFilter, ensureBindingsTable, ensureSoftDelete, json, requirePerm, toUtcStamp } from '../../_utils.js';
+import { bjDayEndUtcExclusive, bjDayStartUtc, bjRangeFilter, ensureBindingsTable, ensureSoftDelete, json, requirePerm, toUtcStamp, RETENTION_DAYS } from '../../_utils.js';
 
 /* v616：60 秒同参记忆。
    背景：2026-11-12 线上 D1 免费额度（每日 500 万行读取）被用光，全站接口 500。
@@ -118,7 +118,9 @@ export async function onRequestGet(context) {
      现在改成后端分页：默认 200 条（= 前端 10 页，够正常翻），可用 recent_limit 调到最多 1000。*/
   const recentLimit = Math.min(1000, Math.max(20, parseInt(url.searchParams.get('recent_limit') || '200', 10) || 200));
   const recentOffset = Math.max(0, parseInt(url.searchParams.get('recent_offset') || '0', 10) || 0);
-  const recentCutoff = toUtcStamp(Date.now() - 60 * 86400000); /* 60 天窗口边界也在应用层算好（原为 datetime('now','-60 days')） */
+  /* v7.7（审计 A1）：窗口边界用全站唯一的保留期常量 `RETENTION_DAYS`（functions/_utils.js），
+     不再写死 60 —— 原来这里硬编码 `60 * 86400000`，与清理那边是两个 60。 */
+  const recentCutoff = toUtcStamp(Date.now() - RETENTION_DAYS * 86400000); /* 60 天窗口边界也在应用层算好（原为 datetime('now','-60 days')） */
 
   // 1. 总览 + 2. 按资源统计 + 3. 趋势 + 4. 按分类统计 + 5. 浏览记录
   // 性能修复：原先 10+ 个 D1 查询逐个 await 串行执行（每次往返 50-200ms，累计 1-2.5 秒），

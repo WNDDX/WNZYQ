@@ -2,17 +2,26 @@
  * GET /api/cleanup
  * 手动触发清理旧数据（由管理员手动调用）
  * R207（用户 09-18 14:39）：老板已拍板不恢复定时版，清理走访问顺带（track.js R30-#10）。
- * 清理内容：
- *   1. stats 表：只保留最近 60 天（R72：为 30 天档环比对比保留上期数据）
- *   2. sessions 表：删除 60 天前的会话（R73 统一；按 created_at 录入时间滚动 60 天）
- *   3. login_attempts 表：删除 60 天前的记录（R73 统一；按 last_attempt 录入时间滚动 60 天）
- * 全系统统一保留 60 天（R73 用户定稿）：stats / sessions / login_attempts 一律按各自录入时间滚动 60 天
+ *
+ * v7.7（老板 12-23 第 1 条【同类逻辑必须归一成一套标准】）：**本接口不再自己写 DELETE**。
+ *   保留期清理全站只有一份实现 = `functions/_cleanup.js`（返回 `summary`，见各字段）：
+ *     · 简单表 9 张：stats(created_at) / sessions(created_at) / login_attempts(last_attempt) /
+ *       code_issues(issued_at) / audit_log(created_at) / admin_logins(created_at) /
+ *       web_vitals(created_at) / client_errors(last_at) / external_goods(collected_at)
+ *     · 回收站到期彻底清：products（联动图仓/变体/统计/绑定/发码）/ categories /
+ *       admin_users（先转归属）/ 软删公告
+ *     · 空收藏空间回收 + settings.storage_report
+ *   改造前这里只删 stats/sessions/login_attempts 三张表，和每日任务那份清单互相打架。
+ * 全系统统一保留 60 天（R73 用户定稿，v7.7 起由 `RETENTION_DAYS` 单一常量管）。
+ * 本文件保留的"非保留期"逻辑：R36 图仓孤儿清理 + 当前各表行数统计。
+ *
  * 需要 header: x-cleanup-token = 环境变量 CLEANUP_TOKEN
  * 安全策略：设置了 CLEANUP_TOKEN 就必须带对 token；
  * 未设置 CLEANUP_TOKEN 时仅允许本地调试（localhost/127.0.0.1）调用，
  * 公网一律拒绝，防止陌生人直接清空统计数据
  */
 import { json } from '../_utils.js';
+import { runRetentionCleanup, RETENTION_DAYS } from '../_cleanup.js';
 
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -34,27 +43,17 @@ export async function onRequestGet(context) {
   const results = {};
 
   try {
-    // 1. 清理 stats：保留最近 60 天（R72：30→60，让 30 天档【对比上期】有完整上期数据）
-    const r1 = await env.DB.prepare(
-      `DELETE FROM stats WHERE created_at < datetime('now', '-60 days')`
-    ).run();
-    results.stats_deleted = r1.meta.changes || 0;
+    /* v7.7（老板 12-23 第 1 条【同类逻辑必须归一成一套标准】）：
+       60 天清理**只有一套实现**，在 functions/_cleanup.js。
+       这个手动入口原来只删 stats / sessions / login_attempts 三张表 —— 和每日任务那份清单（11 项）
+       不一致，同一件事两套清单迟早一边漏。现在直接跑同一套完整清理：
+         简单表 9 张（stats/sessions/login_attempts/code_issues/audit_log/admin_logins/
+                     web_vitals/client_errors/external_goods）
+         + 回收站到期彻底清（资源/分类/账号/软删公告）
+         + 空收藏空间回收 + 存储报告。 */
+    const summary = await runRetentionCleanup(env);
 
-    // 2. 清理 sessions：只保留最近 60 天（R73：全系统统一 60 天保留；含未过期的，过期的也删）
-    const r2 = await env.DB.prepare(
-      `DELETE FROM sessions WHERE created_at < datetime('now', '-60 days')`
-    ).run();
-    results.sessions_deleted = r2.meta.changes || 0;
-
-    // 3. 清理 login_attempts：只保留最近 60 天（R73 统一；锁定判断用 locked_until 分钟级时间戳不受影响）
-    const r3 = await env.DB.prepare(
-      `DELETE FROM login_attempts WHERE last_attempt < datetime('now', '-60 days')`
-    ).run();
-    results.login_attempts_deleted = r3.meta.changes || 0;
-
-    // 4. R36：图仓孤儿清理——列出存储里全部自有图片/视频，没有任何资源/类型引用的就删掉
-    //    （编辑时换图、上传后取消保存等都会留下孤儿；删除资源时已即时清理，这里是兜底）
-    //    KV 命名空间 list() 与 R2 list() 返回结构不同，分别兼容；单次最多处理 500 个防超时
+    // 4. R36：图仓孤儿清理（这项**不在**保留期口径里，属"上传失败/换图留下的孤儿"，仍留在这个手动入口）
     try {
       if (env.IMAGE_BUCKET) {
         const bucket = env.IMAGE_BUCKET;
@@ -106,7 +105,7 @@ export async function onRequestGet(context) {
     }
     results.current_counts = counts;
 
-    return json({ ok: true, msg: '清理完成', results });
+    return json(Object.assign({ ok: true, msg: '清理完成', retention_days: RETENTION_DAYS }, summary, { results: results }));
   } catch (err) {
     return json({ ok: false, msg: '清理失败：' + err.message }, 500);
   }

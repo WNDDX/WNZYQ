@@ -1010,6 +1010,29 @@ try { reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-moti
 if (reduced) { window.location.href = href; return; }
 window.location.href = href;
 };
+
+
+window.__jumpAvatarState = null;
+window.jumpAvatar = function (el) {
+try {
+var href = '';
+try { href = (el && el.getAttribute) ? String(el.getAttribute('href') || '') : ''; } catch (e0) {}
+if (!href) href = '/shop';
+var now = Date.now();
+var st = window.__jumpAvatarState;
+if (st && st.href === href && (now - st.at) <= 2500) {
+window.__jumpAvatarState = null;
+if (window.jumpTo) window.jumpTo(href); else window.location.href = href;
+return;
+}
+window.__jumpAvatarState = { href: href, at: now };
+var msg = /admin/i.test(href) ? '再点一次进入管理页' : '再点一次回到资源页';
+if (typeof window.showToast === 'function') { window.showToast(msg, 'info'); return; }
+if (typeof window.uiToast === 'function') { window.uiToast(msg, 'info'); return; }
+
+if (el && el.setAttribute) { try { el.setAttribute('title', msg); } catch (e1) {} }
+} catch (e) { if (window.__silent) window.__silent(e); }
+};
 window.addEventListener('pageshow', function (e) {
 if (e.persisted && document.body && document.body.style.opacity === '0') { document.body.style.opacity = '1'; document.body.style.transition = ''; }
 });

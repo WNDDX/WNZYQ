@@ -5,7 +5,8 @@ platforms: [], goods: [], curPf: 0, tab: 'goods', sel: {},
 mask: null, busy: false, hint: '',
 q: '', status: '', page: 1, pageSize: (window.LIST_PAGE_SIZE || 20),
 pfPage: 1, runsPage: 1,
-runs: [], cats: []
+runs: [], cats: [],
+goodsTotal: 0, goodsTrunc: false, goodsLimit: 0
 };
 var esc = window.escapeHtml || function (s) {
 return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -225,13 +226,23 @@ S.me = r[0].me || null;
 if (!S.platforms.length) S.hint = '请点击右上角【+ 添加平台】，填写平台名称与商城地址';
 else if (S.curPf && !S.platforms.some(function (p) { return Number(p.id) === Number(S.curPf); })) S.curPf = 0;
 }
-if (r[1] && r[1].ok) S.goods = r[1].goods || [];
+if (r[1] && r[1].ok) {
+S.goods = r[1].goods || [];
+S.goodsTotal = Number(r[1].total || 0) || S.goods.length;
+S.goodsTrunc = !!r[1].truncated;
+S.goodsLimit = Number(r[1].limit || 0) || 0;
+}
 render();
 });
 }
 function loadGoods() {
 return api('admin/external', { method: 'POST', body: { op: 'goods.list' } }).then(function (r) {
-if (r && r.ok) S.goods = r.goods || [];
+if (r && r.ok) {
+S.goods = r.goods || [];
+S.goodsTotal = Number(r.total || 0) || S.goods.length;
+S.goodsTrunc = !!r.truncated;
+S.goodsLimit = Number(r.limit || 0) || 0;
+}
 render();
 });
 }
@@ -375,8 +386,11 @@ var head = '<div class="extc-tools">' +
 '</select>' +
 '<span class="extc-cnt">' + list.length + ' 个' + (n ? '，已选 <b>' + n + '</b>' : '') + '</span>' +
 '</div>';
+var truncNote = S.goodsTrunc
+? '<div class="extc-trunc">数据较多，仅显示最近 ' + (S.goodsLimit || S.goods.length) + ' 条（共 ' + (S.goodsTotal || S.goods.length) + ' 条）</div>'
+: '';
 if (!list.length) {
-return pfNote + head + empty('暂无符合条件的资源', '请更换平台、清空关键词，或将状态切回【全部】后重试');
+return pfNote + head + truncNote + empty('暂无符合条件的资源', '请更换平台、清空关键词，或将状态切回【全部】后重试');
 }
 var total = list.length;
 var pages = Math.max(1, Math.ceil(total / S.pageSize));
@@ -404,7 +418,7 @@ return '<div class="extc-card' + (on ? ' on' : '') + (used ? ' is-used' : '') + 
 '</div></div>';
 }).join('');
 var pager = '<div class="uni-pager" id="extcPager"></div>';
-return pfNote + head + '<div class="extc-grid">' + cards + '</div>' + pager;
+return pfNote + head + truncNote + '<div class="extc-grid">' + cards + '</div>' + pager;
 }
 function reasonOf(msg) {
 var m = String(msg || '');

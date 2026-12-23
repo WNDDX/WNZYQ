@@ -28,7 +28,7 @@
  *
  * 统计：resource_unlock 埋点仍由前台在内容渲染成功后统一上报（口径不变），本接口不写 stats。
  */
-import { corsHeaders, ensureBindingsTable, ensureCodeIssuesTable, ensureSoftDelete, ensureVariantColumns, getCookie, getSetting, json, randomToken, readJSON } from '../_utils.js';
+import { corsHeaders, ensureBindingsTable, ensureCodeIssuesTable, ensureSoftDelete, ensureVariantColumns, getCookie, getSetting, json, randomToken, readJSON, RETENTION_DAYS } from '../_utils.js';
 
 // 设备 Cookie 名与有效期（10 年，等效永久设备标识）
 const DEVICE_COOKIE = 'wnzyq_device';
@@ -168,6 +168,8 @@ export async function onRequestPost(context) {
   }
 
   // R221：验码改为查该类型 60 天窗口内的发码记录（不再只对当前码）
+  // v7.7（审计 A1）：窗口的 60 天不再写死，用全站唯一常量 `RETENTION_DAYS`（functions/_utils.js）——
+  // 与「发码记录 60 天后被清理」「issueCodeForVariant 的 active 判定」是同一个数，三处同源。
   await ensureCodeIssuesTable(env);
   const codeLower = code.toLowerCase();
   let issue = null;
@@ -177,7 +179,7 @@ export async function onRequestPost(context) {
   try {
     issue = await env.DB.prepare(
       `SELECT ci.id, ci.code, ci.status, ci.issued_at,
-              (ci.issued_at >= datetime('now','-60 days')) AS in_window
+              (ci.issued_at >= datetime('now','-${RETENTION_DAYS} days')) AS in_window
        FROM code_issues ci
        WHERE ci.variant_id = ? AND LOWER(ci.code) = ?
        ORDER BY ci.id DESC LIMIT 1`
@@ -193,7 +195,7 @@ export async function onRequestPost(context) {
           .bind(variantId, productId, String(v.resource_code).trim()).run();
         issue = await env.DB.prepare(
           `SELECT ci.id, ci.code, ci.status, ci.issued_at,
-                  (ci.issued_at >= datetime('now','-60 days')) AS in_window
+                  (ci.issued_at >= datetime('now','-${RETENTION_DAYS} days')) AS in_window
            FROM code_issues ci
            WHERE ci.variant_id = ? AND LOWER(ci.code) = ?
            ORDER BY ci.id DESC LIMIT 1`
