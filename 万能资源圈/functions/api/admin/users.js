@@ -28,6 +28,63 @@ function myPerms(me) {
   return me.role === 'super' ? superPerms() : parsePerms(me.perms);
 }
 
+/* ===== v7.12（B-02 + L-03 + 老板 三.3=A）账号权限三件套 =====
+   ① B-02：`PUT /api/admin/users` 缺 op 时原来默认走 `update`（最危险的那条）→ 一次漏传 op
+      就把目标账号权限清空。现在 op 缺失 → 400「缺少操作类型」。
+   ② L-03：后台「编辑账号→保存」提交的 perms 是由面板勾选框**重算**的，面板上没勾选框的权限键
+      （system.file / settings.write / danger.backup…）会被静默抹掉。现在 `update` 只覆盖
+      **本次提交里出现过的键**，未提交的组 / 范围锁（catsScope/codeScope/annScope）/ users 布尔
+      一律保留旧值；`perms` 压根没提交 → 整个权限原样保留（只改 note）。
+   ③ 老板 三.3=A：维护权限（清文件/清缓存/备份恢复等，即 system.* / danger.*）**只给总管理员**，
+      不授给子账号 → 创建/更新时若含这些键 → 400 明确提示；历史遗留的 system/danger 组在
+      下一次保存时自动剥掉（总管理员自身权限不受影响 —— 它不在 admin_users 表里）。 */
+const SUPER_ONLY_GROUPS = ['system', 'danger'];
+
+/** 列出 perms 里为真的 system.* / danger.* 键（用于 400 提示） */
+function superOnlyKeys(perms) {
+  const bad = [];
+  if (!perms || typeof perms !== 'object' || Array.isArray(perms)) return bad;
+  for (const g of SUPER_ONLY_GROUPS) {
+    const grp = perms[g];
+    if (grp == null) continue;
+    if (typeof grp === 'object' && !Array.isArray(grp)) {
+      for (const k of Object.keys(grp)) { if (grp[k]) bad.push(g + '.' + k); }
+    } else if (grp) {
+      bad.push(g);
+    }
+  }
+  return bad;
+}
+
+/** 剥掉 system / danger 两组（子账号不允许拥有） */
+function stripSuperOnly(perms) {
+  const out = (perms && typeof perms === 'object' && !Array.isArray(perms)) ? Object.assign({}, perms) : {};
+  for (const g of SUPER_ONLY_GROUPS) { if (Object.prototype.hasOwnProperty.call(out, g)) delete out[g]; }
+  return out;
+}
+
+/** 解析库里的 perms 串为对象（坏 JSON → {}） */
+function parsePermsObj(raw) {
+  try {
+    const o = JSON.parse(raw || '{}');
+    return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+  } catch (e) { return {}; }
+}
+
+/**
+ * 合并权限：只覆盖 incoming 里**出现过**的键（组级整组覆盖），
+ * 没出现的组 / catsScope / codeScope / annScope / users 全部保留旧值（L-03）。
+ */
+function mergePerms(oldRaw, incoming) {
+  const old = parsePermsObj(oldRaw);
+  const out = Object.assign({}, old);
+  const inc = (incoming && typeof incoming === 'object' && !Array.isArray(incoming)) ? incoming : {};
+  for (const k of Object.keys(inc)) { out[k] = inc[k]; }
+  return out;
+}
+
+const SUPER_ONLY_MSG = 'system.* / danger.* 权限仅超级管理员可拥有，不能授予子账号';
+
 /* 取自己的后代 id 集合（防环用） */
 async function descendantIds(env, rootId) {
   const all = await env.DB.prepare('SELECT id, parent_id FROM admin_users WHERE deleted_at IS NULL').all(); /* v684：已删账号不进树，否则子管理员还能对它操作 */
@@ -103,6 +160,11 @@ export async function onRequestPost(context) {
 
   /* 权限子集校验（授出权限必须是自己的子集） */
   const grantorPerms = myPerms(me);
+  /* v7.12（老板 三.3=A）：system.* / danger.* 只给总管理员 —— 显式授予子账号直接 400（不静默丢弃） */
+  {
+    const _badSuper = superOnlyKeys(b.perms);
+    if (_badSuper.length) return json({ ok: false, msg: SUPER_ONLY_MSG + '：' + _badSuper.join('、') }, 400);
+  }
   const v = validateGrant(b.perms || {}, me.role, grantorPerms);
   if (!v.ok) return json({ ok: false, msg: '权限超出当前账号范围：' + v.violations.join('、') }, 400);
   /* 范围校验：parentId 必须是自己的下级树内账号或自己（防认错爹） */
@@ -114,7 +176,8 @@ export async function onRequestPost(context) {
 
   const { salt, hash } = await hashPasswordNew(password);
   try { if (b.perms && Array.isArray(b.perms.catsScope)) b.perms.catsScope = await expandCatsScope(env, b.perms.catsScope); } catch (e) { /* 展开失败按原勾选 */ }
-  const permsJson = JSON.stringify(b.perms || {});
+  /* v7.12：落库前剥掉 system/danger（上面已显式拒绝，这里只是双保险） */
+  const permsJson = JSON.stringify(stripSuperOnly(b.perms || {}));
   const r = await env.DB.prepare('INSERT INTO admin_users (username, pwd_hash, salt, role, parent_id, perms, status, note) VALUES (?, ?, ?, ?, ?, ?, 1, ?)')
     .bind(username, hash, salt, 'sub', parentId, permsJson, note).run();
   /* v677（实测发现）：D1 的 `meta.last_row_id` **不可靠**——批量连续插入时返回的是自增值而非真实 rowid
@@ -137,11 +200,15 @@ export async function onRequestPut(context) {
      update→account.edit｜resetpwd→account.pwd｜status→account.status｜move/transfer→account.sub */
   const b = await readJSON(request);
   const id = Number(b.id) || 0;
-  const op = String(b.op || 'update');
+  /* v7.12（B-02）：op **必须显式给**。原来 `String(b.op || 'update')` —— 漏传 op 就走最危险的
+     update 分支，把目标账号权限整体覆盖成 `{}`（实测改一次状态就把权限清空）。 */
+  const op = String(b.op == null ? '' : b.op).trim();
   const __ACT = { update: 'account.edit', resetpwd: 'account.pwd', status: 'account.status', move: 'account.sub', transfer: 'account.sub' };
-  if (!can('users', me.role, myPermsObj) || !can(__ACT[op] || 'account.edit', me.role, myPermsObj)) return json({ ok: false, msg: '该功能未开放' }, 403);
+  if (!can('users', me.role, myPermsObj)) return json({ ok: false, msg: '该功能未开放' }, 403);
+  if (!op) return json({ ok: false, msg: '缺少操作类型（op），可选：update / resetpwd / status / move / transfer' }, 400);
+  if (!can(__ACT[op] || 'account.edit', me.role, myPermsObj)) return json({ ok: false, msg: '该功能未开放' }, 403);
   if (!id) return json({ ok: false, msg: '缺少账号 ID' }, 400);
-  const target = await env.DB.prepare('SELECT id, username, role, parent_id, perms FROM admin_users WHERE id = ? AND deleted_at IS NULL').bind(id).first(); /* v684 */
+  const target = await env.DB.prepare('SELECT id, username, role, parent_id, perms, note FROM admin_users WHERE id = ? AND deleted_at IS NULL').bind(id).first(); /* v684 */
   if (!target) return json({ ok: false, msg: '账号不存在' }, 404);
   /* 权限边界：sub 管理员只能操作自己名下整棵树；super 全部 */
   if (me.role !== 'super') {
@@ -150,15 +217,34 @@ export async function onRequestPut(context) {
   }
 
   if (op === 'update') {
-    const v = validateGrant(b.perms || {}, me.role, myPerms(me));
-    if (!v.ok) return json({ ok: false, msg: '权限超出当前账号范围：' + v.violations.join('、') }, 400);
-    const note = String(b.note != null ? b.note : '').slice(0, 100);
-    /* #116 复检修正：范围勾选展开子分类（与创建口径一致） */
-    try { if (b.perms && Array.isArray(b.perms.catsScope)) b.perms.catsScope = await expandCatsScope(env, b.perms.catsScope); } catch (e) { /* 展开失败按原勾选 */ }
+    /* ===== v7.12（B-02 后半 + L-03）：`update` 不再整体覆盖 perms =====
+       · `perms` 没提交（undefined/null）→ **原样保留**旧权限（只改 note）；
+       · `perms` 提交了 → 只覆盖提交里出现过的键（组级整组覆盖），
+         未提交的组 / catsScope / codeScope / annScope / users 保留旧值
+         （否则后台面板上没勾选框的 system.file / settings.write / danger.backup 会被静默抹掉）；
+       · system.* / danger.* 显式授予子账号 → 400（老板 三.3=A）；历史遗留的在写回时剥掉。 */
+    const hasPerms = Object.prototype.hasOwnProperty.call(b, 'perms') && b.perms !== undefined && b.perms !== null;
+    let finalPerms;
+    if (hasPerms) {
+      const incoming = (b.perms && typeof b.perms === 'object' && !Array.isArray(b.perms)) ? b.perms : {};
+      const _badSuper = superOnlyKeys(incoming);
+      if (_badSuper.length) return json({ ok: false, msg: SUPER_ONLY_MSG + '：' + _badSuper.join('、') }, 400);
+      /* 子集校验只看「这次提交的部分」（合并保留下来的历史键不重复校验，
+         否则给一个老账号改备注就会被"超出范围"挡住，动不了） */
+      const v = validateGrant(incoming, me.role, myPerms(me));
+      if (!v.ok) return json({ ok: false, msg: '权限超出当前账号范围：' + v.violations.join('、') }, 400);
+      /* #116 复检修正：范围勾选展开子分类（与创建口径一致） */
+      try { if (Array.isArray(incoming.catsScope)) incoming.catsScope = await expandCatsScope(env, incoming.catsScope); } catch (e) { /* 展开失败按原勾选 */ }
+      finalPerms = stripSuperOnly(mergePerms(target.perms, incoming));
+    } else {
+      finalPerms = stripSuperOnly(parsePermsObj(target.perms));
+    }
+    /* note 同理：没提交就保留旧备注（原来一律写成空串） */
+    const note = (b.note !== undefined && b.note !== null) ? String(b.note).slice(0, 100) : String(target.note || '');
     await env.DB.prepare('UPDATE admin_users SET perms = ?, note = ? WHERE id = ?')
-      .bind(JSON.stringify(b.perms || {}), note, id).run();
+      .bind(JSON.stringify(finalPerms), note, id).run();
     await audit(env, request, '修改子账号权限', target.username + (note ? '（' + note + '）' : ''));
-    return json({ ok: true });
+    return json({ ok: true, perms: finalPerms, note: note });
   }
   if (op === 'resetpwd') {
     /* 绝对管理权：super 改任何下级密码，不需要旧密码 */

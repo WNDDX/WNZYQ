@@ -71,13 +71,21 @@ el.classList.remove('is-perm-off');
 el.removeAttribute('aria-disabled');
 if (el.getAttribute('title') && el.getAttribute('title').indexOf('权限') >= 0) el.removeAttribute('title');
 } else {
-el.disabled = true;
+el.disabled = false;
 el.classList.add('is-perm-off');
 el.setAttribute('aria-disabled', 'true');
 el.setAttribute('title', window.__permWhy ? window.__permWhy(act) : '该功能未开放');
 }
 } catch (e2) { if (window.__silent) window.__silent(e2); }
 });
+}
+function permDeny(el) {
+if (!el || !el.getAttribute) return false;
+var act = el.getAttribute('data-perm');
+if (!act) return false;
+if (!window.__permCan || window.__permCan(act)) return false;
+toast(window.__permWhy ? window.__permWhy(act) : '该功能未开放', 'info');
+return true;
 }
 var S = {
 mask: null, formMask: null,
@@ -205,7 +213,9 @@ if (filtered) {
 bodyEl.innerHTML = (window.__adminEmpty ? window.__adminEmpty('未找到相关内容', '换个关键词或清空筛选再试') : '<div class="extc-empty">未找到相关内容</div>') +
 '<div class="extl-center"><button type="button" class="row-btn" data-extl-clear="1">清除筛选</button></div>';
 } else {
-bodyEl.innerHTML = window.__adminEmpty ? window.__adminEmpty('暂无外链', '点【新增外链】登记第一条') : '<div class="extc-empty">暂无外链</div>';
+var canAdd = !window.__permCan || window.__permCan('external.add');
+var emptyHint = canAdd ? '点【新增外链】登记第一条' : '当前账号只能查看，登记请找有权限的账号';
+bodyEl.innerHTML = window.__adminEmpty ? window.__adminEmpty('暂无外链', emptyHint) : '<div class="extc-empty">暂无外链</div>';
 }
 syncPerm(bodyEl);
 return;
@@ -263,6 +273,7 @@ link.last_checked = utcNowStr();
 }
 function checkOne(link, btn) {
 if (!link || !btn || btn.__busy) return;
+if (permDeny(btn)) return;
 if (window.__btnBusy) window.__btnBusy(btn);
 apiPost({ op: 'link.check', id: Number(link.id) || 0 }).then(function (r) {
 if (window.__btnIdle) window.__btnIdle(btn);
@@ -278,6 +289,7 @@ else toast('状态未变' + (r.reason ? '：' + r.reason : ''), 'info');
 }
 function checkPage(btn) {
 if (!btn || btn.__busy) return;
+if (permDeny(btn)) return;
 var st = currentPageLinks();
 var list = st.items.filter(function (l) { return l && Number(l.id); });
 if (!list.length) { toast('本页没有可巡检的外链', 'info'); return; }
@@ -295,8 +307,8 @@ if (r && r.ok) {
 var prev = String(r.prev_status == null ? '' : r.prev_status);
 applyCheckResult(l, r);
 updateRowDom(l);
-if (String(l.status || '') !== prev) changed++;
 if (r.uncertain) failed++;
+else if (String(l.status || '') !== prev) changed++;
 } else {
 failed++;
 }
@@ -341,7 +353,7 @@ if (focusBack) {
 var target = null;
 if (S.mask) {
 target = S.mask.querySelector('#extlAdd');
-if (!target || target.disabled) target = S.mask.querySelector('.modal-close-x');
+if (!target || target.disabled || (target.classList && target.classList.contains('is-perm-off'))) target = S.mask.querySelector('.modal-close-x');
 }
 if (target) { try { target.focus({ preventScroll: true }); } catch (e1) { try { target.focus(); } catch (e2) {} } }
 }
@@ -567,6 +579,7 @@ runSearch();
 }
 var refBtn = m.querySelector('#extlRefresh');
 if (refBtn) refBtn.addEventListener('click', function () {
+if (permDeny(this)) return;
 var b = this;
 if (b.__busy) return;
 if (window.__btnBusy) window.__btnBusy(b);
@@ -579,7 +592,7 @@ else toast((r && r.msg) || '刷新失败', 'error');
 var cpBtn = m.querySelector('#extlCheckPage');
 if (cpBtn) cpBtn.addEventListener('click', function () { checkPage(this); });
 var addBtn = m.querySelector('#extlAdd');
-if (addBtn) addBtn.addEventListener('click', function () { openForm(null); });
+if (addBtn) addBtn.addEventListener('click', function () { if (permDeny(this)) return; openForm(null); });
 var bodyEl = m.querySelector('#extlBody');
 if (bodyEl) bodyEl.addEventListener('click', function (e) {
 var clr = e.target.closest && e.target.closest('[data-extl-clear]');
@@ -588,6 +601,7 @@ var rty = e.target.closest && e.target.closest('[data-extl-retry]');
 if (rty) { load(); return; }
 var btn = e.target.closest && e.target.closest('[data-extl]');
 if (!btn || btn.disabled) return;
+if (permDeny(btn)) return;
 var row = btn.closest('.extl-row');
 var id = row ? Number(row.getAttribute('data-id')) : 0;
 var link = findLink(id);

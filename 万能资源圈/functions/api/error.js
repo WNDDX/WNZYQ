@@ -13,7 +13,7 @@
  * ⑤ 不存完整 UA，只存前 200 字；不存明文 IP，存哈希前 16 位（够定位"同一台设备"，又不留 PII）。
  * ⑥ 失败一律返回 ok:true —— 前端是 sendBeacon，返回 500 只会让浏览器重试。
  */
-import { json, readJSON } from '../_utils.js';
+import { json, readJSON, rateLimit } from '../_utils.js';
 
 const KINDS = ['js', 'promise', 'resource', 'custom'];
 const DEDUP_MIN = 30;      // 同一条错误 30 分钟内合并
@@ -35,6 +35,9 @@ function hashIp(ip) {
 export async function onRequestPost(context) {
   const { env, request } = context;
   try {
+    /* v7.12（B-12）：公开写接口挂 IP 级限流（原来只有 DB 内 8 条/分的计数，连发 40 次 0 个 429）。
+       超限与其它静默丢弃同口径（返回 ok:true + skipped）—— 前端是 sendBeacon，返 429 只会让它重试。 */
+    if (!rateLimit(request, 'clienterr', 60)) return json({ ok: true, skipped: 'rate' });
     const body = await readJSON(request);
     const kind = KINDS.indexOf(body.kind) !== -1 ? body.kind : 'js';
     const msg = cut(body.msg, 300).trim();

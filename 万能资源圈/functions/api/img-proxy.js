@@ -119,17 +119,117 @@ function shrinkUrl(rawUrl, w, q) {
   return '';
 }
 
-/** 统一的回源请求：带上防盗链用的 Referer 与常见的图片 Accept。 */
+/* ===== v7.12（B-15）：SSRF 防护 —— 只允许「公网 http/https 图床」，拒绝内网/回环/元数据地址 =====
+   第一轮审计 B-15：本路由只校验了 `^https?://`，实测 `?u=http://127.0.0.1:8934/img.png`
+   直接被服务端回源（桩日志 SSRF-HIT），攻击者可让服务端向内网/本机发请求并按 200/502 探测端口与服务。
+   口径（全部为本函数内实现，不新增任何导出）：
+     ① 协议只认 http/https；URL 里不许带用户名/密码（`http://a@127.0.0.1/` 这类绕过）；
+     ② 端口只认 80 / 443 / 8080 / 8443（内网探测最爱用的高位端口一律拒）；
+     ③ 主机名黑名单：localhost / *.localhost / *.local / *.internal / *.home.arpa / *.lan / metadata 类；
+     ④ IP 字面量黑名单：0/8、10/8、100.64/10、127/8、169.254/16（含 169.254.169.254 元数据）、
+        172.16-31/12、192.0.0/24、192.0.2/24、192.168/16、198.18-19/15、224/4 及以上；
+        IPv6：::、::1、fe80::/10、fc00::/7、::ffff:v4（映射回 IPv4 再判）。
+        WHATWG URL 会先把十进制/十六进制/八进制的 IPv4 规整成点分形式
+        （`http://2130706433/`、`http://0x7f.1/` → 127.0.0.1），所以这里只需判点分。
+        ⚠ Workers 运行环境**没有 DNS 解析 API**，无法做「解析后再校验 IP」那一层；
+          能做的都做了（字面量 + 用户名绕过 + 端口 + 重定向逐跳校验）。
+     ⑤ 重定向逐跳校验：`redirect:'manual'`，每一跳的 Location 都重新过上面的校验，
+        最多 3 跳 —— 防「公网正常图 302 到 127.0.0.1」这条经典绕过。
+   命中黑名单 → 400 `blocked by SSRF guard`（不回源、不写缓存）。 */
+const IPV4_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+const BLOCKED_HOSTS = ['localhost', 'metadata', 'metadata.google.internal', 'instance-data', 'metadata.azure.com'];
+const BLOCKED_SUFFIX = ['.local', '.localhost', '.internal', '.home.arpa', '.lan', '.intranet'];
+const ALLOWED_PORTS = ['', '80', '443', '8080', '8443'];
+
+function ipv4Parts(host) {
+  const m = IPV4_RE.exec(String(host || ''));
+  if (!m) return null;
+  const p = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+  if (p.some(function (x) { return !isFinite(x) || x > 255; })) return null;
+  return p;
+}
+
+function isBlockedIPv4(p) {
+  if (p[0] === 0) return true;                                   /* 0.0.0.0/8 */
+  if (p[0] === 10) return true;                                   /* 10/8 */
+  if (p[0] === 127) return true;                                  /* 回环 */
+  if (p[0] === 169 && p[1] === 254) return true;                  /* link-local（含 169.254.169.254 元数据） */
+  if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) return true;      /* 172.16/12 */
+  if (p[0] === 192 && p[1] === 168) return true;                  /* 192.168/16 */
+  if (p[0] === 192 && p[1] === 0 && p[2] === 0) return true;      /* 192.0.0/24 */
+  if (p[0] === 192 && p[1] === 0 && p[2] === 2) return true;      /* TEST-NET-1 */
+  if (p[0] === 100 && p[1] >= 64 && p[1] <= 127) return true;     /* CGNAT 100.64/10 */
+  if (p[0] === 198 && (p[1] === 18 || p[1] === 19)) return true;  /* 198.18/15 */
+  if (p[0] >= 224) return true;                                   /* 组播/保留 */
+  return false;
+}
+
+function isBlockedIPv6(host) {
+  const h = String(host || '').replace(/^\[|\]$/g, '').toLowerCase();
+  if (!h) return true;
+  if (h === '::' || h === '::1') return true;
+  if (/^fe[89ab]/.test(h)) return true;                            /* fe80::/10 */
+  if (/^f[cd]/.test(h)) return true;                               /* fc00::/7（含 fd00:ec2::254 元数据） */
+  if (h.indexOf('::ffff:') === 0) {
+    const rest = h.slice(7);
+    const p = ipv4Parts(rest);
+    if (p) return isBlockedIPv4(p);
+    return true;                                                   /* ::ffff: 的十六进制写法一律拒 */
+  }
+  return false;
+}
+
+/** 返回 '' 表示放行；否则返回拒绝原因（只用于 400 文案，不外泄任何内部信息） */
+function ssrfBlockReason(rawUrl) {
+  let u;
+  try { u = new URL(String(rawUrl || '')); } catch (e) { return 'bad url'; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return 'blocked by SSRF guard';
+  if (u.username || u.password) return 'blocked by SSRF guard';
+  if (ALLOWED_PORTS.indexOf(String(u.port || '')) === -1) return 'blocked by SSRF guard';
+  const host = String(u.hostname || '').toLowerCase();
+  if (!host) return 'blocked by SSRF guard';
+  if (BLOCKED_HOSTS.indexOf(host) !== -1) return 'blocked by SSRF guard';
+  for (const suf of BLOCKED_SUFFIX) { if (host.length > suf.length && host.slice(-suf.length) === suf) return 'blocked by SSRF guard'; }
+  if (host.charAt(0) === '[' || host.indexOf(':') !== -1) {
+    if (isBlockedIPv6(host)) return 'blocked by SSRF guard';
+    return '';
+  }
+  const p = ipv4Parts(host);
+  if (p) { return isBlockedIPv4(p) ? 'blocked by SSRF guard' : ''; }
+  if (host.indexOf('.') === -1) return 'blocked by SSRF guard';  /* 单段主机名（内网短名）一律拒 */
+  return '';
+}
+
+const MAX_REDIRECTS = 3;
+
+/** 统一的回源请求：带上防盗链用的 Referer 与常见的图片 Accept。
+ *  v7.12（B-15）：redirect 改 manual，逐跳校验 Location（见 ssrfBlockReason），最多 3 跳；
+ *  任一跳命中黑名单 → 返回 null（调用方当作「这家不通」，换候选/最终 502）。 */
 async function fetchUpstream(target, origin) {
-  return fetch(target, {
-    headers: {
-      // 多数图床只校验【来源是本站】，带上对方 origin 基本都能过
-      'Referer': origin,
-      'User-Agent': 'Mozilla/5.0 (compatible; wnzyq-imgproxy/1.0)',
-      'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-    },
-    redirect: 'follow',
-  });
+  let cur = String(target);
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (ssrfBlockReason(cur)) return null;
+    let res;
+    try {
+      res = await fetch(cur, {
+        headers: {
+          // 多数图床只校验【来源是本站】，带上对方 origin 基本都能过
+          'Referer': origin,
+          'User-Agent': 'Mozilla/5.0 (compatible; wnzyq-imgproxy/1.0)',
+          'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+        },
+        redirect: 'manual',
+      });
+    } catch (e) { return null; }
+    if (res && res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('Location') || '';
+      if (!loc) return res;
+      try { cur = new URL(loc, cur).toString(); } catch (e2) { return null; }
+      continue;
+    }
+    return res;
+  }
+  return null;
 }
 
 /**
@@ -148,6 +248,7 @@ async function grabImage(candidates, origin) {
     } catch (e) {
       continue; /* 这家不通，换下一个候选 */
     }
+    if (!upstream) continue; /* v7.12（B-15）：命中 SSRF 黑名单 / 重定向越界 → 换候选 */
     if (!upstream.ok) continue;
 
     const ct = (upstream.headers.get('Content-Type') || '').toLowerCase();
@@ -175,6 +276,11 @@ export async function onRequestGet(context) {
   const u = sp.get('u') || '';
 
   if (!/^https?:\/\//i.test(u)) return new Response('bad url', { status: 400 });
+  /* v7.12（B-15 SSRF）：内网 / 回环 / 元数据地址在这里就拒掉（不回源、不写缓存） */
+  {
+    const _blocked = ssrfBlockReason(u);
+    if (_blocked) return new Response(_blocked, { status: 400, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+  }
   // 只允许常见图片扩展名（没有扩展名的图床地址放行，靠 content-type 兜底）
   const pathOnly = u.split('?')[0].toLowerCase();
   const hasExt = /\.(png|jpe?g|webp|gif|avif|bmp)$/.test(pathOnly);

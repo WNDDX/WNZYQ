@@ -7,7 +7,7 @@
 import { cleanProduct, clearPublicCache, ensureAdminUsers, ensureProductColumns, ensureSoftDelete, ensureUpdatedBy, ensureVariantColumns, json, readJSON, normScheduleTime, requireAuth, requirePerm, checkContactUrl } from '../../_utils.js';
 import { catScopeSQL, catAllowed, parsePerms, maskProductList } from '../../_perms.js';
 import { attachEnrich } from '../../_enrich.js';
-import { PRODUCT_TITLE_MAX, categoryExists, lengthLimitMsg } from '../../_validate.js';
+import { PRODUCT_TITLE_MAX, categoryExists, lengthLimitMsg, checkPrice, checkSort, failBody } from '../../_validate.js';
 
 /* 富集（variants / bindings / heat）已抽到 functions/_enrich.js（v800）：本文件与
    dashboard.js 不再各写一份，只在下面两个调用点调用同一个 attachEnrich（批化 + 失败逐条回退都在那边）。
@@ -121,7 +121,8 @@ export async function onRequestGet(context) {
     total_pages: Math.ceil(total / pageSize)
   });
   } catch (e) {
-    return json({ ok: false, msg: '接口错误：' + (e && e.message || String(e)) }); /* v440 自诊断：线上真库错误直出 */
+    /* v7.12（B-10）：500 不再回显内部原始错误（驱动/列名），只给通用文案 + 可对日志的 ref */
+    return json(failBody('加载资源列表', e, '加载资源列表失败，请稍后重试'), 500);
   }
 }
 
@@ -162,7 +163,27 @@ export async function onRequestPost(context) {
     return json({ ok: false, msg: '该功能未开放' }, 403);
   }
 
+  /* ===== v7.12（B-04 数值边界）：price / sort 必须有上界 =====
+     第一轮审计：`{"sort":1e18}`、`{"price":1e30}` 都能 200 落库，随后整表读不出来。
+     口径：只校验**这次真的传了**的字段（没传按默认 0/1），非法一律 400 并点名。 */
+  let _price = 0;
+  if (b.price !== undefined && b.price !== null && b.price !== '') {
+    const _p = checkPrice(b.price, '价格');
+    if (!_p.ok) return json({ ok: false, msg: _p.msg, key: 'price' }, 400);
+    _price = _p.value;
+  }
+  let _sort = 0;
+  if (b.sort !== undefined && b.sort !== null && b.sort !== '') {
+    const _s = checkSort(b.sort, '排序值');
+    if (!_s.ok) return json({ ok: false, msg: _s.msg, key: 'sort' }, 400);
+    _sort = _s.value;
+  }
+
   var ci = b.cover_images;
+  /* v7.12（R-08）：POST 只读 `cover_images`，而 PUT 同时接受 `coverImages` 与 `cover_images` ——
+     同一族接口两种字段名，新建这条路只认蛇形（传 camelCase → 200 但落库 '[]' 静默丢弃）。
+     现在与 PUT 同口径：两个别名都接（蛇形优先）。 */
+  if (ci === undefined || ci === null) ci = b.coverImages;
   if (typeof ci === 'string') { try { ci = JSON.parse(ci); } catch (e) { ci = []; } }
   if (!Array.isArray(ci)) ci = [];
   ci = ci.filter(function (u) { return typeof u === 'string' && u.trim(); });
@@ -202,12 +223,12 @@ export async function onRequestPost(context) {
       String(b.contactTitle || ''),                    /* v8xx：弹窗标题 */
       String(b.contactSub || ''),                      /* v8xx：弹窗副标题 */
       String(b.contactBtn || ''),                      /* v8xx：跳转键文字 */
-      Math.max(0, Number(b.price) || 0), /* v633：负数价格会被原样存进去（前端 min=0 只提示不拦），这里兜一下地板价 0 */
+      _price, /* v7.12（B-04）：已过 0~9999999.99 / 两位小数校验（原来只有 Math.max(0, …) 没有上界） */
       b.is_online ? 1 : 0,
       b.is_hidden ? 1 : 0,
       normScheduleTime(b.schedule_on),
       normScheduleTime(b.schedule_off),
-      Number(b.sort) || 0,
+      _sort, /* v7.12（B-04）：已过 0~999999 整数校验 */
       auth.username, /* #116：创建者（资源码可见规则用） */
       auth.username  /* v544：新增即算【谁最后动的】 */
     )
@@ -218,5 +239,5 @@ export async function onRequestPost(context) {
 
   try { const { audit } = await import('../../_utils.js'); await audit(env, request, '新增资源', String(b.title || '').trim()); } catch (e) {}
   return json({ ok: true, id: r.meta.last_row_id });
-  } catch (e1) { return json({ ok: false, msg: '新增资源错误：' + (e1 && e1.message ? e1.message : String(e1)) }, 500); }
+  } catch (e1) { return json(failBody('新增资源', e1, '新增资源失败，请稍后重试'), 500); }
 }

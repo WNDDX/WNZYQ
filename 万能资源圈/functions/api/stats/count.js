@@ -10,6 +10,9 @@ export async function onRequestGet(context) {
     res.headers.set('Cache-Control', 'public, max-age=10, must-revalidate');
     return res;
   } catch (e) {
-    return json({ ok: false, total: 0, msg: '统计失败' }, 200); /* v346 条85：错误体补 msg，与全站统一 */
+    /* v7.12（B-18）：失败不再返回 200 + total:0（调用方会把 0 当真实总数）。
+       改成 503 + ok:false，并且**不带 total 字段**（避免任何调用方把缺省读成 0）。 */
+    console.error('[stats/count] 统计失败:', (e && e.message) || e);
+    return json({ ok: false, msg: '统计失败，请稍后重试' }, 503);
   }
 }

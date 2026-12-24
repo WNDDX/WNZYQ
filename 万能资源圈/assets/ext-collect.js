@@ -1125,7 +1125,7 @@ var isEdit = !!(p && p.id);
 var m = mkModal('extcPfMask', isEdit ? '编辑平台：' + esc(p.name) : '添加平台', '',
 '<label>平台名（必填）</label><input class="input" id="epName" maxlength="40" value="' + esc(isEdit ? p.name : '') + '" placeholder="比如 五湖通信">' +
 '<label>商城地址（源站后台的【在线商城】项）</label><input class="input" id="epMall" maxlength="600" value="' + esc(isEdit ? (p.mall_url || '') : '') + '" placeholder="点【在线商城】复制的地址">' +
-'<div class="extc-formhint">只填商城链接，填错会自动纠正</div>' +
+'<div class="extc-formhint">只填商城链接，需为完整网址</div>' +
 '<div class="extc-probe-row"><button type="button" class="row-btn" id="epProbe">试采地址</button><span class="extc-probe-tip" id="epProbeTip">如需验证是否可采集，可先点击此处试采（不会写入数据库）</span></div>' +
 '<label>登录地址（源站后台的【手机登录】项）</label><input class="input" id="epAdmin" maxlength="600" value="' + esc(isEdit ? (p.login_url || '') : '') + '" placeholder="点【手机登录】复制的地址">' +
 '<div class="extc-formhint">只填登录链接，不填就跳商城</div>' +
@@ -1179,6 +1179,12 @@ if (!body.name) {
 toast('请填写平台名称', 'error');
 var __nm = m.querySelector('#epName');
 if (__nm) { try { __nm.focus({ preventScroll: true }); } catch (eF) { try { __nm.focus(); } catch (eF2) {} } }
+return;
+}
+if (body.mall_url && !/^https?:\/\//i.test(body.mall_url)) {
+toast('请填写完整网址', 'error');
+var __ml = m.querySelector('#epMall');
+if (__ml) { try { __ml.focus({ preventScroll: true }); } catch (eM) { try { __ml.focus(); } catch (eM2) {} } }
 return;
 }
 var btn = this; if (window.__btnBusy) window.__btnBusy(btn);

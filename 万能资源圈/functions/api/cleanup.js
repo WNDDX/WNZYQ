@@ -107,7 +107,9 @@ export async function onRequestGet(context) {
 
     return json(Object.assign({ ok: true, msg: '清理完成', retention_days: RETENTION_DAYS }, summary, { results: results }));
   } catch (err) {
-    return json({ ok: false, msg: '清理失败：' + err.message }, 500);
+    /* v7.12（B-10）：内部错误只进日志，响应体给通用文案 + ref（原来回显 err.message 原文） */
+    const { failBody } = await import('../_validate.js');
+    return json(failBody('清理接口', err, '清理失败，请稍后重试'), 500);
   }
 }
 

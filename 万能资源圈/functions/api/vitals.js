@@ -19,7 +19,7 @@
  *
  * 保留：90 天（在 admin 查询里顺手清理，不额外开定时任务）。
  */
-import { json, readJSON } from '../_utils.js';
+import { json, readJSON, rateLimit } from '../_utils.js';
 
 const RATE_PER_MIN = 30;
 const MAX_LCP = 120000, MAX_CLS = 10, MAX_INP = 120000, MAX_TTFB = 120000, MAX_FCP = 120000;
@@ -45,6 +45,8 @@ function hashIp(ip) {
 export async function onRequestPost(context) {
   const { env, request } = context;
   try {
+    /* v7.12（B-12）：公开写接口挂 IP 级限流（60 次/分钟；原来连发 40 次 0 个 429） */
+    if (!rateLimit(request, 'vitals', 60)) return json({ ok: true, skipped: 'rate' });
     const body = await readJSON(request);
 
     const lcp = num(body.lcp, MAX_LCP);

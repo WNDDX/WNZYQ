@@ -119,7 +119,8 @@ loadProducts();
 }
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 if (!(state.products || []).length) {
-toast(res.msg || '网络没连上，稍后再试', 'error');
+var _pm = res.msg || '';
+if (_pm !== '该功能未开放') toast(_pm || '网络没连上，稍后再试', 'error');
 }
 return; }
 window.__lastFetchTime = Date.now();
@@ -546,7 +547,7 @@ var _ut = '';
 if (_ua) {
 try {
 var _d = new Date(_ua.replace(' ', 'T') + 'Z');
-if (!isNaN(_d.getTime())) { _ut = window.bjFromMs(_d.getTime()).slice(5, 16); }
+if (!isNaN(_d.getTime())) { _ut = window.bjFromMs(_d.getTime()).slice(0, 16); }
 } catch (eT) { if (window.__silent) window.__silent(eT); }
 }
 if (_ub) _segs.push({ cls: 'p-edit-by', text: _ub, title: '最后一次修改的账号：' + _ub });
@@ -555,7 +556,7 @@ _segs.forEach(function (sg, si) {
 if (si) {
 var _dot = document.createElement('span');
 _dot.className = 'p-dot';
-_dot.textContent = '・';
+_dot.textContent = '·';
 s.appendChild(_dot);
 }
 var _el = document.createElement('span');
@@ -573,6 +574,8 @@ statusBtn.className = 'row-btn status-btn status-' + (curStatus === 'online' ? '
 statusBtn.textContent = curStatus === 'online' ? '显示' : '隐藏';
 statusBtn.setAttribute('data-perm', 'products.online');
 statusBtn.title = '点击切换为' + (curStatus === 'online' ? '隐藏（资源页不显示）' : '显示');
+statusBtn.setAttribute('aria-label', statusBtn.title);
+statusBtn.setAttribute('data-tip', statusBtn.title);
 if (window.__decorateBtn) window.__decorateBtn(statusBtn, curStatus === 'online' ? 'show' : 'hide', 2);
 statusBtn.addEventListener('click', function (e) {
 e.stopPropagation();
@@ -1248,7 +1251,7 @@ __productStatusBusy = true;
 var prevOnline = target.is_online, prevHidden = target.is_hidden;
 target.is_online = (status === 'online');
 target.is_hidden = false;
-window.__skipRenderOnce = true; var _sr = document.querySelector('#productList [data-id="' + id + '"]'); if (_sr) { var _sb = _sr.querySelector('.status-btn'); if (_sb) { _sb.textContent = status === 'online' ? '显示' : '隐藏'; _sb.classList.remove('status-online', 'status-hidden'); _sb.classList.add(status === 'online' ? 'status-online' : 'status-hidden'); _sb.title = '点击切换为' + (status === 'online' ? '隐藏（资源页不显示）' : '显示'); } }
+window.__skipRenderOnce = true; var _sr = document.querySelector('#productList [data-id="' + id + '"]'); if (_sr) { var _sb = _sr.querySelector('.status-btn'); if (_sb) { _sb.textContent = status === 'online' ? '显示' : '隐藏'; _sb.classList.remove('status-online', 'status-hidden'); _sb.classList.add(status === 'online' ? 'status-online' : 'status-hidden'); _sb.title = '点击切换为' + (status === 'online' ? '隐藏（资源页不显示）' : '显示'); _sb.setAttribute('aria-label', _sb.title); _sb.setAttribute('data-tip', _sb.title); } }
 renderProducts();
 var data = {
 cid: target.cid, title: target.title, desc: target.desc, detail: target.detail,

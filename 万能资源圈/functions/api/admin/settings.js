@@ -5,6 +5,7 @@
  */
 import { json, requireAuth, requirePerm, ensureAdminUsers, readJSON, sweepDroppedKeys, fillSettingDefaults } from '../../_utils.js';
 import { parsePerms, can } from '../../_perms.js';
+import { checkBindLimit, checkHttpUrl, charLength } from '../../_validate.js';
 
 // 允许设置的 key 白名单
 /* v383：新增 group_url（交流群聊跳转链接）+ contact_qr/group_qr/gzh_qr（三张二维码图片），链接/图片全部后台可改 */
@@ -136,7 +137,7 @@ export async function onRequestPut(context) {
     const hasMode = bodyKeys.indexOf('announcement_mode') !== -1;
     /* v676：resource_bind_limit 已并入 WRITE_KEYS，不再单独判权 */
     const hasAnn = bodyKeys.some((k) => k === 'announcement' || k === 'announcements'); /* v675：公告**内容**才要 ann.edit；announcement_mode 只归 settings.mode，别混 */
-    const __LBL = { 'settings.write': '平台设置', 'settings.contact': '客服与二维码', 'settings.mode': '公告显示方式', 'settings.bindlimit': '设备绑定上限', 'ann.edit': '编辑公告' };
+    const __LBL = { 'settings.write': '店铺信息与风格', 'settings.contact': '客服与二维码', 'settings.mode': '公告显示方式', 'settings.bindlimit': '设备绑定上限', 'ann.edit': '编辑公告' }; /* v712 QA（A-13）：settings.write 的权限名与前端（admin-shell perms 表 / admin-media TIP_DENY）统一叫【店铺信息与风格】，原来写【平台设置】导致同一次保存界面提示与接口 403 文案名字不一致 */
     const __need = [];
     if (hasWrite) __need.push('settings.write');
     if (hasContact) __need.push('settings.contact');
@@ -147,7 +148,13 @@ export async function onRequestPut(context) {
     let __auth = null;
     for (const __act of __need) {
       const __r = await requirePerm(env, request, __act);
-      if (__r instanceof Response) return json({ ok: false, msg: '缺少【' + (__LBL[__act] || __act) + '】权限，请联系管理员开通', need: __act }, 403);
+      if (__r instanceof Response) {
+        /* v7.12（B-11）：未登录是 401，不是「缺少权限」403。
+           原来把 requireAuth 返回的 401 Response 吞掉改写成 403，用户会话过期后看到的是
+           "缺少【平台设置】权限，请联系管理员开通"，会跑去找管理员开权限。 */
+        if (__r.status === 401) return __r;
+        return json({ ok: false, msg: '缺少【' + (__LBL[__act] || __act) + '】权限，请联系管理员开通', need: __act }, 403);
+      }
       __auth = __r;
     }
     var auth = __auth;
@@ -159,6 +166,82 @@ export async function onRequestPut(context) {
      也仍然只有超级管理员能改。子账号发 sub_freeze → 直接 403（不写库、不留半截状态）。 */
   if (auth.role !== 'super' && bodyKeys.indexOf('sub_freeze') !== -1) {
     return json({ ok: false, msg: '该功能未开放' }, 403);
+  }
+
+  /* ===== v7.12（B-06 + L-05）：设置项写入侧 schema =====
+     第一轮审计 B-06：`announcement_mode:12345` / `resource_bind_limit:"abc"` / `0` 全部 200 落库（假成功），
+     后台公告下拉 selectedIndex=-1（空白）并把空串"传染"回库（L-05）。
+     现在：非法值一律 400 并点名 key；合法值做 trim/归一（存字符串，与 settings 表 value TEXT 一致）。
+     L-05 双保险：读取侧由 `_utils.fillSettingDefaults` 兜底（公开/后台/shop-home 三处共用）。 */
+  if (b && typeof b === 'object') {
+    /* ① announcement_mode 白名单（合法值：always / daily / session / off） */
+    if (Object.prototype.hasOwnProperty.call(b, 'announcement_mode')) {
+      const m = String(b.announcement_mode == null ? '' : b.announcement_mode).trim();
+      if (['always', 'daily', 'session', 'off'].indexOf(m) === -1) {
+        return json({
+          ok: false,
+          msg: '公告显示方式取值不合法（只支持 always 每天首访 / daily 每日一次 / session 每次会话 / off 关闭）',
+          key: 'announcement_mode',
+        }, 400);
+      }
+      b.announcement_mode = m;
+    }
+    /* ② resource_bind_limit 整数 1~100（原来 1e18 / "abc" / 0 都能落库） */
+    if (Object.prototype.hasOwnProperty.call(b, 'resource_bind_limit')) {
+      const r = checkBindLimit(b.resource_bind_limit, '设备绑定上限');
+      if (!r.ok) return json({ ok: false, msg: r.msg, key: 'resource_bind_limit' }, 400);
+      b.resource_bind_limit = String(r.value);
+    }
+    /* ③ shop_name：trim 后 1~20 字（按字符数）。纯空白/空串 → **回落默认品牌名「万能资源圈」**
+       （老板 v7.12 三.5：品牌名称全站统一，店铺名不允许是空的 —— 空名会让全站 title/分享卡片没名字；
+       写默认值而不是 400，是因为老库/后台没有这个输入框时提交空串不能让整份设置保存失败）。 */
+    if (Object.prototype.hasOwnProperty.call(b, 'shop_name')) {
+      let v = String(b.shop_name == null ? '' : b.shop_name).trim();
+      if (!v) v = '万能资源圈';
+      const n = charLength(v);
+      if (n > 20) {
+        return json({ ok: false, msg: '店铺名称最多 20 个字（当前 ' + n + ' 个），请精简后再保存', key: 'shop_name' }, 400);
+      }
+      b.shop_name = v;
+    }
+    /* ④ shop_logo：只允许空、站内路径（/assets/、/uploads/、/img/ 等以 / 开头）或 http(s) 外链；
+       长度 ≤ 500；`javascript:` / `data:` 等一律拒（前台会把它放进 <img src> / 链接）。 */
+    if (Object.prototype.hasOwnProperty.call(b, 'shop_logo')) {
+      const v = String(b.shop_logo == null ? '' : b.shop_logo).trim();
+      if (v) {
+        if (v.length > 500) return json({ ok: false, msg: '店铺 Logo 地址过长（最多 500 个字符）', key: 'shop_logo' }, 400);
+        if (/^javascript:/i.test(v) || /^data:/i.test(v) || /^vbscript:/i.test(v)) {
+          return json({ ok: false, msg: '店铺 Logo 只支持站内路径或 http/https 图片地址', key: 'shop_logo' }, 400);
+        }
+        const isLocal = v.charAt(0) === '/' && v.charAt(1) !== '/';
+        const isHttp = /^https?:\/\//i.test(v);
+        if (!isLocal && !isHttp) {
+          return json({ ok: false, msg: '店铺 Logo 只支持站内路径（以 / 开头）或 http/https 图片地址', key: 'shop_logo' }, 400);
+        }
+        if (isHttp) {
+          const chk = checkHttpUrl(v);
+          if (!chk.ok) return json({ ok: false, msg: '店铺 Logo：' + chk.msg, key: 'shop_logo' }, 400);
+        }
+        if (/[\s"'<>]/.test(v)) return json({ ok: false, msg: '店铺 Logo 地址中不能包含空格、引号或尖括号', key: 'shop_logo' }, 400);
+      }
+      b.shop_logo = v;
+    }
+    /* ⑤ 三张二维码图（contact_qr / group_qr / gzh_qr）：按现有口径（上传地址或任意 https 外链）**不收紧协议**，
+       只做最基本的兜底：拒 javascript:/data: 脚本协议 + 长度限制 + 不含引号/尖括号。
+       为什么不动协议白名单：历史上这三张图允许填外链图床地址，收紧会破坏已经在用的配置。 */
+    for (const k of ['contact_qr', 'group_qr', 'gzh_qr']) {
+      if (Object.prototype.hasOwnProperty.call(b, k) && typeof b[k] === 'string') {
+        const v = b[k].trim();
+        if (v) {
+          if (v.length > 1000) return json({ ok: false, msg: '二维码地址过长（最多 1000 个字符）', key: k }, 400);
+          if (/^\s*javascript:/i.test(v) || /^\s*data:text\/html/i.test(v)) {
+            return json({ ok: false, msg: '二维码只支持图片地址', key: k }, 400);
+          }
+          if (/["'<>]/.test(v)) return json({ ok: false, msg: '二维码地址中不能包含引号或尖括号', key: k }, 400);
+        }
+        b[k] = v;
+      }
+    }
   }
 
   /* v666（老板：公告删除/隐藏要单独授权）：公告没有独立接口，整份数组一次 PUT，
@@ -201,12 +284,14 @@ export async function onRequestPut(context) {
 
   /* v546：跳转链接只收 http(s)。前端已拦一道，这里再拦一道——
      实测【abc】【javascript:alert(1)】都能直接写进库，前台客服键拿这个值 window.open，等于把坏链接发给客户。
-     v8xx：gzh_url（公众号讯链接）是同一类东西，一并纳入；空串放行（空 = 该键不显示，合法状态）。 */
+     v8xx：gzh_url（公众号讯链接）是同一类东西，一并纳入；空串放行（空 = 该键不显示，合法状态）。
+     v7.12（B-06）：原来只校验 `^https?://` 前缀，`https://a.com/" onmouseover="alert(1)` 能落库。
+     改走 `_validate.checkHttpUrl`：必须是能用 new URL() 解析的完整网址，且不含引号/尖括号/空白。 */
   for (const k of ['contact_url', 'group_url', 'gzh_url']) {
     if (b && typeof b[k] === 'string') {
-      const v = b[k].trim();
-      if (v && !/^https?:\/\//i.test(v)) return json({ ok: false, msg: '请填写完整的跳转网址' }, 400);
-      b[k] = v;
+      const chk = checkHttpUrl(b[k]);
+      if (!chk.ok) return json({ ok: false, msg: chk.msg, key: k }, 400);
+      b[k] = chk.value;
     }
   }
 

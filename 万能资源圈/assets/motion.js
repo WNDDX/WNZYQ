@@ -245,8 +245,10 @@ sync();
 if (inp.value && i < n - 1) inputs[i + 1].focus();
 });
 
+
 inp.addEventListener('focus', function () {
-setTimeout(function () { try { inp.select(); } catch (e) {} }, 0);
+if (document.activeElement !== inp) return;
+if (inp.value) { try { inp.select(); } catch (e) {} }
 });
 inp.addEventListener('keydown', function (e) {
 if (e.key === 'Backspace' && !inp.value && i > 0) {
@@ -266,6 +268,8 @@ for (var k = 0; k < n; k++) inputs[k].value = txt[k] || '';
 var last = Math.min(txt.length, n) - 1;
 if (last >= 0) inputs[last].focus();
 sync();
+
+try { container.dispatchEvent(new Event('input', { bubbles: true })); } catch (e1) {}
 });
 });
 container.__otpInputs = inputs;

@@ -84,7 +84,10 @@ async function serveHome(context) {
   try {
     const res = await context.env.ASSETS.fetch(new URL('/index.html', context.request.url));
     if (res && res.ok) {
-      const html = __absify(await res.text(), new URL(context.request.url).origin);
+      const origin = new URL(context.request.url).origin;
+      let html = __absify(await res.text(), origin);
+      /* v7.12（三.5 品牌统一）：首页标题/描述/站点图标跟 settings 走（失败兜底默认） */
+      html = __applyBrand(html, origin, await __brandOf(context.env));
       return new Response(html, { status: 200, headers: HTML_HEADERS });
     }
   } catch (e) {
@@ -100,7 +103,11 @@ async function servePage(context, file) {
     for (const u of candidates) {
       const res = await context.env.ASSETS.fetch(new URL(u, context.request.url));
       if (res && res.ok) {
-        const html = __absify(await res.text(), new URL(context.request.url).origin);
+        const origin = new URL(context.request.url).origin;
+        let html = __absify(await res.text(), origin);
+        /* v7.12（三.5 品牌统一）：/shop、/admin 等页面同样替换成 settings 里的品牌名/图标。
+           注意 admin.html 是后台壳，替换也不影响功能（只换文本与图片地址）。 */
+        html = __applyBrand(html, origin, await __brandOf(context.env));
         return new Response(html, { status: 200, headers: HTML_HEADERS });
       }
     }
@@ -122,36 +129,92 @@ function __esc(s) {
 function __plain(s, max) {
   return String(s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
-function __absImg(img, origin) {
+/* ===== v7.12（三.5 品牌统一 + B-05）=====
+   ① 默认品牌名/图标从 settings 的 shop_name / shop_logo 读取（兜底「万能资源圈」/ /assets/images/logo.png）——
+      原来这些字符串在 SSR 里写死了：og:site_name=万能资源圈、desc 里的「在万能资源圈查看…」、
+      分类页标题「· 万能资源圈」、og:image 兜底 = 站点 logo。老板改完店名/logo，分享卡片还是旧品牌。
+   ② 取设置失败（DB 抖动/表还没建）→ 直接回落默认，**绝不影响页面返回**。
+   ========================================================================== */
+const BRAND_DEFAULT = { name: '万能资源圈', logo: '/assets/images/logo.png' };
+
+/** 读品牌（失败一律兜底默认；空值也按默认） */
+async function __brandOf(env) {
+  try {
+    if (!env || !env.DB) return Object.assign({}, BRAND_DEFAULT);
+    const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('shop_name','shop_logo')").all();
+    const m = {};
+    for (const r of (results || [])) m[r.key] = r.value;
+    const name = (m.shop_name && String(m.shop_name).trim()) ? String(m.shop_name).trim().slice(0, 20) : BRAND_DEFAULT.name;
+    const logo = (m.shop_logo && String(m.shop_logo).trim()) ? String(m.shop_logo).trim().slice(0, 500) : BRAND_DEFAULT.logo;
+    return { name: name, logo: logo };
+  } catch (e) {
+    return Object.assign({}, BRAND_DEFAULT);
+  }
+}
+
+/**
+ * 把页面里写死的默认品牌名/图标换成 settings 里的那套。
+ * 用 split/join 做**字面**替换（不是正则也不是 replace 替换串）→ 品牌名里带 `$&` 也不会被解释。
+ */
+function __applyBrand(html, origin, brand) {
+  if (!html) return html;
+  const b = brand || BRAND_DEFAULT;
+  let out = String(html);
+  try {
+    if (b.name && b.name !== BRAND_DEFAULT.name) out = out.split(BRAND_DEFAULT.name).join(__esc(b.name));
+    if (b.logo && b.logo !== BRAND_DEFAULT.logo) {
+      const absDefault = origin + BRAND_DEFAULT.logo;
+      const absLogo = /^https?:\/\//i.test(b.logo) ? b.logo : (b.logo.charAt(0) === '/' ? origin + b.logo : origin + '/' + b.logo);
+      out = out.split(absDefault).join(absLogo);
+      out = out.split(BRAND_DEFAULT.logo).join(b.logo);
+    }
+  } catch (e) { /* 替换失败就原样返回（宁可品牌不统一，也不能让页面挂） */ }
+  return out;
+}
+
+function __absImg(img, origin, fallbackLogo) {
   const s = String(img || '').trim();
-  if (!s) return origin + '/assets/images/logo.png';
+  if (!s) return origin + (fallbackLogo || BRAND_DEFAULT.logo);
   /* 外链封面走我们自己的代理：微信抓取时不带 referrer，直连对方站容易被防盗链判死 */
   if (/^https?:\/\//i.test(s)) return origin + '/api/img-proxy?u=' + encodeURIComponent(s);
   if (s.charAt(0) === '/') return origin + s;
   return origin + '/' + s;
 }
-function __injectMeta(html, row, origin, selfUrl) {
+
+/* ===== v7.12（B-05 SSR 注入：String.replace 替换串里夹用户文本）=====
+   第一轮审计实测：标题含 `$&` / `$'` / `` $` `` 时，`String.replace(re, '<title>'+T+'</title>')` 里
+   的 `$&`、`$'` 会被当成**替换模式**（$& = 匹配到的整段、$' = 匹配位置之后的整段文档）→
+   `<title>` 重复、`<head>` 嵌套、页面从 26,964 字节撑到 399,880 字节（16 倍）。
+   修法（改动最小且彻底）：全部改成**函数式替换** `replace(re, () => ...)` —— 函数返回值按字面量插入，
+   `$` 系列不再被解释。（`__esc` 的实体化本身是对的，这里只解决替换串语义。） */
+function __repl(html, re, text) {
+  return String(html).replace(re, function () { return text; });
+}
+function __injectMeta(html, row, origin, selfUrl, brand) {
+  const b = brand || BRAND_DEFAULT;
   const price = Number(row.price) || 0;
   const name = __plain(row.title, 40);
   const title = price > 0 ? name + ' · ¥' + (price % 1 === 0 ? price : price.toFixed(2)) : name;
-  const desc = __plain(row.desc, 80) || ('在万能资源圈查看【' + name + '】的详情');
-  const img = __absImg(row.img, origin);
-  const T = __esc(title), D = __esc(desc), I = __esc(img), U = __esc(selfUrl);
-  let out = html
-    .replace(/<title>[\s\S]*?<\/title>/, '<title>' + T + '</title>')
-    .replace(/(<meta name="description" content=")[^"]*(")/, '$1' + D + '$2')
-    /* v633：canonical / og:url 必须指向本条资源自己。
-       原来这两个还是 shop.html 里写死的 /shop —— 等于一边给它独立的 title/描述/封面，
-       一边又告诉搜索引擎【这个是 /shop 的副本，别单独收录】。结果就是 sitemap 里列的
-       18 个资源页全部被当成重复页面丢掉，白做。 */
-    .replace(/(<link rel="canonical" href=")[^"]*(")/, '$1' + U + '$2')
-    .replace(/(<meta property="og:url" content=")[^"]*(")/, '$1' + U + '$2')
-    .replace(/(<meta property="og:title" content=")[^"]*(")/, '$1' + T + '$2')
-    .replace(/(<meta property="og:description" content=")[^"]*(")/, '$1' + D + '$2')
-    .replace(/(<meta property="og:image" content=")[^"]*(")/, '$1' + I + '$2')
-    .replace(/(<meta name="twitter:title" content=")[^"]*(")/, '$1' + T + '$2')
-    .replace(/(<meta name="twitter:description" content=")[^"]*(")/, '$1' + D + '$2')
-    .replace(/(<meta name="twitter:image" content=")[^"]*(")/, '$1' + I + '$2');
+  /* v7.12：默认品牌名读 settings（原来写死「万能资源圈」） */
+  const desc = __plain(row.desc, 80) || ('在' + b.name + '查看【' + name + '】的详情');
+  const img = __absImg(row.img, origin, b.logo);
+  const T = __esc(title), D = __esc(desc), I = __esc(img), U = __esc(selfUrl), N = __esc(b.name);
+  let out = html;
+  out = __repl(out, /<title>[\s\S]*?<\/title>/, '<title>' + T + '</title>');
+  out = __repl(out, /(<meta name="description" content=")[^"]*(")/, '<meta name="description" content="' + D + '"');
+  /* v633：canonical / og:url 必须指向本条资源自己。
+     原来这两个还是 shop.html 里写死的 /shop —— 等于一边给它独立的 title/描述/封面，
+     一边又告诉搜索引擎【这个是 /shop 的副本，别单独收录】。结果就是 sitemap 里列的
+     18 个资源页全部被当成重复页面丢掉，白做。 */
+  out = __repl(out, /(<link rel="canonical" href=")[^"]*(")/, '<link rel="canonical" href="' + U + '"');
+  out = __repl(out, /(<meta property="og:url" content=")[^"]*(")/, '<meta property="og:url" content="' + U + '"');
+  out = __repl(out, /(<meta property="og:title" content=")[^"]*(")/, '<meta property="og:title" content="' + T + '"');
+  out = __repl(out, /(<meta property="og:description" content=")[^"]*(")/, '<meta property="og:description" content="' + D + '"');
+  out = __repl(out, /(<meta property="og:image" content=")[^"]*(")/, '<meta property="og:image" content="' + I + '"');
+  out = __repl(out, /(<meta property="og:site_name" content=")[^"]*(")/, '<meta property="og:site_name" content="' + N + '"');
+  out = __repl(out, /(<meta name="twitter:title" content=")[^"]*(")/, '<meta name="twitter:title" content="' + T + '"');
+  out = __repl(out, /(<meta name="twitter:description" content=")[^"]*(")/, '<meta name="twitter:description" content="' + D + '"');
+  out = __repl(out, /(<meta name="twitter:image" content=")[^"]*(")/, '<meta name="twitter:image" content="' + I + '"');
   /* v633：给不执行 JS 的爬虫一段同内容的纯文字摘要（放 noscript，有 JS 的访客看不到）。
      详情页正文本来全靠 JS 渲染，爬虫拿到的是一张空壳——只有 title/描述、没有正文，
      很容易被判【内容稀薄/软 404】。这里把标题、简介、价格写成静态文本，
@@ -162,24 +225,34 @@ function __injectMeta(html, row, origin, selfUrl) {
     '<p style="margin:0 0 10px">' + D + '</p>' +
     (price > 0 ? '<p style="margin:0">价格：¥' + (price % 1 === 0 ? price : price.toFixed(2)) + '</p>' : '') +
     '<p style="margin:14px 0 0"><a href="/shop">查看全部资源</a></p></div></noscript>';
-  return out.replace('</body>', seo + '</body>');
+  /* ⚠ v7.12 补丁（B-05 漏网的一处）：这里原来是 `out.replace('</body>', seo + '</body>')` ——
+     **替换串**里夹着用户文本（T/D 来自资源标题/描述）。标题含 `$&` / `$'` / `` $` `` 时，
+     字符串替换会把它当【替换模式】展开：`$'` = 匹配位置之后的整段文档、`$&` = 整个 `</body>`。
+     实测标题带 `$'` 的分享页从 26,964 字节涨到 54,261 字节、`<title>` 重复 2 次（正文被复制了一份）。
+     改成函数式替换（返回值按字面量插入），与上面 __repl 同一口径。 */
+  return out.replace('</body>', function () { return seo + '</body>'; });
 }
 /* v633：分类页的轻量版注入——只换 title / 描述 / canonical / og:url / og:title / og:description，
    封面继续用站点 logo。分类页正文是同一份列表页（客户端渲染），所以只用独立标题区分，
    不硬造内容，避免被判重复内容作弊。 */
-function __injectCatMeta(html, catName, selfUrl, origin) {
+function __injectCatMeta(html, catName, selfUrl, origin, brand) {
+  const b = brand || BRAND_DEFAULT;
   const name = __plain(catName, 20);
-  const title = name + ' · 万能资源圈';
-  const desc = '万能资源圈【' + name + '】分类下的全部资源，实时更新。';
-  const T = __esc(title), D = __esc(desc), U = __esc(selfUrl);
-  return html
-    .replace(/<title>[\s\S]*?<\/title>/, '<title>' + T + '</title>')
-    .replace(/(<meta name="description" content=")[^"]*(")/, '$1' + D + '$2')
-    .replace(/(<link rel="canonical" href=")[^"]*(")/, '$1' + U + '$2')
-    .replace(/(<meta property="og:url" content=")[^"]*(")/, '$1' + U + '$2')
-    .replace(/(<meta property="og:title" content=")[^"]*(")/, '$1' + T + '$2')
-    .replace(/(<meta property="og:description" content=")[^"]*(")/, '$1' + D + '$2')
-    .replace(/(<meta property="og:image" content=")[^"]*(")/, '$1' + __esc(origin + '/assets/images/logo.png') + '$2');
+  /* v7.12：品牌名/图标读 settings（兜底「万能资源圈」/ 站点 logo） */
+  const title = name + ' · ' + b.name;
+  const desc = b.name + '【' + name + '】分类下的全部资源，实时更新。';
+  const logo = __absImg('', origin, b.logo);
+  const T = __esc(title), D = __esc(desc), U = __esc(selfUrl), N = __esc(b.name), I = __esc(logo);
+  let out = html;
+  out = __repl(out, /<title>[\s\S]*?<\/title>/, '<title>' + T + '</title>');
+  out = __repl(out, /(<meta name="description" content=")[^"]*(")/, '<meta name="description" content="' + D + '"');
+  out = __repl(out, /(<link rel="canonical" href=")[^"]*(")/, '<link rel="canonical" href="' + U + '"');
+  out = __repl(out, /(<meta property="og:url" content=")[^"]*(")/, '<meta property="og:url" content="' + U + '"');
+  out = __repl(out, /(<meta property="og:title" content=")[^"]*(")/, '<meta property="og:title" content="' + T + '"');
+  out = __repl(out, /(<meta property="og:description" content=")[^"]*(")/, '<meta property="og:description" content="' + D + '"');
+  out = __repl(out, /(<meta property="og:image" content=")[^"]*(")/, '<meta property="og:image" content="' + I + '"');
+  out = __repl(out, /(<meta property="og:site_name" content=")[^"]*(")/, '<meta property="og:site_name" content="' + N + '"');
+  return out;
 }
 
 async function serveShopWithMeta(context) {
@@ -195,12 +268,15 @@ async function serveShopWithMeta(context) {
     return serveError(context);
   }
   let gone = false; /* v633：pid 查得到行才叫"资源页"，查不到就是死链——不能再回 200 */
+  /* v7.12（三.5 品牌统一）：取 settings 的品牌名/图标（失败兜底默认，不影响页面） */
+  const brand = await __brandOf(context.env);
+  html = __applyBrand(html, url.origin, brand);
   if (pid > 0) {
     try {
       const row = await context.env.DB.prepare(
         'SELECT title, "desc", img, price FROM products WHERE id = ? AND is_online = 1 AND is_hidden = 0 AND deleted_at IS NULL'
       ).bind(pid).first();
-      if (row && row.title) html = __injectMeta(html, row, url.origin, url.origin + '/shop?pid=' + pid);
+      if (row && row.title) html = __injectMeta(html, row, url.origin, url.origin + '/shop?pid=' + pid, brand);
       else if (!row) gone = true;
     } catch (e) { /* 查库失败 → 原样返回，分享卡片退化成店铺信息，页面照常打开（不误判为死链） */ }
   } else if (cid > 0) {
@@ -210,7 +286,7 @@ async function serveShopWithMeta(context) {
       const c = await context.env.DB.prepare(
         'SELECT id, name FROM categories WHERE id = ? AND deleted_at IS NULL AND COALESCE(is_hidden,0) = 0'
       ).bind(cid).first();
-      if (c && c.name) html = __injectCatMeta(html, c.name, url.origin + '/shop?cid=' + cid, url.origin);
+      if (c && c.name) html = __injectCatMeta(html, c.name, url.origin + '/shop?cid=' + cid, url.origin, brand);
       else if (!c) gone = true;
     } catch (e) { /* 查库失败按原样返回 */ }
   }

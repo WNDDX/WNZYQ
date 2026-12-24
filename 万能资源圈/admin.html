@@ -79,8 +79,20 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
    容器级焦点不画描边——否则整屏会出现一圈 focus 框，比没焦点更丑。 */
 #annPreviewMask:focus,#annPreviewMask:focus-visible{outline:none !important}
 </style>
+<style id="brand-setting-css">/* v712（老板新需求：平台设置→设置信息 最上面加「系统名称与图标」）——只服务 #infoItemBrand 一块，
+   全部复用既有令牌与既有行式布局（.info-item/.info-panel/.info-url-row/.info-panel-btns），不新造第二套表单样式。 */
+#infoItemBrand .info-brand-cap{flex:1 1 auto;min-width:0;font-size:var(--fs-14);font-weight:600;color:var(--text)}
+#infoItemBrand .brand-logo-row{display:flex;align-items:flex-start;gap:10px}
+#infoItemBrand .brand-logo-box{flex:0 0 72px;width:72px;height:72px;border:1px solid var(--border);border-radius:var(--r-m);background:var(--bg-light);display:flex;align-items:center;justify-content:center;overflow:hidden}
+#infoItemBrand .brand-logo-box img{width:100%;height:100%;object-fit:contain;display:block}
+#infoItemBrand .brand-logo-fields{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:8px}
+#infoItemBrand .brand-upload-btn{width:100%;margin:0}
+#infoItemBrand .brand-note{margin:8px 0 0;font-size:var(--fs-12);line-height:1.5;color:var(--text-light)}
+</style>
 <link rel="stylesheet" href="/assets/motion.css">
- <link rel="manifest" href="/manifest.json">
+ <!-- v712（老板：系统名称/图标可改并全站统一）：manifest 也按系统名称/图标动态生成，
+      原来是写死的 /manifest.json（里面还是旧站名与旧图标）。后端接口不存在时浏览器只按无 manifest 处理，不影响页面。 -->
+ <link rel="manifest" href="/api/brand-manifest">
  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#1976D2">
  <meta name="mobile-web-app-capable" content="yes">
@@ -100,10 +112,10 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="login-card">
  <a class="login-logo-link" href="shop" title="回到资源首页" onclick="event.preventDefault();window.jumpAvatar(this)">
  <div class="login-logo">
- <img src="/assets/images/logo.png?v=330" alt="" decoding="async" style="opacity:0" onload="var _i=this,_p=this.parentNode,_s=function(){_i.style.opacity='1';_p.style.opacity='1';if(_p&&!_p.classList.contains('logo-enter'))_p.classList.add('logo-enter');};if(_i.decode){_i.decode().then(_s,function(){_s();});}else{_s();}" onerror='this.parentNode.style.opacity="1";this.onerror=null;this.classList&&this.classList.add("media-fail");this.src=(window.WN_MEDIA_FALLBACK||'')' />
+ <img data-brand-logo src="/assets/images/logo.png?v=330" alt="" decoding="async" style="opacity:0" onload="var _i=this,_p=this.parentNode,_s=function(){_i.style.opacity='1';_p.style.opacity='1';if(_p&&!_p.classList.contains('logo-enter'))_p.classList.add('logo-enter');};if(_i.decode){_i.decode().then(_s,function(){_s();});}else{_s();}" onerror='this.parentNode.style.opacity="1";this.onerror=null;this.classList&&this.classList.add("media-fail");this.src=(window.WN_MEDIA_FALLBACK||"")' />
  </div>
  </a>
- <h1>万能资源圈・管理</h1>
+ <h1 data-brand-title="管理">万能资源圈・管理</h1>
  <!-- R209（用户 09-19 00:34）：根因→v207 误把 label 居中+删了 placeholder 和眼睛按钮；修法→恢复 09-16 结构 -->
  <form id="loginForm" onsubmit="event.preventDefault();if(typeof doLogin==='function')doLogin();"><input id="loginUser" class="input" autocomplete="username" maxlength="50" aria-label="管理员账号" placeholder="账号" />
  <!-- R216（老板 09-21 10:24）：小眼睛垂直居中修复——原结构 input 带 margin-bottom:12px，眼睛按钮挂在 wrapper 的 top:50% 上，
@@ -122,9 +134,9 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="topbar-inner">
  <div class="topbar-brand">
  <a class="topbar-logo-link" href="shop" title="回到资源首页" onclick="event.preventDefault();window.jumpAvatar(this)">
- <img class="topbar-logo" src="/assets/images/logo.png?v=330" alt="" decoding="async" style="opacity:0" onload="var _i=this,_p=this.parentNode,_s=function(){_i.style.opacity='1';_p.style.opacity='1';if(_p&&!_p.classList.contains('logo-enter'))_p.classList.add('logo-enter');};if(_i.decode){_i.decode().then(_s,function(){_s();});}else{_s();}" onerror='this.parentNode.style.opacity="1";this.style.opacity="1";this.onerror=null;this.classList&&this.classList.add("media-fail");this.src=(window.WN_MEDIA_FALLBACK||'')' />
+ <img class="topbar-logo" data-brand-logo src="/assets/images/logo.png?v=330" alt="" decoding="async" style="opacity:0" onload="var _i=this,_p=this.parentNode,_s=function(){_i.style.opacity='1';_p.style.opacity='1';if(_p&&!_p.classList.contains('logo-enter'))_p.classList.add('logo-enter');};if(_i.decode){_i.decode().then(_s,function(){_s();});}else{_s();}" onerror='this.parentNode.style.opacity="1";this.style.opacity="1";this.onerror=null;this.classList&&this.classList.add("media-fail");this.src=(window.WN_MEDIA_FALLBACK||"")' />
  </a>
- <span>万能资源圈・管理</span>
+ <span data-brand-title="管理">万能资源圈・管理</span>
  </div>
  <div class="tabs" role="tablist" aria-label="管理页功能区">
  <button class="tab active" data-tab="products" role="tab" aria-selected="true" aria-label="资源管理" data-short="资源">资源管理</button>
@@ -445,7 +457,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <!-- v587 用户 11-08：资源采集已移到【内容管理】组（它属于内容管理，不属于基本设置） -->
  <div class="setting-row info-setting-row is-inline" data-perm="settings.contact">
  <label>设置信息</label>
- <button type="button" class="row-btn" id="openInfoBtn">设置信息</button>
+ <button type="button" class="row-btn" id="openInfoBtn" data-perm="settings.contact">设置信息</button>
  </div>
  <!-- R106：资源码绑定设备上限已挪到【编辑资源的类型表单】里（每个类型可单独设置），设置面板不再保留全局入口 -->
  <div class="setting-row is-inline" data-perm="settings.ann">
@@ -590,6 +602,36 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button aria-label="关闭" class="modal-close-x" data-close="infoMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <h2 class="modal-title">设置信息</h2>
  <div class="info-items">
+ <!-- v712（老板新需求）：最上面新增「系统名称与图标」——系统名称与图标全站统一（管理页・管理 / 资源页・资源 / 导航页），
+      后缀不变；浏览器标签标题与图标也跟着变。常显（.open），结构复用下面三项的 .info-item/.info-panel/.info-url-row。
+      保存走现有设置链路 PUT /api/admin/settings（shop_name / shop_logo，都已在后端 ALLOWED_KEYS 里）。
+      权限：写 shop_name/shop_logo 是 settings.write（总管理员独占）——无权限时字段只读、键置灰 + 说明（见 __applyBrandPermUI）。 -->
+ <div class="info-item open" id="infoItemBrand">
+ <div class="info-row-bar">
+ <span class="info-brand-cap">系统名称与图标</span>
+ </div>
+ <div class="info-panel" id="infoPanelBrand">
+ <div class="info-url-row">
+ <label for="brandName">系统名称</label>
+ <input class="input" id="brandName" maxlength="20" placeholder="万能资源圈" autocomplete="off" spellcheck="false" />
+ </div>
+ <div class="info-url-row">
+ <label for="brandLogoUrl">系统图标</label>
+ <div class="brand-logo-row">
+ <div class="brand-logo-box"><img id="brandLogoPreview" alt="系统图标预览" decoding="async" /></div>
+ <div class="brand-logo-fields">
+ <input class="input" id="brandLogoUrl" maxlength="500" placeholder="图片地址，可留空" autocomplete="off" spellcheck="false" inputmode="url" />
+ <button type="button" class="btn-blue brand-upload-btn" id="brandLogoUpload" data-perm="settings.write" title="从本地选择图片，自动上传并填入地址">上传本地图片</button>
+ <input type="file" id="brandLogoFile" accept="image/*" style="display:none" />
+ </div>
+ </div>
+ </div>
+ <p class="brand-note" id="brandNote">名称与图标全站统一</p>
+ <div class="info-panel-btns is-single">
+ <button type="button" class="btn-blue" id="brandSaveBtn" data-perm="settings.write">保存</button>
+ </div>
+ </div>
+ </div>
  <div class="info-item" id="infoItemContact">
  <div class="info-row-bar">
  <button type="button" class="btn-green" id="infoBtnContact">咨询客服</button>
@@ -1070,7 +1112,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  var uv = (u.value || '').trim();
  var pv = p.value || '';
  if (!uv || !pv) { (window.showAlert || console.error)('请输入账号和密码'); return; } /* v807：撤 alert 兜底（规范 2.11#11 禁止原生 alert；showAlert 见 ui-common.js，点击时必已加载） */
- btn.disabled = true; btn.textContent = '登录中';
+/* v712（§19.79）：处理中只变灰、绝不改字 —— 旧写法把按钮文字从【登录】改成【登录中】 */
+ btn.disabled = true;
  fetch('/api/admin/login', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: uv, password: pv }) })
  .then(function (r) { return r.json(); })
  .then(function (res) {
@@ -1080,13 +1123,13 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  } else { (window.showAlert || console.error)((res && res.msg) || '登录失败'); }
  })
  .catch(function () { var _l = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1'; var _m = _l ? '当前是本地预览，部分功能不可用' : '连接服务器失败，请稍后重试'; (window.showAlert || console.error)(_m); })
- .then(function () { btn.disabled = false; btn.textContent = '登录'; });
+ .then(function () { btn.disabled = false; });
  };
  </script>
  <script>
  window.addEventListener('load', function () {
  setTimeout(function () {
- if (!window.__uiCommonLoaded) { if (window.warn) window.warn('公共脚本 assets/ui-common.js 未部署成功，统一功能失效：请把整个"万能资源圈"文件夹（含 assets、functions、sw.js、config.js）完整重新上传，不要只传 HTML'); }
+ if (!window.__uiCommonLoaded) { if (window.warn) window.warn('公共脚本 assets/ui-common.js 未部署成功，统一功能失效：请把整个「万能资源圈」文件夹（含 assets、functions、sw.js、config.js）完整重新上传，不要只传 HTML'); }
  var ok = false; for (var i = 0; i < document.styleSheets.length; i++) { var s = document.styleSheets[i]; try { if (s.href && /ui-common\.css/.test(s.href) && s.cssRules && s.cssRules.length) ok = true; } catch (e) { if (s.href && /ui-common\.css/.test(s.href)) ok = true; } }
  if (!ok) { if (window.warn) window.warn('样式文件未加载，请刷新重试'); }
  }, 800);

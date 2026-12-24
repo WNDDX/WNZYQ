@@ -31,11 +31,14 @@ const HTML_HEADERS = { 'content-type': 'text/html; charset=utf-8', 'cache-contro
    不合法也返回壳（见上面 ②），只是不往响应里带任何"这码有效"的信息。 */
 const RE_CODE = /^[A-Za-z0-9]{6,12}$/;
 
-/** 兜底壳：连 shop.html 都取不到时，至少让人看懂发生了什么（不再是 404 白屏）。 */
-function fallbackHtml() {
+/** 兜底壳：连 shop.html 都取不到时，至少让人看懂发生了什么（不再是 404 白屏）。
+ *  v7.12（三.5 品牌统一）：标题里的站名由调用方传入（读 settings.shop_name，兜底「万能资源圈」）。 */
+function fallbackHtml(shopName) {
+  const _n = String(shopName || '').trim() ? String(shopName).trim().slice(0, 20) : '万能资源圈';
+  const _safe = _n.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width,initial-scale=1">'
-    + '<title>分享已失效 · 万能资源圈</title></head>'
+    + '<title>分享已失效 · ' + _safe + '</title></head>'
     + '<body style="margin:0;padding:80px 16px;text-align:center;font:16px/1.7 -apple-system,BlinkMacSystemFont,\'Segoe UI\',sans-serif;color:#26323d">'
     + '<h2 style="font-size:20px;margin:0 0 12px">分享已失效</h2>'
     + '<p style="margin:0"><a href="/shop">查看全部资源</a></p></body></html>';
@@ -68,8 +71,14 @@ export async function onRequest(context) {
   } catch (e) { html = ''; }
 
   if (!html) {
-    /* 连静态壳都拿不到（部署异常）——仍然 200 + 可见的失效页，别把分享链接变成 404 死链 */
-    return new Response(method === 'HEAD' ? null : fallbackHtml(), { status: 200, headers: HTML_HEADERS });
+    /* 连静态壳都拿不到（部署异常）——仍然 200 + 可见的失效页，别把分享链接变成 404 死链。
+       v7.12：失效页标题也跟 settings.shop_name 走（读不到就兜底「万能资源圈」，不影响返回）。 */
+    let __shopName = '万能资源圈';
+    try {
+      const _r = await context.env.DB.prepare("SELECT value FROM settings WHERE key = 'shop_name'").first();
+      if (_r && _r.value && String(_r.value).trim()) __shopName = String(_r.value).trim();
+    } catch (e) { /* 兜底默认 */ }
+    return new Response(method === 'HEAD' ? null : fallbackHtml(__shopName), { status: 200, headers: HTML_HEADERS });
   }
 
   const headers = { ...HTML_HEADERS };

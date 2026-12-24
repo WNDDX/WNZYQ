@@ -967,6 +967,15 @@ return;
 }
 } catch (eD) { if (window.__silent) window.__silent(eD); }
 
+
+var __oldFileKeys = [];
+try {
+if (state.editingId) {
+var _op0 = (state.products || []).find(function (x) { return Number(x.id) === Number(state.editingId); });
+if (_op0) __oldFileKeys = window.__collectFileKeys((_op0.detail || '') + (_op0.img || '') + (_op0.detailImages || []).join('') + (_op0.detailVideos || []).join('') + (_op0.coverImages || []).join('') + ((_op0.variants || []).map(function (v) { return v.desc || ''; }).join('')));
+}
+} catch (eOK) { if (window.__silent) window.__silent(eOK); }
+
 saving = true;
 var isNewSave = !state.editingId;
 
@@ -1023,11 +1032,13 @@ if (window.__haptic) window.__haptic();
 clearCache();
 
 try {
-var _oldP = (state.products || []).find(function (x) { return x.id === state.editingId; });
-var _oldText = _oldP ? ((_oldP.detail || '') + (_oldP.img || '') + (_oldP.detailImages || []).join('') + (_oldP.detailVideos || []).join('') + (_oldP.coverImages || []).join('') + ((_oldP.variants || []).map(function (v) { return v.desc || ''; }).join(''))) : '';
 var _newKeys = window.__collectFileKeys((data.detail || '') + (data.img || '') + (data.cover_images || ''));
-var _gone = window.__collectFileKeys(_oldText).filter(function (k) { return _newKeys.indexOf(k) === -1; });
-if (_gone.length && state.editingId) api('admin/cleanup-files', { method: 'POST', body: JSON.stringify({ keys: _gone }) }).catch(function () {});
+var _gone = __oldFileKeys.filter(function (k) { return _newKeys.indexOf(k) === -1; });
+if (_gone.length && state.editingId) {
+api('admin/cleanup-files', { method: 'POST', body: JSON.stringify({ keys: _gone, auto: true }) }).then(function (r) {
+try { window.__lastCleanupReport = { at: Date.now(), keys: _gone, ok: !!(r && r.ok), deleted: (r && r.deleted) || 0, rejected: (r && r.rejected) || [], referenced: (r && r.referenced) || 0, msg: (r && r.msg) || '' }; } catch (eCR) { if (window.__silent) window.__silent(eCR); }
+}).catch(function () {});
+}
 } catch (e) { if (window.__silent) window.__silent(e); }
 renderProducts();
 

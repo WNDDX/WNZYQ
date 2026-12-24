@@ -4,53 +4,157 @@
  * body: { keys: ['files/2026/10/uuid.pdf', 'images/2026/10/uuid_t.webp', ...] }
  * 安全：①需登录；②key 白名单校验；③删前逐个核对该 key 是否仍被任何资源/类型引用，被引用的一律保留；
  *     ④单次最多 200 个 key。
- */
-import { audit, json, requirePerm, readJSON, buildContentText, verifyPassword } from '../../_utils.js';
+ *
+ * ── v7.12（L-04：自动追删通道）───────────────────────────────────────────────
+ *   问题：前端两处自动追删（assets/admin-edit.js 保存资源后、assets/admin-media.js 丢弃编辑弹窗时）
+ *   **不带超级管理员密码**（前端不留超管密码），而 v674 起本接口强制校验超管密码 →
+ *   这两处恒 400「请输入超级管理员密码」，且调用方不查 ok → 完全静默、自动追删全死。
+ *   修法：新增**安全自动通道** —— 请求体带 `auto:true` 且**不带 password** 时，
+ *   不需要超管密码，但每个 key 必须同时满足：
+ *     ① key 在 uploads 台账里存在，且 created_at 在 **24 小时**内（近期上传）；
+ *     ② 台账里记了上传人时，必须是**本账号**（超级管理员不受限）；
+ *     ③ 引用核对（buildContentText）确认**无任何引用**（被引用的一律跳过，绝不误删）。
+ *   任一条件不满足 → 该 key 被拒，并在响应的 rejected 里给出原因；一个都没通过 → 403 + 明确 msg。
+ *   带 password 的**旧路径保持原样**（校验超管密码 → 直接清，不受 24h 限制）。
+ *   两者都带（password + auto）→ 按旧路径（有密码就是人工确认）。
+ * ========================================================================== */
+import { audit, json, requireAuth, requirePerm, readJSON, buildContentText, verifyPassword } from '../../_utils.js';
 
 const KEY_RE = /^(?:images|videos|files)\/\d{4}\/\d{2}\/[0-9a-fA-F-]{36}(?:_t)?\.[a-zA-Z0-9]+$/;
-const P_FIELDS = ['img', 'detail', 'detail_images', 'detail_videos', 'resource_content'];
-const V_FIELDS = ['desc', 'img', 'video', 'resource_content'];
+const AUTO_GRACE_HOURS = 24;
+const MAX_KEYS = 200;
+
+/** 把 uploads 台账里这些 key 的记录读出来（表不存在/失败 → 空对象，自动通道会因此全部拒绝） */
+async function readLedger(env, keys) {
+  const out = {};
+  if (!keys.length) return out;
+  try {
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS uploads (key TEXT PRIMARY KEY, created_at TEXT NOT NULL)').run();
+    const ph = keys.map(() => '?').join(',');
+    let rows = [];
+    try {
+      rows = (await env.DB.prepare('SELECT key, created_at, uploaded_by FROM uploads WHERE key IN (' + ph + ')').bind(...keys).all()).results || [];
+    } catch (eCol) {
+      /* 老库还没有 uploaded_by 列 → 退回只读两列 */
+      rows = (await env.DB.prepare('SELECT key, created_at FROM uploads WHERE key IN (' + ph + ')').bind(...keys).all()).results || [];
+    }
+    for (const r of rows) out[r.key] = { created_at: r.created_at, uploaded_by: r.uploaded_by || '' };
+  } catch (e) { /* 台账不可用：自动通道全部拒绝（保守） */ }
+  return out;
+}
 
 export async function onRequestPost(context) {
   const { env, request } = context; await (await import('../../_utils.js')).ensureAdminUsers(env);
-  const auth = await requirePerm(env, request, 'system.file');
-  if (auth instanceof Response) return auth;
 
   const b = await readJSON(request);
-  /* v674（老板 11-19【高危项要输管理员密码】）：删文件不可逆，误判会删掉在用的图，
-     所以除了权限之外，还要验证超级管理员密码（固定 admins 表那条，不是子账号自己的密码）。 */
-  const pwd = String((b && b.password) || '');
-  if (!pwd) return json({ ok: false, msg: '请输入超级管理员密码' }, 400);
-  const superRow = await env.DB.prepare('SELECT * FROM admins ORDER BY id LIMIT 1').first();
-  if (!superRow) return json({ ok: false, msg: '超级管理员账号不存在' }, 404);
-  const pv = await verifyPassword(pwd, superRow);
-  if (!pv || !pv.ok) return json({ ok: false, msg: '超级管理员密码不正确' }, 400);
   const keys = Array.isArray(b.keys)
-    ? b.keys.map(String).filter(function (k) { return KEY_RE.test(k); }).slice(0, 200)
+    ? b.keys.map(String).filter(function (k) { return KEY_RE.test(k); }).slice(0, MAX_KEYS)
     : [];
-  if (!keys.length) return json({ ok: true, deleted: 0 });
+  const pwd = String((b && b.password) || '');
+  const auto = (b && b.auto === true) && !pwd;
+
+  /* 鉴权（v7.12 修订）：**两条通道两套门槛**
+     · 旧通道（带超级管理员密码的人工清理）→ 仍然是 `system.file`（超管专属）+ 密码，一字不改；
+     · 自动通道（auto:true，无密码）→ 只要求「能上传的那个身份」：已登录且 super 或持
+       products.edit / products.add / products.code（与 /api/upload、admin/upload-* 的门槛同源）。
+       为什么不用 system.file：B-02 起 system.* 只有总管理员能拥有 → 子账号的自动追删恒 403，
+       「只允许 24h 内本人上传」这条限制就永远不会被真正校验（等于整个通道对子账号死掉）。
+       自动通道的安全性来自另外三道闸（24h 台账 + 本人 + 引用核对），不来自这个权限位。 */
+  let auth;
+  if (auto) {
+    auth = await requireAuth(env, request);
+    if (auth instanceof Response) return auth;
+    if (auth.role !== 'super') {
+      const { parsePerms, can } = await import('../../_perms.js');
+      const _pp = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
+      if (!(can('products.edit', auth.role, _pp) || can('products.add', auth.role, _pp) || can('products.code', auth.role, _pp))) {
+        return json({ ok: false, msg: '该功能未开放' }, 403);
+      }
+    }
+  } else {
+    auth = await requirePerm(env, request, 'system.file');
+    if (auth instanceof Response) return auth;
+  }
 
   const bucket = env.IMAGE_BUCKET;
   if (!bucket) return json({ ok: false, msg: '图片存储未配置' }, 400);
 
-  /* v354：引用核对升级——一次拉全库内容（资源+类型+设置，公告也在 settings 里），更快也更全 */
+  /* ── 旧路径：带密码（人工确认）── */
+  if (!auto) {
+    /* v674（老板 11-19【高危项要输管理员密码】）：删文件不可逆，误判会删掉在用的图，
+       所以除了权限之外，还要验证超级管理员密码（固定 admins 表那条，不是子账号自己的密码）。 */
+    if (!pwd) {
+      return json({ ok: false, msg: '请输入超级管理员密码（自动追删请带 auto:true）' }, 400);
+    }
+    const superRow = await env.DB.prepare('SELECT * FROM admins ORDER BY id LIMIT 1').first();
+    if (!superRow) return json({ ok: false, msg: '超级管理员账号不存在' }, 404);
+    const pv = await verifyPassword(pwd, superRow);
+    if (!pv || !pv.ok) return json({ ok: false, msg: '超级管理员密码不正确' }, 400);
+    if (!keys.length) return json({ ok: true, deleted: 0 });
+
+    /* v354：引用核对升级——一次拉全库内容（资源+类型+设置，公告也在 settings 里），更快也更全 */
+    const contentText = await buildContentText(env);
+    let deleted = 0;
+    if (contentText === null) {
+      /* 核对失败绝不误删：明确报错（原来是 `break` 后照样回 ok:true deleted:0 = 假成功） */
+      return json({ ok: false, msg: '引用核对失败，本次不动任何文件，请稍后重试' }, 500);
+    }
+    for (const key of keys) {
+      if (contentText.indexOf(key) !== -1) continue; /* 仍被引用，坚决不删 */
+      try { await bucket.delete(key); deleted++; } catch (e) { /* 单个失败不影响其余 */ }
+    }
+    if (deleted > 0) {
+      await audit(env, request, '清理文件', '删了 ' + deleted + ' 个未被引用的上传文件');
+    }
+    return json({ ok: true, deleted: deleted });
+  }
+
+  /* ── 自动通道（auto:true，无密码）：只删「本账号 24h 内上传 且 确认无引用」的 key ── */
+  if (!keys.length) return json({ ok: true, deleted: 0, rejected: [] });
+  const ledger = await readLedger(env, keys);
   const contentText = await buildContentText(env);
-  let deleted = 0;
+  if (contentText === null) {
+    return json({ ok: false, msg: '引用核对失败，本次不动任何文件，请稍后重试' }, 500);
+  }
+  const rejected = [];
+  const deletable = [];
+  let skippedRef = 0;
   for (const key of keys) {
-    if (contentText === null) break; /* 核对失败宁可全保留，绝不误删 */
-    if (contentText.indexOf(key) !== -1) continue; /* 仍被引用，坚决不删 */
+    const rec = ledger[key];
+    if (!rec) { rejected.push({ key: key, reason: 'no_ledger', msg: '没有上传记录，不能用自动通道删除' }); continue; }
+    const ageH = (Date.now() - Date.parse(String(rec.created_at).replace(' ', 'T') + 'Z')) / 3600000;
+    if (!isFinite(ageH) || ageH >= AUTO_GRACE_HOURS) {
+      rejected.push({ key: key, reason: 'expired', msg: '超过 24 小时的上传不能自动删除，请用超级管理员密码手动清理' });
+      continue;
+    }
+    /* 上传人：台账里有记就要求是本人（超级管理员不受限）；老记录没有上传人 → 按未过期放行（保守但可追） */
+    if (rec.uploaded_by && String(rec.uploaded_by) !== String(auth.username) && auth.role !== 'super') {
+      rejected.push({ key: key, reason: 'not_owner', msg: '只能自动删除本人上传的文件' });
+      continue;
+    }
+    if (contentText.indexOf(key) !== -1) { skippedRef++; continue; } /* 仍被引用：静默保留（不算拒绝） */
+    deletable.push(key);
+  }
+  let deleted = 0;
+  for (const key of deletable) {
     try { await bucket.delete(key); deleted++; } catch (e) { /* 单个失败不影响其余 */ }
   }
-  /* v7xx（权限审计 M6：删图无痕）。这是全站**唯一不可逆的物理删除**入口（图仓对象删了没法还原），
-     而且还要求输入超级管理员密码——結果它自己在 audit_log 里 0 条记录：
-     真删错图的时候查不出"谁在什么时候清掉了几个文件"。
-     只在真删了东西时留痕（deleted=0 的空跑没有信息量，只会把日志刷满）。 */
   if (deleted > 0) {
-    await audit(env, request, '清理文件', '删了 ' + deleted + ' 个未被引用的上传文件');
+    await audit(env, request, '自动追删文件', '删了 ' + deleted + ' 个本次会话内已弃用的上传文件');
   }
-  return json({ ok: true, deleted: deleted });
+  if (!deleted && rejected.length) {
+    /* 一个都没删成且确实被拒 → 明确拒绝（不再静默 400 被吞） */
+    return json({
+      ok: false,
+      msg: '自动追删被拒：' + (rejected[0].msg || '条件不满足'),
+      deleted: 0,
+      rejected: rejected.slice(0, 20),
+      referenced: skippedRef,
+    }, 403);
+  }
+  return json({ ok: true, deleted: deleted, rejected: rejected.slice(0, 20), referenced: skippedRef });
 }
 
 export async function onRequestOptions() {
-  return new Response(null, { status: 204 });
+  return new Response(null, { status: 204, headers: { Allow: 'POST, OPTIONS' } });
 }

@@ -1257,15 +1257,22 @@ el.addEventListener('search', function () { window.__catQ = this.value; renderCa
 function loadCategories(silent) { if (window.__catLoading) { if (!silent) window.__catLoading.then(function () { renderCategories(state.categories); }); return window.__catLoading; }
 
 var _cbox0 = document.getElementById('catList');
+
+if (window.__permCan && !window.__permCan('cats.view')) { window.__catSkelP = false; if (_cbox0) __clearAdminSkel(_cbox0); return Promise.resolve({ ok: false, msg: '该功能未开放', _permDenied: true }); }
 if (!silent && _cbox0 && !_cbox0.children.length) { window.__catSkelP = true; renderCatSkeleton(); }
 var _snapC = silent ? __adminCatSig(state.categories) : null;
 window.__catLoading = api('admin/categories').then(function (res) { window.__catLoading = null;
 if (!res.ok) {
-if (!silent) { window.__catSkelP = false; __clearAdminSkel(_cbox0); toast(res.msg || '网络没连上，稍后再试', 'error'); }
+if (!silent) { window.__catSkelP = false; __clearAdminSkel(_cbox0);
+
+var _cm = res.msg || '';
+if (_cm !== '该功能未开放') toast(_cm || '网络没连上，稍后再试', 'error');
+}
 return res; }
 window.__lastFetchTime = Date.now();
 var _ordered = orderCats((res.list || []).map(function (c) { return { id: Number(c.id), parent_id: Number(c.parent_id), name: c.name, sort: Number(c.sort) || 0, is_hidden: c.is_hidden, cnt: Number(c.cnt) || 0 }; }));
-if (silent && __adminCatSig(_ordered) === _snapC) return res;
+
+if (silent && _ordered.length && __adminCatSig(_ordered) === _snapC) return res;
 state.categories = _ordered;
 refreshCatCnts();
 window.__catSkelP = false;
@@ -1504,6 +1511,9 @@ var catStatusBtn = document.createElement('button');
 catStatusBtn.className = 'row-btn status-btn ' + (c.is_hidden ? 'status-hidden' : 'status-online');
 catStatusBtn.textContent = c.is_hidden ? '隐藏' : '显示';
 catStatusBtn.title = '点击切换为' + (c.is_hidden ? '显示' : '隐藏（资源页不显示）');
+
+catStatusBtn.setAttribute('aria-label', catStatusBtn.title);
+catStatusBtn.setAttribute('data-tip', catStatusBtn.title);
 if (window.__decorateBtn) window.__decorateBtn(catStatusBtn, c.is_hidden ? 'hide' : 'show', 2);
 catStatusBtn.addEventListener('click', function (e) {
 e.stopPropagation();
@@ -1515,6 +1525,8 @@ c.is_hidden = nowHidden;
 var _slab = this.querySelector('.btn-lab'); if (_slab) _slab.textContent = nowHidden ? '隐藏' : '显示'; else this.textContent = nowHidden ? '隐藏' : '显示';
 this.classList.remove('status-online', 'status-hidden'); this.classList.add(nowHidden ? 'status-hidden' : 'status-online');
 this.title = '点击切换为' + (nowHidden ? '显示' : '隐藏（资源页不显示）');
+this.setAttribute('aria-label', this.title);
+this.setAttribute('data-tip', this.title);
 api('admin/categories/' + c.id, { method: 'PUT', body: JSON.stringify({ is_hidden: nowHidden }) }).then(function (res) {
 
 if (window.__btnIdle) window.__btnIdle(catStatusBtn); else catStatusBtn.disabled = false;
@@ -2593,6 +2605,8 @@ else b.textContent = on ? '显示' : '隐藏';
 b.classList.toggle('status-online', on);
 b.classList.toggle('status-hidden', !on);
 b.title = '点击切换为' + (on ? '隐藏（资源页不显示）' : '显示');
+b.setAttribute('aria-label', b.title);
+b.setAttribute('data-tip', b.title);
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 
@@ -2797,7 +2811,7 @@ var html = '';
 var MAX = 200;
 for (var i = 0; i < rows.length && i < MAX; i++) {
 var r0 = rows[i];
-html += '<div>' + __esc(__bjTime(r0.at)) + ' ・ ' + __esc(r0.action || '') + '</div>';
+html += '<div>' + __esc(__bjTime(r0.at)) + ' · ' + __esc(r0.action || '') + '</div>';
 }
 if (rows.length > MAX) html += '<div class="imp-log-sum">另有 ' + (rows.length - MAX) + ' 条，请前往【操作日志】查看</div>';
 listEl.innerHTML = html;

@@ -19,7 +19,8 @@
 <meta name="twitter:description" content="优质资源聚合平台">
 <meta name="twitter:image" content="https://wnzyq.pages.dev/assets/images/logo.png">
 <meta name="robots" content="noindex,nofollow">
-<link rel="manifest" href="/manifest.json">
+<!-- v712：manifest 改走接口（后端按当前【系统名称 / 系统图标】下发；静态 manifest.json 保留兜底） -->
+<link rel="manifest" href="/api/brand-manifest">
 <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#1976D2">
  <meta name="mobile-web-app-capable" content="yes">
@@ -233,6 +234,121 @@ window.__pullRefresh = {};
 </script>
 
 <script src="/assets/motion.js" defer></script> <!-- v392-1：深色跟随系统监听/按压/LQIP/统一下拉刷新（四页同款） -->
+<script>
+/* ===== v712：错误页「最小品牌接线」+ 离线兜底文案 =====
+   本页不加载 ui-common（v336 精简决策），所以这里只保留最少一份、与 window.__applyBrand 同口径的逻辑：
+   ① /api/settings 拿到 shop_name / shop_logo 后，把 标题「名字・错误」、og/twitter/site_name/apple-title、
+      description、标签页图标、logo 图（#errLogo）、大字 #errorCode 一起改成本站名字与新图标。
+      —— 没配 / 空串 / 仍是默认图标时一律不动（保持页面原样，零额外请求）。
+   ② 离线兜底：SW 断网时把导航请求回落到本页（sw.js）→ 这里把标题/说明换成「网络连接已断开，请检查网络后重试」，
+      并放出页面自带的【重新加载】键（#errReload，复用原样式）；网络恢复（online）时自动刷新回原页面。
+      也可以用 ?offline=1 手动看离线版（演示/自测用）。 */
+(function () {
+ 'use strict';
+ var DEF_NAME = '万能资源圈';
+ var DEF_LOGO_RE = /^\/assets\/images\/logo\.png(?:[?#].*)?$/i;
+ function txt(v) { return String(v === undefined || v === null ? '' : v).trim(); }
+ function setAttr(el, a, v) { try { if (el && el.getAttribute(a) !== v) el.setAttribute(a, v); } catch (e) {} }
+ function iconType(u) {
+  var s = String(u || '').split('#')[0].split('?')[0].toLowerCase();
+  if (/\.jpe?g$/.test(s)) return 'image/jpeg';
+  if (/\.webp$/.test(s)) return 'image/webp';
+  if (/\.gif$/.test(s)) return 'image/gif';
+  if (/\.svg$/.test(s)) return 'image/svg+xml';
+  if (/\.ico$/.test(s)) return 'image/x-icon';
+  return 'image/png';
+ }
+ function applyBrand(name, logo) {
+  try {
+   name = txt(name) || DEF_NAME;
+   var raw = txt(logo);
+   var logoUrl = raw || '/assets/images/logo.png';
+   var custom = !!raw && !DEF_LOGO_RE.test(raw);
+   var full = name + '・错误';
+   try { document.title = full; } catch (e0) {}
+   setAttr(document.querySelector('meta[property="og:title"]'), 'content', full);
+   setAttr(document.querySelector('meta[name="twitter:title"]'), 'content', full);
+   setAttr(document.querySelector('meta[property="og:site_name"]'), 'content', name);
+   setAttr(document.querySelector('meta[name="apple-mobile-web-app-title"]'), 'content', name);
+   var mt = document.querySelector('meta[name="description"]');
+   if (mt) {
+    if (mt.getAttribute('data-brand-orig') === null) mt.setAttribute('data-brand-orig', mt.getAttribute('content') || '');
+    var orig = mt.getAttribute('data-brand-orig') || '';
+    setAttr(mt, 'content', name === DEF_NAME ? orig : orig.split(DEF_NAME).join(name));
+   }
+   var hl = document.getElementById('errorCode'); if (hl) hl.textContent = full;
+   /* 图标 / logo：自定义时覆盖；回默认时还原原文（与 ui-common 的 __applyBrand 同口径） */
+   var lgs = document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]');
+   for (var i = 0; i < lgs.length; i++) {
+    if (lgs[i].getAttribute('data-brand-orig-href') === null) lgs[i].setAttribute('data-brand-orig-href', lgs[i].getAttribute('href') || '');
+    if (lgs[i].getAttribute('data-brand-orig-type') === null) lgs[i].setAttribute('data-brand-orig-type', lgs[i].getAttribute('type') || '');
+    var wantHref = custom ? logoUrl : (lgs[i].getAttribute('data-brand-orig-href') || '');
+    if (wantHref && lgs[i].getAttribute('href') !== wantHref) lgs[i].setAttribute('href', wantHref);
+    if ((lgs[i].getAttribute('rel') || '').toLowerCase().indexOf('apple-touch-icon') === -1) {
+     var wantType = custom ? iconType(logoUrl) : (lgs[i].getAttribute('data-brand-orig-type') || '');
+     if (wantType) { if (lgs[i].getAttribute('type') !== wantType) lgs[i].setAttribute('type', wantType); }
+     else if (lgs[i].getAttribute('type') !== null) lgs[i].removeAttribute('type');
+    }
+   }
+   var lg = document.getElementById('errLogo');
+   if (lg) {
+    if (lg.getAttribute('data-brand-logo-orig') === null) lg.setAttribute('data-brand-logo-orig', lg.getAttribute('src') || '');
+    var wantSrc = custom ? logoUrl : (lg.getAttribute('data-brand-logo-orig') || '');
+    if (custom && lg.getAttribute('data-brand-logo') !== '1') lg.setAttribute('data-brand-logo', '1');
+    if (wantSrc && lg.getAttribute('src') !== wantSrc) lg.src = wantSrc;
+    /* 替代文字也跟着站名走（原文是出厂品牌名；默认名时还原，避免读屏念旧名） */
+    if (lg.getAttribute('data-brand-alt-orig') === null) lg.setAttribute('data-brand-alt-orig', lg.getAttribute('alt') || '');
+    var _altOrig = lg.getAttribute('data-brand-alt-orig') || '';
+    var _altNext = (name === DEF_NAME) ? _altOrig : _altOrig.split(DEF_NAME).join(name);
+    if (lg.getAttribute('alt') !== _altNext) lg.setAttribute('alt', _altNext);
+   }
+   var abs = logoUrl; try { abs = new URL(logoUrl, location.href).href; } catch (eU) { abs = logoUrl; }
+   var oims = document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"]');
+   for (var k = 0; k < oims.length; k++) {
+    if (oims[k].getAttribute('data-brand-orig') === null) oims[k].setAttribute('data-brand-orig', oims[k].getAttribute('content') || '');
+    setAttr(oims[k], 'content', custom ? abs : (oims[k].getAttribute('data-brand-orig') || ''));
+   }
+   /* 记一份品牌缓存（与 ui-common.js __applyBrand 同一个 key）：断网时本页拿不到 /api/settings 就靠它 */
+   try { localStorage.setItem('wn_brand', JSON.stringify({ name: txt(name) === DEF_NAME ? '' : txt(name), logo: raw })); } catch (eLS) {}
+  } catch (e1) {}
+ }
+ /* 离线判定：真离线（navigator.onLine === false）或 ?offline=1 演示 */
+ function isOffline() {
+  try {
+   if (/[?&]offline=1(?:&|$)/.test(String(location.search || ''))) return true;
+   return navigator.onLine === false;
+  } catch (e) { return false; }
+ }
+ window.__applyErrorOffline = function () {
+  try {
+   var on = isOffline();
+   var t = document.getElementById('errorTitle'), d = document.getElementById('errorDesc'), rl = document.getElementById('errReload');
+   if (on) {
+    window.__offlineShown = true;
+    if (t) t.textContent = '网络连接已断开';
+    if (d) d.innerHTML = '当前设备没有网络连接，请检查 Wi‑Fi 或移动数据后重试。';
+    if (rl) rl.style.display = '';
+   }
+  } catch (e2) {}
+ };
+ /* 网络恢复：如果是离线错误页，自动刷新回用户原本要打开的页面 */
+ try { window.addEventListener('online', function () { try { if (window.__offlineShown) location.reload(); } catch (e3) {} }); } catch (e4) {}
+ /* 立刻套一次离线文案（同步执行，先于 /api/settings 的异步回来，首帧就是对的） */
+ window.__applyErrorOffline();
+ /* 断网时 /api/settings 拿不到（SW 不缓存 API）→ 先用最近一次生效的品牌缓存（ui-common.js __applyBrand 写入的同一个 key） */
+ try {
+  var _bc = JSON.parse(localStorage.getItem('wn_brand') || 'null');
+  if (_bc && (_bc.name || _bc.logo)) applyBrand(_bc.name, _bc.logo);
+ } catch (e6) {}
+ /* 拉公开设置 → 套品牌（失败静默，保持出厂 / 缓存值） */
+ try {
+  fetch('/api/settings', { credentials: 'include' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (res) {
+   if (!res || !res.ok || !res.settings) return;
+   applyBrand(res.settings.shop_name, res.settings.shop_logo);
+  }).catch(function () {});
+ } catch (e5) {}
+})();
+</script>
 <!-- v297（用户 10-04 17:48）：撤回 v295 超范围改动→恢复三页无分享按钮 -->
 </body>
 </html>

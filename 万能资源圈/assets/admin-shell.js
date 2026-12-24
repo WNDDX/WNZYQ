@@ -566,9 +566,16 @@ if (closeBtn.dataset.close === 'catMask') { if (!window.__draftKeep) { catDraftP
 if (closeBtn.dataset.close === 'variantMask') { if (!window.__draftKeep) { variantDraftPending = false; variantDraftFor = null; } }
 if (closeBtn.dataset.close === 'annMask') {
 try {
-if (window.__draftKeep && window.__annStash) window.__annStash();
-else window.__annDiscard();
+if (window.__draftKeep && window.__annStash) {
+window.__annStash();
+} else if (window.__annCloseGuard) {
+window.__annCloseGuard(window.__annDiscard);
+return;
+} else {
+window.__annDiscard();
+}
 } catch (e) { if (window.__silent) window.__silent(e); }
+return;
 }
 if (closeBtn.dataset.close === 'pwdMask') { var _o=document.getElementById('oldPwd'),_n=document.getElementById('newPwd'),_c=document.getElementById('confirmPwd'); if(_o)_o.value=''; if(_n)_n.value=''; if(_c)_c.value=''; }
 if (mask) {
@@ -628,8 +635,22 @@ if (d && d.ok === false && window.__maskBusyReset) { try { window.__maskBusyRese
 return d;
 });
 }
+function __settleCatSkeleton() {
+try {
+var box = document.getElementById('catList');
+if (!box) return;
+if (window.__catLoading) return;
+if (box.querySelector('.cat-row:not(.admin-skel)')) return;
+var skels = box.querySelectorAll('.admin-skel');
+if (!skels.length && box.children.length) return;
+window.__catSkelP = false;
+for (var i = 0; i < skels.length; i++) { if (skels[i].parentNode) skels[i].parentNode.removeChild(skels[i]); }
+if (typeof renderCategories === 'function') renderCategories((window.state && window.state.categories) || []);
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+try { window.__settleCatSkeleton = __settleCatSkeleton; } catch (eS0) {}
 function clearCache() {
-api('admin/clear-cache', { method: 'POST' }).catch(function () {});
+if (!window.__me || !window.__permCan || window.__permCan('system.cache')) api('admin/clear-cache', { method: 'POST' }).catch(function () {});
 __adminProductCache = {};
 __adminProductCacheLoading = {};
 }
@@ -846,16 +867,23 @@ if (window.__catSkelHTML) _cb0.innerHTML = window.__catSkelHTML.repeat(8);
 } catch (e) { if (window.__silent) window.__silent(e); }
 if (!window.__plC) {
 window.__plC = 1;
-if (typeof loadCategories === 'function') loadCategories();
+if (typeof loadCategories === 'function') {
+var _lc0 = loadCategories();
+if (_lc0 && typeof _lc0.then === 'function') _lc0.then(__settleCatSkeleton, __settleCatSkeleton);
+}
 else {
 var _t0 = Date.now();
 var _w = setInterval(function () {
-if (typeof loadCategories === 'function') { clearInterval(_w); try { loadCategories(); } catch (eL) {} }
+if (typeof loadCategories === 'function') { clearInterval(_w); try { var _lc1 = loadCategories(); if (_lc1 && typeof _lc1.then === 'function') _lc1.then(__settleCatSkeleton, __settleCatSkeleton); } catch (eL) {} }
 else if (Date.now() - _t0 > 10000) clearInterval(_w);
 }, 250);
 }
 }
-else if (typeof loadCategories === 'function') { loadCategories(true).catch(function () {}); }
+else if (typeof loadCategories === 'function') {
+var _lc2 = loadCategories(true);
+if (_lc2 && typeof _lc2.then === 'function') _lc2.then(__settleCatSkeleton, __settleCatSkeleton);
+setTimeout(__settleCatSkeleton, 4000);
+}
 else if (window.__plC) { window.__plC = 0; }
 }
 if (name === 'settings') { if (!window.__plSet) loadSettings(); }
@@ -943,7 +971,12 @@ isActive: function () { return !document.querySelector('.modal-mask.open'); }
 });
 function loadSettings() {
 return api('admin/settings').then(function (res) {
-if (!res.ok) { toast(res.msg || '网络没连上，稍后再试', 'error'); return; }
+if (!res || !res.ok) {
+var _m0 = (res && res.msg) || '';
+if (_m0 === '该功能未开放' || (res && (res._status === 403 || res.code === 'FORBIDDEN'))) return;
+toast(_m0 || '网络没连上，稍后再试', 'error');
+return;
+}
 var s = res.settings || {};
 window.__plSet = 1; if (window.__infoApply) window.__infoApply(s);
 if (typeof stateAnn !== 'undefined' && stateAnn) {
@@ -1060,11 +1093,14 @@ if (n) toast('已恢复上次填写 ' + n + ' 项内容', 'success');
 catch (e) { setTimeout(function () { location.reload(); }, 300); }
 } else {
 var _local = window.location.protocol === 'file:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-if (_local) { toast(window.T('netFail'), 'error'); }
-else if (res._status === 429) { var waitMin = res && res.retryAfter ? Math.ceil(res.retryAfter / 60) : 10;
+var _hasMsg = !!(res && res.msg);
+var _hasStatus = !!(res && res._status);
+if (res && res._status === 429) { var waitMin = res && res.retryAfter ? Math.ceil(res.retryAfter / 60) : 10;
 toast('尝试次数过多，请 ' + waitMin + ' 分钟后再试', 'error'); }
-else if (res.code === 'DB_BUSY') { toast(res.msg || '系统正在维护，请稍后重试', 'error'); }
-else { toast('登录失败：' + (res.msg || window.T('netFail')), 'error'); }
+else if (res && res.code === 'DB_BUSY') { toast(res.msg || '系统正在维护，请稍后重试', 'error'); }
+else if (_hasMsg) { toast('登录失败：' + res.msg, 'error'); }
+else if (_local || !_hasStatus) { toast(window.T('netFail'), 'error'); }
+else { toast('登录失败：' + window.T('netFail'), 'error'); }
 }
 })
 .finally(function () {
@@ -1111,7 +1147,7 @@ window.__permLabel = {
 'account.view': '查看下级账号', 'account.add': '新增下级账号', 'account.edit': '修改下级权限',
 'account.pwd': '修改下级密码', 'account.status': '冻结/解冻下级', 'account.sub': '下级再建下级',
 'account.del': '删除下级账号',
-'settings.ann': '公告设置', 'settings.contact': '客服码设置', 'settings.mode': '模式设置',
+'settings.ann': '公告设置', 'settings.contact': '客服与二维码', 'settings.mode': '公告显示方式',
 'settings.bindlimit': '绑定上限设置', 'settings.write': '店铺信息与风格',
 'system.logs': '操作日志', 'system.err': '前端报错', 'system.vitals': '性能实测',
 'system.cache': '清除缓存', 'system.file': '无用文件清理',
@@ -1132,7 +1168,17 @@ var hasSettings = me.role === 'super'
 || window.__permCan('settings.ann')
 || window.__permCan('settings.contact')
 || window.__permCan('settings.mode')
-|| window.__permCan('external.view');
+|| window.__permCan('settings.write')
+|| window.__permCan('external.view')
+|| window.__permCan('system.logs')
+|| window.__permCan('system.vitals')
+|| window.__permCan('system.err')
+|| window.__permCan('system.cache')
+|| window.__permCan('system.file')
+|| window.__permCan('danger.recycle')
+|| window.__permCan('danger.clear')
+|| window.__permCan('danger.backup')
+|| window.__permCan('danger.restore');
 tabs.forEach(function (t) {
 var name = t.getAttribute('data-tab');
 if (name === 'settings') { t.style.display = hasSettings ? '' : 'none'; return; }
@@ -1195,6 +1241,7 @@ el.setAttribute('title', window.__permWhy(act));
 if (el.hasAttribute('data-perm-hid')) { el.style.display = el.getAttribute('data-perm-hid'); el.removeAttribute('data-perm-hid'); }
 } catch (eSp) { if (window.__silent) window.__silent(eSp); }
 });
+try { if (window.__applyBrandPermUI) window.__applyBrandPermUI(); } catch (eBr) { if (window.__silent) window.__silent(eBr); }
 };
 try { window.__applySettingsPermUI(); } catch (eSp2) { if (window.__silent) window.__silent(eSp2); }
 (function () {

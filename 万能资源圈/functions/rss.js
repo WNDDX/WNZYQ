@@ -7,6 +7,12 @@ export async function onRequestGet(context) {
   const { env } = context;
   await ensureSoftDelete(env); /* v440：先迁移软删列 */
   const origin = 'https://wnzyq.pages.dev';
+  /* v7.12（三.5 品牌统一）：订阅源标题跟 settings.shop_name 走（兜底「万能资源圈」；取设置失败不影响出源） */
+  let __shopName = '万能资源圈';
+  try {
+    const _sn = await env.DB.prepare("SELECT value FROM settings WHERE key = 'shop_name'").first();
+    if (_sn && _sn.value && String(_sn.value).trim()) __shopName = String(_sn.value).trim().slice(0, 20);
+  } catch (e) { /* 兜底默认品牌名 */ }
   let items = '';
   try {
     const { results } = await env.DB.prepare(
@@ -27,9 +33,9 @@ export async function onRequestGet(context) {
   } catch (e) { items = ''; }
   const xml = '<?xml version="1.0" encoding="UTF-8"?>' +
     '<rss version="2.0"><channel>' +
-    '<title>万能资源圈 · 最新资源</title>' +
+    '<title>' + xmlEsc(__shopName) + ' · 最新资源</title>' +
     '<link>' + origin + '/shop</link>' +
-    '<description>最新上架资源订阅</description>' +
+    '<description>' + xmlEsc(__shopName) + ' 最新上架资源订阅</description>' +
     items +
     '</channel></rss>';
   return new Response(xml, {

@@ -1369,7 +1369,11 @@ return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
 + '<span class="pm-hint" style="margin:0">子账号只能挂在当前账号名下</span></div>';
 };
 if (!list.length) {
-body.innerHTML = __usBarHtml() + (window.__adminEmpty ? window.__adminEmpty('该账号暂无数据') : '该账号暂无数据');
+
+var __usEmptyHint = (!window.__permCan || window.__permCan('account.add'))
+? '点【新增账号】创建一个'
+: '当前账号不能新增，请找有权限的账号';
+body.innerHTML = __usBarHtml() + (window.__adminEmpty ? window.__adminEmpty('还没有子账号', __usEmptyHint) : '还没有子账号');
 var __usAdd0 = body.querySelector('#usAdd');
 if (__usAdd0) __usAdd0.addEventListener('click', function () { usersForm(null); });
 try { if (window.__applyPermUI) window.__applyPermUI(); } catch (ePB0) { if (window.__silent) window.__silent(ePB0); }
@@ -1697,7 +1701,9 @@ var scopeHtml = '<div class="pm-sec"><div class="pm-sec-hd"><b>数据范围（�
 + '<div class="pm-grid" style="grid-template-columns:1fr">'
 + '<label class="pm-chk"><input type="radio" name="ufScope" value="all"' + (catsScope === 'all' ? ' checked' : '') + '><span>全部分类（勾选此项后无需再选择下级）</span></label>'
 + '<label class="pm-chk"><input type="radio" name="ufScope" value="pick"' + (catsScope !== 'all' ? ' checked' : '') + '><span>只给下面勾选的分类（别的分类看不见也动不了）</span></label>'
-+ '</div><div class="pm-chips" id="ufCatChips">' + catHtml + '</div></div>';
+
++ '</div><p class="pm-hint" id="ufScopeNote">不选任何分类＝该账号看不到资源</p>'
++ '<div class="pm-chips" id="ufCatChips">' + catHtml + '</div></div>';
 
 var codeHtml = '<div class="pm-sec"><div class="pm-sec-hd"><b>资源码可见</b></div><div class="pm-grid" style="grid-template-columns:1fr">'
 + '<label class="pm-chk"><input type="radio" name="ufCode" value="own"' + (codeScope === 'own' ? ' checked' : '') + '><span>只看自己新增的</span></label>'
@@ -2780,7 +2786,7 @@ mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-la
 (window.__frag ? window.__frag.modalHead('清空数据') : '<button type="button" class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button><h2 class="modal-title">清空数据</h2>') +
 '<p class="imp-lead"><b>将删除：</b>资源、分类、统计、绑定、日志、公告<br>' +
 '<b>将保留：</b>账号、店铺名、客服码、风格设置</p>' +
-'<p class="imp-lead">删除后无法找回，请先备份</p>' +
+'<p class="imp-lead">删除后无法找回，先备份</p>' +
 '<div class="logs-tools"><button type="button" class="export-btn" id="rsBackup">导出备份表格</button>' +
 
 '<button type="button" class="export-btn" id="rsClean">清理无用文件</button></div>' +

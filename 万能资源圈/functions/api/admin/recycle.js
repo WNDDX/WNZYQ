@@ -9,6 +9,8 @@
 import { json, requireAuth, requirePerm, ensureSoftDelete, ensureAdminUsers, audit, clearPublicCache, scheduleSql } from '../../_utils.js';
 import { parsePerms, can, catScopeSQL } from '../../_perms.js';
 import { purgeExpiredRecycle, purgeOneProduct, dbBatch, transferOwnedToSuper } from '../../_cleanup.js';
+import { restoreCatProducts, clearCatProductMap } from '../../_catmap.js';
+import { failBody } from '../../_validate.js';
 
 /* 说明：`dbBatch`（D1 的 batch() 原子提交）与 `transferOwnedToSuper`（彻底删账号前先转归属给超管）
    已搬到 `functions/_cleanup.js`（v7.7 统一标准），这里只 import，**不再留副本**——
@@ -79,8 +81,29 @@ export async function onRequestPost(context) {
   const b = await request.json().catch(() => ({}));
   const op = String(b.op || '');
   const kind = String(b.kind || '');
+  /* v7.12（A-10）：公告 id 可以是字符串（'def' 之类的合成分）。原来一律 `Number(b.id)||0` →
+     `String('def')` 与 `String(0)` 对不上 → 恢复/彻底删公告恒 404。
+     现在保留原始串（annIdStr）用于公告分支的所有比较。 */
+  const annIdStr = String(b.id == null ? '' : b.id).trim();
   const id = Number(b.id) || 0;
-  if (!op || !kind || (!id && kind !== 'ann')) return json({ ok: false, msg: '参数错误' }, 400);
+  /* v7.12（B-17）：先鉴权、再校验入参。
+     原来零权限账号 `POST /api/admin/recycle {}` 拿到 400「参数错误」（入参校验在前）——
+     应该先 403。kind/op 非法时按「任一回收站动作权限」兜底判权。 */
+  if (kind === 'account') {
+    const _pp = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
+    if (!can('account.del', auth.role, _pp)) return json({ ok: false, msg: '该功能未开放' }, 403);
+  } else if (kind === 'ann') {
+    const _pp = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
+    if (!can('ann.del', auth.role, _pp)) return json({ ok: false, msg: '该功能未开放' }, 403);
+  } else {
+    const _pp = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
+    const _okAny = (op === 'restore')
+      ? (can('products.restore', auth.role, _pp) || can('account.del', auth.role, _pp) || can('ann.del', auth.role, _pp))
+      : (can('products.purge', auth.role, _pp) || can('products.restore', auth.role, _pp) || can('account.del', auth.role, _pp) || can('ann.del', auth.role, _pp));
+    if (!_okAny) return json({ ok: false, msg: '该功能未开放' }, 403);
+  }
+  if (!op || !kind || (!id && kind !== 'ann' && !annIdStr)) return json({ ok: false, msg: '参数错误' }, 400);
+  if (kind === 'ann' && !annIdStr) return json({ ok: false, msg: '参数错误' }, 400);
   /* v684（复查 #13）：原来 op/kind 拼错会一路走到 `{ok:true}`，界面显示"成功"其实什么都没做。加白名单。 */
   if (['restore', 'purge'].indexOf(op) === -1) return json({ ok: false, msg: '参数错误' }, 400);
   if (['product', 'category', 'ann', 'account'].indexOf(kind) === -1) return json({ ok: false, msg: '参数错误' }, 400);
@@ -106,7 +129,7 @@ export async function onRequestPost(context) {
        从回收站这条侧门进来却不用）。范围是限定列表时，id 不在列表里一律拒。 */
     if (kind === 'ann') {
       const scope = perms && perms.annScope;
-      if (Array.isArray(scope) && scope.map(String).indexOf(String(id)) === -1) {
+      if (Array.isArray(scope) && scope.map(String).indexOf(String(annIdStr)) === -1) {
         return json({ ok: false, msg: '该功能未开放' }, 403);
       }
     }
@@ -200,7 +223,8 @@ export async function onRequestPost(context) {
       if (!pr || !pr.ok) {
         const why = (pr && pr.error) || '未知错误';
         try { await audit(env, request, '回收站彻底删除资源失败', '#' + id + '（' + why + '）'); } catch (eA3) {}
-        return json({ ok: false, msg: '彻底删除资源失败：' + why }, 500);
+        /* v7.12（B-10）：内部错误只进日志/审计，响应体给通用文案 + ref */
+        return json(failBody('彻底删除资源', why, '彻底删除资源失败，请稍后重试'), 500);
       }
       await audit(env, request, '回收站彻底删除资源', '#' + id);
     }
@@ -210,7 +234,12 @@ export async function onRequestPost(context) {
     if (!crow) return json({ ok: false, msg: '分类不存在或已删除' }, 404);
     if (op === 'restore') {
       await env.DB.prepare('UPDATE categories SET deleted_at = NULL WHERE id = ?').bind(id).run();
-      await audit(env, request, '回收站恢复分类', '#' + id);
+      /* v7.12（L-02）：恢复分类 = 恢复到删除前 —— 把「因删这个分类被改成 cid=0 的资源」回填回来
+         （只回填**仍然 cid=0** 的；期间被人改到别的分类的不覆盖）。名单来自删除时记的映射表。 */
+      const _rs = await restoreCatProducts(env, id);
+      try { const { audit } = await import('../../_utils.js'); await audit(env, request, '回收站恢复分类', '#' + id + (_rs.restored ? '（回填 ' + _rs.restored + ' 个资源）' : '')); } catch (eA2) {}
+      await clearPublicCache(request);
+      return json({ ok: true, restored: _rs.restored });
     } else if (op === 'purge') {
       /* v789（数据一致性洞3·彻底删同理）：彻底删分类前，把它相关的**父子链路与资源归属**一并处理干净，
          否则会留下两类孤儿：① 子分类的 parent_id 指向已物理不存在的分类（列表查不到、却仍能当父级被选中）；
@@ -224,6 +253,8 @@ export async function onRequestPost(context) {
         env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(id)
       ];
       await dbBatch(env, stmts); /* dbBatch：有 batch 走原子事务，无则逐条（失败照抛） */
+      /* v7.12（L-02）：分类彻底删了 → 映射表里它的名单也没用了，清掉（幂等） */
+      await clearCatProductMap(env, id);
       await audit(env, request, '回收站彻底删除分类', '#' + id + '（其下资源已归入【全部】、子分类升为一级）');
     }
   } else if (kind === 'account') {
@@ -306,18 +337,18 @@ export async function onRequestPost(context) {
     if (row && row.value) {
       let arr0 = [];
       try { arr0 = JSON.parse(row.value) || []; } catch (e0) { arr0 = []; }
-      if (Array.isArray(arr0)) _annRow = arr0.filter(a => String(a && a.id) === String(id))[0] || null;
+      if (Array.isArray(arr0)) _annRow = arr0.filter(a => String(a && a.id) === String(annIdStr))[0] || null;
     }
     if (!_annRow) return json({ ok: false, msg: '公告不存在或已删除' }, 404);
     if (row && row.value) {
       let arr = [];
       try { arr = JSON.parse(row.value) || []; } catch (e) { arr = []; }
       if (op === 'restore') {
-        arr = arr.map(a => { if (String(a.id) === String(id)) { delete a.deleted; delete a.deletedAt; } return a; });
-        await audit(env, request, '回收站恢复公告', '#' + id);
+        arr = arr.map(a => { if (String(a.id) === String(annIdStr)) { delete a.deleted; delete a.deletedAt; } return a; });
+        await audit(env, request, '回收站恢复公告', '#' + annIdStr);
       } else if (op === 'purge') {
-        arr = arr.filter(a => String(a.id) !== String(id));
-        await audit(env, request, '回收站彻底删除公告', '#' + id);
+        arr = arr.filter(a => String(a.id) !== String(annIdStr));
+        await audit(env, request, '回收站彻底删除公告', '#' + annIdStr);
       }
       await env.DB.prepare("UPDATE settings SET value = ? WHERE key = 'announcements'").bind(JSON.stringify(arr)).run();
       /* CAP-02 配套：公告内容变了就刷新版本号，让后台公告编辑的并发保护能感知回收站侧改动 */

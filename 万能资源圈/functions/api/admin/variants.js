@@ -6,6 +6,7 @@
  */
 import { json, requireAuth, requirePerm, productScopeOk, readJSON, cleanVariant, ensureVariantColumns, ensureBindingsTable, ensureCodeIssuesTable } from '../../_utils.js';
 import { visibleCode, parsePerms } from '../../_perms.js';
+import { checkPrice, checkSort, checkBindLimit, failBody } from '../../_validate.js';
 
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -88,8 +89,32 @@ export async function onRequestPost(context) {
     }
   }
 
-  // R106：绑定设备上限挪进类型表单（<1 或非法一律按 1）
-  const bindLimit = Math.max(1, parseInt(b.bindLimit, 10) || 1);
+  /* v7.12（B-04 数值边界）：price / sort / bindLimit 上界校验（只校验这次真传了的字段）。
+     v7.12 C4（QA 验收）：**显式传了 0（或任何 <1 的数值）要 400**，不再静默归一成 1 ——
+     同一语义的 settings.resource_bind_limit=0 早就是 400，两处必须一套口径（规范 §10 铁律 10）。
+     区间/文案只认 _validate.checkBindLimit 这一处（1~100 整数）；未传 / undefined / null / ''（含纯空白）
+     仍按默认 1，正常创建不受影响。 */
+  let _price = 0;
+  if (b.price !== undefined && b.price !== null && b.price !== '') {
+    const _p = checkPrice(b.price, '类型价格');
+    if (!_p.ok) return json({ ok: false, msg: _p.msg, key: 'price' }, 400);
+    _price = _p.value;
+  }
+  let _sort = 0;
+  if (b.sort !== undefined && b.sort !== null && b.sort !== '') {
+    const _s = checkSort(b.sort, '排序值');
+    if (!_s.ok) return json({ ok: false, msg: _s.msg, key: 'sort' }, 400);
+    _sort = _s.value;
+  }
+  // R106：绑定设备上限（1~100 整数）。v7.12 C4：显式 0 / 负数 / 小数 / >100 / 非数字 → 400；
+  // 未传 / undefined / null / ''（或纯空白）→ 默认 1（老行为不变）。
+  let bindLimit = 1;
+  const __bindGiven = b.bindLimit !== undefined && b.bindLimit !== null && String(b.bindLimit).trim() !== '';
+  if (__bindGiven) {
+    const _b = checkBindLimit(b.bindLimit, '绑定设备上限');
+    if (!_b.ok) return json({ ok: false, msg: _b.msg, key: 'bindLimit' }, 400);
+    bindLimit = _b.value;
+  }
   /* X1/v440：掩码兜底——复制资源时前端可能把列表里的打码头【●●●●】原样回传，入库前置空 */
   var newCode = String(b.resourceCode || '').trim();
   if (newCode === '●●●●') newCode = '';
@@ -108,8 +133,8 @@ export async function onRequestPost(context) {
       String(b.img || ''),
       String(b.video || ''),
       String(b.contactUrl || ''),
-      Number(b.price) || 0,
-      Number(b.sort) || 0,
+      _price,
+      _sort,
       newCode, /* v440：掩码兜底后的码 */
       String(b.resourceContent || ''),
       b.isHidden ? 1 : 0,
@@ -119,5 +144,5 @@ export async function onRequestPost(context) {
 
   try { const { audit } = await import('../../_utils.js'); await audit(env, request, '新增类型', name); } catch (e) {}
   return json({ ok: true, id: r.meta.last_row_id });
-  } catch (e1) { return json({ ok: false, msg: '新增类型错误：' + (e1 && e1.message ? e1.message : String(e1)) }, 500); }
+  } catch (e1) { return json(failBody('新增类型', e1, '新增类型失败，请稍后重试'), 500); }
 }

@@ -14,6 +14,17 @@ export async function onRequestDelete(context) {
   const id = Number(context.params.id) || 0;
   if (!id) return json({ ok: false, msg: '参数错误' }, 400);
 
+  /* v7.12（B-17）：功能锁提到「查记录之前」—— 原来零权限账号 DELETE 一条不存在的绑定拿到的是
+     404「记录不存在」（带范围锁的 403 在后面，要查到记录才判）→ 变成「能探测记录是否存在」。
+     现在先判「有没有解绑这个功能」（products.bind 或 products.edit），范围锁仍在查记录后判。 */
+  if (auth.role !== 'super') {
+    const { parsePerms: _pp, can: _can } = await import('../../../_perms.js');
+    const _p0 = typeof auth.perms === 'string' ? _pp(auth.perms) : null;
+    if (!_can('products.bind', auth.role, _p0) && !_can('products.edit', auth.role, _p0)) {
+      return json({ ok: false, msg: '该功能未开放' }, 403);
+    }
+  }
+
   /* #116：先查绑定所属资源 → 功能锁 + 范围锁（super 不限） */
   const b = await env.DB.prepare(
     'SELECT rb.variant_id, v.product_id, p.cid, p.deleted_at FROM resource_bindings rb JOIN product_variants v ON v.id = rb.variant_id JOIN products p ON p.id = v.product_id WHERE rb.id = ?'

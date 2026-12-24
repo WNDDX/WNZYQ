@@ -12,6 +12,7 @@
  */
 import { ensureAdminUsers, json, readJSON, requireAuth, requirePerm, audit, bjToday, bjNow } from '../../_utils.js';
 import { parsePerms } from '../../_perms.js';
+import { checkHttpUrl, failBody } from '../../_validate.js';
 
 /* ===== v781 数据安全：两张表的状态必须同进同退 =====
    `external_goods.auto_hidden`（采集池：这条是不是被系统自动藏的）和 `products.is_hidden`
@@ -548,6 +549,12 @@ export async function onRequestPost(context) {
         if (!name) return json({ ok: false, msg: '平台名不能为空' }, 400);
         const domain = String(b.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').slice(0, 80);
         const mallUrl = String(b.mall_url || '').trim().slice(0, 600);
+        /* v7.12（A-08）：商城地址非空必须是 http/https 的完整网址（原来是任意串都存）。
+           采集/跳转都会拿它去 fetch，填 `abc` 或 `javascript:` 只会得到一条永远失败的记录。 */
+        if (mallUrl) {
+          const _mu = checkHttpUrl(mallUrl);
+          if (!_mu.ok) return json({ ok: false, msg: '商城地址：' + _mu.msg, key: 'mall_url' }, 400);
+        }
         const loginUrl = String(b.login_url || '').trim().slice(0, 500);
         const note = String(b.note || '').slice(0, 2000);
         const settle = String(b.settle_note || '').slice(0, 300);
@@ -670,7 +677,8 @@ export async function onRequestPost(context) {
       const id = Number(b.id || 0) || 0;
       if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
       const old = await env.DB.prepare('SELECT id, created_by FROM external_links WHERE id=? AND deleted_at IS NULL').bind(id).first();
-      if (!old) return json({ ok: true });
+      /* v7.12（B-13）：删除不存在/已删的 id → 404（与 products 一致；原来回 200 {ok:true} 是假成功） */
+      if (!old) return json({ ok: false, msg: '记录不存在或已删除' }, 404);
       if (!isSuper && String(old.created_by) !== String(auth.username)) return json({ ok: false, msg: '仅可删除本人登记的平台' }, 403);
       await env.DB.prepare("UPDATE external_links SET deleted_at = datetime('now') WHERE id=?").bind(id).run();
       return json({ ok: true });
@@ -1153,9 +1161,12 @@ export async function onRequestPost(context) {
       if (authD instanceof Response) return authD;
       const id = Number(b.id || 0) || 0;
       if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
-      await env.DB.prepare('DELETE FROM external_goods WHERE id=?').bind(id).run();
+      /* v7.12（B-13）：看 changes —— 删不存在的 id 不再回 200 假成功，按 404 明确告知 */
+      const _dr = await env.DB.prepare('DELETE FROM external_goods WHERE id=?').bind(id).run();
+      const _dchg = Number((_dr && _dr.meta && _dr.meta.changes) || 0);
+      if (!_dchg) return json({ ok: false, msg: '记录不存在或已删除' }, 404);
       try { await audit(env, request, '删除采集资源', '#' + id); } catch (eA4) {}
-      return json({ ok: true });
+      return json({ ok: true, deleted: _dchg });
     }
 
     if (op === 'goods.clear') {
@@ -1296,12 +1307,14 @@ export async function onRequestDelete(context) {
     const id = Number(new URL(request.url).searchParams.get('id') || 0) || 0;
     if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
     const old = await env.DB.prepare('SELECT id, created_by FROM external_links WHERE id=? AND deleted_at IS NULL').bind(id).first();
-    if (!old) return json({ ok: true });
+    /* v7.12（B-13）：DELETE 不存在/已删的 id → 404（与 products 一致） */
+    if (!old) return json({ ok: false, msg: '记录不存在或已删除' }, 404);
     if (auth.role !== 'super' && String(old.created_by) !== String(auth.username)) return json({ ok: false, msg: '仅可删除本人登记的平台' }, 403);
     await env.DB.prepare("UPDATE external_links SET deleted_at = datetime('now') WHERE id=?").bind(id).run();
     return json({ ok: true });
   } catch (e) {
-    return json({ ok: false, msg: '删除失败：' + (e && e.message || '未知错误') }, 500);
+    /* v7.12（B-10）：500 不回显内部原始错误 */
+    return json(failBody('删除外链台账', e, '删除失败，请稍后重试'), 500);
   }
 }
 

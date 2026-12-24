@@ -21,7 +21,7 @@
  */
 import { deleteBucketImages, ensureSoftDelete, json, productScopeOk, readJSON, requireAuth, requirePerm } from '../../_utils.js';
 import { parsePerms, can } from '../../_perms.js';
-import { CATEGORY_NAME_MAX, categoryExists, lengthLimitMsg } from '../../_validate.js';
+import { CATEGORY_NAME_MAX, categoryExists, lengthLimitMsg, checkPrice, checkSort, checkBindLimit } from '../../_validate.js';
 
 export async function onRequestPost(context) {
   const { env, request } = context;
@@ -79,8 +79,15 @@ export async function onRequestPost(context) {
         if (!parent) return json({ ok: false, msg: '所属一级分类不存在' }, 400);
         if (Number(parent.parent_id) !== 0) return json({ ok: false, msg: '仅支持两级分类' }, 400);
       }
+      /* v7.12（B-04）：导入建分类同样要 sort 上界校验 */
+      let _sortIn = 0;
+      if (b.sort !== undefined && b.sort !== null && b.sort !== '') {
+        const _sChk = checkSort(b.sort, '排序值');
+        if (!_sChk.ok) return json({ ok: false, msg: _sChk.msg, key: 'sort' }, 400);
+        _sortIn = _sChk.value;
+      }
       const ins = await env.DB.prepare('INSERT INTO categories (name, sort, parent_id, is_hidden, created_by) VALUES (?,?,?,?,?)')
-        .bind(name, Number(b.sort) || 0, parentId, b.is_hidden ? 1 : 0, au.username).run();
+        .bind(name, _sortIn, parentId, b.is_hidden ? 1 : 0, au.username).run();
       const newId = (ins.meta && ins.meta.last_row_id) || 0;
       /* v7xx（权限审计 M2 附带：业务接口顺手改权限表）：
          原来这里直接 `UPDATE admin_users SET perms=? WHERE username=?` —— 一个业务动作在写权限表，
@@ -120,18 +127,50 @@ export async function onRequestPost(context) {
     const sc = await productScopeOk(env, auth, productId);
     if (sc.missing) return json({ ok: false, msg: '资源不存在或已删除' }, 404);
     if (!sc.ok) return json({ ok: false, msg: '该功能未开放' }, 403);
+    /* v7.12（B-04）：导入建类型的 price / sort / bindLimit 同样要有边界（原来 1e18 能落库） */
+    let _vPrice = 0;
+    if (b.price !== undefined && b.price !== null && b.price !== '') {
+      const _pChk = checkPrice(b.price, '类型价格');
+      if (!_pChk.ok) return json({ ok: false, msg: _pChk.msg, key: 'price' }, 400);
+      _vPrice = _pChk.value;
+    }
+    let _vSort = 0;
+    if (b.sort !== undefined && b.sort !== null && b.sort !== '') {
+      const _sChk2 = checkSort(b.sort, '排序值');
+      if (!_sChk2.ok) return json({ ok: false, msg: _sChk2.msg, key: 'sort' }, 400);
+      _vSort = _sChk2.value;
+    }
+    let _vBind = 1;
+    if (b.bindLimit !== undefined && b.bindLimit !== null && b.bindLimit !== '') {
+      const _bChk = checkBindLimit(b.bindLimit, '绑定设备上限');
+      if (!_bChk.ok) {
+        const n0 = Number(b.bindLimit);
+        if (isFinite(n0) && n0 >= 0 && n0 < 1) _vBind = 1;
+        else return json({ ok: false, msg: _bChk.msg, key: 'bindLimit' }, 400);
+      } else {
+        _vBind = _bChk.value;
+      }
+    }
     const vr = await env.DB.prepare(
       `INSERT INTO product_variants (product_id, name, title, "desc", img, video, contact_url, price, sort, resource_code, resource_content, is_hidden, bind_limit)
        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`
     ).bind(
       productId, String(b.name || '标准').slice(0, 60), String(b.title || ''), String(b.desc || ''),
-      String(b.img || ''), String(b.video || ''), String(b.contactUrl || ''), Number(b.price) || 0,
-      Number(b.sort) || 0, String(b.resourceCode || ''), String(b.resourceContent || ''),
-      b.isHidden ? 1 : 0, Number(b.bindLimit) || 1
+      String(b.img || ''), String(b.video || ''), String(b.contactUrl || ''), _vPrice,
+      _vSort, String(b.resourceCode || ''), String(b.resourceContent || ''),
+      b.isHidden ? 1 : 0, _vBind
     ).run();
     return json({ ok: true, id: (vr.meta && vr.meta.last_row_id) || 0 });
   }
 
+  /* v7.12（B-17）：先鉴权、再校验入参 —— 原来零权限账号 `POST /api/admin/batch {}` 拿到的是
+     400「请选择资源」（入参校验在鉴权之前，等于把「参数不足」这种语义提前给了无权的人）。
+     这里只要他有**任一**批量相关权限就继续往下走（后面每个动作再精确判权），一个都没有 → 403。 */
+  {
+    const _perms0 = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
+    const _acts = ['batch.import', 'batch.price', 'batch.online', 'batch.del', 'products.price', 'products.online', 'products.del', 'products.moveCat'];
+    if (!_acts.some((a) => can(a, auth.role, _perms0))) return json({ ok: false, msg: '该功能未开放' }, 403);
+  }
   if (ids.length === 0) return json({ ok: false, msg: '请选择资源' }, 400);
   /* #116：批量动作逐项鉴权 + 范围锁（选中的资源必须全部在授权范围内） */
   const ACT = { online: 'batch.online', offline: 'batch.online', delete: 'batch.del', changeCat: 'products.moveCat', changePrice: 'batch.price' };

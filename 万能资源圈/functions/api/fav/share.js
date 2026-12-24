@@ -257,6 +257,10 @@ export async function onRequestPost(context) {
 export async function onRequestGet(context) {
   const { env, request } = context;
   if (!env || !env.DB) return json({ ok: false, msg: '服务暂不可用' }, 503);
+  /* v7.12（B-12）：GET 也挂 IP 限流（POST 早有 30/min）。
+     收藏码是 8 位 [A-Z0-9]（约 2.8 万亿组合），没有限流就能批量探测「哪些码存在」（按 404/200 区分）。
+     120 次/分钟对正常访客绰绰有余（一页最多查一两个码）。 */
+  if (!rateLimit(request, 'favshare-r', 120)) return json({ ok: false, msg: '操作太频繁，请稍后再试' }, 429);
   await ensureFavSharesTable(env);
 
   const url = new URL(request.url);

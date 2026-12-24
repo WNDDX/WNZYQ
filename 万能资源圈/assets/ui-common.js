@@ -189,6 +189,8 @@ var m = document.createElement('div');
 m.className = 'kf-mask';
 m.id = 'kfMask';
 m.setAttribute('role', 'dialog');
+m.setAttribute('aria-modal', 'true');
+m.setAttribute('aria-labelledby', 'kfTitle');
 m.innerHTML =
 '<div class="kf-box">' +
 '<button class="kf-x" id="kfCloseX" data-x="1" type="button" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
@@ -206,6 +208,11 @@ m.classList.remove('open');
 __hideBgVideos(false);
 try { document.querySelectorAll('video').forEach(function(v){ v.pause(); }); } catch (e) { if (window.__silent) window.__silent(e); }
 if (window.syncBodyLock) window.syncBodyLock(); else (document.body.style.overflow = '');
+try {
+var _op = window.__kfOpener;
+window.__kfOpener = null;
+if (_op && _op.focus && _op !== document.body && document.documentElement.contains(_op)) _op.focus({ preventScroll: true });
+} catch (eF) { if (window.__silent) window.__silent(eF); }
 }
 m.addEventListener('click', function (e) { if (e.target === m) close(); });
 if (window.__modalKit) window.__modalKit.register(m, { discard: close, stash: close });
@@ -254,6 +261,13 @@ window.openContactModal = function (url, qrImg, tip, btnText, opts) {
 opts = opts || {};
 var _qrLateFn = (typeof opts.qrLate === 'function') ? opts.qrLate : null;
 window.__kfPreconnect(url);
+try {
+var _kfM0 = document.getElementById('kfMask');
+if (!_kfM0 || !_kfM0.classList.contains('open')) {
+var _ae = document.activeElement;
+if (_ae && _ae !== document.body) window.__kfOpener = _ae; else window.__kfOpener = null;
+}
+} catch (eOP) {}
 ensureKfModal();
 var _tEl = document.getElementById('kfTitle');
 if (_tEl) _tEl.textContent = opts.title || '咨询客服';
@@ -346,6 +360,11 @@ var m = document.getElementById('kfFallback');
 if (m) m.style.display = 'none';
 try { document.querySelectorAll('video').forEach(function (v) { if (v.dataset.__kfFbHid) { v.dataset.__kfFbHid = ''; v.style.visibility = ''; } }); } catch (e) { if (window.__silent) window.__silent(e); }
 if (window.syncBodyLock) window.syncBodyLock(); else if (window.lockBodyScroll) window.lockBodyScroll(false);
+try {
+var _fop = window.__kfFbOpener;
+window.__kfFbOpener = null;
+if (_fop && _fop.focus && _fop !== document.body && document.documentElement.contains(_fop)) _fop.focus({ preventScroll: true });
+} catch (eF) { if (window.__silent) window.__silent(eF); }
 };
 window.openContactFallback = function (url, opts) {
 window.__kfPreconnect(url);
@@ -355,10 +374,12 @@ m = document.createElement('div');
 m.id = 'kfFallback';
 m.className = 'kf-mask';
 m.setAttribute('role', 'dialog');
+m.setAttribute('aria-modal', 'true');
+m.setAttribute('aria-labelledby', 'kfFbTitle');
 m.innerHTML =
 '<div class="kf-box">' +
 '<button class="kf-jump" type="button" data-u="" onclick="var u=this.getAttribute(\'data-u\');if(u){var n=Date.now();if(n-(window.__kfJumpAt||0)<1200)return;window.__kfJumpAt=n;window.open(u,\'_blank\');}">咨询客服</button>' +
-'<div class="kf-title">咨询客服</div>' +
+'<div class="kf-title" id="kfFbTitle">咨询客服</div>' +
 '<div class="kf-qr"><img id="kfFallbackImg" alt="客服二维码" /></div>' +
 '<div class="kf-tip">' + window.__kfTipText() + '</div>' +
 '<div class="kf-actions">' +
@@ -381,6 +402,7 @@ var _fbQ = window.__kefuQrSrc() || '';
 var im = __kfQrBox(_fbBox, !!_fbQ, 'kfFallbackImg', '.kf-title');
 if (im) { if (_fbQ && /^https?:\/\//i.test(_fbQ)) _fbQ = (typeof window.__imgSrcProxy === 'function') ? window.__imgSrcProxy(_fbQ) : ('/api/img-proxy?u=' + encodeURIComponent(_fbQ)); im.onerror = function () { this.onerror = null; if (this.classList) this.classList.add('media-fail'); this.src = KF_QRF(); }; im.src = _fbQ; }
 try { document.querySelectorAll('video').forEach(function (v) { if (!v.closest('#kfFallback, .kf-box, .kf-mask, .modal-mask, .ann-modal, .share-mask, .lightbox, .stat-modal')) { v.dataset.__kfFbHid = '1'; try { v.pause(); } catch (e) { if (window.__silent) window.__silent(e); } v.style.visibility = 'hidden'; } }); } catch (e) { if (window.__silent) window.__silent(e); }
+try { var _fae = document.activeElement; window.__kfFbOpener = (_fae && _fae !== document.body) ? _fae : null; } catch (eFA) {}
 m.style.display = 'flex';
 if (window.lockBodyScroll) window.lockBodyScroll(true);
 };
@@ -4854,4 +4876,163 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else boot();
 window.addEventListener('load', function () { adopt(document.body); });
 setTimeout(function () { try { adopt(document.body); } catch (e) { if (window.__silent) window.__silent(e); } }, 1500);
+})();
+(function () {
+'use strict';
+var DEF_NAME = '万能资源圈';
+var DEF_LOGO = '/assets/images/logo.png';
+var DEF_LOGO_RE = /^\/assets\/images\/logo\.png(?:[?#].*)?$/i;
+var LOGO_SEL = 'img[data-brand-logo], img[src*="/assets/images/logo.png"], #logoImage, .topbar-logo, #shopLogo, #errLogo';
+var FAV_SEL = 'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]';
+function __brandTxt(v) { return String(v === undefined || v === null ? '' : v).trim(); }
+function __brandIsDefLogo(u) { return !u || DEF_LOGO_RE.test(u); }
+function __brandPageSuffix() {
+var p = '';
+try { p = String(location.pathname || ''); } catch (e0) { p = ''; }
+var low = p.toLowerCase();
+if (/\/admin(?:\.html)?\/?$/.test(low)) return '管理';
+if (/\/shop(?:\.html)?\/?$/.test(low)) return '资源';
+if (/\/error(?:\.html)?\/?$/.test(low)) return '错误';
+if (/\/index(?:\.html)?\/?$/.test(low) || low === '/' || /\/$/.test(low)) return '导航';
+try {
+var t = String(document.title || '');
+var i = t.indexOf('・');
+if (i !== -1) return t.slice(i + 1);
+} catch (e1) {}
+return '';
+}
+function __brandSetAttr(el, attr, val) {
+try { if (el && el.getAttribute(attr) !== val) el.setAttribute(attr, val); } catch (e) {}
+}
+function __brandMetaReplace(sel, defName, name) {
+var m = null;
+try { m = document.querySelector(sel); } catch (e0) { m = null; }
+if (!m) return;
+try {
+if (m.getAttribute('data-brand-orig') === null) m.setAttribute('data-brand-orig', m.getAttribute('content') || '');
+var orig = m.getAttribute('data-brand-orig') || '';
+var next = (name === defName) ? orig : orig.split(defName).join(name);
+__brandSetAttr(m, 'content', next);
+} catch (e1) {}
+}
+function __brandIconType(u) {
+var s = String(u || '').split('#')[0].split('?')[0].toLowerCase();
+if (/\.jpe?g$/.test(s)) return 'image/jpeg';
+if (/\.webp$/.test(s)) return 'image/webp';
+if (/\.gif$/.test(s)) return 'image/gif';
+if (/\.svg$/.test(s)) return 'image/svg+xml';
+if (/\.ico$/.test(s)) return 'image/x-icon';
+return 'image/png';
+}
+window.__applyBrand = function (opts) {
+try {
+opts = opts || {};
+var name = __brandTxt(opts.name) || DEF_NAME;
+var rawLogo = __brandTxt(opts.logo);
+var logo = rawLogo || DEF_LOGO;
+var customLogo = !__brandIsDefLogo(rawLogo);
+var logoAbs = logo;
+if (customLogo) { try { logoAbs = new URL(logo, location.href).href; } catch (eU) { logoAbs = logo; } }
+var suffix = __brandPageSuffix();
+var fullTitle = suffix ? (name + '・' + suffix) : name;
+try { if (document.title !== fullTitle) document.title = fullTitle; } catch (eT) {}
+__brandSetAttr(document.querySelector('meta[property="og:title"]'), 'content', fullTitle);
+__brandSetAttr(document.querySelector('meta[name="twitter:title"]'), 'content', fullTitle);
+__brandSetAttr(document.querySelector('meta[property="og:site_name"]'), 'content', name);
+__brandSetAttr(document.querySelector('meta[name="apple-mobile-web-app-title"]'), 'content', name);
+__brandMetaReplace('meta[name="description"]', DEF_NAME, name);
+__brandMetaReplace('meta[name="keywords"]', DEF_NAME, name);
+try {
+var lds = document.querySelectorAll('script[type="application/ld+json"]');
+for (var i = 0; i < lds.length; i++) {
+var sc = lds[i];
+if (sc.getAttribute('data-brand-orig') === null) sc.setAttribute('data-brand-orig', sc.textContent || '');
+var orig = sc.getAttribute('data-brand-orig') || '';
+var next = orig;
+if (name !== DEF_NAME) {
+var enc = JSON.stringify(name).slice(1, -1);
+next = orig.replace(/("name"\s*:\s*)"万能资源圈"/g, function (m0, p1) { return p1 + '"' + enc + '"'; })
+.replace(/("alternateName"\s*:\s*)"万能资源圈"/g, function (m1, p1) { return p1 + '"' + enc + '"'; });
+}
+if (customLogo) {
+var encLogo = JSON.stringify(logoAbs).slice(1, -1);
+next = next.replace(/("logo"\s*:\s*)"[^"]*\/assets\/images\/logo\.png"/g, function (m2, p1) { return p1 + '"' + encLogo + '"'; });
+}
+if (sc.textContent !== next) sc.textContent = next;
+}
+} catch (eL) {}
+try {
+var ogImgs = document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"]');
+for (var j = 0; j < ogImgs.length; j++) {
+var om = ogImgs[j];
+if (om.getAttribute('data-brand-orig') === null) om.setAttribute('data-brand-orig', om.getAttribute('content') || '');
+__brandSetAttr(om, 'content', customLogo ? logoAbs : (om.getAttribute('data-brand-orig') || ''));
+}
+} catch (eO) {}
+try {
+var tns = document.querySelectorAll('[data-brand-title]');
+for (var a = 0; a < tns.length; a++) {
+var sfx = tns[a].getAttribute('data-brand-title') || '';
+var tval = sfx ? (name + '・' + sfx) : name;
+if (tns[a].textContent !== tval) tns[a].textContent = tval;
+}
+var nns = document.querySelectorAll('[data-brand-name]');
+for (var b = 0; b < nns.length; b++) {
+if (nns[b].textContent !== name) nns[b].textContent = name;
+}
+} catch (eN) {}
+try {
+var favs = document.querySelectorAll(FAV_SEL);
+for (var c = 0; c < favs.length; c++) {
+var lk = favs[c];
+if (lk.getAttribute('data-brand-orig-href') === null) lk.setAttribute('data-brand-orig-href', lk.getAttribute('href') || '');
+if (lk.getAttribute('data-brand-orig-type') === null) lk.setAttribute('data-brand-orig-type', lk.getAttribute('type') || '');
+var wantHref = customLogo ? logo : (lk.getAttribute('data-brand-orig-href') || '');
+if (wantHref && lk.getAttribute('href') !== wantHref) lk.setAttribute('href', wantHref);
+var rel = (lk.getAttribute('rel') || '').toLowerCase();
+if (rel.indexOf('apple-touch-icon') === -1) {
+var origType = lk.getAttribute('data-brand-orig-type') || '';
+var wantType = customLogo ? __brandIconType(logo) : origType;
+if (wantType) { if (lk.getAttribute('type') !== wantType) lk.setAttribute('type', wantType); }
+else if (lk.getAttribute('type') !== null) lk.removeAttribute('type');
+}
+}
+} catch (eF) {}
+try {
+if (customLogo) {
+var imgs = document.querySelectorAll(LOGO_SEL);
+for (var d = 0; d < imgs.length; d++) {
+var im = imgs[d];
+if (im.getAttribute('data-brand-logo-orig') === null) im.setAttribute('data-brand-logo-orig', im.getAttribute('src') || '');
+if (im.getAttribute('data-brand-logo') !== '1') im.setAttribute('data-brand-logo', '1');
+if (im.getAttribute('src') !== logo) im.setAttribute('src', logo);
+}
+} else {
+var marked = document.querySelectorAll('img[data-brand-logo="1"]');
+for (var e = 0; e < marked.length; e++) {
+var mi = marked[e];
+var origSrc = mi.getAttribute('data-brand-logo-orig');
+if (origSrc && mi.getAttribute('src') !== origSrc) mi.setAttribute('src', origSrc);
+}
+}
+} catch (eI) {}
+try {
+var alts = document.querySelectorAll('img[data-brand-alt], img[alt*="万能资源圈"]');
+for (var f = 0; f < alts.length; f++) {
+var ai = alts[f];
+if (ai.getAttribute('data-brand-alt') === null) ai.setAttribute('data-brand-alt', '1');
+if (ai.getAttribute('data-brand-alt-orig') === null) ai.setAttribute('data-brand-alt-orig', ai.getAttribute('alt') || '');
+var aorig = ai.getAttribute('data-brand-alt-orig') || '';
+var anext = (name === DEF_NAME) ? aorig : aorig.split(DEF_NAME).join(name);
+if (ai.getAttribute('alt') !== anext) ai.setAttribute('alt', anext);
+}
+} catch (eAlt) {}
+try { localStorage.setItem('wn_brand', JSON.stringify({ name: __brandTxt(opts.name), logo: __brandTxt(opts.logo) })); } catch (eLS) {}
+return { name: name, logo: logo, customLogo: customLogo };
+} catch (e) {
+if (window.__silent) window.__silent(e);
+return null;
+}
+};
+window.__brandDefaults = { name: DEF_NAME, logo: DEF_LOGO };
 })();

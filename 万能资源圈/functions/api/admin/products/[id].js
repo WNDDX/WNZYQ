@@ -7,7 +7,7 @@
 
 import { json, normScheduleTime, requireAuth, requirePerm, ensureAdminUsers, readJSON, cleanProduct, cleanVariant, clearPublicCache, ensureSoftDelete, ensureProductColumns, ensureUpdatedBy, ensureVariantColumns, audit, checkContactUrl } from '../../../_utils.js';
 import { catAllowed, visibleCode, parsePerms } from '../../../_perms.js';
-import { PRODUCT_TITLE_MAX, categoryExists, lengthLimitMsg } from '../../../_validate.js';
+import { PRODUCT_TITLE_MAX, categoryExists, lengthLimitMsg, checkPrice, checkSort } from '../../../_validate.js';
 
 /* #116 范围锁：资源是否在当前身份的授权分类内 */
 async function scopeOk(env, auth, cid) {
@@ -196,6 +196,20 @@ export async function onRequestPut(context) {
     if (!Array.isArray(x)) x = [];
     return JSON.stringify(x.filter(function (u) { return typeof u === 'string' && u.trim(); }));
   };
+  /* ===== v7.12（B-04 数值边界）：price / sort 上界校验 =====
+     第一轮审计：`PUT {"sort":1e18}` / `{"price":1e30}` 也能 200 落库 → 整表读不出来。
+     只校验**这次真传了**的字段（没传就保持原值）。 */
+  if (b.price !== undefined && b.price !== null && b.price !== '') {
+    const _p = checkPrice(b.price, '价格');
+    if (!_p.ok) return json({ ok: false, msg: _p.msg, key: 'price' }, 400);
+    b.price = _p.value;
+  }
+  if (b.sort !== undefined && b.sort !== null && b.sort !== '') {
+    const _s = checkSort(b.sort, '排序值');
+    if (!_s.ok) return json({ ok: false, msg: _s.msg, key: 'sort' }, 400);
+    b.sort = _s.value;
+  }
+
   /* body 键 → [数据库列, 取值转换] */
   const FIELD_MAP = {
     cid: ['cid', function (v) { return Number(v) || 0; }],

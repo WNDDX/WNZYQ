@@ -10,7 +10,7 @@
  */
 import { ensureAdminUsers, ensureSoftDelete, json, readJSON, requireAuth, requirePerm } from '../../_utils.js';
 import { parsePerms, catAllowed } from '../../_perms.js';
-import { CATEGORY_NAME_MAX, lengthLimitMsg } from '../../_validate.js';
+import { CATEGORY_NAME_MAX, lengthLimitMsg, checkSort, failBody } from '../../_validate.js';
 
 export async function onRequestGet(context) {
   try { /* v440 自诊断壳 */
@@ -46,7 +46,8 @@ export async function onRequestGet(context) {
 
   return json({ ok: true, list: list });
   } catch (e) {
-    return json({ ok: false, msg: '接口错误：' + (e && e.message || String(e)) }); /* v440 自诊断：线上真库错误直出 */
+    /* v7.12（B-10）：500 不再回显内部原始错误（列名/驱动原文） */
+    return json(failBody('加载分类列表', e, '加载分类列表失败，请稍后重试'), 500);
   }
 }
 
@@ -81,10 +82,17 @@ export async function onRequestPost(context) {
     if (Number(parent.parent_id) !== 0) return json({ ok: false, msg: '仅支持两级分类' }, 400);
   }
 
+  /* v7.12（B-04 数值边界）：sort 0~999999 整数（原来 1e18 能落库 → 整表读不出来） */
+  let _sort = 0;
+  if (b.sort !== undefined && b.sort !== null && b.sort !== '') {
+    const _s = checkSort(b.sort, '排序值');
+    if (!_s.ok) return json({ ok: false, msg: _s.msg, key: 'sort' }, 400);
+    _sort = _s.value;
+  }
   const r = await env.DB.prepare(
     'INSERT INTO categories (name, sort, parent_id, is_hidden, created_by) VALUES (?,?,?,?,?)'
   )
-    .bind(name, Number(b.sort) || 0, parentId, b.is_hidden ? 1 : 0, auth.username) /* #116：分类创建者 */
+    .bind(name, _sort, parentId, b.is_hidden ? 1 : 0, auth.username) /* #116：分类创建者 */
     .run();
 
   try { const { audit } = await import('../../_utils.js'); await audit(env, request, '新增分类', name); } catch (e) {}

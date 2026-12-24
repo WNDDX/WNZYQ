@@ -9,7 +9,8 @@
  */
 import { audit, clearPublicCache, ensureAdminUsers, ensureSoftDelete, json, readJSON, requireAuth, requirePerm } from '../../../_utils.js';
 import { parsePerms, catAllowed } from '../../../_perms.js';
-import { CATEGORY_NAME_MAX, lengthLimitMsg } from '../../../_validate.js';
+import { CATEGORY_NAME_MAX, lengthLimitMsg, checkSort, failBody } from '../../../_validate.js';
+import { buildCatProductMapStmts } from '../../../_catmap.js';
 
 /* #116：sub 只能改/删自己创建的分类（cats.edit/del），超管不限 */
 async function catScopeOk(env, auth, catId, needEdit) {
@@ -41,7 +42,9 @@ export async function onRequestPut(context) {
   const id = Number(params.id);
   if (!id) return json({ ok: false, msg: '缺少分类 ID' }, 400); // 【全部】(id=0) 不可改
   const _sc = await catScopeOk(env, auth, id, true);
-  if (!_sc.ok) return json({ ok: false, msg: '该功能未开放' }, 403);
+  /* v7.12（B-23）：分类不存在/已软删 → 404（原来一律 403「该功能未开放」，
+     用户会把「记录已被删」误报成「你没权限」，跑去找管理员开权限） */
+  if (!_sc.ok) return json({ ok: false, msg: _sc.missing ? '分类不存在或已删除' : '该功能未开放' }, _sc.missing ? 404 : 403);
 
   const sets = [];
   const vals = [];
@@ -55,7 +58,15 @@ export async function onRequestPut(context) {
     if (_nErr) return json({ ok: false, msg: _nErr }, 400);
     sets.push('name=?'); vals.push(name);
   }
-  if (b.sort !== undefined && ALLOWED_CAT_FIELDS.includes('sort')) { sets.push('sort=?'); vals.push(Number(b.sort) || 0); }
+  if (b.sort !== undefined && ALLOWED_CAT_FIELDS.includes('sort')) {
+    /* v7.12（B-04 数值边界）：sort 0~999999 整数（原来 1e18 能落库 → 整表读不出来） */
+    if (b.sort === null || b.sort === '') { sets.push('sort=?'); vals.push(0); }
+    else {
+      const _s = checkSort(b.sort, '排序值');
+      if (!_s.ok) return json({ ok: false, msg: _s.msg, key: 'sort' }, 400);
+      sets.push('sort=?'); vals.push(_s.value);
+    }
+  }
   if (b.parent_id !== undefined && ALLOWED_CAT_FIELDS.includes('parent_id')) {
     const parentId = Number(b.parent_id) || 0;
     if (parentId !== 0) {
@@ -88,7 +99,7 @@ export async function onRequestDelete(context) {
   const id = Number(params.id);
   if (!id) return json({ ok: false, msg: '缺少分类 ID' }, 400); // 【全部】(id=0) 不可删
   const _sc = await catScopeOk(env, auth, id, false);
-  if (!_sc.ok) return json({ ok: false, msg: '该功能未开放' }, 403);
+  if (!_sc.ok) return json({ ok: false, msg: _sc.missing ? '分类不存在或已删除' : '该功能未开放' }, _sc.missing ? 404 : 403);
 
   // 子分类 id 一并删除
   const { results: children } = await env.DB.prepare(
@@ -119,24 +130,32 @@ export async function onRequestDelete(context) {
      两条 UPDATE 进**一次 batch**（D1 无交互式事务，batch 是唯一原子手段）：要么都生效、要么都不生效，
      绝不出现"分类删了、资源 cid 还指着已删分类"的半截状态。 */
   const placeholders = ids.map(() => '?').join(',');
-  const delStmts = [
+  /* v7.12（L-02：恢复分类回填资源归属）：在把 cid 改 0 之前，先把「哪些资源因为删这些分类被挪走」
+     记进 category_restore_map（cat_id, product_id）。回收站恢复分类时按这份名单回写 cid。
+     ⚠ 必须在 UPDATE products 之前 snapshot —— 放同一次 batch 里、插在两条 UPDATE 之前。 */
+  const mapPlan = await buildCatProductMapStmts(env, ids);
+  const delStmts = mapPlan.stmts.concat([
     env.DB.prepare(
       `UPDATE products SET cid = 0, updated_at = datetime('now') WHERE cid IN (${placeholders}) AND deleted_at IS NULL`
     ).bind(...ids),
     env.DB.prepare(
       `UPDATE categories SET deleted_at = datetime('now') WHERE id IN (${placeholders})`
     ).bind(...ids),
-  ];
+  ]);
   let movedProducts = 0;
+  const updIdx = mapPlan.stmts.length; /* 更新 products 那条语句在 delStmts 里的位置（前面有 N 条映射插入） */
   if (typeof env.DB.batch === 'function') {
     const res = await env.DB.batch(delStmts);
-    movedProducts = Number((res && res[0] && res[0].meta && res[0].meta.changes) || 0);
+    movedProducts = Number((res && res[updIdx] && res[updIdx].meta && res[updIdx].meta.changes) || 0);
   } else {
-    for (const s of delStmts) { const r = await s.run(); if (s === delStmts[0]) movedProducts = Number((r && r.meta && r.meta.changes) || 0); }
+    for (let si = 0; si < delStmts.length; si++) {
+      const r = await delStmts[si].run();
+      if (si === updIdx) movedProducts = Number((r && r.meta && r.meta.changes) || 0);
+    }
   }
   await audit(env, request, '删除分类（进回收站）', ids.length + ' 个分类' + (movedProducts ? '，' + movedProducts + ' 个资源归入【全部】' : ''));
 
   await clearPublicCache(request);
   return json({ ok: true, movedProducts });
-  } catch (eD) { return json({ ok: false, msg: '删除失败，请重试' }, 500); }
+  } catch (eD) { return json(failBody('删除分类', eD, '删除失败，请重试'), 500); }
 }

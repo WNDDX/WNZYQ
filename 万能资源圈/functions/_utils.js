@@ -675,8 +675,17 @@ export async function clearPublicCache(request) {
          注意：带 cid= / kw= 的过滤视图仍然是"最多 20 秒后才新"（键空间不可枚举，靠 max-age 兜）。 */
       '/api/products?page=1&page_size=20&brief=1',
       '/api/products?page_size=0&brief=1',
+      /* v7.12（B-16 补齐）：实际会出现的其它分页/过滤视图（非白名单查询串最长 20 秒才更新）。
+         键空间不可枚举，这里只补已知的高频几种；剩下的靠 max-age 兜底（已知取舍，见上面注释）。 */
+      '/api/products?page=1&page_size=100',
+      '/api/products?page=1&page_size=100&brief=1',
+      '/api/products?page=1&page_size=50',
+      '/api/products?page=1&page_size=20&brief=1&cid=0',
+      '/api/products?page_size=0&brief=1&cid=0',
       '/api/categories',
       '/api/settings',
+      /* v7.12（三.5 品牌统一）：改名/换图标后 Web App Manifest 立刻跟着变（不缓存旧品牌名） */
+      '/api/brand-manifest',
       '/api/shop/home',
       '/__cf_home_cache_v631u', /* v633：首页缓存用的是这个固定键，原来只删 /api/shop/home 删不到，公告/资源改了首页要等 20 秒 */
       '/api/stats/count', /* v348 条29：前台【一共多少资源】也一并清，改完立刻是新数字 */
@@ -802,10 +811,27 @@ export function withAuth(handler) {
 
 /* ===== v354：上传台账 + 全局孤儿清理（用户拍板：全系统一切没用上的上传文件都自动清） ===== */
 /* 记台账：每个上传成功的文件记一笔（24 小时内的新文件受保护，防误删编辑中途的文件） */
-export async function recordUpload(env, key) {
+/* v7.12（L-04 自动追删通道）：台账补记「上传人」（uploads.uploaded_by）——
+   前端两处自动追删（保存资源后 / 丢弃编辑弹窗时）**不带超级管理员密码**，
+   后端要能判「这个 key 是不是本账号 24 小时内自己传的」而不只是一个时间。
+   列用懒 ALTER 补（每 isolate 只试一次），老库/老记录 uploaded_by='' 表示「归不了属」→
+   自动通道按「有台账且未过期」放行（保守：仍然要过引用核对，被引用的一律不删）。
+   ⚠ 第 3 个参数 who 可选：不传时 uploaded_by=''（与历史调用方完全兼容）。 */
+let __upWhoColEnsured = false;
+export async function recordUpload(env, key, who) {
   try {
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS uploads (key TEXT PRIMARY KEY, created_at TEXT NOT NULL)').run();
-    await env.DB.prepare("INSERT INTO uploads (key, created_at) VALUES (?, datetime('now')) ON CONFLICT(key) DO NOTHING").bind(key).run();
+    if (!__upWhoColEnsured) {
+      try { await env.DB.prepare("ALTER TABLE uploads ADD COLUMN uploaded_by TEXT NOT NULL DEFAULT ''").run(); } catch (e0) { /* 列已存在=正常路径 */ }
+      __upWhoColEnsured = true;
+    }
+    try {
+      await env.DB.prepare("INSERT INTO uploads (key, created_at, uploaded_by) VALUES (?, datetime('now'), ?) ON CONFLICT(key) DO NOTHING")
+        .bind(key, String(who || '').slice(0, 40)).run();
+    } catch (e1) {
+      /* uploaded_by 列补不上（只读库等）→ 退回老口径记台账，绝不让上传失败 */
+      await env.DB.prepare("INSERT INTO uploads (key, created_at) VALUES (?, datetime('now')) ON CONFLICT(key) DO NOTHING").bind(key).run();
+    }
   } catch (e) { /* 台账失败不影响上传 */ }
 }
 
@@ -824,18 +850,71 @@ const IMG_PATH_RE = /\/img\/(images\/\d{4}\/\d{2}\/[0-9a-fA-F-]{36})\.(png|jpe?g
 
 export async function buildContentText(env) {
   const parts = [];
+  /* v7.12（B-01 P1 · 清理三件套全死的根因）：原来这条 SQL 查了 `products.resource_content` ——
+     **products 表没有这一列**（只有 product_variants 有），查询必抛 `no such column` →
+     本函数 catch 后 return null →
+       ① POST /api/admin/global-cleanup 恒 500「引用核对失败」；
+       ② POST /api/admin/cleanup-files 恒 `{ok:true,deleted:0}`（假成功）；
+       ③ sweepDroppedKeys（换图自动追删）恒 0 → 孤儿文件只增不减。
+     修法两层：
+       ① 只查**真实存在**的列（cover_images / contact_qr / original_urls 也都是真列）；
+       ② 按「候选列集」逐个尝试——旧库缺某列只降级到更小的列集，**不会因为一列不存在让整条链挂掉**。
+       仍然保守：所有列集都读不出来（表不存在/库挂了）才 return null（调用方按「全保留」处理）。 */
+  const PRODUCT_COL_SETS = [
+    ['img', 'detail', 'detail_images', 'detail_videos', 'cover_images', 'contact_qr', 'original_urls'],
+    ['img', 'detail', 'detail_images', 'detail_videos'],
+    ['img', 'detail'],
+  ];
+  /* 偏好顺序（PRAGMA 交集用）：与上面第 1 组同源，只是能按真实列裁剪 */
+  const PRODUCT_COLS_PREF = [
+    'img', 'detail', 'detail_images', 'detail_videos', 'cover_images', 'contact_qr', 'original_urls',
+  ];
+  /* ⚠ v7.12 补丁（前一条修法的残余风险）：原实现按「列集」硬试，第 1 组里只要有**任何一列**
+     在新库上不存在（fresh 库缺 `original_urls`，它由 ensureUpdatedBy/ensureSoftDelete 才 ALTER 出来），
+     整组就作废 → 掉到第 2 组，于是 `cover_images` / `contact_qr` 里的引用**看不见** →
+     只被封面轮播图/专属二维码引用的图会被当成孤儿删掉。
+     改为：先用 `PRAGMA table_info(products)` 读真实列名，再按偏好顺序取**交集**；
+     PRAGMA 不可用时才退回原来的「逐组试探」。 */
+  let pCols = null;
   try {
-    const { results } = await env.DB.prepare('SELECT "img","detail","detail_images","detail_videos","resource_content" FROM products').all();
-    for (const r of (results || [])) parts.push(r.img, r.detail, r.detail_images, r.detail_videos, r.resource_content);
-  } catch (e) { return null; }
+    const { results: info } = await env.DB.prepare('PRAGMA table_info(products)').all();
+    if (info && info.length) {
+      const have = new Set(info.map((r) => String(r.name)));
+      const pick = PRODUCT_COLS_PREF.filter((c) => have.has(c));
+      if (pick.length) pCols = pick;
+    }
+  } catch (ePragma) { pCols = null; }
+  const sets2 = pCols ? [pCols] : PRODUCT_COL_SETS;
+  let pOk = false;
+  let pErr = '';
+  for (const cols of sets2) {
+    try {
+      const sel = cols.map((c) => '"' + c + '"').join(',');
+      const { results } = await env.DB.prepare('SELECT ' + sel + ' FROM products').all();
+      for (const r of (results || [])) { for (const c of cols) parts.push(r[c]); }
+      pOk = true;
+      break;
+    } catch (e) { pErr = (e && e.message) || String(e); }
+  }
+  if (!pOk) {
+    /* 可观测（B-01 整改建议）：这种「全库清理恒失败」不能静默 —— 至少留一条日志 */
+    console.error('[buildContentText] 读取 products 内容失败，本次清理按【全部保留】处理:', pErr);
+    return null;
+  }
   try {
     const { results } = await env.DB.prepare('SELECT "desc","img","video","resource_content" FROM product_variants').all();
     for (const r of (results || [])) parts.push(r.desc, r.img, r.video, r.resource_content);
-  } catch (e) { return null; }
+  } catch (e) {
+    console.error('[buildContentText] 读取 product_variants 内容失败，本次清理按【全部保留】处理:', (e && e.message) || e);
+    return null;
+  }
   try {
     const { results } = await env.DB.prepare('SELECT "value" FROM settings').all();
     for (const r of (results || [])) parts.push(r.value);
-  } catch (e) { return null; }
+  } catch (e) {
+    console.error('[buildContentText] 读取 settings 内容失败，本次清理按【全部保留】处理:', (e && e.message) || e);
+    return null;
+  }
   const text = parts.filter(Boolean).join('\n');
   /* 把派生小图补进【引用文本】（见上面 v705 说明） */
   const derived = new Set();
@@ -1399,6 +1478,21 @@ export function fillSettingDefaults(obj) {
     if (!Object.prototype.hasOwnProperty.call(out, k) || out[k] === undefined) { out[k] = def; continue; }
     /* ② 键存在 → 原样保留；只有 null 归一成空串（null 不是"没有这个键"，是"这行被碰过但没值"） */
     if (out[k] === null) out[k] = '';
+  }
+  /* ===== v7.12（B-06 写入侧 + L-05 读取侧双保险）：非法枚举值必须在【读取时】回落 =====
+     L-05：库内 announcement_mode 是非法值（如 12345）时，后台公告设置下拉 selectedIndex=-1（一片空白），
+     此后任何一次公告保存都会把空串写回（"传染"）。写入侧已改成白名单（admin/settings.js），
+     这里在读取侧兜底成 'always'——公开 /api/settings、/api/shop/home、后台 GET 三处共用本函数，一处收口。 */
+  const MODES = ['always', 'daily', 'session', 'off'];
+  if (MODES.indexOf(String(out.announcement_mode == null ? '' : out.announcement_mode)) === -1) {
+    out.announcement_mode = 'always';
+  }
+  /* resource_bind_limit：旧数据可能是空串/非数字/0（B-06 实测 200 落库过）→ 读取时回落 '1'。
+     > 100 的历史值不动（只拦新写入），避免把已经在用的极端值悄悄改掉。 */
+  {
+    const raw = out.resource_bind_limit;
+    const n = parseInt(String(raw == null ? '' : raw), 10);
+    if (!isFinite(n) || n < 1) out.resource_bind_limit = '1';
   }
   return out;
 }

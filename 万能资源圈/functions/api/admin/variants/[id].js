@@ -4,8 +4,18 @@
  * DELETE /api/admin/variants/:id   → 删除类型
  */
 import { clearPublicCache, ensureBindingsTable, ensureCodeIssuesTable, ensureSoftDelete, ensureVariantColumns, json, productScopeOk, readJSON, requireAuth, requirePerm, sweepDroppedKeys } from '../../../_utils.js';
+import { revokeStaleIssues } from '../../../_codes.js';
+import { checkPrice, checkSort, checkBindLimit } from '../../../_validate.js';
 
 /* #116 信息锁：掩码回写保护——前端回显的码是掩码 ●●●●，保存时保留库里的真码 */
+/* ===== v7.12（B-22 局部更新 + B-04 数值边界 + L-01 改码作废旧码）=====
+   B-22（第一轮审计）：原来 `PUT /api/admin/variants/:id` 必须把整个对象回传（缺 name 就 400
+   「请填写类型名称」），与 `PUT /api/admin/products/:id`（传什么更新什么）口径不一致，
+   脚本/批量改码容易踩。现在：**没传的字段一律沿用库里旧值**（只传 resourceCode 也能改码）；
+   ⚠ 顺带修掉一个隐藏 bug：原来没传 resourceCode 时 outCode='' → 会把已有资源码清空。
+   B-04：price 0~9999999.99（2 位小数）、sort 0~999999 整数、bindLimit 1~100 整数。
+   L-01（第二轮审计）：改 resource_code 后**旧码不失效** —— 与 issue-code.js 同一份作废逻辑
+   （`_codes.revokeStaleIssues`）：把该类型其它仍处 issued 的历史码置 revoked（保留当前面板码）。 */
 export async function onRequestPut(context) {
   const { env, request, params } = context;
 
@@ -16,88 +26,141 @@ export async function onRequestPut(context) {
   if (!id) return json({ ok: false, msg: '缺少类型 id' }, 400);
 
   const b = await readJSON(request);
-  const name = String(b.name || '').trim();
-  if (!name) return json({ ok: false, msg: '请填写类型名称' }, 400);
   await ensureVariantColumns(env);
 
-  /* #116 范围锁：经类型找资源校验 */
-  const vrow = await env.DB.prepare('SELECT product_id FROM product_variants WHERE id = ?').bind(id).first();
+  /* 读旧行（含全部要保留的字段）。范围锁：经类型找资源校验 */
+  const vrow = await env.DB.prepare('SELECT * FROM product_variants WHERE id = ?').bind(id).first();
   if (!vrow) return json({ ok: false, msg: '类型不存在' }, 404);
   const sc = await productScopeOk(env, auth, vrow.product_id);
-  if (!sc.ok) return json({ ok: false, msg: '该功能未开放' }, 403);
+  /* v7.12（B-23）：资源已删/不存在 → 404（不是「该功能未开放」403，免得用户以为是自己没权限） */
+  if (!sc.ok) return json({ ok: false, msg: sc.missing ? '资源不存在或已删除' : '该功能未开放' }, sc.missing ? 404 : 403);
+
+  /* 「这次到底传了哪些字段」——传了才覆盖，没传沿用旧值（B-22） */
+  const hasKey = (k) => Object.prototype.hasOwnProperty.call(b, k) && b[k] !== undefined;
+  const hasAny = (arr) => arr.some((k) => hasKey(k));
 
   /* v354：改类型前记下旧内容——保存后把"旧有新无"的上传文件自动追删（后端核对全库引用，绝不误删） */
-  let __oldVariant = '';
-  let __oldCode = '';
-  let __oldContent = ''; /* v7xx（M7）：掩码提交时要还原的专属内容 */
-  try {
-    const __or = await env.DB.prepare('SELECT "desc",img,video,resource_content,resource_code FROM product_variants WHERE id = ?').bind(id).first();
-    if (__or) {
-      __oldVariant = [__or.desc, __or.img, __or.video, __or.resource_content].join('\n');
-      __oldCode = __or.resource_code || '';
-      __oldContent = __or.resource_content || '';
-    }
-  } catch (e) {}
+  const __oldCode = String(vrow.resource_code || '');
+  const __oldContent = String(vrow.resource_content || '');
+  const __oldVariant = [vrow.desc, vrow.img, vrow.video, vrow.resource_content].join('\n');
 
-  /* #116 信息锁：无权看码的人提交掩码 → 保留原码 */
-  let outCode = String(b.resourceCode || '');
-  const __codeRaw = outCode;
-  const __masked = (__codeRaw === '●●●●');
-  if (__masked) outCode = __oldCode;
-  /* v546b：只校验【这次真的改了码】的情况——老数据里的短码原样保留，不至于一编辑就存不回去 */
-  outCode = outCode ? String(outCode).toUpperCase() : '';
-  const __codeChanged = !__masked && outCode !== String(__oldCode || '').toUpperCase();
-  if (__codeChanged && outCode && !/^[A-Z0-9]{8}$/.test(outCode)) return json({ ok: false, msg: '资源码须为 8 位字母或数字' }, 400);
+  let name = String(vrow.name || '');
+  if (hasAny(['name'])) {
+    name = String(b.name == null ? '' : b.name).trim();
+    if (!name) return json({ ok: false, msg: '请填写类型名称' }, 400);
+  }
+  const title = hasAny(['title']) ? String(b.title || '').trim() : String(vrow.title || '');
+  const desc = hasAny(['desc']) ? String(b.desc || '') : String(vrow.desc || '');
+  const img = hasAny(['img']) ? String(b.img || '') : String(vrow.img || '');
+  const video = hasAny(['video']) ? String(b.video || '') : String(vrow.video || '');
+  const contactUrl = hasAny(['contactUrl']) ? String(b.contactUrl || '') : String(vrow.contact_url || '');
+
+  /* B-04：price / sort 边界（只校验这次传了的） */
+  let price = Number(vrow.price) || 0;
+  if (hasKey('price') && b.price !== null && b.price !== '') {
+    const _p = checkPrice(b.price, '类型价格');
+    if (!_p.ok) return json({ ok: false, msg: _p.msg, key: 'price' }, 400);
+    price = _p.value;
+  }
+  let sort = Number(vrow.sort) || 0;
+  if (hasKey('sort') && b.sort !== null && b.sort !== '') {
+    const _s = checkSort(b.sort, '排序值');
+    if (!_s.ok) return json({ ok: false, msg: _s.msg, key: 'sort' }, 400);
+    sort = _s.value;
+  }
+
+  // R106：绑定设备上限（1~100 整数）。v7.12 C4（与 variants.js 的 POST 同一套口径）：
+  // 显式传了 0 / 负数 / 小数 / >100 / 非数字 → 400；没传 / undefined / null / ''（或纯空白）→ 沿用库里旧值。
+  let bindLimit = Math.max(1, parseInt(vrow.bind_limit, 10) || 1);
+  const __bindGiven = hasKey('bindLimit') && b.bindLimit !== null && String(b.bindLimit).trim() !== '';
+  if (__bindGiven) {
+    const _b = checkBindLimit(b.bindLimit, '绑定设备上限');
+    if (!_b.ok) return json({ ok: false, msg: _b.msg, key: 'bindLimit' }, 400);
+    bindLimit = _b.value;
+  }
+  let isHidden = Number(vrow.is_hidden) ? 1 : 0;
+  if (hasKey('isHidden')) isHidden = b.isHidden ? 1 : 0;
+
+  /* #116 信息锁：无权看码的人提交掩码 → 保留原码；**没传 resourceCode → 也保留原码**（B-22） */
+  let outCode = __oldCode;
+  let __codeChanged = false;
+  let __masked = false;
+  const __hasCodeKey = hasAny(['resourceCode', 'resource_code']);
+  if (__hasCodeKey) {
+    const __codeRaw = String(b.resourceCode != null ? b.resourceCode : (b.resource_code != null ? b.resource_code : ''));
+    __masked = (__codeRaw.trim() === '●●●●');
+    if (__masked) {
+      outCode = __oldCode;
+    } else {
+      const __trim = __codeRaw.trim();
+      outCode = __trim ? __trim.toUpperCase() : '';
+      /* v546b：只校验【这次真的改了码】的情况——老数据里的短码原样保留，不至于一编辑就存不回去 */
+      __codeChanged = outCode !== String(__oldCode || '').toUpperCase();
+      if (__codeChanged && outCode && !/^[A-Z0-9]{8}$/.test(outCode)) return json({ ok: false, msg: '资源码须为 8 位字母或数字' }, 400);
+    }
+  }
 
   /* 专属内容：三种情况要分开看
-       ① body 里压根没有这个字段        → 保留原值（改前 `String(b.resourceContent || '')` 会清空）
+       ① body 里压根没有这个字段        → 保留原值
        ② 掩码回写且内容为空串（看不到码的人保存表单，编辑器被清过）→ 保留原值，**不算改动**
        ③ 其余（正常提交）              → 用提交值，且与旧值不同就算"改了专属内容" */
-  const __hasContentKey = ('resourceContent' in b) || ('resource_content' in b);
+  const __hasContentKey = hasAny(['resourceContent', 'resource_content']);
   const __contentRaw = String(b.resourceContent != null ? b.resourceContent : (b.resource_content != null ? b.resource_content : ''));
   const __contentMaskArtifact = __masked && __contentRaw === '' && String(__oldContent || '') !== '';
   const __contentChanged = __hasContentKey && !__contentMaskArtifact && __contentRaw !== String(__oldContent || '');
   const outContent = (!__hasContentKey || __contentMaskArtifact) ? __oldContent : __contentRaw;
 
   /* v7xx（权限审计 M7：编辑类型可绕过 products.code 改码）。
-     风险：`products.edit` 的语义是"能改这个类型"，但请求体里的 resourceCode / resourceContent
-     是**码本身的写入通道**——有 edit 没有 code 的账号直写 resource_code，就能把已经发给客户的码
-     改掉（客户手上的码当场失效），绕过 `products.code` 这把功能锁。
      口径：**只有真的改了码 / 专属内容**才额外要 products.code；
        · 普通编辑（名称/图片/价格/排序/绑定上限）行为完全不变，仍只需 products.edit；
-       · 掩码回写（●●●● + 空内容）不算"改"，不触发（否则无权看码的人连改名都会被 403）。 */
+       · 掩码回写 / 未传码（B-22 局部更新）不算"改"，不触发。 */
   if (__codeChanged || __contentChanged) {
     const __g = await requirePerm(env, request, 'products.code');
     if (__g instanceof Response) return __g;
   }
 
-  // R106：绑定设备上限挪进类型表单（<1 或非法一律按 1）
-  const bindLimit = Math.max(1, parseInt(b.bindLimit, 10) || 1);
   await env.DB.prepare(
     `UPDATE product_variants SET name=?, title=?, "desc"=?, img=?, video=?, contact_url=?, price=?, sort=?, resource_code=?, resource_content=?, is_hidden=?, bind_limit=?
      WHERE id=?`
   )
     .bind(
       name,
-      String(b.title || '').trim(),
-      String(b.desc || ''),
-      String(b.img || ''),
-      String(b.video || ''),
-      String(b.contactUrl || ''),
-      Number(b.price) || 0,
-      Number(b.sort) || 0,
+      title,
+      desc,
+      img,
+      video,
+      contactUrl,
+      price,
+      sort,
       outCode,
       outContent, /* v7xx：掩码/未传字段 → 保留原专属内容（改前会被清空） */
-      b.isHidden ? 1 : 0,
+      isHidden,
       bindLimit,
       id
     )
     .run();
 
+  /* ===== v7.12（L-01）：改了资源码 → 旧码立刻作废 =====
+     与「复制即换码」(`issue-code.js` → `_codes.revokeStaleIssues`) 同一份实现：
+     把该 variant 下所有仍 issued 且 code ≠ 新码的记录置 revoked。
+     unlock.js 对 revoked 码直接回 401「资源码已失效」（面板当前码有例外复活路径，所以
+     「把码改回旧码」仍然可用）。已绑定的设备不受影响（宽松模式：换码只废旧码的入场资格）。 */
+  let __revoked = 0;
+  if (__codeChanged) {
+    try {
+      await ensureCodeIssuesTable(env);
+      __revoked = await revokeStaleIssues(env, id, outCode);
+    } catch (eR) { console.error('改码作废旧码失败（不拦主流程）:', eR && eR.message); }
+  }
+
   await clearPublicCache(request);
-  try { await sweepDroppedKeys(env, __oldVariant, JSON.stringify({ d: b.desc, i: b.img, v: b.video, r: b.resourceContent })); } catch (e) {} /* v354 */
-  try { const { audit } = await import('../../../_utils.js'); await audit(env, request, '编辑类型', String(b.name || '') || ('#' + id)); } catch (e) {}
-  return json({ ok: true });
+  try { await sweepDroppedKeys(env, __oldVariant, [desc, img, video, outContent].join('\n')); } catch (e) {} /* v354 */
+  try {
+    const { audit } = await import('../../../_utils.js');
+    await audit(env, request, __codeChanged ? '编辑类型（含改资源码）' : '编辑类型',
+      String(name || '') || ('#' + id) + (__codeChanged ? '（作废旧码 ' + __revoked + ' 个）' : ''));
+  } catch (e) {}
+  return json({ ok: true, codeChanged: __codeChanged, revoked: __revoked });
 }
 
 export async function onRequestDelete(context) {
@@ -113,7 +176,8 @@ export async function onRequestDelete(context) {
   const vrow = await env.DB.prepare('SELECT product_id FROM product_variants WHERE id = ?').bind(id).first();
   if (!vrow) return json({ ok: false, msg: '类型不存在' }, 404);
   const sc = await productScopeOk(env, auth, vrow.product_id);
-  if (!sc.ok) return json({ ok: false, msg: '该功能未开放' }, 403);
+  /* v7.12（B-23）：资源已删/不存在 → 404（不是「该功能未开放」403，免得用户以为是自己没权限） */
+  if (!sc.ok) return json({ ok: false, msg: sc.missing ? '资源不存在或已删除' : '该功能未开放' }, sc.missing ? 404 : 403);
 
   /* v789（数据一致性洞2）：删类型必须**连带清掉挂在这个类型上的两张子表**——
      资源绑定 resource_bindings.variant_id、发码记录 code_issues.variant_id。

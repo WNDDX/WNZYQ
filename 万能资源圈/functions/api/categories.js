@@ -21,7 +21,8 @@ export async function onRequestGet(context) {
   const response = new Response(JSON.stringify({ ok: true, list: results }), {
     /* v633：300 秒 → 60 秒。后台刚加/改的分类，访客最多 1 分钟就能看到；
        分类本身变动极少，1 分钟缓存的省额度效果与 5 分钟几乎没差别。 */
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' },
+    /* v7.12（B-09）：自建 Response 也要带防嗅探头（原来只有 json() 出来的接口有）+ 显式 charset */
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=60', 'X-Content-Type-Options': 'nosniff' },
   });
   context.waitUntil(cache.put(cacheKey, response.clone()));
   return response;

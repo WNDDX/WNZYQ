@@ -10,14 +10,22 @@
  *  - 任何非 200、或内容类型为 HTML 的 /assets 响应一律不缓存（防止错误页伪装成脚本/样式）。
  */
 /* 变更说明统一维护在《规范》【修订记录】；本文件只保留运行所需代码与最新一条摘要。
-   v788：导航请求不再拦截（修热加载 transferSize 涨 2~7 倍），putCache 补 return（缓存写入以前是假的）。 */
-const CACHE_NAME = 'wnzyq-1798107760467';
+   v788：导航请求不再拦截（修热加载 transferSize 涨 2~7 倍），putCache 补 return（缓存写入以前是假的）。
+   v712：导航网络失败 → 回落站内 /error.html（离线兜底，老板 2026-12-24 拍板）；install 只预缓存离线错误页最小集合。 */
+const CACHE_NAME = 'wnzyq-1798131333633';
+
+/* v712：离线兜底预缓存清单——只放【错误页那一页能用上的】最小集合（5 个，约 70KB）：
+   - /error.html：离线兜底页本体（导航失败时回给浏览器的那一张）
+   - /assets/motion.css、/assets/motion.js：错误页只引这两个本地资源（它不加载 ui-common，v336 精简决策）
+   - /assets/images/logo.png 与 /assets/images/logo.png?v=330：错误页 logo 走带版本号的地址（缓存键含 query，两个都留）
+   以后要扩大离线范围：别把整站清单搬回 install，改成页面空闲（requestIdleCallback）分批预热（见下方 install 注释）。 */
+const OFFLINE_PRECACHE = ['/error.html', '/assets/motion.css', '/assets/motion.js', '/assets/images/logo.png', '/assets/images/logo.png?v=330'];
 
 /* v633：原来这里有一份 STATIC_ASSETS 预缓存清单（17 个文件）。install 改成【一个字节都不下】之后
    （见下方 install 注释：预缓存把首屏拖到 9.8 秒），这份清单已经没有任何代码读它，
    留着只会让人以为【改这里就能预缓存】——删掉，缓存完全由 fetch 处理器按需填充。 */
 
-// 安装：**不做批量预缓存**（v585 定稿）
+// 安装：**不做整站批量预缓存**（v585 定稿）；v712 起只预缓存离线错误页那一张所需的最小集合
 self.addEventListener('install', function (event) {
   /* 这里原本是 Promise.all(STATIC_ASSETS.map(url => cache.add(url))) —— 一次性下几十个文件。
      实测它把首屏拖垮了，而且换几种写法都救不回来：
@@ -25,13 +33,24 @@ self.addEventListener('install', function (event) {
           → 同一页面 FCP 9836ms，绕开 SW 只有 1504ms（差 6.5 倍）；
        ② 延迟 6 秒再预缓存：刚好撞上页面加载末期，qrcode.min.js（才 8KB）排队 8 秒，DCL 反而到 14 秒；
        ③ 不 skipWaiting + 延迟预缓存：仍受 ①② 的残余影响。
-     结论：**install 阶段一个字节都不下**。缓存完全交给 fetch handler 按需填充
+     结论：**不进整站清单**。缓存完全交给 fetch handler 按需填充
      （它本来就是【缓存优先 + 后台静默更新】），用户浏览到哪就缓存到哪：
        · 首访：SW 完全不参与 → 快
        · 二访：访问过的资源都在缓存里 → 快
        · 离线：访问过的页面能用，没访问过的打不开
      代价只有最后一条，换来的是首屏不再慢 6 秒 —— 这个交换明显划算。
-     以后要恢复完整离线能力，别放回 install，改成页面空闲时（requestIdleCallback）再分批预热。 */
+     v712 只回补 5 个文件的【离线错误页最小集合】：既没有 skipWaiting、也不碰首屏正在加载的资源，
+     页面 load 之后才装，体积 ~70KB，不会重演 ① 的事故；换来「断网时显示站内错误页而不是浏览器恐龙页」。 */
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(function (cache) {
+      return Promise.all(OFFLINE_PRECACHE.map(function (u) {
+        return cache.match(u).then(function (hit) {
+          if (hit) return null;                     /* 已有就不重复下 */
+          return cache.add(u).catch(function () {}); /* 单个失败不阻断安装（离线兜底降级，不影响在线） */
+        });
+      }));
+    })
+  );
 });
 
 // 激活：清理全部旧版本缓存，立即接管页面
@@ -120,7 +139,35 @@ self.addEventListener('fetch', function (event) {
      ——以下为历史沿革，保留供追溯，策略已作废——
      原 R215：为避免"加载瞬间闪旧图标"，曾用严格网络优先 + 失败回缓存；
      更早 R34 用网络竞速 400ms，弱网下旧缓存 HTML 会先赢一帧。 */
-  if (req.mode === 'navigate') return;
+  /* ===== v712（老板 2026-12-24 拍板「离线兜底要，尽量不用浏览器自带错误页」）=====
+     导航请求重新接管：网络失败（断网 / 请求抛错）→ 返回预缓存里的站内 /error.html，
+     不再让浏览器弹自己的恐龙断网页。在线时照旧直接走网络（不缓存 HTML、不抢新版本）。
+     ⚠ 已知并接受的代价（v788 实测）：导航走 respondWith 后，SW → 页面 这一跳是解码后的明文，
+       Navigation Timing 的 transferSize 会偏大、并多一次跨进程拷贝（v788 正是为此才放行导航）。
+       离线兜底必须能接管导航，二者只能取一 —— 本轮按老板需求取兜底。
+       若要拿回 v788 的性能口径：改成
+         if (self.navigator.onLine !== false) return;   // 在线零开销放行
+       再走下面的 respondWith（此时只有离线那一刻才接管）。
+     本轮自测：正常访问一次（让 SW 装好、/error.html 落缓存）→ context.setOffline(true) → 打开 /shop
+       → 得到站内错误页（文案「网络连接已断开」），恢复网络后重试正常。 */
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req).catch(function () {
+        return caches.match('/error.html').then(function (c) {
+          if (c) return c;
+          /* 极端情况：连 /error.html 都没缓存到（install 还没跑完就断网）→ 返回一份最小内联提示，仍不走浏览器默认页 */
+          return new Response(
+            '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>网络连接已断开</title>' +
+            '<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:"Microsoft YaHei",system-ui,sans-serif;background:#f2f7fd;color:#222}' +
+            'h1{font-size:18px;font-weight:600;margin:0 0 12px}p{font-size:14px;color:#666;margin:0 0 24px}a{font-size:14px;color:#1976D2}</style></head>' +
+            '<body><h1>网络连接已断开</h1><p>请检查网络后重试</p><a href="/">返回导航页</a></body></html>',
+            { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+          );
+        });
+      })
+    );
+    return;
+  }
 
   /* v542（老板反复反馈"改了看不到"的根因）：JS / CSS 改【网络优先】。
      原来是缓存优先——部署后第一次访问仍然用旧脚本旧样式，要刷新第二次才更新；

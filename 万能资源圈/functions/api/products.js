@@ -78,7 +78,7 @@ export async function onRequestGet(context) {
     const { results: vrows } = await env.DB.prepare('SELECT * FROM product_variants WHERE product_id = ? ORDER BY sort ASC, id ASC').bind(singleId).all();
     item.variants = (vrows || []).filter((v) => !v.is_hidden).map(cleanVariantPublic);
     const singleResp = new Response(JSON.stringify({ ok: true, product: item }), {
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20' },
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=20', 'X-Content-Type-Options': 'nosniff' },
     });
     return singleResp;
   }
@@ -199,6 +199,8 @@ export async function onRequestGet(context) {
     headers: {
       'Content-Type': 'application/json',
       'Cache-Control': 'public, max-age=20',
+      /* v7.12（B-09）：自建 Response 也要带防嗅探头（原来只有 json() 出来的接口有） */
+      'X-Content-Type-Options': 'nosniff',
       'X-Pub-Cache': 'miss',
     },
   });

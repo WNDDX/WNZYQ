@@ -14,6 +14,9 @@
  *   超级管理员不受影响（`can()` 里 role==='super' 直接 true，catAllowed 也直接 true）。
  */
 import { audit, json, productScopeOk, requirePerm, readJSON, ensureCodeIssuesTable, ensureVariantColumns, issueCodeForVariant } from '../../_utils.js';
+/* v7.12（L-01）：作废逻辑已抽到共享模块 `_codes.js`，variants/[id].js 改码时用**同一份**实现
+   （原来只有本文件有 revokeStaleIssues，后台在类型表单里改码完全没有作废动作 → 旧码继续可用）。 */
+import { ensureRevokedColumn, revokeStaleIssues } from '../../_codes.js';
 
 /* ===== v8xx（遗留问题 3：换码不作废旧码 → 设备上限被成倍放大）=====
    现状（改前）：「复制即换码」只做两件事 —— 把旧码记一条 issued、面板换一个新码。
@@ -35,37 +38,7 @@ import { audit, json, productScopeOk, requirePerm, readJSON, ensureCodeIssuesTab
      按类型计数会让第二个客户因为上一台设备占满而绑不上，属于产品决策，不在本次修复范围。
      详见交付报告。
    ================================================================= */
-let __revokedColEnsured = false;
-/** 幂等补 code_issues.revoked_at 列（老库没有；补不上就降级为只改 status，不影响主流程）。 */
-async function ensureRevokedColumn(env) {
-  if (__revokedColEnsured) return;
-  try {
-    await env.DB.prepare('ALTER TABLE code_issues ADD COLUMN revoked_at TEXT').run();
-  } catch (e) { /* 列已存在 = 正常路径；其它错误也不拦主流程 */ }
-  __revokedColEnsured = true;
-}
-
-/** 作废该类型下除 keepCode 以外的所有 issued 码。返回作废条数。 */
-async function revokeStaleIssues(env, variantId, keepCode) {
-  const keep = String(keepCode || '').toLowerCase();
-  try {
-    const r = await env.DB.prepare(
-      "UPDATE code_issues SET status = 'revoked', revoked_at = datetime('now') WHERE variant_id = ? AND status = 'issued' AND LOWER(code) <> ?"
-    ).bind(variantId, keep).run();
-    return (r && r.meta && r.meta.changes) || 0;
-  } catch (e) {
-    /* 极端情况：revoked_at 列补不上（库只读等）——降级为只改状态，作废本身不能丢 */
-    try {
-      const r2 = await env.DB.prepare(
-        "UPDATE code_issues SET status = 'revoked' WHERE variant_id = ? AND status = 'issued' AND LOWER(code) <> ?"
-      ).bind(variantId, keep).run();
-      return (r2 && r2.meta && r2.meta.changes) || 0;
-    } catch (e2) {
-      console.error('v8xx 换码作废旧码失败（不拦发码）:', e2 && e2.message);
-      return 0;
-    }
-  }
-}
+/* v7.12：ensureRevokedColumn / revokeStaleIssues 已搬到 functions/_codes.js（见文件头 import）。 */
 
 export async function onRequestPost(context) {
   const { env, request } = context; await (await import('../../_utils.js')).ensureAdminUsers(env);

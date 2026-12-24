@@ -281,6 +281,8 @@ export async function purgeExpiredRecycle(env) {
           env.DB.prepare('DELETE FROM categories WHERE id = ?').bind(r.id)
         ]);
         out.categories++;
+        /* v7.12（L-02）：分类已物理删除 → 它在「分类→资源」恢复映射表里的名单也没用了，清掉 */
+        try { await env.DB.prepare('DELETE FROM category_restore_map WHERE cat_id = ?').bind(r.id).run(); } catch (eMap) { /* 表未建过=正常 */ }
       } catch (eC) { console.error('到期清理分类失败（跳过该条，不影响后续）:', eC && eC.message); }
     }
   } catch (e) { console.error('到期清理：查询到期分类失败:', e && e.message); }
