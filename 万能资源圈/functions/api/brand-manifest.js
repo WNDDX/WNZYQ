@@ -21,8 +21,7 @@ const DEFAULT_DESC = '汇聚软件工具、在线课程、电子书、游戏点�
 const THEME_COLOR = '#1976D2';
 
 /** 按扩展名推断 MIME（推断不出按 png） */
-function iconTypeOf(url) {
-  const s = String(url || '').split('?')[0].toLowerCase();
+function iconTypeOf(url) {  const s = String(url || '').split('?')[0].toLowerCase();
   if (/\.svg$/.test(s)) return 'image/svg+xml';
   if (/\.webp$/.test(s)) return 'image/webp';
   if (/\.jpe?g$/.test(s)) return 'image/jpeg';
@@ -36,6 +35,16 @@ function iconSizeOf(url) {
   return '512x512';
 }
 
+/** v7.12（线上旧数据实测）：settings 里历史存过不带前导斜杠的 `assets/images/logo.png`。
+    manifest 里的 src 是相对 /api/ 解析的（→ /api/assets/... 404），所以这里统一补成站点根路径；
+    http(s)/data 外链保持原样。 */
+function normLogo(u) {
+  const s = String(u == null ? '' : u).trim().slice(0, 500);
+  if (!s) return '';
+  if (/^(?:https?:)?\/\//i.test(s) || /^data:/i.test(s) || s.charAt(0) === '/') return s;
+  return '/' + s;
+}
+
 export async function onRequestGet(context) {
   const { env } = context;
   let name = FALLBACK_NAME;
@@ -46,7 +55,7 @@ export async function onRequestGet(context) {
     const map = {};
     for (const r of (results || [])) map[r.key] = r.value;
     if (map.shop_name && String(map.shop_name).trim()) name = String(map.shop_name).trim().slice(0, 20);
-    if (map.shop_logo && String(map.shop_logo).trim()) logo = String(map.shop_logo).trim().slice(0, 500);
+    if (map.shop_logo && String(map.shop_logo).trim()) logo = normLogo(map.shop_logo) || FALLBACK_ICON;
     if (map.shop_slogan && String(map.shop_slogan).trim()) desc = String(map.shop_slogan).trim().slice(0, 120);
     /* 只用 PUBLIC_SETTING_KEYS 里确认公开的键（防未来有人往 settings 里塞敏感键被这里读出来） */
     if (PUBLIC_SETTING_KEYS.indexOf('shop_name') === -1) name = FALLBACK_NAME;

@@ -145,7 +145,11 @@ async function __brandOf(env) {
     const m = {};
     for (const r of (results || [])) m[r.key] = r.value;
     const name = (m.shop_name && String(m.shop_name).trim()) ? String(m.shop_name).trim().slice(0, 20) : BRAND_DEFAULT.name;
-    const logo = (m.shop_logo && String(m.shop_logo).trim()) ? String(m.shop_logo).trim().slice(0, 500) : BRAND_DEFAULT.logo;
+    const logoRaw = (m.shop_logo && String(m.shop_logo).trim()) ? String(m.shop_logo).trim().slice(0, 500) : '';
+    /* v7.12（线上旧数据实测）：历史值可能是不带前导斜杠的 `assets/images/logo.png` ——
+       写进 og:image / JSON-LD 会拼成 https://站点assets/...（缺斜杠）或相对路径，分享卡片图裂。
+       统一补成站点根路径（外链 http(s)/data 保持原样）。 */
+    const logo = logoRaw ? ((/^(?:https?:)?\/\//i.test(logoRaw) || /^data:/i.test(logoRaw) || logoRaw.charAt(0) === '/') ? logoRaw : '/' + logoRaw) : BRAND_DEFAULT.logo;
     return { name: name, logo: logo };
   } catch (e) {
     return Object.assign({}, BRAND_DEFAULT);

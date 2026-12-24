@@ -4929,6 +4929,7 @@ try {
 opts = opts || {};
 var name = __brandTxt(opts.name) || DEF_NAME;
 var rawLogo = __brandTxt(opts.logo);
+if (rawLogo && !/^(?:https?:)?\/\//i.test(rawLogo) && !/^data:/i.test(rawLogo) && rawLogo.charAt(0) !== '/') rawLogo = '/' + rawLogo;
 var logo = rawLogo || DEF_LOGO;
 var customLogo = !__brandIsDefLogo(rawLogo);
 var logoAbs = logo;

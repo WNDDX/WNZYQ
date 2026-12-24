@@ -262,6 +262,9 @@ window.__pullRefresh = {};
   try {
    name = txt(name) || DEF_NAME;
    var raw = txt(logo);
+   /* v7.12（线上旧数据实测）：历史值可能没前导斜杠（assets/images/logo.png）——补成站点根路径，
+      否则深层路径下相对路径会 404；补完正好命中默认图标规则，不覆盖默认 favicon。 */
+   if (raw && !/^(?:https?:)?\/\//i.test(raw) && !/^data:/i.test(raw) && raw.charAt(0) !== '/') raw = '/' + raw;
    var logoUrl = raw || '/assets/images/logo.png';
    var custom = !!raw && !DEF_LOGO_RE.test(raw);
    var full = name + '・错误';
