@@ -673,8 +673,8 @@ return;
 cdEl.addEventListener('click', function (ev) {
 ev.stopPropagation();
 if (cdEl.disabled || window.__issueInFlight) return;
-cdEl.disabled = true; if (window.__btnBusy) window.__btnBusy(cdEl, '发码中'); else cdEl.textContent = '发码中';
-__issueCode(cvObj, function () { renderCodePanel(variants); });
+if (window.__btnBusy) window.__btnBusy(cdEl);
+__issueCode(cvObj, function () { if (window.__btnIdle) window.__btnIdle(cdEl); renderCodePanel(variants); });
 });
 })(v, cd);
 } else {
@@ -975,10 +975,12 @@ return;
 }
 if (action === 'changePrice') {
 __bDone(action);
-showInput('批量修改价格', '输入新价格（数字，0表示免费）', '请输入新价格', function (priceInput) {
-if (priceInput === null || priceInput === '') return;
+showInput('批量修改价格', '输入新价格（数字，0表示免费）', '请输入新价格', function (priceInput, done) {
+var fin = function () { try { if (typeof done === 'function') done(); } catch (e) {} };
+if (priceInput === null || priceInput === '') { fin(); return; }
 var newPrice = Number(priceInput);
-if (isNaN(newPrice) || newPrice < 0) { toast('请输入有效的价格', 'error'); return; }
+if (isNaN(newPrice) || newPrice < 0) { fin(); toast('请输入有效的价格', 'error'); return; }
+fin();
 showConfirm('批量修改价格', '共 ' + ids.length + ' 个资源，改完立即生效', function (closeConfirm) {
 api('admin/batch', { method: 'POST', body: JSON.stringify({ ids: ids, action: 'changePrice', price: newPrice }) }).then(function (res) {
 closeConfirm();

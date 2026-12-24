@@ -21,6 +21,7 @@
  */
 import { deleteBucketImages, ensureSoftDelete, json, productScopeOk, readJSON, requireAuth, requirePerm } from '../../_utils.js';
 import { parsePerms, can } from '../../_perms.js';
+import { CATEGORY_NAME_MAX, categoryExists, lengthLimitMsg } from '../../_validate.js';
 
 export async function onRequestPost(context) {
   const { env, request } = context;
@@ -57,8 +58,10 @@ export async function onRequestPost(context) {
     if (au instanceof Response) return au;
 
     if (action === 'import.category') {
-      const name = String(b.name || '').trim().slice(0, 60);
+      const name = String(b.name || '').trim();
       if (!name) return json({ ok: false, msg: '分类名不能为空' }, 400);
+      /* 问题 9（规范 OPT-01）：批量导入新建分类同样 50 字上限（原来静默 slice 到 60） */
+      { const _nErr = lengthLimitMsg(name, CATEGORY_NAME_MAX, '分类名称'); if (_nErr) return json({ ok: false, msg: _nErr }, 400); }
       const parentId = Number(b.parent_id) || 0;
       /* v7xx（权限审计 M2：同一动作两条路、锁只装在一条路上）：
          categories.js POST 有「父分类必须在授权范围内」的检查（v440 复检专门补的），
@@ -185,6 +188,8 @@ export async function onRequestPost(context) {
   } else if (action === 'changeCat') {
     const cid = Number(b.cid);
     if (isNaN(cid)) return json({ ok: false, msg: '请提供分类 ID' }, 400);
+    /* DEF-02：批量挪分类同样校验目标分类存在（cid=0【全部】放行） */
+    if (!(await categoryExists(env, cid))) return json({ ok: false, msg: '所属分类不存在' }, 400);
     for (const c of chunks) {
       await env.DB.prepare(
         `UPDATE products SET cid = ?, updated_at = datetime('now') WHERE id IN (${ph(c)}) AND deleted_at IS NULL`

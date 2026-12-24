@@ -7,6 +7,7 @@
 
 import { json, normScheduleTime, requireAuth, requirePerm, ensureAdminUsers, readJSON, cleanProduct, cleanVariant, clearPublicCache, ensureSoftDelete, ensureProductColumns, ensureUpdatedBy, ensureVariantColumns, audit, checkContactUrl } from '../../../_utils.js';
 import { catAllowed, visibleCode, parsePerms } from '../../../_perms.js';
+import { PRODUCT_TITLE_MAX, categoryExists, lengthLimitMsg } from '../../../_validate.js';
 
 /* #116 范围锁：资源是否在当前身份的授权分类内 */
 async function scopeOk(env, auth, cid) {
@@ -153,6 +154,11 @@ export async function onRequestPut(context) {
   /* v587（第 2 条）：改成【传什么更新什么】之后，没传 cid 就不能拿 0 去比——否则会被当成"挪到未分类"而误拒。 */
   const cidGiven = (b.cid !== undefined && b.cid !== null);
   const newCid = cidGiven ? (Number(b.cid) || 0) : Number(currentRow.cid);
+  /* DEF-02：写 products.cid 前校验目标分类存在且未删（cid=0 放行）。传了 cid 就校验，
+     即使是同一个值——避免把失效分类继续写回库。 */
+  if (cidGiven && !(await categoryExists(env, newCid))) {
+    return json({ ok: false, msg: '所属分类不存在' }, 400);
+  }
   if (cidGiven && newCid !== Number(currentRow.cid)) {
     const { can } = await import('../../../_perms.js');
     if (!can('products.moveCat', auth.role, myPerms)) return json({ ok: false, msg: '该功能未开放' }, 403);
@@ -233,8 +239,12 @@ export async function onRequestPut(context) {
   if (!_sets.length) return json({ ok: false, msg: '未提供需更新的字段' }, 400);
 
   /* 标题：只有【传了标题】才校验非空；没传就保持原值（不能因为一个定时任务请求就被拒） */
-  if (_doneCols['title'] && !String(b.title || '').trim()) {
-    return json({ ok: false, msg: '资源标题不能为空' }, 400);
+  if (_doneCols['title']) {
+    const _t = String(b.title || '').trim();
+    if (!_t) return json({ ok: false, msg: '资源标题不能为空' }, 400);
+    /* 问题 9（规范 OPT-01）：标题上限 100 字 */
+    const _tErr = lengthLimitMsg(_t, PRODUCT_TITLE_MAX, '资源标题');
+    if (_tErr) return json({ ok: false, msg: _tErr }, 400);
   }
 
   _sets.push('updated_by=?'); _binds.push(auth.username);
@@ -265,10 +275,12 @@ export async function onRequestDelete(context) {
   // R31-#7：删除资源前先取出图片字段，删除后联动清理图仓里的自有图片（外链图不归我们管，跳过）
   // R36：清理范围扩到详情视频 + 类型（desc/img/video/resource_code 之外的富文本字段）
   /* v439 #68：删除改软删除（进回收站保 60 天，到期由日清扫彻底清）——文件/类型/统计保留可恢复 */
-  const row = await env.DB.prepare('SELECT title, cid FROM products WHERE id = ?').bind(id).first();
-  if (row && !(await scopeOk(env, auth, row.cid))) return json({ ok: false, msg: '该功能未开放' }, 403);
-  await env.DB.prepare("UPDATE products SET deleted_at = datetime('now') WHERE id = ?").bind(id).run();
-  await audit(env, request, '删除资源（进回收站）', row ? row.title : ('#' + id));
+  /* v7.10（OPT-02）：删除前先确认目标存在且未删 —— 不存在直接 404，不写“删除成功”审计噪声 */
+  const row = await env.DB.prepare('SELECT title, cid FROM products WHERE id = ? AND deleted_at IS NULL').bind(id).first();
+  if (!row) return json({ ok: false, msg: '资源不存在或已删除' }, 404);
+  if (!(await scopeOk(env, auth, row.cid))) return json({ ok: false, msg: '该功能未开放' }, 403);
+  await env.DB.prepare("UPDATE products SET deleted_at = datetime('now') WHERE id = ? AND deleted_at IS NULL").bind(id).run();
+  await audit(env, request, '删除资源（进回收站）', row.title || ('#' + id));
 
   await clearPublicCache(request);
   return json({ ok: true });

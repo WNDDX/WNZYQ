@@ -322,6 +322,91 @@ function normMedia(raw) {
   })).filter(x => /^https?:\/\//i.test(x.u)));
 }
 
+/**
+ * 采集池列表查询（v7.10 问题13 / 规范 OPT-05：查看不该算「提交」）
+ *
+ * 背景：打开资源采集弹窗只是**读**，原来也发 `POST /api/admin/external {op:'goods.list'}`，
+ *   每一眼查看都在日志/审计里落一条「提交」记录，看久了分不清谁真的改过东西。
+ *   现在 POST 的 goods.list 分支与 GET 读路径共用这一份实现（唯一源，行为完全一致），
+ *   后台/脚本可以走 `GET /api/admin/external?op=goods.list&page=…`；老 POST 调用保持可用（兼容历史）。
+ *
+ * @param {object} env Workers 环境（要 env.DB）
+ * @param {object} auth 已通过 `external.view` 的 auth 对象（用 role / username 做范围约束）
+ * @param {object} p 入参：{ platform_id, status, q, page, page_size }（page 传 0/空 = 老口径 LIMIT 300）
+ * @returns {Promise<Response>} JSON 响应
+ */
+async function goodsListQuery(env, auth, p) {
+  const q0 = p || {};
+  const pid = Number(q0.platform_id || 0) || 0;
+  const st = String(q0.status || '').slice(0, 12);
+  /* v7.8（审计 B 尾巴）：支持**服务端真分页** —— 传 `page`（≥1）才启用：
+       入参 page / page_size（clamp 1..100，默认 20）/ q（≤60 字，title|platform|src_url 模糊）/ platform_id / status
+       回参 { ok, goods, total, page, page_size, totalPages }
+     **不传 page 的老调用（脚本 / 其它入口）行为一字不变**：LIMIT 300 + total/limit/truncated（见下）。 */
+  const pageReq = Math.floor(Number(q0.page || 0));
+  const usePaging = pageReq > 0;
+  const pageSize = Math.min(100, Math.max(1, Math.floor(Number(q0.page_size || 20)) || 20));
+  let whereG = '1=1';
+  const binds = [];
+  if (pid) { whereG += ' AND platform_id = ?' + (binds.length + 1); binds.push(pid); }
+  if (st) { whereG += ' AND status = ?' + (binds.length + 1); binds.push(st); }
+  if (auth.role !== 'super') { whereG += ' AND created_by = ?' + (binds.length + 1); binds.push(auth.username); }
+  /* 搜索只在服务端分页路径生效（老的「不带 page」调用不传 q，口径不变） */
+  const qs = String(q0.q || '').trim().slice(0, 60);
+  if (usePaging && qs) {
+    const n = binds.length + 1;
+    whereG += ' AND (title LIKE ?' + n + ' OR platform LIKE ?' + (n + 1) + ' OR src_url LIKE ?' + (n + 2) + ')';
+    binds.push('%' + qs + '%', '%' + qs + '%', '%' + qs + '%');
+  }
+  const fromG = ' FROM external_goods WHERE ' + whereG;
+  const cntStmtG = binds.length ? env.DB.prepare('SELECT COUNT(*) AS n' + fromG).bind(...binds) : env.DB.prepare('SELECT COUNT(*) AS n' + fromG);
+  const cntRowG = await cntStmtG.first();
+  const goodsTotal = Number((cntRowG && cntRowG.n) || 0);
+
+  if (usePaging) {
+    /* 页码夹在 [1, totalPages]：越界页不报错，等价于最后一页（前端会拿回 page 自校正） */
+    const totalPages = Math.max(1, Math.ceil(goodsTotal / pageSize));
+    const page = Math.min(pageReq, totalPages);
+    const offset = (page - 1) * pageSize;
+    const qp = 'SELECT *' + fromG + ' ORDER BY id DESC LIMIT ?' + (binds.length + 1) + ' OFFSET ?' + (binds.length + 2);
+    const rsP = await env.DB.prepare(qp).bind(...binds, pageSize, offset).all();
+    /* v7.8：前端「平台台账」每个平台的『N 个资源』原来数的是已载入的整包；分页后只能数当前页 →
+       这里给一份按 platform_id 分组的**全量**计数（只受 created_by 权限范围约束，不受当前筛选影响，
+       与改造前 S.goods 的口径一致）。失败就给空对象（前端退回数当前页）。 */
+    let byPlat = {};
+    try {
+      const bpSql = 'SELECT platform_id AS pid, COUNT(*) AS n FROM external_goods WHERE 1=1'
+        + (auth.role !== 'super' ? ' AND created_by = ?1' : '') + ' GROUP BY platform_id';
+      const bpStmt = auth.role !== 'super' ? env.DB.prepare(bpSql).bind(auth.username) : env.DB.prepare(bpSql);
+      const bpr = await bpStmt.all();
+      ((bpr && bpr.results) || []).forEach(function (x) { byPlat[String(x.pid)] = Number(x.n) || 0; });
+    } catch (eBP) { byPlat = {}; }
+    return json({
+      ok: true,
+      goods: (rsP && rsP.results) || [],
+      total: goodsTotal,
+      page: page,
+      page_size: pageSize,
+      totalPages: totalPages,
+      byPlatform: byPlat
+    });
+  }
+
+  /* 老路径（不带 page）：仍是一次最多 300 条 + total/limit/truncated。
+     v7.7（审计 B）：原来 LIMIT 300 静默截断（超 300 条就丢、前端也不知道「还有更多」）。 */
+  const GOODS_LIMIT = 300;
+  const q = 'SELECT *' + fromG + ' ORDER BY id DESC LIMIT ' + GOODS_LIMIT;
+  const stmt = binds.length ? env.DB.prepare(q).bind(...binds) : env.DB.prepare(q);
+  const { results } = await stmt.all();
+  return json({
+    ok: true,
+    goods: results || [],
+    total: goodsTotal,
+    limit: GOODS_LIMIT,
+    truncated: goodsTotal > GOODS_LIMIT
+  });
+}
+
 /* ===== GET：平台档案 + 链接列表 ===== */
 export async function onRequestGet(context) {
   const { env, request } = context;
@@ -331,6 +416,18 @@ export async function onRequestGet(context) {
     if (auth instanceof Response) return auth;
 
     const url = new URL(request.url);
+    /* v7.10（问题13 / 规范 OPT-05）：采集池列表支持 GET 读取 —— 打开【资源采集】只是查看，
+       不该每次都发一条 POST 留下「提交」记录。老 POST {op:'goods.list'} 保持兼容，
+       GET 与 POST 共用 goodsListQuery 同一份实现（不复制逻辑，两路口径不会漂移）。 */
+    if (String(url.searchParams.get('op') || '') === 'goods.list') {
+      return await goodsListQuery(env, auth, {
+        platform_id: url.searchParams.get('platform_id'),
+        status: url.searchParams.get('status'),
+        q: url.searchParams.get('q'),
+        page: url.searchParams.get('page'),
+        page_size: url.searchParams.get('page_size')
+      });
+    }
     const pf = Number(url.searchParams.get('platform') || 0) || 0;
     const status = String(url.searchParams.get('status') || '').slice(0, 12);
     const q = String(url.searchParams.get('q') || '').trim().slice(0, 40);
@@ -921,6 +1018,7 @@ export async function onRequestPost(context) {
         ok: true, found: list.length, added, dup, saved: cap, bytes: pg.text.length,
         missing_marked: _ing.missing_marked, auto_hidden: _ing.auto_hidden, partial: _ing.partial,
         partial_reason: _ing.partial_reason || '', restored: _ing.restored,
+        pool_cleaned: _ing.cleaned || 0,
         alive: _ing.alive, matched: _ing.matched,
         /* v781：同步失败如实上报。**刻意不用 ok:false**——采集本身是成功的（商品已入库），
            回 ok:false 会让老板以为一条都没采到、反复重采；而同步是派生状态，下次采集会重算重试。
@@ -935,77 +1033,12 @@ export async function onRequestPost(context) {
       });
     }
 
+    /* v7.10（问题13 / 规范 OPT-05）：goods.list 查询统一走 goodsListQuery（与 GET 读路径同一份实现）；
+       POST 保留只为兼容历史调用，新的只读入口用 GET /api/admin/external?op=goods.list */
     if (op === 'goods.list') {
       const authG = await requirePerm(env, request, 'external.view');
       if (authG instanceof Response) return authG;
-      const pid = Number(b.platform_id || 0) || 0;
-      const st = String(b.status || '').slice(0, 12);
-      /* v7.8（审计 B 尾巴）：支持**服务端真分页** —— 传 `page`（≥1）才启用：
-           入参 page / page_size（clamp 1..100，默认 20）/ q（≤60 字，title|platform|src_url 模糊）/ platform_id / status
-           回参 { ok, goods, total, page, page_size, totalPages }
-         **不传 page 的老调用（脚本 / 其它入口）行为一字不变**：LIMIT 300 + total/limit/truncated（见下）。 */
-      const pageReq = Math.floor(Number(b.page || 0));
-      const usePaging = pageReq > 0;
-      const pageSize = Math.min(100, Math.max(1, Math.floor(Number(b.page_size || 20)) || 20));
-      let whereG = '1=1';
-      const binds = [];
-      if (pid) { whereG += ' AND platform_id = ?' + (binds.length + 1); binds.push(pid); }
-      if (st) { whereG += ' AND status = ?' + (binds.length + 1); binds.push(st); }
-      if (auth0.role !== 'super') { whereG += ' AND created_by = ?' + (binds.length + 1); binds.push(auth0.username); }
-      /* 搜索只在服务端分页路径生效（老的「不带 page」调用不传 q，口径不变） */
-      const qs = String(b.q || '').trim().slice(0, 60);
-      if (usePaging && qs) {
-        const n = binds.length + 1;
-        whereG += ' AND (title LIKE ?' + n + ' OR platform LIKE ?' + (n + 1) + ' OR src_url LIKE ?' + (n + 2) + ')';
-        binds.push('%' + qs + '%', '%' + qs + '%', '%' + qs + '%');
-      }
-      const fromG = ' FROM external_goods WHERE ' + whereG;
-      const cntStmtG = binds.length ? env.DB.prepare('SELECT COUNT(*) AS n' + fromG).bind(...binds) : env.DB.prepare('SELECT COUNT(*) AS n' + fromG);
-      const cntRowG = await cntStmtG.first();
-      const goodsTotal = Number((cntRowG && cntRowG.n) || 0);
-
-      if (usePaging) {
-        /* 页码夹在 [1, totalPages]：越界页不报错，等价于最后一页（前端会拿回 page 自校正） */
-        const totalPages = Math.max(1, Math.ceil(goodsTotal / pageSize));
-        const page = Math.min(pageReq, totalPages);
-        const offset = (page - 1) * pageSize;
-        const qp = 'SELECT *' + fromG + ' ORDER BY id DESC LIMIT ?' + (binds.length + 1) + ' OFFSET ?' + (binds.length + 2);
-        const rsP = await env.DB.prepare(qp).bind(...binds, pageSize, offset).all();
-        /* v7.8：前端「平台台账」每个平台的『N 个资源』原来数的是已载入的整包；分页后只能数当前页 →
-           这里给一份按 platform_id 分组的**全量**计数（只受 created_by 权限范围约束，不受当前筛选影响，
-           与改造前 S.goods 的口径一致）。失败就给空对象（前端退回数当前页）。 */
-        let byPlat = {};
-        try {
-          const bpSql = 'SELECT platform_id AS pid, COUNT(*) AS n FROM external_goods WHERE 1=1'
-            + (auth0.role !== 'super' ? ' AND created_by = ?1' : '') + ' GROUP BY platform_id';
-          const bpStmt = auth0.role !== 'super' ? env.DB.prepare(bpSql).bind(auth0.username) : env.DB.prepare(bpSql);
-          const bpr = await bpStmt.all();
-          ((bpr && bpr.results) || []).forEach(function (x) { byPlat[String(x.pid)] = Number(x.n) || 0; });
-        } catch (eBP) { byPlat = {}; }
-        return json({
-          ok: true,
-          goods: (rsP && rsP.results) || [],
-          total: goodsTotal,
-          page: page,
-          page_size: pageSize,
-          totalPages: totalPages,
-          byPlatform: byPlat
-        });
-      }
-
-      /* 老路径（不带 page）：仍是一次最多 300 条 + total/limit/truncated。
-         v7.7（审计 B）：原来 LIMIT 300 静默截断（超 300 条就丢、前端也不知道「还有更多」）。 */
-      const GOODS_LIMIT = 300;
-      const q = 'SELECT *' + fromG + ' ORDER BY id DESC LIMIT ' + GOODS_LIMIT;
-      const stmt = binds.length ? env.DB.prepare(q).bind(...binds) : env.DB.prepare(q);
-      const { results } = await stmt.all();
-      return json({
-        ok: true,
-        goods: results || [],
-        total: goodsTotal,
-        limit: GOODS_LIMIT,
-        truncated: goodsTotal > GOODS_LIMIT
-      });
+      return await goodsListQuery(env, authG, b);
     }
 
     /* 粘一条 / 手动加一条进池（find.one 抓到的东西落库） */
@@ -1159,6 +1192,8 @@ export async function onRequestPost(context) {
 
     /* 状态判定（v79c 证据分级）：
        入参可以用 b.text/b.html（页面原文）或 b.result/b.status（抓取层结果：timeout/network/403/5xx…）。
+       v7.10（CAP-01）：都【未传】时由服务器抓这条 url（fetchPage，与采集同一套）再走同一套 judgeLinkPage 判定，
+       浏览器抓不了外站（CORS/登录墙），后台 UI 只需传 { op:'link.check', id }。
        规则见 judgeLinkPage / linkFailKind：抓取失败/被拦/验证页/空响应只累计 check_fails、保留原状态；
        只有标题或商品状态区明确写「已售出/已下架/已删除」才判对应状态；正文里出现的下架词不改状态。 */
     if (op === 'link.check') {
@@ -1170,7 +1205,29 @@ export async function onRequestPost(context) {
       const cur = String(row.status || 'onsale');
       const prevFails = Number(row.check_fails || 0) || 0;
 
-      const failKind = linkFailKind(b);
+      /* 客户端是否提供了抓取证据（text/html 页面原文，或 result/fail/status 抓取层结果） */
+      const clientProvided = !!(b && (b.text != null || b.html != null || b.result != null || b.fail != null || b.status != null));
+      let failKind = '';
+      let pageText = '';
+      if (clientProvided) {
+        failKind = linkFailKind(b);
+        pageText = String(b.text || b.html || '').slice(0, 20000);
+      } else {
+        /* v7.10（CAP-01）：服务端抓页 —— 超时/403/5xx/空响应 → uncertain 保留原状态；
+           HTTP 404/410 累计 check_fails，连续 2 次才判 broken（与客户端口径完全一致）。 */
+        let pg = null;
+        try { pg = await fetchPage(String(row.url || ''), 15000); }
+        catch (eF) { pg = { ok: false, status: 0, text: '', aborted: true }; }
+        if (!pg || !pg.ok) {
+          if (!pg || pg.aborted || !pg.status) failKind = 'timeout';
+          else failKind = linkFailKind({ status: pg.status });
+          if (!failKind) failKind = 'network';
+        } else {
+          pageText = String(pg.text || '').slice(0, 20000);
+          if (!pageText.trim()) failKind = 'empty';
+        }
+      }
+
       let status = cur, fails = 0, hit = '', label = '', verdict = '', reason = '', uncertain = false;
       if (failKind) {
         uncertain = true;
@@ -1183,7 +1240,7 @@ export async function onRequestPost(context) {
           reason = (LINK_FAIL_LABEL[failKind] || 'HTTP 404') + ' 连续 ' + fails + ' 次 → 判定链接失效';
         }
       } else {
-        const j = judgeLinkPage(String(b.text || b.html || '').slice(0, 20000));
+        const j = judgeLinkPage(pageText);
         verdict = j.verdict; hit = j.hit; label = j.label; reason = j.reason;
         if (j.fail) {
           uncertain = true;
@@ -1321,6 +1378,10 @@ export async function ensureCollect(env) {
    或页面/接口声明总数大于本轮解析条数 → 本轮视为「没抓全」，不记缺失、不隐藏。
    所有判定可自愈：下次采到 → missing=0 / auto_hidden=0 / products.is_hidden=0。 */
 export const MISSING_HIDE_THRESHOLD = 2;   /* 连续 2 轮没采到才自动隐藏 */
+/* v7.10（问题13）：采集池不堆积 —— 未发布（used_product_id=0 且非 used）条目连续 3 轮没见到自动清理。
+   missing=1 本轮未见到、missing=2 源站已移除（后台提示），到 3 才认定已下架很久、清出池子。
+   已发布/已使用条目绝不删；partial（没抓全）轮次不清理。 */
+export const MISSING_CLEANUP_THRESHOLD = 3;
 const MISSING_CAP = 99;                     /* missing 上限，防无限累加 */
 const TRACK_PARAM_RE = /^(?:utm_[a-z0-9_]*|gclid|fbclid|msclkid|spm|scm|from|share|share_from|source|ref|refer|referrer|_t|ts|timestamp|scene|clicktime|sdclkid|isappinstalled|_openid)$/i;
 
@@ -1408,12 +1469,12 @@ export async function ingestGoodsList(env, pf, list, opt) {
   /* 现有采集池一次读全，内存里认人：先 src_key/链接，再标题 */
   let rows = [], hasSrcKey = true;
   try {
-    const r = await env.DB.prepare('SELECT id, title, src_url, src_key, last_seen_at, missing, auto_hidden, used_product_id FROM external_goods WHERE platform_id=?').bind(pid).all();
+    const r = await env.DB.prepare('SELECT id, title, src_url, src_key, last_seen_at, missing, auto_hidden, used_product_id, status FROM external_goods WHERE platform_id=?').bind(pid).all();
     rows = (r && r.results) || [];
   } catch (e1) {
     hasSrcKey = false;
     try {
-      const r2 = await env.DB.prepare("SELECT id, title, src_url, '' AS src_key, last_seen_at, missing, auto_hidden, used_product_id FROM external_goods WHERE platform_id=?").bind(pid).all();
+      const r2 = await env.DB.prepare("SELECT id, title, src_url, '' AS src_key, last_seen_at, missing, auto_hidden, used_product_id, status FROM external_goods WHERE platform_id=?").bind(pid).all();
       rows = (r2 && r2.results) || [];
     } catch (e2) {
       out.sync_errors.push('读取采集池失败：' + ((e2 && e2.message) || '未知错误'));
@@ -1533,6 +1594,7 @@ export async function ingestGoodsList(env, pf, list, opt) {
   out.missing_marked = rec.missing_marked || 0;
   out.auto_hidden = rec.auto_hidden || 0;
   out.restored = rec.restored || 0;
+  out.cleaned = rec.pool_cleaned || 0;
   out.alive = rec.alive || 0;
   out.matched = rec.matched || 0;
   (rec.sync_errors || []).forEach(function (m) { out.sync_errors.push(m); });
@@ -1549,14 +1611,14 @@ export async function ingestGoodsList(env, pf, list, opt) {
  */
 export async function reconcilePlatform(env, pid, seenIds, opt) {
   opt = opt || {};
-  const out = { partial: false, partial_reason: '', missing_marked: 0, auto_hidden: 0, restored: 0, sync_errors: [], alive: 0, matched: 0 };
+  const out = { partial: false, partial_reason: '', missing_marked: 0, auto_hidden: 0, restored: 0, pool_cleaned: 0, sync_errors: [], alive: 0, matched: 0 };
   const pidN = Number(pid) || 0;
   if (!pidN) return out;
   const seen = (seenIds instanceof Set) ? seenIds : new Set(Array.isArray(seenIds) ? seenIds : []);
   let rows = Array.isArray(opt.rows) ? opt.rows : null;
   if (!rows) {
     try {
-      const r = await env.DB.prepare('SELECT id, title, src_url, last_seen_at, missing, auto_hidden, used_product_id FROM external_goods WHERE platform_id=?').bind(pidN).all();
+      const r = await env.DB.prepare('SELECT id, title, src_url, last_seen_at, missing, auto_hidden, used_product_id, status FROM external_goods WHERE platform_id=?').bind(pidN).all();
       rows = (r && r.results) || [];
     } catch (e) {
       out.sync_errors.push('读取采集池失败：' + ((e && e.message) || '未知错误'));
@@ -1594,7 +1656,12 @@ export async function reconcilePlatform(env, pid, seenIds, opt) {
     const old = Number(r.missing || 0) || 0;
     const isSeen = seen.has(r.id);
     const next = isSeen ? 0 : (partial ? old : Math.min(MISSING_CAP, old + 1));
-    return { id: r.id, old: old, next: next, seen: isSeen, autoHidden: Number(r.auto_hidden || 0) || 0, usedPid: Number(r.used_product_id || 0) || 0 };
+    return {
+      id: r.id, old: old, next: next, seen: isSeen,
+      autoHidden: Number(r.auto_hidden || 0) || 0,
+      usedPid: Number(r.used_product_id || 0) || 0,
+      used: (Number(r.used_product_id || 0) || 0) > 0 || String(r.status || '') === 'used'
+    };
   });
 
   const stmts = [];
@@ -1616,10 +1683,33 @@ export async function reconcilePlatform(env, pid, seenIds, opt) {
   }
   out.missing_marked = plan.filter(function (x) { return x.next > x.old; }).length;
 
-  /* 恢复：本轮见到（missing 归零）或历史上被系统自动藏过但现在没有缺失证据 → 放出来。
-     两条 UPDATE（auto_hidden + products.is_hidden）仍走 setAutoHidden 的一次 batch，保持同进同退。 */
+  /* v7.10（问题13）：采集池不堆积 —— 未发布且未使用、连续多轮（默认 ≥3）没见到的条目自动清理。
+     严格条件：本轮不是 partial（没抓全绝不误删）、next 达清理阈值、used_product_id=0 且 status≠used。
+     SQL 里再写一遍同样的保护条件（防内存判断与库不一致时误删已发布条目）。 */
+  if (!partial) {
+    const _cleanIds = plan
+      .filter(function (x) { return !x.used && x.next >= MISSING_CLEANUP_THRESHOLD; })
+      .map(function (x) { return x.id; });
+    if (_cleanIds.length) {
+      try {
+        for (let i = 0; i < _cleanIds.length; i += 80) {
+          const chunk = _cleanIds.slice(i, i + 80);
+          const ph = chunk.map(function () { return '?'; }).join(',');
+          const dr = await env.DB.prepare(
+            "DELETE FROM external_goods WHERE id IN (" + ph + ") AND used_product_id = 0 AND COALESCE(status,'') <> 'used'"
+          ).bind(...chunk).run();
+          out.pool_cleaned += Number((dr && dr.meta && dr.meta.changes) || 0);
+        }
+      } catch (eC) {
+        out.sync_errors.push('清理未发布采集条目失败：' + ((eC && eC.message) || '未知错误'));
+      }
+    }
+  }
+
+  /* 恢复：本轮【确实见到】（missing 归零）且历史上被系统自动藏过 → 放出来。
+     只认 x.seen：partial 轮没见到的条目不能凭旧 missing=0 误恢复（上次恢复失败留下的残留态）。 */
   for (const x of plan) {
-    if (x.next === 0 && x.autoHidden === 1) {
+    if (x.seen && x.next === 0 && x.autoHidden === 1) {
       try {
         const r = await setAutoHidden(env, x.id, x.usedPid, 0);
         if (!r.goods || (x.usedPid > 0 && !r.product)) {

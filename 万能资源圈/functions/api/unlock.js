@@ -23,8 +23,12 @@
  *
  * 响应：
  *   { ok: true, content, bound }        解锁成功（bound=本次是否新绑定）
- *   { ok: false, need_code: true }      有码且未绑定、请求未携带码（前台显示输入框）
+ *   { ok: false, need_code: true }      有码且未绑定、请求未携带码（前台显示输入框，HTTP 200 正常交互态）
  *   { ok: false, msg: '...' }           验证失败 / 超上限 / 资源不存在等
+ *
+ * v7.10（OPT-06 / STD-03）HTTP 状态码口径：
+ *   缺参/非法参数 400 · 商品/规格不存在或已下架 404 · 资源码错误/已失效/已过期 401（凭据无效）
+ *   绑定设备已满 409 · 触发限流 429 · 成功 200；业务失败响应体仍保留 { ok:false, msg } 兼容前端。
  *
  * 统计：resource_unlock 埋点仍由前台在内容渲染成功后统一上报（口径不变），本接口不写 stats。
  */
@@ -63,7 +67,7 @@ export async function onRequestPost(context) {
   const productId = Number(b.productId) || 0;
   const variantId = Number(b.variantId) || 0;
   const code = String(b.code || '').trim();
-  if (!productId || !variantId) {
+  if (!(productId > 0) || !(variantId > 0)) {
     return json({ ok: false, msg: '参数错误' }, 400);
   }
 
@@ -204,7 +208,8 @@ export async function onRequestPost(context) {
     }
     if (!issue) {
       wrongHit(getCookie(request, DEVICE_COOKIE)); /* v439 #98：错码计数 */
-      return json({ ok: false, msg: '资源码错误，请重试' }, 200, extraHeaders);
+      /* v7.10（OPT-06 / STD-03）：核对码错误从 HTTP 200 改为 401（凭据错误），响应体保留 {ok:false,msg} */
+      return json({ ok: false, msg: '资源码错误，请重试' }, 401, extraHeaders);
     }
   }
 
@@ -223,7 +228,7 @@ export async function onRequestPost(context) {
   if (String(issue.status || '') === 'revoked') {
     const isCurrentCode = codeLower === String(v.resource_code || '').trim().toLowerCase();
     if (!isCurrentCode) {
-      return json({ ok: false, msg: '资源码已失效，请向客服索取最新的码' }, 200, extraHeaders);
+      return json({ ok: false, msg: '资源码已失效，请向客服索取最新的码' }, 401, extraHeaders);
     }
     try {
       await env.DB.prepare(
@@ -233,7 +238,7 @@ export async function onRequestPost(context) {
       issue.in_window = 1;
     } catch (e) {
       console.error('v8xx 复活当前面板码失败:', e && e.message);
-      return json({ ok: false, msg: '资源码已失效，请向客服索取最新的码' }, 200, extraHeaders);
+      return json({ ok: false, msg: '资源码已失效，请向客服索取最新的码' }, 401, extraHeaders);
     }
   }
 
@@ -241,7 +246,7 @@ export async function onRequestPost(context) {
   // 已绑定设备走上方通行证路径不受影响（绑定 = 永久，跨 60 天照常解锁）
   // R243 条3：窗口判定改读合并 SELECT 带回的 in_window（不再单独发窗口查询）
   if (!issue.in_window) {
-    return json({ ok: false, msg: '资源码已过期，请联系客服' }, 200, extraHeaders);
+    return json({ ok: false, msg: '资源码已过期，请联系客服' }, 401, extraHeaders);
   }
 
   // 6. 码正确：绑定上限判定
@@ -296,7 +301,8 @@ export async function onRequestPost(context) {
       if (_mine > 0) {
         bound = true; /* 本设备已在绑定表里（并发重复提交）：幂等成功，不能报【已满】 */
       } else if (_now >= limit) {
-        return json({ ok: false, msg: '该码绑定设备已满（上限 ' + limit + ' 台），请联系客服。注意：换浏览器、无痕模式、清除缓存都会被识别为新设备' }, 200, extraHeaders);
+        /* v7.10（OPT-06）：绑定设备已满 → 409（业务冲突），响应体保留 {ok:false,msg} */
+        return json({ ok: false, msg: '该码绑定设备已满（上限 ' + limit + ' 台），请联系客服。注意：换浏览器、无痕模式、清除缓存都会被识别为新设备' }, 409, extraHeaders);
       } else {
         bound = false; /* 非预期情况：放行但不记绑定（沿用原来的降级语义） */
       }

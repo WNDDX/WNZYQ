@@ -282,32 +282,28 @@ else inp.accept = 'image/png,image/jpeg,image/webp,image/gif';
 inp.addEventListener('change', function () {
 var f = inp.files && inp.files[0];
 if (!f) return;
-var _origText = inputUploadBtn.textContent;
-inputUploadBtn.disabled = true;
 var cancelBtn = null;
+if (window.__btnBusy) window.__btnBusy(inputUploadBtn);
 var done = function (url, note) {
-inputUploadBtn.disabled = false;
+if (window.__btnIdle) window.__btnIdle(inputUploadBtn); else inputUploadBtn.disabled = false;
 if (cancelBtn && cancelBtn.parentNode) cancelBtn.parentNode.removeChild(cancelBtn);
 if (url) {
-inputUploadBtn.textContent = '✓ 完成';
-inputUploadBtn.style.background = 'var(--green-strong)';
-setTimeout(function () { inputUploadBtn.textContent = _origText; inputUploadBtn.style.background = ''; }, 1200);
+try {
+inputUploadBtn.classList.add('copy-ok');
+setTimeout(function () { inputUploadBtn.classList.remove('copy-ok'); }, 1200);
+} catch (eOk) { if (window.__silent) window.__silent(eOk); }
 inputValue.value = url;
 if (note) toast(note, 'info');
 inputOk.click();
-} else {
-inputUploadBtn.textContent = _origText;
 }
 };
 window.__upman.run(f, kind === 'video' ? 'video' : 'file', {
 onDone: function (url) { done(url); },
 onFail: function () {
-inputUploadBtn.disabled = false;
-inputUploadBtn.textContent = _origText;
+if (window.__btnIdle) window.__btnIdle(inputUploadBtn); else inputUploadBtn.disabled = false;
 },
 onCancel: function () {
-inputUploadBtn.disabled = false;
-inputUploadBtn.textContent = _origText;
+if (window.__btnIdle) window.__btnIdle(inputUploadBtn); else inputUploadBtn.disabled = false;
 }
 });
 });
@@ -315,8 +311,7 @@ inp.click();
 });
 var __inputBusy = false;
 function _resetInputBtn() {
-if (window.__btnIdle) window.__btnIdle(inputOk); else inputOk.textContent = '确定';
-inputOk.disabled = false;
+if (window.__btnIdle) window.__btnIdle(inputOk); else inputOk.disabled = false;
 __inputBusy = false;
 }
 window.closeInput = function () {
@@ -326,12 +321,15 @@ inputMask.classList.remove('open');
 inputOk.addEventListener('click', function () {
 if (__inputBusy) return;
 var val = inputValue.value;
-inputOk.disabled = true;
-if (window.__btnBusy) window.__btnBusy(inputOk, '处理中');
+if (window.__btnBusy) window.__btnBusy(inputOk);
 __inputBusy = true;
 var _timer = setTimeout(function () { _resetInputBtn(); inputMask.classList.remove('open'); }, 10000);
 var _done = function () { clearTimeout(_timer); window.closeInput(); };
-if (inputCallback) { var cb = inputCallback; inputCallback = null; cb(val, _done); }
+if (inputCallback) {
+var cb = inputCallback; inputCallback = null;
+try { cb(val, _done); } catch (eCb) { clearTimeout(_timer); _resetInputBtn(); if (window.__silent) window.__silent(eCb); }
+}
+else { clearTimeout(_timer); _resetInputBtn(); window.closeInput(); }
 });
 inputCancel.addEventListener('click', function () {
 if (__inputBusy) return;
@@ -419,6 +417,22 @@ var confirmCallback = null;
 var confirmCancelCallback = null;
 window.showConfirm = showConfirm;
 function showConfirm(title, msg, callback, cancelCallback) {
+if (typeof msg !== 'string') {
+if (typeof msg === 'function') {
+var _legacyMsg = (typeof title === 'string') ? title : '';
+var _legacyCb = msg;
+var _legacyCancel = (typeof callback === 'function') ? callback : null;
+title = '操作确认';
+msg = _legacyMsg;
+callback = _legacyCb;
+cancelCallback = _legacyCancel;
+if (window.__silent) window.__silent(new Error('showConfirm:legacy-signature'));
+} else {
+msg = (msg === null || msg === undefined) ? '' : String(msg);
+}
+}
+if (typeof callback !== 'function') callback = null;
+if (typeof cancelCallback !== 'function') cancelCallback = null;
 document.getElementById('confirmTitle').textContent = title || '操作确认';
 document.getElementById('confirmMsg').textContent = msg || '';
 confirmCallback = callback;
@@ -429,8 +443,8 @@ document.getElementById('confirmMask').classList.add('open');
 var __confirmBusy = false;
 function _resetConfirmBtn() {
 var okBtn = document.getElementById('confirmOk');
-if (window.__btnIdle) window.__btnIdle(okBtn); else okBtn.textContent = '确定';
-okBtn.disabled = false;
+if (!okBtn) { __confirmBusy = false; return; }
+if (window.__btnIdle) window.__btnIdle(okBtn); else okBtn.disabled = false;
 __confirmBusy = false;
 }
 window.closeConfirm = function () {
@@ -444,13 +458,15 @@ try { if (__confirmBusy) _resetConfirmBtn(); } catch (e) { if (window.__silent) 
 document.getElementById('confirmOk').addEventListener('click', function () {
 if (__confirmBusy) return;
 var okBtn = document.getElementById('confirmOk');
-var _origText = okBtn.textContent;
-okBtn.disabled = true;
-if (window.__btnBusy) window.__btnBusy(okBtn, '处理中');
+if (window.__btnBusy) window.__btnBusy(okBtn);
 __confirmBusy = true;
 var _timer = setTimeout(function () { _resetConfirmBtn(); document.getElementById('confirmMask').classList.remove('open'); }, 10000);
 var _done = function () { clearTimeout(_timer); window.closeConfirm(); };
-if (confirmCallback) { var cb = confirmCallback; confirmCallback = null; confirmCancelCallback = null; cb(_done); }
+if (confirmCallback) {
+var cb = confirmCallback; confirmCallback = null; confirmCancelCallback = null;
+try { cb(_done); } catch (eCb) { clearTimeout(_timer); _resetConfirmBtn(); if (window.__silent) window.__silent(eCb); }
+}
+else { clearTimeout(_timer); _resetConfirmBtn(); window.closeConfirm(); }
 });
 document.getElementById('confirmCancel').addEventListener('click', function () {
 if (__confirmBusy) return;
@@ -934,21 +950,14 @@ if (typeof stateAnn !== 'undefined' && stateAnn) {
 var _annMaskOpen = document.getElementById('annMask').classList.contains('open');
 if (!_annMaskOpen) document.getElementById('setAnnouncement').innerHTML = sanitizeHTML(s.announcement || '');
 if (_annMaskOpen && typeof flushAnnEdit === 'function') flushAnnEdit();
-var _holdList = false;
-try {
-var _annMaskEl = document.getElementById('annMask');
-var _kit = window.__modalKit;
-_holdList = !!(stateAnn._draftRestored
-|| stateAnn._stashed
-|| (_kit && _kit.stack
-? _kit.stack.indexOf(_annMaskEl) >= 0
-: (_annMaskEl && _annMaskEl.classList.contains('open'))));
-} catch (eH) { _holdList = false; }
-if (!(stateAnn.list && stateAnn.list.length)) _holdList = false;
-if (_holdList) {
-} else {
+if (typeof window.__annApplyServer === 'function') { window.__annApplyServer(res); }
+else {
 stateAnn.raw = window.parseAnnouncements(s, { sortLevel: true });
 stateAnn.list = stateAnn.raw.filter(function (x) { return !x.deleted; });
+if (!stateAnn.list.some(function (x) { return x.level === 1; })) stateAnn.list.unshift({ id: 'def', title: '公告', content: s.announcement || '', hidden: 0, sort: 0, level: 1 });
+stateAnn._savedList = JSON.parse(JSON.stringify(stateAnn.list));
+if (res.ann_version !== undefined && res.ann_version !== null) stateAnn._ver = String(res.ann_version);
+stateAnn.loaded = true;
 }
 if (_annMaskOpen && stateAnn.curId) {
 var _still = stateAnn.list.find(function (x) { return x.id === stateAnn.curId; });
@@ -1031,8 +1040,7 @@ if (loginBtn.disabled) return;
 var u = loginUser.value.trim();
 var p = loginPass.value;
 if (!u || !p) { toast('请输入账号和密码', 'error'); return; }
-loginBtn.disabled = true;
-if (window.__btnBusy) window.__btnBusy(loginBtn, '登录中');
+if (window.__btnBusy) window.__btnBusy(loginBtn);
 api('admin/login', { method: 'POST', body: JSON.stringify({ username: u, password: p }) })
 .then(function (res) {
 if (res && res.ok) {
@@ -1060,8 +1068,10 @@ else { toast('登录失败：' + (res.msg || window.T('netFail')), 'error'); }
 }
 })
 .finally(function () {
-loginBtn.disabled = false;
-loginBtn.textContent = '登录';
+if (window.__btnIdle) window.__btnIdle(loginBtn); else loginBtn.disabled = false;
+})
+.catch(function () {
+if (window.__btnIdle) window.__btnIdle(loginBtn); else loginBtn.disabled = false;
 });
 }
 window.__applyMe = function (username) {
@@ -1121,7 +1131,8 @@ var hasSettings = me.role === 'super'
 || window.__permCan('users')
 || window.__permCan('settings.ann')
 || window.__permCan('settings.contact')
-|| window.__permCan('settings.mode');
+|| window.__permCan('settings.mode')
+|| window.__permCan('external.view');
 tabs.forEach(function (t) {
 var name = t.getAttribute('data-tab');
 if (name === 'settings') { t.style.display = hasSettings ? '' : 'none'; return; }
@@ -1160,9 +1171,32 @@ if (el.hasAttribute('data-perm-hid')) { el.style.display = el.getAttribute('data
 });
 __groups.forEach(function (g) {
 if (!g.host || !g.host.classList || !g.host.classList.contains('setting-group')) return;
+if (g.host.closest && g.host.closest('#panel-settings')) return;
 var anyAllowed = g.items.some(function (el) { return window.__permCan(el.getAttribute('data-perm')); });
 if (!anyAllowed) g.host.style.display = 'none';
 });
+window.__applySettingsPermUI = function () {
+var panel = document.getElementById('panel-settings');
+if (!panel) return;
+var list = panel.querySelectorAll('[data-perm]');
+Array.prototype.forEach.call(list, function (el) {
+var act = el.getAttribute('data-perm');
+var allowed = window.__permCan(act);
+try {
+if (allowed) {
+el.classList.remove('is-perm-off');
+el.removeAttribute('aria-disabled');
+if (el.getAttribute('title') && el.getAttribute('title').indexOf('权限') >= 0) el.removeAttribute('title');
+} else {
+el.classList.add('is-perm-off');
+el.setAttribute('aria-disabled', 'true');
+el.setAttribute('title', window.__permWhy(act));
+}
+if (el.hasAttribute('data-perm-hid')) { el.style.display = el.getAttribute('data-perm-hid'); el.removeAttribute('data-perm-hid'); }
+} catch (eSp) { if (window.__silent) window.__silent(eSp); }
+});
+};
+try { window.__applySettingsPermUI(); } catch (eSp2) { if (window.__silent) window.__silent(eSp2); }
 (function () {
 var rules = [
 { id: 'batchBar', acts: ['batch.online', 'batch.price', 'batch.del', 'products.moveCat', 'products.edit', 'products.del'] },

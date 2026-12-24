@@ -10,6 +10,7 @@
  */
 import { ensureAdminUsers, ensureSoftDelete, json, readJSON, requireAuth, requirePerm } from '../../_utils.js';
 import { parsePerms, catAllowed } from '../../_perms.js';
+import { CATEGORY_NAME_MAX, lengthLimitMsg } from '../../_validate.js';
 
 export async function onRequestGet(context) {
   try { /* v440 自诊断壳 */
@@ -59,6 +60,8 @@ export async function onRequestPost(context) {
   const b = await readJSON(request);
   const name = String(b.name || '').trim();
   if (!name) return json({ ok: false, msg: '请填写分类名称' }, 400);
+  /* 问题 9（规范 OPT-01）：分类名上限 50 字（与 admin.html #catName maxlength / admin-data.js limits 同口径） */
+  { const _nErr = lengthLimitMsg(name, CATEGORY_NAME_MAX, '分类名称'); if (_nErr) return json({ ok: false, msg: _nErr }, 400); }
 
   // 二级分类必须挂在一个存在的一级分类下；一级分类 parent_id 固定 0
   const parentId = Number(b.parent_id) || 0;

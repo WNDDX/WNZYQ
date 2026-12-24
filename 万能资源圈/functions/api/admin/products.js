@@ -7,6 +7,7 @@
 import { cleanProduct, clearPublicCache, ensureAdminUsers, ensureProductColumns, ensureSoftDelete, ensureUpdatedBy, ensureVariantColumns, json, readJSON, normScheduleTime, requireAuth, requirePerm, checkContactUrl } from '../../_utils.js';
 import { catScopeSQL, catAllowed, parsePerms, maskProductList } from '../../_perms.js';
 import { attachEnrich } from '../../_enrich.js';
+import { PRODUCT_TITLE_MAX, categoryExists, lengthLimitMsg } from '../../_validate.js';
 
 /* 富集（variants / bindings / heat）已抽到 functions/_enrich.js（v800）：本文件与
    dashboard.js 不再各写一份，只在下面两个调用点调用同一个 attachEnrich（批化 + 失败逐条回退都在那边）。
@@ -149,9 +150,15 @@ export async function onRequestPost(context) {
   const b = b0;
   /* v633：客服链接填成图片地址会被原样存进库，前台点客服就是打开一张图 */
   { const _bad = checkContactUrl(b && b.contactUrl); if (_bad) return json({ ok: false, msg: _bad }, 400); }
+  /* 问题 9（规范 OPT-01）：资源标题上限 100 字（与 admin.html maxlength / admin-data.js limits 同口径） */
+  { const _tErr = lengthLimitMsg(String(b.title || '').trim(), PRODUCT_TITLE_MAX, '资源标题'); if (_tErr) return json({ ok: false, msg: _tErr }, 400); }
   if (!String(b.title || '').trim()) return json({ ok: false, msg: '请填写资源标题' }, 400);
+  /* DEF-02：写入 products.cid 前校验分类存在（cid=0 放行；不存在/已删 → 400）。
+     批量导入走同一个 POST（bulkImport=1），因此同样受此校验保护。 */
+  const _cid = Number(b.cid) || 0;
+  if (!(await categoryExists(env, _cid))) return json({ ok: false, msg: '所属分类不存在' }, 400);
   /* #116 范围锁：子账号只能新增到授权分类 */
-  if (auth.role !== 'super' && !catAllowed(Number(b.cid) || 0, auth.role, typeof auth.perms === 'string' ? parsePerms(auth.perms) : null)) {
+  if (auth.role !== 'super' && !catAllowed(_cid, auth.role, typeof auth.perms === 'string' ? parsePerms(auth.perms) : null)) {
     return json({ ok: false, msg: '该功能未开放' }, 403);
   }
 
@@ -181,7 +188,7 @@ export async function onRequestPost(context) {
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
   )
     .bind(
-      Number(b.cid) || 0,
+      _cid,
       String(b.title || '').trim(),
       String(b.desc || ''),
       String(b.detail || ''),

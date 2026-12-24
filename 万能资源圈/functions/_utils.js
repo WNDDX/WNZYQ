@@ -495,6 +495,7 @@ export async function ensureProductColumns(env) {
     await add('contact_btn', "contact_btn TEXT NOT NULL DEFAULT ''");     /* v8xx：跳转键文字（空=回退【咨询客服】） */
     await add('is_online', "is_online INTEGER NOT NULL DEFAULT 1"); /* v441b：同上 */
     await add('img', "img TEXT NOT NULL DEFAULT ''"); /* v441b：同上 */
+    await add('updated_by', "updated_by TEXT NOT NULL DEFAULT ''"); /* v7.10 BUG-03：与 ensureUpdatedBy / install 同源 */
     _productColsEnsured = true;
   } catch (e) { /* 表尚未创建时忽略，install 会按新结构建表 */ }
 }
@@ -968,8 +969,16 @@ export async function ensureSoftDelete(env) {
 let __ubDone = false;
 export async function ensureUpdatedBy(env) {
   if (__ubDone) return;
-  __ubDone = true;
-  try { await env.DB.prepare("ALTER TABLE products ADD COLUMN updated_by TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
+  /* v7.10（BUG-03）：先 PRAGMA 看列在不在，只在缺列时 ALTER；
+     补列成功才置位——原实现先置位再 ALTER，一旦某次 ALTER 失败（表还没建/瞬时错误）这个 isolate 就再也不补了。 */
+  try {
+    const cols = await env.DB.prepare('PRAGMA table_info(products)').all();
+    const names = (cols && cols.results ? cols.results : []).map(function (c) { return c.name; });
+    if (!names.includes('updated_by')) {
+      await env.DB.prepare("ALTER TABLE products ADD COLUMN updated_by TEXT NOT NULL DEFAULT ''").run();
+    }
+    __ubDone = true;
+  } catch (e) { /* 表尚未创建 / 并发补列失败：不置位，下次请求再试 */ }
 }
 
 /* ===== v788：北京时区 ⇄ UTC 边界的唯一实现（项目里只此一份，别的文件不许再写第二份） =====

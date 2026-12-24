@@ -698,10 +698,10 @@ var h = S.mask && S.mask.querySelector('#extcHint');
 if (h) h.textContent = S.hint;
 }, 1000);
 var btn = S.mask && S.mask.querySelector('#extcRun');
-if (btn) { btn.disabled = true; if (window.__btnBusy) window.__btnBusy(btn, '采集中'); else btn.textContent = '采集中'; }
+if (btn) { if (window.__btnBusy) window.__btnBusy(btn); }
 api('admin/external', { method: 'POST', body: { op: 'collect', platform_id: p.id } }).then(function (r) {
 S.busy = false; clearInterval(__tick);
-if (btn) { btn.disabled = false; if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = '采集'; }
+if (btn) { if (window.__btnIdle) window.__btnIdle(btn); }
 if (r && r.ok) {
 S.hint = '抓到 ' + r.found + ' 条，新入库 ' + r.added + ' 条' + (r.dup ? '，已有 ' + r.dup + ' 条' : '')
 + (r.via === 'api' ? '（走商城接口，标题/封面/描述/详情/下单链接都拿到了）' : '（走页面解析）')
@@ -725,12 +725,12 @@ var list = S.platforms.filter(function (x) { return String(x.mall_url || '').tri
 if (!list.length) { toast('请先添加平台', 'error'); return; }
 S.busy = true;
 var btn = S.mask && S.mask.querySelector('#extcRun');
-if (btn) { btn.disabled = true; if (window.__btnBusy) window.__btnBusy(btn, '采集中'); else btn.textContent = '采集中'; }
+if (btn) { if (window.__btnBusy) window.__btnBusy(btn); }
 var i = 0, added = 0, fails = [];
 var step = function () {
 if (i >= list.length) {
 S.busy = false;
-if (btn) { btn.disabled = false; if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = '采集'; }
+if (btn) { if (window.__btnIdle) window.__btnIdle(btn); }
 S.hint = '全部采完：新增 ' + added + ' 条' + (fails.length ? '，' + fails.length + ' 个平台没采到' : '');
 var h0 = S.mask && S.mask.querySelector('#extcHint'); if (h0) h0.textContent = S.hint;
 toast(S.hint, fails.length ? 'error' : 'success');
@@ -891,22 +891,22 @@ m.querySelector('#paTip').innerHTML = '提取到：标题【' + esc(got.title ||
 });
 m.querySelector('#paSave').addEventListener('click', function () {
 var btn = this;
-setTimeout(function () { if (btn.disabled) { btn.textContent = '还在处理，请稍候'; if (btn.__busy) btn.__busyText = '还在处理，请稍候'; } }, 6000);
+var idleBtn = function () { if (window.__btnIdle) window.__btnIdle(btn); };
 var pfId = Number(m.querySelector('#paPf').value) || 0;
 var tip = m.querySelector('#paTip');
 if (tab === 'link') {
 var url = m.querySelector('#paUrl').value.trim();
 if (!/^https?:\/\//i.test(url)) { toast('请填写完整网址', 'error'); return; }
-btn.disabled = true; if (window.__btnBusy) window.__btnBusy(btn, '抓取中'); else btn.textContent = '抓取中';
+if (window.__btnBusy) window.__btnBusy(btn);
 tip.textContent = '正在抓这一条';
 api('admin/external', { method: 'POST', body: { op: 'find.one', url: url } }).then(function (r) {
-btn.disabled = false; if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = '加进资源池';
-if (!r || !r.ok) { tip.textContent = (r && r.msg) || '抓不到'; return; }
+if (!r || !r.ok) { idleBtn(); tip.textContent = (r && r.msg) || '抓不到'; return; }
 var media = (r.media || []).filter(function (u) { return u !== r.cover; });
 if (r.weak) {
 tip.textContent = '只抓到标题（这条是登录墙或靠浏览器渲染的页面），简介和图片可能是空的。存进去后请核对，实在不行改用【粘贴】。';
 }
 api('admin/external', { method: 'POST', body: { op: 'goods.add', platform_id: pfId, title: r.title, cover: r.cover, src_url: url, media: media, descr: r.desc || '', buy_url: r.buy_url || '' } }).then(function (r2) {
+idleBtn();
 if (r2 && r2.ok) { toast(r2.dup ? '资源池里已经有了' : '已加进资源池', 'success'); closeM(m); loadGoods(); }
 else toast((r2 && r2.msg) || '保存失败', 'error');
 });
@@ -914,9 +914,9 @@ else toast((r2 && r2.msg) || '保存失败', 'error');
 } else {
 var got2 = P.lastClip;
 if (!got2 || (!got2.title && !got2.media.length)) { tip.textContent = '请先在上方输入框内粘贴内容（Ctrl+V）'; return; }
-btn.disabled = true; if (window.__btnBusy) window.__btnBusy(btn, '保存中'); else btn.textContent = '保存中';
+if (window.__btnBusy) window.__btnBusy(btn);
 api('admin/external', { method: 'POST', body: { op: 'goods.add', platform_id: pfId, title: got2.title || '（未命名资源）', cover: got2.media[0] || '', src_url: '', media: got2.media.slice(1) } }).then(function (r2) {
-btn.disabled = false; if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = '加进资源池';
+idleBtn();
 if (r2 && r2.ok) { toast(r2.dup ? '资源池里已经有了' : '已加进资源池', 'success'); closeM(m); loadGoods(); }
 else toast((r2 && r2.msg) || '保存失败', 'error');
 });
@@ -1070,7 +1070,7 @@ var btn = m && m.querySelector('#seeFetch');
 if (!btn) return;
 btn.addEventListener('click', function () {
 if (g.__fetching) return;
-this.disabled = true; if (window.__btnBusy) window.__btnBusy(this, '采集中'); else this.textContent = '采集中';
+if (window.__btnBusy) window.__btnBusy(this);
 fetchDetail(g);
 });
 }
@@ -1096,7 +1096,7 @@ var m = mkModal('extcEditMask', '编辑资源', '',
 '<div class="extc-formhint">发布时会自动抓详情图</div>',
 '<button class="modal-inner-btn" id="edSave">确定</button><button class="modal-close" data-x="1">关闭</button>');
 m.querySelector('#edSave').addEventListener('click', function () {
-var btn = this; btn.disabled = true; if (window.__btnBusy) window.__btnBusy(btn, '保存中'); else btn.textContent = '保存中';
+var btn = this; if (window.__btnBusy) window.__btnBusy(btn);
 api('admin/external', {
 method: 'POST',
 body: {
@@ -1108,7 +1108,7 @@ buy_url: m.querySelector('#edBuy').value.trim(),
 src_url: m.querySelector('#edUrl').value.trim()
 }
 }).then(function (r) {
-btn.disabled = false; if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = '确定';
+if (window.__btnIdle) window.__btnIdle(btn);
 if (r && r.ok) {
 g.title = m.querySelector('#edTitle').value.trim();
 g.cover = m.querySelector('#edCover').value.trim();
@@ -1149,10 +1149,10 @@ pb.addEventListener('click', function () {
 var tip = m.querySelector('#epProbeTip');
 var u = m.querySelector('#epMall').value.trim();
 if (!/^https?:\/\//i.test(u)) { tip.textContent = '先在上面填好商城地址再试'; tip.className = 'extc-probe-tip is-bad'; return; }
-var old = pb.textContent; pb.disabled = true; if (window.__btnBusy) window.__btnBusy(pb, '试采中'); else pb.textContent = '试采中';
+if (window.__btnBusy) window.__btnBusy(pb);
 tip.textContent = '正在试着抓一次'; tip.className = 'extc-probe-tip';
 api('admin/external', { method: 'POST', body: { op: 'probe', url: u } }).then(function (r) {
-pb.disabled = false; if (window.__btnIdle) window.__btnIdle(pb); else pb.textContent = old;
+if (window.__btnIdle) window.__btnIdle(pb);
 if (r && r.ok && Number(r.count) > 0) {
 tip.textContent = '能采：这次拿到 ' + r.count + ' 条' + (r.via ? '（' + (r.via === 'api' ? '源站接口' : '页面解析') + '）' : '') + (r.samples && r.samples[0] ? '，比如【' + r.samples[0] + '】' : '');
 tip.className = 'extc-probe-tip is-ok';
@@ -1160,7 +1160,7 @@ tip.className = 'extc-probe-tip is-ok';
 tip.textContent = '采不到：' + ((r && r.msg) || '该地址无法解析出资源，请改用列表页地址，或使用【粘贴】方式导入');
 tip.className = 'extc-probe-tip is-bad';
 }
-}).catch(function () { pb.disabled = false; if (window.__btnIdle) window.__btnIdle(pb); else pb.textContent = old; tip.textContent = '试采失败，检查网络后重试'; tip.className = 'extc-probe-tip is-bad'; });
+}).catch(function () { if (window.__btnIdle) window.__btnIdle(pb); tip.textContent = '试采失败，检查网络后重试'; tip.className = 'extc-probe-tip is-bad'; });
 });
 })();
 m.querySelector('#epSave').addEventListener('click', function () {
@@ -1175,9 +1175,15 @@ auto_collect: m.querySelector('#epAutoCollect') && m.querySelector('#epAutoColle
 auto_hide: m.querySelector('#epAutoHide') && m.querySelector('#epAutoHide').checked ? 1 : 0,
 note: ed ? ed.innerHTML.slice(0, 20000) : ''
 };
-if (!body.name) { toast('平台名不能为空', 'error'); return; }
-var btn = this; btn.disabled = true; if (window.__btnBusy) window.__btnBusy(btn, '保存中'); else btn.textContent = '保存中';
+if (!body.name) {
+toast('请填写平台名称', 'error');
+var __nm = m.querySelector('#epName');
+if (__nm) { try { __nm.focus({ preventScroll: true }); } catch (eF) { try { __nm.focus(); } catch (eF2) {} } }
+return;
+}
+var btn = this; if (window.__btnBusy) window.__btnBusy(btn);
 api('admin/external', { method: 'POST', body: body }).then(function (r) {
+if (window.__btnIdle) window.__btnIdle(btn);
 if (r && r.ok) {
 toast(window.T('saved'), 'success');
 if (isEdit) {
@@ -1193,7 +1199,6 @@ render();
 loadAll();
 } else {
 toast((r && r.msg) || '保存失败', 'error');
-btn.disabled = false; if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = isEdit ? '确定' : '添加';
 }
 });
 });

@@ -103,6 +103,7 @@ export async function collectOne(env, p) {
   return {
     id: p.id, name: p.name, ok: true, found: list.length, added: ing.added, dup: ing.dup, via: via,
     missing_marked: ing.missing_marked, auto_hidden: ing.auto_hidden, restored: ing.restored,
+    pool_cleaned: ing.cleaned || 0,
     partial: ing.partial, partial_reason: ing.partial_reason || '',
     sync_failed: sc.length, sync_errors: sc.slice(0, 5),
     warn: sc.length ? ('采集完成，但有 ' + sc.length + ' 处自动上下架没同步成功，下次采集会自动重试') : ''

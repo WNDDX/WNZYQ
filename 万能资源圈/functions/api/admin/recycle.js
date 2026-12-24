@@ -186,6 +186,9 @@ export async function onRequestPost(context) {
         msg: msg
       });
     } else if (op === 'purge') {
+      /* v7.10（OPT-02）：目标不存在直接 404，不写成功审计 */
+      const pre = await env.DB.prepare('SELECT id FROM products WHERE id = ?').bind(id).first();
+      if (!pre) return json({ ok: false, msg: '资源不存在或已删除' }, 404);
       /* v7.7（老板 12-23 第 1 条 · 审计 A5）：彻底删一条资源改调 `purgeOneProduct(env, id)`（`_cleanup.js`）——
          与「到期自动清」共用同一份 DELETE 序列，不再两处各写一套。
          改造前这里只取 products 自己的 img/detail/detail_images/detail_videos 去清图仓，
@@ -202,6 +205,9 @@ export async function onRequestPost(context) {
       await audit(env, request, '回收站彻底删除资源', '#' + id);
     }
   } else if (kind === 'category') {
+    /* v7.10（OPT-02）：分类不存在 → 404，不写成功审计；有效操作保持原逻辑 */
+    const crow = await env.DB.prepare('SELECT id FROM categories WHERE id = ?').bind(id).first();
+    if (!crow) return json({ ok: false, msg: '分类不存在或已删除' }, 404);
     if (op === 'restore') {
       await env.DB.prepare('UPDATE categories SET deleted_at = NULL WHERE id = ?').bind(id).run();
       await audit(env, request, '回收站恢复分类', '#' + id);
@@ -295,6 +301,14 @@ export async function onRequestPost(context) {
     }
   } else if (kind === 'ann') {
     const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'announcements'").first();
+    /* v7.10（OPT-02）：公告条目不存在 → 404，不写成功审计、不覆写 announcements */
+    let _annRow = null;
+    if (row && row.value) {
+      let arr0 = [];
+      try { arr0 = JSON.parse(row.value) || []; } catch (e0) { arr0 = []; }
+      if (Array.isArray(arr0)) _annRow = arr0.filter(a => String(a && a.id) === String(id))[0] || null;
+    }
+    if (!_annRow) return json({ ok: false, msg: '公告不存在或已删除' }, 404);
     if (row && row.value) {
       let arr = [];
       try { arr = JSON.parse(row.value) || []; } catch (e) { arr = []; }
@@ -306,6 +320,13 @@ export async function onRequestPost(context) {
         await audit(env, request, '回收站彻底删除公告', '#' + id);
       }
       await env.DB.prepare("UPDATE settings SET value = ? WHERE key = 'announcements'").bind(JSON.stringify(arr)).run();
+      /* CAP-02 配套：公告内容变了就刷新版本号，让后台公告编辑的并发保护能感知回收站侧改动 */
+      try {
+        const v = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        const ex = await env.DB.prepare("SELECT key FROM settings WHERE key = 'announcements_ver'").first();
+        if (ex) await env.DB.prepare("UPDATE settings SET value = ? WHERE key = 'announcements_ver'").bind(v).run();
+        else await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('announcements_ver', ?)").bind(v).run();
+      } catch (eV) {}
     }
   }
 

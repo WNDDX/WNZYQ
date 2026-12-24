@@ -9,6 +9,7 @@
  */
 import { audit, clearPublicCache, ensureAdminUsers, ensureSoftDelete, json, readJSON, requireAuth, requirePerm } from '../../../_utils.js';
 import { parsePerms, catAllowed } from '../../../_perms.js';
+import { CATEGORY_NAME_MAX, lengthLimitMsg } from '../../../_validate.js';
 
 /* #116：sub 只能改/删自己创建的分类（cats.edit/del），超管不限 */
 async function catScopeOk(env, auth, catId, needEdit) {
@@ -49,6 +50,9 @@ export async function onRequestPut(context) {
   if (b.name !== undefined && ALLOWED_CAT_FIELDS.includes('name')) {
     const name = String(b.name || '').trim();
     if (!name) return json({ ok: false, msg: '请填写分类名称' }, 400);
+    /* 问题 9（规范 OPT-01）：分类名上限 50 字 */
+    const _nErr = lengthLimitMsg(name, CATEGORY_NAME_MAX, '分类名称');
+    if (_nErr) return json({ ok: false, msg: _nErr }, 400);
     sets.push('name=?'); vals.push(name);
   }
   if (b.sort !== undefined && ALLOWED_CAT_FIELDS.includes('sort')) { sets.push('sort=?'); vals.push(Number(b.sort) || 0); }

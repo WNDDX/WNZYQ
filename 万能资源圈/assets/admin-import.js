@@ -744,7 +744,8 @@ else if (total && pv.okCount === 0) headLine = '<div class="imp-warn">' + (total
 body.innerHTML = headLine + '<div class="imp-log">' + esc(pv.lines.join('\n')) + '</div>' +
 '<button class="export-btn" id="impGo" style="width:100%"' + (total ? '' : ' disabled') + '>确认导入</button>';
 body.querySelector('#impGo').addEventListener('click', function () {
-this.disabled = true; if (window.__btnBusy) window.__btnBusy(this, '导入中'); else this.textContent = '导入中';
+
+if (window.__btnBusy) window.__btnBusy(this);
 
 body.innerHTML = '<div id="impLive" class="imp-log imp-log-live"></div>';
 var live = body.querySelector('#impLive');
@@ -1039,7 +1040,7 @@ im.src = window.__imgSrcProxy ? window.__imgSrcProxy(src) : src;
 });
 }
 function replaceOversize(it, btn) {
-if (btn) { btn.disabled = true; if (window.__btnBusy) window.__btnBusy(btn, '压缩中'); else btn.textContent = '压缩中'; }
+if (btn) { if (window.__btnBusy) window.__btnBusy(btn); }
 compressBlob(it.src).then(function (nb) {
 if (!window.__uploadToBucket) throw new Error('上传组件未就绪');
 var fname = 'c' + Date.now() + (/png/i.test(nb.type) ? '.png' : '.jpg');
@@ -1060,14 +1061,14 @@ if (window.showToast) window.showToast('已换成压缩图', 'success');
 
 var row = btn && btn.closest('[data-osidx]');
 if (row) renderOversizeRowState(row, it);
-if (btn) { btn.disabled = false; if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = '压缩替换'; }
+if (btn) { if (window.__btnIdle) window.__btnIdle(btn); }
 }).catch(function (e) {
 if (window.showToast) window.showToast('替换失败：' + (e.message || '未知错误'), 'error');
-if (btn) { btn.disabled = false; if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = '压缩替换'; }
+if (btn) { if (window.__btnIdle) window.__btnIdle(btn); }
 });
 }
 function restoreOversize(it, btn) {
-if (btn) { btn.disabled = true; if (window.__btnBusy) window.__btnBusy(btn, '恢复中'); else btn.textContent = '恢复中'; }
+if (btn) { if (window.__btnBusy) window.__btnBusy(btn); }
 var seq = Promise.resolve();
 it.refs.forEach(function (ref) {
 seq = seq.then(function () {
@@ -1078,8 +1079,8 @@ seq.then(function () { it.replaced = null;
 if (window.showToast) window.showToast('已恢复原图', 'success');
 var row = btn && btn.closest('[data-osidx]');
 if (row) renderOversizeRowState(row, it);
-if (btn) { btn.disabled = false; if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = '压缩替换'; }
-}).catch(function () { if (window.showToast) window.showToast('恢复失败', 'error'); if (btn) { btn.disabled = false; if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = '恢复原图'; } });
+if (btn) { if (window.__btnIdle) window.__btnIdle(btn); }
+}).catch(function () { if (window.showToast) window.showToast('恢复失败', 'error'); if (btn) { if (window.__btnIdle) window.__btnIdle(btn); } });
 }
 function renderOversizeRowState(row, it) {
 var act = row.querySelector('[data-osact]');
@@ -1264,8 +1265,8 @@ m.addEventListener('click', function (e) { if (e.target === m || e.target.closes
 m.querySelector('#usAskOk').addEventListener('click', function () {
 var v = m.querySelector('#usAskInput') ? m.querySelector('#usAskInput').value : '';
 if (opts.input && !String(v).trim()) { if (window.showToast) window.showToast('请填写内容', 'error'); return; }
-var btn = this; btn.disabled = true; if (window.__btnBusy) window.__btnBusy(btn, '处理中'); else btn.textContent = '处理中';
-onOk(String(v).trim(), function () { close(); }, function () { btn.disabled = false; if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = opts.okText || '确定'; });
+var btn = this; if (window.__btnBusy) window.__btnBusy(btn);
+onOk(String(v).trim(), function () { close(); }, function () { if (window.__btnIdle) window.__btnIdle(btn); });
 });
 }
 function usersPwd(u) {
@@ -1361,7 +1362,19 @@ if (!x || !x.ok) { body.innerHTML = '<div class="imp-err">' + esc((x && x.msg) |
 var me = x.me || {}; window.__usMe = me; window.__usList = x.list || [];
 var isSuper = me.role === 'super';
 var list = window.__usList;
-if (!list.length) { body.innerHTML = (window.__adminEmpty ? window.__adminEmpty('该账号暂无数据') : '该账号暂无数据'); return; }
+
+var __usBarHtml = function () {
+return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
++ '<button type="button" class="btn-blue btn-inline-pd" id="usAdd" data-perm="account.add">新增账号</button>'
++ '<span class="pm-hint" style="margin:0">子账号只能挂在当前账号名下</span></div>';
+};
+if (!list.length) {
+body.innerHTML = __usBarHtml() + (window.__adminEmpty ? window.__adminEmpty('该账号暂无数据') : '该账号暂无数据');
+var __usAdd0 = body.querySelector('#usAdd');
+if (__usAdd0) __usAdd0.addEventListener('click', function () { usersForm(null); });
+try { if (window.__applyPermUI) window.__applyPermUI(); } catch (ePB0) { if (window.__silent) window.__silent(ePB0); }
+return;
+}
 
 var byParent = {};
 list.forEach(function (u) { var pid = Number(u.parentId || 0); (byParent[pid] = byParent[pid] || []).push(u); });
@@ -1457,9 +1470,7 @@ return '<div class="u-row" data-uid="' + u.id + '" data-pid="' + Number(u.parent
 + '</span></span>'
 + '<span class="u-ops">' + ops + '</span>' + foldHtml + '</div>';
 }).join('');
-body.innerHTML = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">'
-+ '<button type="button" class="btn-blue btn-inline-pd" id="usAdd" data-perm="account.add">新增账号</button>'
-+ '<span class="pm-hint" style="margin:0">子账号只能挂在当前账号名下</span></div>'
+body.innerHTML = __usBarHtml()
 + '<div class="u-tree">' + rows + '</div>'
 + (__usTotal > __usSize ? '<div class="uni-pager" id="usPager"></div>' : '');
 
@@ -1890,13 +1901,13 @@ mask.querySelectorAll('[data-ann]').forEach(function (c) { if (c.checked) annIds
 pv.annScope = annMode === 'all' ? 'all' : annIds;
 pv.codeScope = (mask.querySelector('input[name="ufCode"]:checked') || {}).value || 'own';
 var note = (mask.querySelector('#ufNote') || {}).value || '';
-var btn = this;
-btn.disabled = true; if (window.__btnBusy) window.__btnBusy(btn, '保存中'); else btn.textContent = '保存中';
-var restore = function () { btn.disabled = false; if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = isEdit ? '确定' : '创建账号'; };
+var btn = this; if (window.__btnBusy) window.__btnBusy(btn);
+var restore = function () { if (window.__btnIdle) window.__btnIdle(btn); };
 if (isEdit) {
 usersCall('PUT', { id: u.id, op: 'update', perms: pv, note: note }, function () {
 if (window.showToast) window.showToast(window.T('saved'), 'success');
 if (window.__maskStash) { try { delete window.__maskStash._box[__ufKey]; } catch (e) {} }
+if (window.__btnIdle) window.__btnIdle(btn);
 mask.remove(); if (window.syncBodyLock) window.syncBodyLock(); renderUsersList();
 }, restore);
 } else {
@@ -1906,6 +1917,7 @@ var psel = mask.querySelector('#ufParent');
 usersCall('POST', { username: un, password: pw, note: note, perms: pv, parentId: psel ? Number(psel.value) || 0 : 0 }, function () {
 if (window.showToast) window.showToast('账号已创建', 'success');
 if (window.__maskStash) { try { delete window.__maskStash._box[__ufKey]; } catch (e) {} }
+if (window.__btnIdle) window.__btnIdle(btn);
 mask.remove(); if (window.syncBodyLock) window.syncBodyLock(); renderUsersList();
 }, restore);
 }
@@ -1964,7 +1976,7 @@ if (RC.render) RC.render();
 });
 fetch('/api/admin/recycle', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (x) {
 var body = mask.querySelector('#rcBody'); if (!body) return;
-if (!x || !x.ok) { body.innerHTML = '<div class="imp-err">服务器忙，稍后再试</div>'; return; }
+if (!x || !x.ok) { body.innerHTML = '<div class="imp-err">服务器忙，稍后再试</div>'; if (window.__setBatchDisabled) window.__setBatchDisabled(mask.querySelector('#rcBar'), true); return; }
 
 var _kindName = { product: '资源', category: '分类', ann: '公告', account: '账号' };
 
@@ -2001,6 +2013,8 @@ var bodyEl = mask.querySelector('#rcBody'); if (!bodyEl) return;
 var lead = '<p class="imp-lead">保留 60 天，到期清除</p>';
 if (!RC.items.length) {
 bodyEl.innerHTML = lead + (window.__adminEmpty ? window.__adminEmpty('该站点暂无内容') : '该站点暂无内容');
+
+if (typeof _syncSel === 'function') _syncSel();
 return;
 }
 var q = RC.q.toLowerCase();
@@ -2019,6 +2033,7 @@ bodyEl.innerHTML = lead + notice + (window.__adminEmpty
 : '<div class="extc-loading">未找到相关内容</div>');
 var _sb0 = bodyEl.querySelector('#rcSoonBtn');
 if (_sb0) _sb0.addEventListener('click', function () { RC.onlyExpiring = !RC.onlyExpiring; RC.page = 1; RC.render(); });
+if (typeof _syncSel === 'function') _syncSel();
 return;
 }
 var st = window.__slicePage(list, RC.page, window.LIST_PAGE_SIZE || 20);
@@ -2058,6 +2073,15 @@ cks.forEach(function (c) { if (c.checked) on++; });
 if (_cnt) _cnt.textContent = on;
 if (_bar) { _bar.classList.toggle('show', on > 0); _bar.style.maxHeight = on > 0 ? '80px' : '0px'; }
 if (_allBox) _allBox.checked = on > 0 && on === cks.length;
+
+var none = on === 0;
+['#rcRestoreAll', '#rcPurgeAll', '#rcClearSel'].forEach(function (sel) {
+var b = mask.querySelector(sel);
+if (!b) return;
+b.disabled = none;
+if (none) { b.setAttribute('aria-disabled', 'true'); b.title = '先勾选要处理的项'; }
+else { b.removeAttribute('aria-disabled'); b.removeAttribute('title'); }
+});
 };
 body.addEventListener('change', function (e) {
 if (e.target && e.target.classList && e.target.classList.contains('rc-ck')) _syncSel();
@@ -2197,18 +2221,18 @@ load();
 
 var btn = mask.querySelector('#cronRunNow');
 btn.addEventListener('click', function () {
-btn.disabled = true; if (window.__btnBusy) window.__btnBusy(btn, '正在采'); else btn.textContent = '正在采';
+if (window.__btnBusy) window.__btnBusy(btn);
 if (host) host.innerHTML = '<span class="cs-bad">正在采，平台多的要十几秒</span>';
 fetch('/api/cron/collect', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' })
 .then(function (r) { return r.json(); })
 .then(function (r) {
 
-btn.disabled = false; if (window.__btnIdle) window.__btnIdle(btn);
-var _lab1 = btn.querySelector('.btn-lab'); if (_lab1) _lab1.textContent = '再采一次'; else btn.textContent = '再采一次';
+if (window.__btnIdle) window.__btnIdle(btn);
+if (r && r.ok) { var _lab1 = btn.querySelector('.btn-lab'); if (_lab1) _lab1.textContent = '再采一次'; else btn.textContent = '再采一次'; }
 if (window.showToast) window.showToast(r && r.ok ? ('采完了，新增 ' + ((r && r.added) || 0) + ' 个资源') : ((r && r.msg) || '采集失败'), r && r.ok ? 'success' : 'error');
 load();
 })
-.catch(function () { btn.disabled = false; if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = '现在采一次'; if (window.showToast) window.showToast('网络没连上，没采成', 'error'); load(); });
+.catch(function () { if (window.__btnIdle) window.__btnIdle(btn); if (window.showToast) window.showToast('网络没连上，没采成', 'error'); load(); });
 });
 }
 
@@ -2459,19 +2483,21 @@ page = Math.max(1, Number(b.getAttribute('data-pg')) || 1); load();
 });
 mask.querySelector('#errClear').addEventListener('click', function () {
 var btn = this;
-var go = function () {
-btn.disabled = true;
-if (window.__btnBusy) window.__btnBusy(btn, '清理中');
+var go = function (done) {
+
+if (window.__btnBusy) window.__btnBusy(btn);
 fetch('/api/admin/errors?confirm=all', { method: 'DELETE', credentials: 'include' })
 .then(function (r) { return r.json(); })
 .then(function (d) {
-if (window.__btnIdle) window.__btnIdle(btn); btn.disabled = false;
+if (window.__btnIdle) window.__btnIdle(btn);
+if (typeof done === 'function') done();
 toast(d && d.ok ? '已清空' : '清空失败', d && d.ok ? 'success' : 'error');
 page = 1; load();
 })
-.catch(function () { if (window.__btnIdle) window.__btnIdle(btn); btn.disabled = false; toast('网络异常', 'error'); });
+.catch(function () { if (window.__btnIdle) window.__btnIdle(btn); if (typeof done === 'function') done(); toast('网络异常', 'error'); });
 };
-if (window.showConfirm) window.showConfirm('清空后记录将无法恢复', go, null, '清空', '取消', true);
+
+if (window.showConfirm) window.showConfirm('清空记录', '清空后记录将无法恢复', go, null);
 else go();
 });
 load();
@@ -2723,9 +2749,8 @@ if (typeof window.__downloadXLS !== 'function' || typeof window.__exportStamp !=
 if (window.showToast) window.showToast('请刷新页面再导出', 'error');
 return;
 }
-var oldTxt = expBtn.textContent;
-expBtn.disabled = true; if (window.__btnBusy) window.__btnBusy(expBtn, '导出中'); else expBtn.textContent = '导出中';
-var back = function () { expBtn.disabled = false; if (window.__btnIdle) window.__btnIdle(expBtn); else expBtn.textContent = oldTxt; };
+if (window.__btnBusy) window.__btnBusy(expBtn);
+var back = function () { if (window.__btnIdle) window.__btnIdle(expBtn); };
 fetch('/api/admin/logs?page=1&size=0&days=' + days
 + '&q=' + encodeURIComponent(q) + '&who=' + encodeURIComponent(who),
 { credentials: 'same-origin', cache: 'no-cache' })
@@ -2841,7 +2866,6 @@ cb.setAttribute('aria-pressed', 'false');
 if (clist) { clist.hidden = true; clist.innerHTML = ''; }
 
 if (window.__btnIdle) window.__btnIdle(cb);
-cb.disabled = false;
 };
 cb.textContent = IDLE_LABEL;
 cb.setAttribute('aria-pressed', 'false');
@@ -2862,7 +2886,7 @@ return;
 }
 cb.__delGo = 0;
 
-cb.disabled = true; if (window.__btnBusy) window.__btnBusy(cb, '正在清理');
+if (window.__btnBusy) window.__btnBusy(cb);
 setMsg('正在删除 ' + pending + ' 个文件');
 fetch('/api/admin/global-cleanup', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
 .then(function (r) { return r.json(); }).then(function (d) {
@@ -2895,24 +2919,22 @@ reset();
 return;
 }
 
-cb.disabled = true; if (window.__btnBusy) window.__btnBusy(cb, '正在扫描');
+if (window.__btnBusy) window.__btnBusy(cb);
 setMsg('');
 fetch('/api/admin/global-cleanup', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dryRun: true }) })
 .then(function (r) { return r.json(); }).then(function (d) {
 if (window.__btnIdle) window.__btnIdle(cb);
-cb.disabled = false;
 
-if (d && d.ok && d.throttled) { cb.disabled = false; return; }
-if (!d || !d.ok) { setMsg((d && d.msg) || '扫描失败：服务端没有返回结果，请重试', true); cb.disabled = false; return; }
+if (d && d.ok && d.throttled) return;
+if (!d || !d.ok) { setMsg((d && d.msg) || '扫描失败：服务端没有返回结果，请重试', true); return; }
 pending = d.count || 0;
 if (!pending) {
-cb.textContent = IDLE_LABEL; cb.disabled = false; cb.setAttribute('aria-pressed', 'false');
+cb.textContent = IDLE_LABEL; cb.setAttribute('aria-pressed', 'false');
 if (cmsg) cmsg.className = 'imp-lead';
 setMsg('没有可清理的无用文件');
 renderEmpty('暂无无用文件', '被任何内容引用的文件、以及 24 小时内新上传的文件都不会动');
 return;
 }
-cb.disabled = false;
 
 cb.textContent = '永久删除 ' + pending + ' 个（不可恢复）';
 cb.setAttribute('aria-pressed', 'true');
@@ -2921,7 +2943,7 @@ if (cmsg) cmsg.className = 'imp-lead';
 setMsg('仅统计完成：扫描到 ' + pending + ' 个没人引用的文件' + (d.bytes ? '，约 ' + fmt(d.bytes) : '') + '。点这颗键会永久删除、不可恢复，还会再确认一次。');
 
 renderList(d.sample, pending);
-}).catch(function () { if (window.__btnIdle) window.__btnIdle(cb); cb.disabled = false; setMsg('网络没连上，没扫成', true); });
+}).catch(function () { if (window.__btnIdle) window.__btnIdle(cb); setMsg('网络没连上，没扫成', true); });
 });
 })();
 
@@ -2933,13 +2955,13 @@ else if (window.showToast) window.showToast('请到数据统计页导出', 'erro
 
 go.addEventListener('click', function () {
 if (String(inp.value).length < 6) return;
-go.disabled = true; var t0 = go.textContent; if (window.__btnBusy) window.__btnBusy(go, '正在清空'); else go.textContent = '正在清空';
+if (window.__btnBusy) window.__btnBusy(go);
 fetch('/api/admin/reset', {
 method: 'POST', credentials: 'same-origin',
 headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify({ password: String(inp.value) })
 }).then(function (r) { return r.json(); }).then(function (d) {
-go.disabled = false; if (window.__btnIdle) window.__btnIdle(go); else go.textContent = t0;
+if (window.__btnIdle) window.__btnIdle(go);
 if (!d || !d.ok) {
 
 if (errEl) errEl.textContent = (d && d.msg) || '清空失败';
@@ -2951,7 +2973,7 @@ if (window.showToast) window.showToast('已清空，正在刷新', 'success');
 
 setTimeout(function () { try { location.reload(); } catch (e0) { if (window.__silent) window.__silent(e0); } }, 500);
 }).catch(function () {
-go.disabled = false; if (window.__btnIdle) window.__btnIdle(go); else go.textContent = t0;
+if (window.__btnIdle) window.__btnIdle(go);
 if (window.showToast) window.showToast('网络没连上，没清成', 'error');
 });
 });
@@ -2978,6 +3000,7 @@ return g;
 };
 mkGroup('内容管理',
 row('资源采集', btnHtml('openExtCollectBtn', '资源采集', ' data-perm="external.view"'))
++ row('外链台账', btnHtml('openLinkLedgerBtn', '外链台账', ' data-perm="external.view"'))
 + row('批量导入', '<button type="button" class="export-btn" id="batchImportBtn" data-perm="batch.import">批量导入</button>')
 + row('回收站点', btnHtml('recycleBtn', '回收站点', ' data-perm="danger.recycle"'))
 );

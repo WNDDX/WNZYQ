@@ -96,8 +96,8 @@ fPrice.value = p ? (p.price || '') : '';
 fSort.value = p ? (p.sort || 0) : 0;
 fOnline.checked = p ? !!(p.is_online && !p.is_hidden) : true;
 
-fScheduleOn.value = p ? String(p.schedule_on || '').replace(' ', 'T') : '';
-fScheduleOff.value = p ? String(p.schedule_off || '').replace(' ', 'T') : '';
+fScheduleOn.value = p ? String(p.schedule_on || '').replace('T', ' ') : '';
+fScheduleOff.value = p ? String(p.schedule_off || '').replace('T', ' ') : '';
 updateImgPreview();
 }
 
@@ -969,8 +969,8 @@ return;
 
 saving = true;
 var isNewSave = !state.editingId;
-saveProductBtn.disabled = true;
-if (window.__btnBusy) window.__btnBusy(saveProductBtn, '保存中');
+
+if (window.__btnBusy) window.__btnBusy(saveProductBtn); else saveProductBtn.disabled = true;
 
 var req = state.editingId
 ? api('admin/products/' + state.editingId, { method: 'PUT', body: JSON.stringify(data) })
@@ -1010,7 +1010,7 @@ coverImages: (function(){ try { return JSON.parse(data.cover_images || '[]'); } 
 variants: (state.variants || []).slice() });
 }
 
-if (window.__btnSuccess) window.__btnSuccess(saveProductBtn, window.T('saved'));
+if (window.__btnIdle) window.__btnIdle(saveProductBtn); else saveProductBtn.disabled = false;
 
 toast('已保存', 'success');
 setTimeout(function () { editMask.classList.remove('open'); try { if (window.__extAfterEditClose) window.__extAfterEditClose(); } catch (eRC) {} }, 400);
@@ -1038,12 +1038,14 @@ if (_fr) { _fr.classList.add('row-flash'); setTimeout(function () { _fr.classLis
 refreshCatCnts();
 silentSyncProducts();
 } else {
-if (window.__btnIdle) window.__btnIdle(saveProductBtn); else saveProductBtn.textContent = '确定'; saveProductBtn.disabled = false;
+
+if (window.__btnIdle) window.__btnIdle(saveProductBtn); else saveProductBtn.disabled = false;
 toast(res.msg || '保存失败', 'error');
 }
 }).catch(function () {
 saving = false;
-if (window.__btnIdle) window.__btnIdle(saveProductBtn); else saveProductBtn.textContent = '确定'; saveProductBtn.disabled = false;
+
+if (window.__btnIdle) window.__btnIdle(saveProductBtn); else saveProductBtn.disabled = false;
 toast(window.T('netFail'), 'error');
 });
 }
@@ -1131,10 +1133,13 @@ return;
 }
 
 if (cBtn.disabled || window.__issueInFlight) return;
-cBtn.disabled = true;
 
-if (window.__btnBusy) window.__btnBusy(cBtn, '发码中'); else cBtn.textContent = '发码中';
-__issueCode(cvObj, function () { renderVariants(); });
+if (window.__btnBusy) window.__btnBusy(cBtn); else cBtn.disabled = true;
+__issueCode(cvObj, function () {
+
+if (window.__btnIdle) window.__btnIdle(cBtn); else cBtn.disabled = false;
+renderVariants();
+});
 });
 })(v, codeBtn);
 codeSpan.appendChild(codeBtn);

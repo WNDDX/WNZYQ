@@ -1078,21 +1078,22 @@ inp.style.display = 'none';
 document.body.appendChild(inp);
 btn.addEventListener('click', function () { inp.value = ''; inp.click(); });
 inp.addEventListener('change', function () {
-var _origText = btn.textContent;
-btn.disabled = true;
+
+if (window.__btnBusy) window.__btnBusy(btn);
 
 window.__upman.run(inp.files && inp.files[0], 'image', {
 onDone: function (url) {
-btn.disabled = false;
-btn.textContent = '✓ 完成';
-btn.style.background = 'var(--green-strong)';
-setTimeout(function () { btn.textContent = _origText; btn.style.background = ''; }, 1200);
+if (window.__btnIdle) window.__btnIdle(btn); else btn.disabled = false;
+try {
+btn.classList.add('copy-ok');
+setTimeout(function () { btn.classList.remove('copy-ok'); }, 1200);
+} catch (eOk) { if (window.__silent) window.__silent(eOk); }
 fImg.value = url;
 if (typeof fImg.dispatchEvent === 'function') fImg.dispatchEvent(new Event('input'));
 toast('封面已上传', 'success');
 },
-onFail: function () { btn.disabled = false; btn.textContent = _origText; },
-onCancel: function () { btn.disabled = false; btn.textContent = _origText; }
+onFail: function () { if (window.__btnIdle) window.__btnIdle(btn); else btn.disabled = false; },
+onCancel: function () { if (window.__btnIdle) window.__btnIdle(btn); else btn.disabled = false; }
 });
 });
 })();
@@ -1102,9 +1103,14 @@ var isVideo = kind === 'video';
 showInput(isVideo ? '插入视频' : '插入图片',
 isVideo ? '粘贴网络视频地址，或点右侧按钮从电脑上传本地视频' : '粘贴网络图片地址，或点右侧按钮从电脑上传本地图片',
 isVideo ? 'https://域名/xx.mp4' : 'https://',
-function (url) {
+function (url, done) {
+
+try {
 if (onInsert) onInsert(url);
 if (isVideo && url) warnVideoCompat(url);
+} finally {
+if (typeof done === 'function') done();
+}
 }, '', kind);
 }
 
@@ -1451,7 +1457,7 @@ var annTitleInput = document.getElementById('annTitleInput');
 var annListEl = document.getElementById('annList');
 var annEditLabel = document.getElementById('annEditLabel');
 var annDraftPending = false;
-var stateAnn = { list: [], raw: [], curId: null, loaded: false };
+var stateAnn = { list: [], raw: [], curId: null, loaded: false, _savedList: null, _ver: '' };
 (function () { var _tb = document.getElementById('announcementRteToolbar'); if (_tb) _tb.style.display = 'none'; if (annEditor) annEditor.style.display = 'none'; var _ct0 = document.querySelector('.rte-count[data-for="setAnnouncement"]'); if (_ct0) _ct0.style.display = 'none'; })();
 function flushAnnEdit() {
 if (stateAnn._skipNextFlush) { stateAnn._skipNextFlush = false; return; }
@@ -1628,6 +1634,8 @@ var txt = document.createElement('input'); txt.type = 'text'; txt.className = 'a
 
 txt.value = a.level === 1 ? '公告' : (a.title || '');
 
+if (a.level !== 1) txt.placeholder = '请输入公告标题';
+
 txt.addEventListener('click', function (e) { e.stopPropagation(); annSelectLight(a.id); });
 txt.addEventListener('focus', function () { annSelectLight(a.id); });
 txt.addEventListener('input', function () { a.title = this.value; });
@@ -1755,8 +1763,42 @@ if (annEditor) annEditor.innerHTML = '';
 if (annEditLabel) annEditLabel.textContent = '编辑公告';
 renderAnnList();
 }
+
+window.__annApplyServer = function (res) {
+if (!res || !res.ok) return false;
+var st = res.settings || {};
+var raw = window.parseAnnouncements(st, { sortLevel: true });
+var list = (raw || []).filter(function (x) { return !x.deleted; });
+
+if (!list.some(function (x) { return x.level === 1; })) list.unshift({ id: 'def', title: '公告', content: st.announcement || '', hidden: 0, sort: 0, level: 1 });
+
+stateAnn._savedList = JSON.parse(JSON.stringify(list));
+
+if (res.ann_version !== undefined && res.ann_version !== null) stateAnn._ver = String(res.ann_version);
+var hold = false;
+try {
+var mEl = document.getElementById('annMask');
+var kit = window.__modalKit;
+hold = !!(stateAnn._draftRestored || stateAnn._stashed
+|| (kit && kit.stack ? kit.stack.indexOf(mEl) >= 0 : (mEl && mEl.classList.contains('open'))));
+} catch (eH) { hold = false; }
+if (!(stateAnn.list && stateAnn.list.length)) hold = false;
+if (!hold) {
+stateAnn.raw = raw;
+stateAnn.list = list;
+stateAnn._backup = JSON.parse(JSON.stringify(stateAnn.list));
+}
+stateAnn.loaded = true;
+return true;
+};
+
 function annDiscard() {
-try { if (stateAnn._backup) { stateAnn.list = JSON.parse(JSON.stringify(stateAnn._backup)); stateAnn._backup = null; } } catch (e) { if (window.__silent) window.__silent(e); }
+var _restored = false;
+try {
+var _src = stateAnn._savedList || stateAnn._backup || null;
+if (_src) { stateAnn.list = JSON.parse(JSON.stringify(_src)); _restored = true; }
+} catch (e) { if (window.__silent) window.__silent(e); }
+stateAnn._backup = null;
 annDraftPending = false; stateAnn.loaded = false;
 stateAnn.curId = null;
 stateAnn._draftRestored = false;
@@ -1769,8 +1811,40 @@ if (annEditLabel) annEditLabel.textContent = _dl ? ('编辑公告：' + (_dl.tit
 try { renderAnnList(); } catch (e) { if (window.__silent) window.__silent(e); }
 try { document.getElementById('annMask').classList.remove('open'); } catch (e) { if (window.__silent) window.__silent(e); }
 try { window.__clearEditingDraft(); } catch (e) { if (window.__silent) window.__silent(e); }
+
+if (!_restored) { try { annSyncFromServer(); } catch (eRs) { if (window.__silent) window.__silent(eRs); } }
 }
 window.__annDiscard = annDiscard;
+
+function annSyncFromServer() {
+return api('admin/settings').then(function (res) {
+if (!res || !res.ok) return false;
+var st = res.settings || {};
+var raw = window.parseAnnouncements(st, { sortLevel: true });
+var list = raw.filter(function (x) { return !x.deleted; });
+if (!list.some(function (x) { return x.level === 1; })) list.unshift({ id: 'def', title: '公告', content: st.announcement || '', hidden: 0, sort: 0, level: 1 });
+stateAnn.raw = raw;
+stateAnn.list = list;
+stateAnn._savedList = JSON.parse(JSON.stringify(list));
+stateAnn._backup = JSON.parse(JSON.stringify(list));
+stateAnn._ver = (res.ann_version !== undefined && res.ann_version !== null) ? String(res.ann_version) : '';
+stateAnn.loaded = true; stateAnn._draftRestored = false; stateAnn._stashed = false; annDraftPending = false;
+try {
+document.getElementById('annMode').value = st.announcement_mode || 'always';
+syncSelectDisplay(document.getElementById('annMode'));
+stateAnn._modeSaved = st.announcement_mode || 'always';
+if (window.__annModeHint) window.__annModeHint();
+} catch (eM) { if (window.__silent) window.__silent(eM); }
+var _dl0 = list.find(function (x) { return x.level === 1; }) || list[0] || null;
+
+stateAnn.curId = null;
+if (annEditor) annEditor.innerHTML = '';
+try { renderAnnList(); if (_dl0) selectAnnItem(_dl0.id); else clearAnnEdit(); } catch (eR) { if (window.__silent) window.__silent(eR); }
+try { window.__clearEditingDraft(); } catch (eD) { if (window.__silent) window.__silent(eD); }
+return true;
+}).catch(function () { return false; });
+}
+window.__annSyncFromServer = annSyncFromServer;
 function annStash() {
 try { flushAnnEdit(); } catch (e) { if (window.__silent) window.__silent(e); }
 stateAnn._stashed = true;
@@ -1815,21 +1889,12 @@ if (!stateAnn.loaded) {
 api('admin/settings').then(function (res) {
 if (res && res.ok) {
 
-var _annMaskEl2 = document.getElementById('annMask');
-var _kit2 = window.__modalKit;
+
 var _heldHere = !!(stateAnn._draftRestored || stateAnn._stashed
-|| (_kit2 && _kit2.stack ? _kit2.stack.indexOf(_annMaskEl2) >= 0
-: (_annMaskEl2 && _annMaskEl2.classList.contains('open'))));
-
+|| (window.__modalKit && window.__modalKit.stack ? window.__modalKit.stack.indexOf(document.getElementById('annMask')) >= 0
+: (document.getElementById('annMask') && document.getElementById('annMask').classList.contains('open'))));
 if (!(stateAnn.list && stateAnn.list.length)) _heldHere = false;
-
-if (!_heldHere) {
-
-stateAnn.raw = window.parseAnnouncements(res.settings || {}, { sortLevel: true });
-stateAnn.list = stateAnn.raw.filter(function (x) { return !x.deleted; });
-if (!stateAnn.list.some(function (x) { return x.level === 1; })) stateAnn.list.unshift({ id: 'def', title: '公告', content: (res.settings || {}).announcement || '', hidden: 0, sort: 0, level: 1 });
-stateAnn._backup = JSON.parse(JSON.stringify(stateAnn.list));
-}
+window.__annApplyServer(res);
 
 stateAnn.loaded = true;
 document.getElementById('annMode').value = (res.settings || {}).announcement_mode || 'always';
@@ -1848,52 +1913,64 @@ else { renderAnnList(); selectAnnItem(_defAnn.id); }
 });
 function addNewAnnouncement() {
 flushAnnEdit();
-var a = { id: Date.now(), title: '新公告', content: '', hidden: 0, sort: stateAnn.list.length + 1, level: 2 };
+
+var a = { id: Date.now(), title: '', content: '', hidden: 0, sort: stateAnn.list.length + 1, level: 2 };
 stateAnn.list.push(a);
 renderAnnList();
 selectAnnItem(a.id);
 }
 
+var __ANN_MODE_LABEL = {
+always: '后台预览：每次打开都弹出（访客不会自动弹）',
+daily: '后台预览：每日弹一次（访客不会自动弹）',
+session: '后台预览：每次打开弹一次（访客不会自动弹）',
+off: '不自动弹出'
+};
+function annModeTruth() {
+var sel = document.getElementById('annMode');
+if (!sel) return;
+for (var i = 0; i < sel.options.length; i++) {
+var op = sel.options[i];
+if (op && __ANN_MODE_LABEL[op.value]) op.textContent = __ANN_MODE_LABEL[op.value];
+}
+sel.disabled = true;
+sel.setAttribute('aria-disabled', 'true');
+sel.setAttribute('title', '公告不再自动弹出：本项只影响后台【预览公告】');
+
+try {
+var holder = sel.previousElementSibling;
+if (holder && holder.classList && holder.classList.contains('select-picker')) {
+holder.classList.add('is-perm-off');
+holder.style.opacity = '0.45';
+holder.style.filter = 'grayscale(1)';
+holder.style.cursor = 'not-allowed';
+holder.style.pointerEvents = 'none';
+holder.setAttribute('aria-disabled', 'true');
+holder.setAttribute('title', '公告不再自动弹出：本项只影响后台【预览公告】');
+}
+} catch (eH) { if (window.__silent) window.__silent(eH); }
+if (window.syncSelectDisplay) { try { window.syncSelectDisplay(sel); } catch (eS) { if (window.__silent) window.__silent(eS); } }
+}
 function annModeHint() {
 var sel = document.getElementById('annMode');
 var box = document.getElementById('annModeHint');
 if (!sel || !box) return;
-var v = sel.value || 'always';
-if (v === 'always') {
-box.innerHTML = '当前设置：每次进入资源页均弹出公告，同一访客一日内进入三次将被拦截三次。' +
-'<button type="button" class="row-btn ann-hint-btn" id="annToDaily">改为每日一次</button>';
-} else if (v === 'daily') {
-box.textContent = '当前设置：每日仅弹出一次，同一访客当日第二次进入不再弹出；未查看的公告，资源页顶栏【公告】按钮仍显示红点。';
-} else if (v === 'session') {
-box.textContent = '当前设置：每次打开仅弹出一次，刷新页面或重新打开浏览器后将再次弹出。';
-} else {
-box.textContent = '当前设置：不自动弹出。访客需点击资源页顶栏【公告】按钮查看。';
-}
+annModeTruth();
+box.textContent = '现在公告不会自动弹出：访客进入资源页看不到弹窗，需要点资源页顶栏【公告】按钮查看（有未读时按钮带红点，点开即算已读）。上面的频率选项只影响后台【预览公告】，对访客不起作用。';
 }
 window.__annModeHint = annModeHint;
 (function () {
 var sel = document.getElementById('annMode'), box = document.getElementById('annModeHint');
 if (!sel || !box) return;
-sel.addEventListener('change', annModeHint);
-box.addEventListener('click', function (e) {
-if (!e.target.closest || !e.target.closest('#annToDaily')) return;
-sel.value = 'daily';
-if (window.syncSelectDisplay) window.syncSelectDisplay(sel);
-annModeHint();
 
-var sv = document.getElementById('saveAnnBtn');
-if (sv) sv.click();
-});
+setTimeout(annModeTruth, 800);
+setTimeout(annModeTruth, 2500);
 annModeHint();
 })();
 
-document.getElementById('saveAnnBtn').addEventListener('click', function () {
-var annBtn = this;
-var _annBtnText = annBtn.textContent;
-annBtn.disabled = true;
-if (window.__btnBusy) window.__btnBusy(annBtn, '确定中');
-flushAnnEdit();
 
+function annSavePayload(opts) {
+flushAnnEdit();
 
 var _annOut = (stateAnn.raw || []).filter(function (x) { return x.deleted; }).concat(stateAnn.list);
 var data = {
@@ -1901,32 +1978,90 @@ announcement: '',
 announcement_mode: document.getElementById('annMode').value,
 announcements: JSON.stringify(_annOut)
 };
-api('admin/settings', { method: 'PUT', body: JSON.stringify(data) }).then(function (res) {
-if (res && res.ok) {
 
+if (!opts || !opts.force) data.ann_base_ver = (stateAnn._ver === undefined || stateAnn._ver === null) ? '' : String(stateAnn._ver);
+return { data: data, out: _annOut };
+}
+
+function annFirstEmptyTitle() {
+var lst = (stateAnn && stateAnn.list) || [];
+for (var i = 0; i < lst.length; i++) {
+var it = lst[i];
+if (!it || Number(it.level) === 1 || it.deleted) continue;
+if (!String(it.title || '').trim()) return it;
+}
+return null;
+}
+document.getElementById('saveAnnBtn').addEventListener('click', function () {
+var annBtn = this;
+if (annBtn.__busy) return;
+
+var _emptyAnn = annFirstEmptyTitle();
+if (_emptyAnn) {
+try { selectAnnItem(_emptyAnn.id); } catch (eSel) { if (window.__silent) window.__silent(eSel); }
 try {
-annBtn.textContent = '✓ 已保存';
-annBtn.style.background = 'var(--green, #2e7d32)'; annBtn.style.borderColor = 'var(--green, #2e7d32)'; annBtn.style.color = '#fff';
-setTimeout(function () { annBtn.textContent = _annBtnText; annBtn.style.background = ''; annBtn.style.borderColor = ''; annBtn.style.color = ''; }, 400);
-} catch (e0) { if (window.__silent) window.__silent(e0); }
+var _rows = document.querySelectorAll('#annList .ann-item');
+for (var _ri = 0; _ri < _rows.length; _ri++) {
+if (String(_rows[_ri].dataset.id) === String(_emptyAnn.id)) {
+var _ti = _rows[_ri].querySelector('.ann-title-input');
+if (_ti) { _ti.focus(); if (_ti.select) _ti.select(); }
+break;
+}
+}
+} catch (eFoc) { if (window.__silent) window.__silent(eFoc); }
+toast('请填写公告标题', 'error');
+return;
+}
+
+function finishOk(res, out) {
 if (window.__haptic) window.__haptic();
 stateAnn.loaded = true; annDraftPending = false;
-try { stateAnn._backup = JSON.parse(JSON.stringify(stateAnn.list)); } catch (e0) { stateAnn._backup = null; }
-try { stateAnn.raw = JSON.parse(JSON.stringify(_annOut)); } catch (e0) {}
+
+try { stateAnn._backup = JSON.parse(JSON.stringify(stateAnn.list)); } catch (eB) { stateAnn._backup = null; }
+try { stateAnn._savedList = JSON.parse(JSON.stringify(stateAnn.list)); } catch (eS) { stateAnn._savedList = null; }
+try { stateAnn.raw = JSON.parse(JSON.stringify(out)); } catch (eR) {}
+
+if (res && res.ann_version !== undefined && res.ann_version !== null) stateAnn._ver = String(res.ann_version);
 stateAnn._modeSaved = document.getElementById('annMode').value;
 stateAnn._stashed = false;
-try { window.__clearEditingDraft(); } catch (e) { if (window.__silent) window.__silent(e); }
-
-annBtn.disabled = false;
-if (window.__btnIdle) window.__btnIdle(annBtn); else { annBtn.textContent = _annBtnText; }
-
 stateAnn._draftRestored = false;
+try { window.__clearEditingDraft(); } catch (eD) { if (window.__silent) window.__silent(eD); }
+if (window.showToast) window.showToast((window.T && window.T('saved')) || '已保存', 'success');
+if (window.__btnIdle) window.__btnIdle(annBtn);
 document.getElementById('annMask').classList.remove('open');
-} else { annBtn.disabled = false; annBtn.textContent = _annBtnText; toast(res.msg || '保存失败', 'error'); }
+}
+
+function run(force) {
+if (window.__btnBusy) window.__btnBusy(annBtn);
+var pack = annSavePayload({ force: force });
+api('admin/settings', { method: 'PUT', body: JSON.stringify(pack.data) }).then(function (res) {
+if (res && res.ok) { finishOk(res, pack.out); return; }
+
+if (res && res.conflict) {
+if (window.__btnIdle) window.__btnIdle(annBtn);
+if (window.showConfirm) {
+window.showConfirm('公告已被其他人修改',
+'已有其他管理员改过公告：确定覆盖，取消刷新',
+function () { run(true); },
+function () {
+annSyncFromServer().then(function (ok) {
+if (ok && window.showToast) window.showToast('已重新加载最新公告', 'info');
+else if (!ok && window.showToast) window.showToast(window.T ? window.T('netFail') : '网络没连上，稍后再试', 'error');
+});
+});
+return;
+}
+if (window.showToast) window.showToast((res && res.msg) || '公告已被其他人修改，请刷新后再改', 'error');
+return;
+}
+if (window.__btnIdle) window.__btnIdle(annBtn);
+toast((res && res.msg) || '保存失败', 'error');
 }).catch(function () {
-annBtn.disabled = false; annBtn.textContent = _annBtnText;
+if (window.__btnIdle) window.__btnIdle(annBtn);
 toast(window.T('netFail'), 'error');
 });
+}
+run(false);
 });
 document.getElementById('cancelAnnBtn').addEventListener('click', function () {
 annDiscard();
@@ -2315,10 +2450,10 @@ return;
 }
 }
 
-var b = document.getElementById("infoSave" + C) || col, _t = b.textContent;
-b.disabled = true; if (window.__btnBusy) window.__btnBusy(b, '保存中');
+var b = document.getElementById("infoSave" + C) || col;
+if (window.__btnBusy) window.__btnBusy(b);
 api('admin/settings', { method: 'PUT', body: JSON.stringify(body) }).then(function (res) {
-if (window.__btnIdle) window.__btnIdle(b); else b.textContent = _t; b.disabled = false;
+if (window.__btnIdle) window.__btnIdle(b); else b.disabled = false;
 if (res && res.ok) {
 var s2 = {}; Object.keys(body).forEach(function (kk) { s2[kk] = body[kk]; });
 window.__infoSettings[c.qrKey] = body[c.qrKey]; __infoPending[k] = body[c.qrKey];
@@ -2335,7 +2470,7 @@ if (window.showToast) window.showToast(window.T('saved'), 'success');
 if (after) after();
 }
 else { toast((res && res.msg) || '保存失败', 'error'); }
-}).catch(function () { if (window.__btnIdle) window.__btnIdle(b); else b.textContent = _t; b.disabled = false; toast(window.T('netFail'), 'error'); });
+}).catch(function () { if (window.__btnIdle) window.__btnIdle(b); else b.disabled = false; toast(window.T('netFail'), 'error'); });
 }
 
 var sv = document.getElementById('infoSave' + C);
@@ -2686,15 +2821,16 @@ toast('类型已新增', 'success');
 renderVariants();
 return;
 }
-var _variantOkText = variantOk.textContent;
-variantOk.disabled = true;
-if (window.__btnBusy) window.__btnBusy(variantOk, '确定中');
+
+if (window.__btnBusy) window.__btnBusy(variantOk);
 var req = state.editingVariantId
 ? api('admin/variants/' + state.editingVariantId, { method: 'PUT', body: JSON.stringify(data) })
 : api('admin/variants', { method: 'POST', body: JSON.stringify(data) });
 req.then(function (res) {
 if (res && res.ok) {
-variantDraftPending = false; variantMask.classList.remove('open');
+variantDraftPending = false;
+if (window.__btnIdle) window.__btnIdle(variantOk);
+variantMask.classList.remove('open');
 try { window.__clearEditingDraft(); } catch (e) { if (window.__silent) window.__silent(e); }
 toast('类型已保存', 'success'); if (window.__haptic) window.__haptic();
 if (state.editingVariantId) {
@@ -2708,11 +2844,11 @@ if (_uvp) _uvp.variants = (state.variants || []).slice();
 renderVariants();
 loadVariants(state.editingId);
 } else {
-if (window.__btnIdle) window.__btnIdle(variantOk); else variantOk.textContent = _variantOkText; variantOk.disabled = false;
+if (window.__btnIdle) window.__btnIdle(variantOk); else variantOk.disabled = false;
 toast(res.msg || '保存失败', 'error');
 }
 }).catch(function () {
-if (window.__btnIdle) window.__btnIdle(variantOk); else variantOk.textContent = _variantOkText; variantOk.disabled = false;
+if (window.__btnIdle) window.__btnIdle(variantOk); else variantOk.disabled = false;
 toast(window.T('netFail'), 'error');
 });
 });

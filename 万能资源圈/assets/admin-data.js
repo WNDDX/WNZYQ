@@ -93,11 +93,13 @@ return;
 
 if ((codeCopy && codeCopy.disabled) || (codeVal && codeVal.disabled) || window.__issueInFlight) return;
 
-if (codeCopy) { codeCopy.disabled = true; if (window.__btnBusy) window.__btnBusy(codeCopy, '发码中'); else codeCopy.textContent = '发码中'; }
-if (codeVal) { codeVal.disabled = true; if (window.__btnBusy) window.__btnBusy(codeVal, '发码中'); else codeVal.textContent = '发码中'; }
+
+if (codeCopy) { if (window.__btnBusy) window.__btnBusy(codeCopy); else codeCopy.disabled = true; }
+if (codeVal) { if (window.__btnBusy) window.__btnBusy(codeVal); else codeVal.disabled = true; }
 __issueCode(_bindingsVariant, function () {
 
-if (window.__btnIdle) { if (codeCopy) window.__btnIdle(codeCopy); if (codeVal) window.__btnIdle(codeVal); }
+if (codeCopy) { if (window.__btnIdle) window.__btnIdle(codeCopy); else codeCopy.disabled = false; }
+if (codeVal) { if (window.__btnIdle) window.__btnIdle(codeVal); else codeVal.disabled = false; }
 refreshBindings(_bindingsVariant.id);
 loadVariants(state.editingId);
 });
@@ -493,7 +495,7 @@ var btn = document.getElementById('exportBtn');
 
 if (btn && btn.__busy) return;
 if (btn) {
-if (window.__btnBusy) { window.__btnBusy(btn, '导出中'); btn.disabled = true; } else { btn.disabled = true; btn.textContent = '导出中'; }
+if (window.__btnBusy) { window.__btnBusy(btn); } else { btn.disabled = true; }
 }
 toast('正在准备导出', 'info');
 
@@ -505,9 +507,9 @@ if (btn && btn.parentNode) btn.parentNode.appendChild(_indet);
 var done = function () {
 
 if (btn) {
-
 try { if (window.__btnIdle) window.__btnIdle(btn); } catch (e0) { if (window.__silent) window.__silent(e0); }
-btn.disabled = false;
+
+if (!window.__btnIdle) btn.disabled = false;
 }
 try { if (_indet.parentNode) _indet.parentNode.removeChild(_indet); } catch (e) { if (window.__silent) window.__silent(e); }
 };
@@ -1507,20 +1509,22 @@ catStatusBtn.addEventListener('click', function (e) {
 e.stopPropagation();
 if (catStatusBtn.disabled) return;
 var nowHidden = !c.is_hidden; var prev = !!c.is_hidden; if (prev === nowHidden) return;
-catStatusBtn.disabled = true;
+
+if (window.__btnBusy) window.__btnBusy(catStatusBtn); else catStatusBtn.disabled = true;
 c.is_hidden = nowHidden;
 var _slab = this.querySelector('.btn-lab'); if (_slab) _slab.textContent = nowHidden ? '隐藏' : '显示'; else this.textContent = nowHidden ? '隐藏' : '显示';
 this.classList.remove('status-online', 'status-hidden'); this.classList.add(nowHidden ? 'status-hidden' : 'status-online');
 this.title = '点击切换为' + (nowHidden ? '显示' : '隐藏（资源页不显示）');
 api('admin/categories/' + c.id, { method: 'PUT', body: JSON.stringify({ is_hidden: nowHidden }) }).then(function (res) {
-catStatusBtn.disabled = false;
+
+if (window.__btnIdle) window.__btnIdle(catStatusBtn); else catStatusBtn.disabled = false;
 
 if (!res.ok) {
 c.is_hidden = prev; renderCategories(state.categories);
 toast(res.msg || '更新失败，已还原', 'error');
 } else { clearCache(); }
 }).catch(function () {
-catStatusBtn.disabled = false;
+if (window.__btnIdle) window.__btnIdle(catStatusBtn); else catStatusBtn.disabled = false;
 c.is_hidden = prev; renderCategories(state.categories);
 toast('更新失败，请重试', 'error');
 });
@@ -1738,7 +1742,7 @@ __after7();
 
 function openCatEdit(c) {
 
-try { var _ok = document.getElementById('catOk'); if (_ok) { _ok.disabled = false; _ok.style.opacity = ''; if (window.__btnIdle) window.__btnIdle(_ok); } } catch (e0) {}
+try { var _ok = document.getElementById('catOk'); if (_ok) { if (window.__btnIdle) window.__btnIdle(_ok); _ok.disabled = false; _ok.style.opacity = ''; } } catch (e0) {}
 if (catDraftPending && catDraftFor === (c ? c.id : null)) { catDraftPending = false; catModalTitle.textContent = c ? '编辑分类' : '新增分类'; catMask.classList.add('open'); if (window.__modalScroll) __modalScroll.open(catMask, c ? c.id : 'new'); return; }
 state.catEditingId = c ? c.id : null;
 catDraftFor = c ? c.id : null;
@@ -1812,31 +1816,14 @@ var catDraftPending = false;
 var catDraftFor = null;
 catOk.addEventListener('click', function () {
 if (catSaving) return;
-catSaving = true;
-catOk.disabled = true;
-catOk.style.opacity = '0.4';
-
-if (window.__btnBusy) window.__btnBusy(catOk, '保存中');
 
 var name = catName.value.trim();
 var sort = Number(catSort.value) || 0;
 var isChild = document.querySelector('input[name="catLevel"]:checked').value === '1';
 var parentId = isChild ? Number(document.getElementById('catParentValue') ? document.getElementById('catParentValue').value : 0) || 0 : 0;
 var isHidden = catHidden.checked;
-if (!name) {
-toast('请填写分类名称', 'error');
-catSaving = false;
-catOk.disabled = false;
-catOk.style.opacity = '';
-return;
-}
-if (isChild && !parentId) {
-toast('请选择所属分类', 'error');
-catSaving = false;
-catOk.disabled = false;
-catOk.style.opacity = '';
-return;
-}
+if (!name) { toast('请填写分类名称', 'error'); return; }
+if (isChild && !parentId) { toast('请选择所属分类', 'error'); return; }
 var data = { name: name, sort: sort, parent_id: parentId, is_hidden: isHidden };
 
 var _dupCat = (state.categories || []).filter(function (c) {
@@ -1844,24 +1831,20 @@ return String(c.name || '').trim() === name
 && Number(c.parent_id || 0) === Number(parentId || 0)
 && Number(c.id) !== Number(state.catEditingId || 0);
 });
-if (_dupCat.length) {
-toast('已经有叫【' + name + '】的分类了', 'error');
-catSaving = false; catOk.disabled = false; catOk.style.opacity = '';
-if (window.__btnIdle) window.__btnIdle(catOk);
-return;
-}
-var _catOkText = catOk.textContent;
-if (window.__btnBusy) window.__btnBusy(catOk, '确定中');
+if (_dupCat.length) { toast('已经有叫【' + name + '】的分类了', 'error'); return; }
+
+catSaving = true;
+if (window.__btnBusy) window.__btnBusy(catOk); else catOk.disabled = true;
 var req = state.catEditingId
 ? api('admin/categories/' + state.catEditingId, { method: 'PUT', body: JSON.stringify(data) })
 : api('admin/categories', { method: 'POST', body: JSON.stringify(data) });
 
 req.then(function (res) {
 catSaving = false;
+
+if (window.__btnIdle) window.__btnIdle(catOk); else catOk.disabled = false;
 if (res && res.ok) {
 
-catOk.disabled = false; catOk.style.opacity = ''; catOk.textContent = _catOkText;
-if (window.__btnIdle) window.__btnIdle(catOk);
 catDraftPending = false; catMask.classList.remove('open');
 toast('分类已保存', 'success'); if (window.__haptic) window.__haptic();
 clearCache();
@@ -1885,11 +1868,13 @@ silentSyncCategories();
 loadCategories();
 }
 } else {
-catSaving = false; catOk.disabled = false; catOk.style.opacity = ''; catOk.textContent = _catOkText;
+
 toast(res.msg || '保存失败', 'error');
 }
 }).catch(function () {
-catSaving = false; catOk.disabled = false; catOk.style.opacity = ''; catOk.textContent = _catOkText;
+
+catSaving = false;
+if (window.__btnIdle) window.__btnIdle(catOk); else catOk.disabled = false;
 toast(window.T('netFail'), 'error');
 });
 });
@@ -1925,12 +1910,14 @@ if (!newPwd) { __pwErr('newPwd', '请填写新密码'); return; }
 if (!confirmPwd) { __pwErr('confirmPwd', '请再输一遍新密码'); return; }
 if (newPwd !== confirmPwd) { __pwErr('confirmPwd', '两次输入的新密码不一致'); return; }
 
-var _cpBtn = this, _cpTxt = this.textContent;
+var _cpBtn = this;
 showConfirm('修改密码', '修改后将立即生效，请务必牢记', function () {
-_cpBtn.disabled = true; if (window.__btnBusy) window.__btnBusy(_cpBtn, '修改中');
+
+if (window.__btnBusy) window.__btnBusy(_cpBtn); else _cpBtn.disabled = true;
 api('admin/password', { method: 'POST', body: JSON.stringify({ oldPassword: oldPwd, newPassword: newPwd }) })
 .then(function (res) {
-_cpBtn.disabled = false; _cpBtn.textContent = _cpTxt;
+
+if (window.__btnIdle) window.__btnIdle(_cpBtn); else _cpBtn.disabled = false;
 if (res && res.ok) {
 toast('密码已修改', 'success');
 document.getElementById('oldPwd').value = ''; document.getElementById('newPwd').value = ''; document.getElementById('confirmPwd').value = '';
@@ -1951,7 +1938,7 @@ setTimeout(function () { _tip.remove(); _el.style.borderColor = ''; }, 4000);
 } else { toast(_msg, 'error'); }
 }
 }).catch(function () {
-_cpBtn.disabled = false; _cpBtn.textContent = _cpTxt;
+if (window.__btnIdle) window.__btnIdle(_cpBtn); else _cpBtn.disabled = false;
 toast('修改失败：网络错误', 'error');
 });
 });

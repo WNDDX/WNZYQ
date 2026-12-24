@@ -8,12 +8,16 @@
  * R303（09-30）：支持分页按页拉取（page + page_size），兼容旧口径（不传参=返回全部）
  * 带 20 秒边缘缓存（Cache API），管理员修改后自动失效
  */
-import { applySchedule, cleanProduct, cleanVariantPublic, ensureProductColumns, ensureSoftDelete, ensureThumbOk, ensureVariantColumns, json, schedulePrecheck } from '../_utils.js';
+import { applySchedule, cleanProduct, cleanVariantPublic, ensureProductColumns, ensureSoftDelete, ensureThumbOk, ensureUpdatedBy, ensureVariantColumns, json, schedulePrecheck } from '../_utils.js';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
 
   await ensureSoftDelete(env); /* v440：先迁移软删列（线上旧库无此列，缺它接口 500） */
+  /* v7.10（BUG-03）：公开读接口自己补 updated_by 列 —— BRIEF_COLS 里选了它，
+     全新库（migrations/install 之后）若还没这一列，原来首次访问直接 500，且要等管理员打开后台才自愈。
+     现在任何访客首次访问即可自愈，不依赖后台接口。 */
+  await ensureUpdatedBy(env);
 
   /* v631Y（老板 21:16【有备无患】）：缓存键只保留参数白名单。
      原来键 = 完整 URL，于是 `?x=随机数` 每次都是新键 → 缓存永远不命中、每次都真打 D1，

@@ -5,6 +5,16 @@
  */
 import { json } from '../_utils.js';
 
+/* v7.10（RISK-02）：HEAD /api/health 与 GET 同状态（线上 Pages Function 只导出 onRequestGet 时
+   HEAD 会 404，外部 Uptime 监控默认 HEAD 探活会误报宕机）。HEAD 不带 body，只保留必要头。 */
+export async function onRequestHead(context) {
+  const r = await onRequestGet(context);
+  const h = new Headers(r.headers);
+  h.set('Content-Type', 'application/json; charset=utf-8');
+  h.set('Cache-Control', 'no-store');
+  return new Response(null, { status: r.status, headers: h });
+}
+
 export async function onRequestGet(context) {
   const { env, request } = context;
   try {

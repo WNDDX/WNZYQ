@@ -46,9 +46,10 @@ CREATE TABLE IF NOT EXISTS products (
   sort          INTEGER NOT NULL DEFAULT 0,
   created_at    TEXT    NOT NULL DEFAULT (datetime('now')),
   updated_at    TEXT    NOT NULL DEFAULT (datetime('now')),
-  created_by    TEXT    NOT NULL DEFAULT ''  /* v787 修复 - 原来这句结尾写成了分号、且上一行缺逗号，
+  created_by    TEXT    NOT NULL DEFAULT '', /* v787 修复 - 原来这句结尾写成了分号、且上一行缺逗号，
                                                  products 表没被右括号闭合 -> 全新库初始化必 500。
                                                  注意：本条注释里不许出现分号，install.js 用 split(分号) 拆 SQL */
+  updated_by    TEXT    NOT NULL DEFAULT ''  /* v7.10 BUG-03：最后修改人列（公开 /api/products?brief=1 会读它） */
 );
 CREATE TABLE IF NOT EXISTS product_variants (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -294,6 +295,8 @@ export async function onRequestPost(context) {
       if (!colNames.includes('contact_title')) await env.DB.exec("ALTER TABLE products ADD COLUMN contact_title TEXT NOT NULL DEFAULT ''");
       if (!colNames.includes('contact_sub')) await env.DB.exec("ALTER TABLE products ADD COLUMN contact_sub TEXT NOT NULL DEFAULT ''");
       if (!colNames.includes('contact_btn')) await env.DB.exec("ALTER TABLE products ADD COLUMN contact_btn TEXT NOT NULL DEFAULT ''");
+      /* v7.10 BUG-03：老库补 updated_by（公开读接口也会自己调 ensureUpdatedBy，这里是迁移路径双保险） */
+      if (!colNames.includes('updated_by')) await env.DB.exec("ALTER TABLE products ADD COLUMN updated_by TEXT NOT NULL DEFAULT ''");
     } catch (e) { /* 忽略迁移错误 */ }
 
     // 1.6 迁移：为已部署的类型表补充 资源码/专属内容/隐藏 字段（幂等）

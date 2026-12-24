@@ -1344,6 +1344,13 @@ __pageTurning = false;
 __flushPendingSearch();
 }
 }
+function __clearSearchAndReload() {
+try { if (searchInput) searchInput.value = ''; } catch (e1) { if (window.__silent) window.__silent(e1); }
+try { if (searchClear && searchClear.classList) searchClear.classList.remove('show'); } catch (e2) { if (window.__silent) window.__silent(e2); }
+try { localStorage.removeItem('wnzyq_shop_search'); } catch (e3) { if (window.__silent) window.__silent(e3); }
+currentPage = 1;
+__fadeRenderProducts();
+}
 function hlTitle(text, kw) {
 var s = String(text || '');
 if (!kw) return s;
@@ -2053,10 +2060,7 @@ if (kw) {
 var __clr = document.createElement('button');
 __clr.type = 'button'; __clr.className = 'empty-clear-btn'; __clr.textContent = '清除搜索';
 __clr.addEventListener('click', function () {
-searchInput.value = '';
-searchClear.classList.remove('show');
-currentPage = 1;
-renderProducts();
+__clearSearchAndReload();
 });
 emptyTip.appendChild(__clr);
 if (_curCatName) {
@@ -3329,7 +3333,7 @@ if (tip) { tip.textContent = _badChar ? '收藏码仅支持字母或数字' : ('
 return;
 }
 if (tip) { tip.textContent = '正在查询'; tip.classList.remove('is-error'); }
-if (go) { go.disabled = true; if (window.__btnBusy) window.__btnBusy(go, '查询中'); }
+if (go && window.__btnBusy) window.__btnBusy(go);
 __dedupFetch('/api/fav/share?code=' + encodeURIComponent(code), { cache: 'no-cache', credentials: 'include' })
 .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
 .then(function (res) {
@@ -3337,13 +3341,13 @@ var j = res && res.body;
 if (res && res.status === 200 && j && j.ok && Array.isArray(j.ids) && j.ids.length) {
 __favPendingSub = { code: code, name: String(j.name || '订阅').slice(0, 12), ids: j.ids.map(Number).filter(Number) };
 if (tip) { tip.textContent = '【' + __favPendingSub.name + '】共 ' + __favPendingSub.ids.length + ' 条，点下方【订阅】加入'; tip.classList.remove('is-error'); }
-if (go) { if (window.__btnIdle) window.__btnIdle(go); go.disabled = false; go.textContent = '订阅'; }
+if (go) { if (window.__btnIdle) window.__btnIdle(go); go.textContent = '订阅'; }
 } else if (res && res.status === 410) { if (tip) { tip.textContent = '收藏码已过期'; tip.classList.add('is-error'); } __favPendingSub = null; }
 else if (res && res.status === 404) { if (tip) { tip.textContent = '收藏码不存在，请核对后重试'; tip.classList.add('is-error'); } __favPendingSub = null; }
 else { if (tip) { tip.textContent = (j && j.msg) || '查询失败，请稍后重试'; tip.classList.add('is-error'); } __favPendingSub = null; }
 })
 .catch(function () { if (tip) { tip.textContent = '查询失败，请检查网络'; tip.classList.add('is-error'); } __favPendingSub = null; })
-.then(function () { if (go && !__favPendingSub) { if (window.__btnIdle) window.__btnIdle(go); go.disabled = false; go.textContent = '查看'; } });
+.then(function () { if (go && !__favPendingSub) { if (window.__btnIdle) window.__btnIdle(go); go.textContent = '查看'; } });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 function __favSubscribePending() {
@@ -3352,12 +3356,12 @@ if (!__favPendingSub) return;
 var pending = __favPendingSub;
 var m = document.getElementById('favCodeModal');
 var go = m ? m.querySelector('#favCodeInGo') : null; var tip = m ? m.querySelector('#favCodeInTip') : null;
-if (go) { go.disabled = true; if (window.__btnBusy) window.__btnBusy(go, '订阅中'); }
+if (go && window.__btnBusy) window.__btnBusy(go);
 var __pNow = Date.now();
 var snaps = (pending.ids || []).map(Number).filter(Number).map(function (id) { return { id: id, at: __pNow }; });
 (function (snaps) {
 var r = window.__favSubAdd({ code: pending.code, name: pending.name, items: snaps });
-if (go) { if (window.__btnIdle) window.__btnIdle(go); go.disabled = false; go.textContent = '订阅'; }
+if (go) { if (window.__btnIdle) window.__btnIdle(go); }
 if (r.ok) {
 if (window.showToast) window.showToast('已订阅【' + pending.name + '】', 'success');
 __favPendingSub = null;
@@ -3496,7 +3500,7 @@ function __favSubscribeByCode(code, name, ids) {
 if (!code || !ids || !ids.length) return;
 var btn = document.getElementById('favShareSubBtn');
 __favShareSubPending = true;
-if (btn) { if (btn.classList) btn.classList.add('is-busy'); btn.setAttribute('aria-busy', 'true'); btn.textContent = '订阅中'; }
+if (btn) { if (btn.classList) btn.classList.add('is-busy'); btn.setAttribute('aria-busy', 'true'); }
 var __subNow = Date.now();
 var snaps = (ids || []).map(Number).filter(Number).map(function (id) { return { id: id, at: __subNow }; });
 (function (snaps) {
@@ -4131,6 +4135,22 @@ return null;
 return d.c;
 } catch (e) { return null; }
 }
+function __unlockStatusMsg(status) {
+var s = Number(status) || 0;
+if (s === 429) return '操作太频繁，请稍后再试';
+if (s === 400) return '请求有误，请关闭后重试';
+if (s >= 500) return '服务暂时不可用，请稍后再试';
+return '解锁失败，请稍后重试';
+}
+function __unlockReadBody(r) {
+if (!r || typeof r.text !== 'function') return Promise.resolve({ ok: false, msg: '解锁失败，请稍后重试' });
+return r.text().then(function (t) {
+var j = null;
+try { j = t ? JSON.parse(t) : null; } catch (eJ) { j = null; }
+if (j && typeof j === 'object') return j;
+return { ok: false, msg: __unlockStatusMsg(r.status) };
+}).catch(function () { return { ok: false, msg: '解锁失败，请稍后重试' }; });
+}
 var unlockBusy = false;
 function requestResourceUnlock(code, deferMs) {
 if (!currentProduct || !currentVariant || unlockBusy) return Promise.resolve(null);
@@ -4141,7 +4161,7 @@ __dedupFetch('/api/unlock', {
 method: 'POST',
 headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify({ productId: pid, variantId: vid, code: code || '' })
-}).then(function (r) { return r.json(); }),
+}).then(function (r) { return __unlockReadBody(r); }),
 new Promise(function (_, reject) {
 setTimeout(function () { reject(new Error('timeout')); }, 10000) ;
 })
@@ -4667,23 +4687,13 @@ return;
 }
 }
 var btn = document.getElementById('resourceCodeBtn');
-var btnText = btn.textContent;
-btn.disabled = true; if (window.__btnBusy) window.__btnBusy(btn, '解锁中');
+if (window.__btnBusy) window.__btnBusy(btn);
 requestResourceUnlock(input, 400).then(function (res) {
-if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = btnText;
-btn.disabled = false;
+if (window.__btnIdle) window.__btnIdle(btn);
 if (res === null) return;
 if (res && res.ok && res.content) {
 if (window.__haptic) window.__haptic();
-try {
-btn.textContent = '✓ 解锁成功';
-btn.style.background = 'var(--green, #2e7d32)';
-btn.style.borderColor = 'var(--green, #2e7d32)';
-btn.style.color = '#fff';
-setTimeout(function () {
-btn.textContent = btnText; btn.style.background = ''; btn.style.borderColor = ''; btn.style.color = '';
-}, 400);
-} catch (e0) { if (window.__silent) window.__silent(e0); }
+if (window.showToast) window.showToast('解锁成功', 'success');
 resourceCodeError.style.display = 'none';
 } else {
 resourceCodeError.style.display = 'none';
@@ -4728,23 +4738,13 @@ var resourceDirectRow = document.getElementById('resourceDirectRow');
 if (resourceDirectBtn) {
 resourceDirectBtn.addEventListener('click', function () {
 var btn = this;
-var btnText = btn.textContent;
-if (btn.disabled) return;
-btn.disabled = true; if (window.__btnBusy) window.__btnBusy(btn, '获取中'); else btn.textContent = '获取中';
+if (btn.disabled || (btn.classList && btn.classList.contains('is-busy'))) return;
+if (window.__btnBusy) window.__btnBusy(btn);
 requestResourceUnlock('', 400).then(function (res) {
-if (window.__btnIdle) window.__btnIdle(btn); else btn.textContent = btnText;
-btn.disabled = false;
+if (window.__btnIdle) window.__btnIdle(btn);
 if (res === null) return;
 if (res && res.ok && res.content) {
-try {
-btn.textContent = '✓ 已获取';
-btn.style.background = 'var(--green, #2e7d32)';
-btn.style.borderColor = 'var(--green, #2e7d32)';
-btn.style.color = '#fff';
-setTimeout(function () {
-btn.textContent = btnText; btn.style.background = ''; btn.style.borderColor = ''; btn.style.color = '';
-}, 400);
-} catch (e0) { if (window.__silent) window.__silent(e0); }
+if (window.showToast) window.showToast('已获取专属内容', 'success');
 } else {
 resourceCodeError.textContent = (res && res.msg) || '获取失败';
 resourceCodeError.style.display = 'block';
@@ -4784,10 +4784,7 @@ if (self.value.trim()) window.pushSearchHist('wnzyq_shop_search_hist', self.valu
 }, 300);
 });
 searchClear.addEventListener('click', function () {
-currentPage = 1;
-searchInput.value = '';
-this.classList.remove('show');
-__fadeRenderProducts();
+__clearSearchAndReload();
 try { searchInput.focus({ preventScroll: true }); } catch (e1) { searchInput.focus(); }
 });
 (function () {
@@ -4826,10 +4823,7 @@ try { searchInput.focus({ preventScroll: true }); } catch (e1) { searchInput.foc
 } else if (e.key === 'Escape' && !__anyOpen) {
 if (document.activeElement === searchInput) {
 if (searchInput.value) {
-searchInput.value = '';
-searchClear.classList.remove('show');
-currentPage = 1;
-renderProducts();
+__clearSearchAndReload();
 } else searchInput.blur();
 }
 }

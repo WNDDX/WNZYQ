@@ -142,6 +142,7 @@ body{
  /* v680：字号已按 9.2 统一到 18（原 30），内距从 24/26 收到 18/22，
     用留白补视觉份量，而不是把字再放大回 30（那会破 18 上限）。 */
  padding: 18px 22px;
+ min-height: 80px; /* v7.10：四键同高（桌面 520×80，与规范 1.1.1 一致） */
  margin-bottom: 18px;
  display: flex;
  align-items: center;
@@ -189,8 +190,8 @@ body{
  flex-shrink: 0;
 }
 /* v330 条30：按钮副标题——主标题下的一行浅色小字（信息量上去、视觉不吵；按钮颜色与大小保持原样） */
-.btn-item .btn-txt{ display: flex; flex-direction: column; align-items: flex-start; gap: 6px; } /* v335：主标题与副标题从贴在一起（3px）放宽到 6px，电脑端不再挤成一坨 */
-.btn-item .btn-sub{ font-size: 14px; display: inline-block; min-height: 1.35em; visibility: hidden; font-weight: 600; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.35); letter-spacing: 0.5px; line-height: 1.35; } /* v416 条5：副标题固定占位+填充前隐藏（数据到达后由 setSubHtml 置 visibility:visible） */ /* v346 条34：副标题加深加粗；v587：橙色键恢复明亮后，副标题阴影同步加强（14px 白字压在 #F06C00 上靠字重+阴影补可读性） */ /* v8xx-3 修：本轮之前这里在 visibility:hidden 后面多了一个 }，规则提前闭合，导致 font-weight/color/text-shadow/letter-spacing/line-height 五条声明全部游离在规则外被解析器丢弃（实测 #subRes 的 text-shadow:none、letter-spacing:1px、line-height:14px）——副标题在亮橙上的唯一可读性兜底就是这么没的。现已合并成一条规则。 */
+.btn-item .btn-txt{ display: flex; flex-direction: column; align-items: flex-start; gap: 0; position: relative; } /* v7.10：副标题脱离文档流 → 四键标题/图标同一居中基线，首键不再被副标题顶高 */ /* v335：主标题与副标题从贴在一起（3px）放宽到 6px，电脑端不再挤成一坨 */
+.btn-item .btn-sub{ position: absolute; left: 0; top: 100%; margin-top: 4px; white-space: nowrap; font-size: 14px; display: inline-block; min-height: 1.35em; visibility: hidden; font-weight: 600; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.35); letter-spacing: 0.5px; line-height: 1.35; } /* v416 条5：副标题固定占位+填充前隐藏（数据到达后由 setSubHtml 置 visibility:visible） */ /* v346 条34：副标题加深加粗；v587：橙色键恢复明亮后，副标题阴影同步加强（14px 白字压在 #F06C00 上靠字重+阴影补可读性） */ /* v8xx-3 修：本轮之前这里在 visibility:hidden 后面多了一个 }，规则提前闭合，导致 font-weight/color/text-shadow/letter-spacing/line-height 五条声明全部游离在规则外被解析器丢弃（实测 #subRes 的 text-shadow:none、letter-spacing:1px、line-height:14px）——副标题在亮橙上的唯一可读性兜底就是这么没的。现已合并成一条规则。 */
 /* v402 条7：.modal-inner-btn 本地副本已删——弹窗按键统一走 ui-common kf-jump/kf-close（kf-box 唯一源） */
 /* v379：.modal-mask/.modal-mask.open/.modal-title/.modal-tip 骨架已上移 ui-common.css 唯一源，本地副本删除 */
 /* v402 条7：本页 .modal-box/.qrcode-wrap/.modal-qrcode/占位符/.qrcode-fail-icon/.modal-close/.modal-footer 等
@@ -215,9 +216,9 @@ html,body{overscroll-behavior:none;}@media (hover:hover) and (pointer:fine){html
  .logo-box { width: 100px; height: 100px; }
  .logo-wrap { margin-bottom: 28px; } /* R33：移动端同步上下间距对称 */
  .page-title { font-size: 26px; margin-bottom: 28px; letter-spacing: 1.2px; text-indent: 0.4px /* v336 条127 */; }
- .btn-item { padding: 16px 18px; font-size: 18px; margin-bottom: 12px; border-radius: 10px; gap: 12px; }
+ .btn-item { padding: 16px 18px; min-height: 64px; font-size: 18px; margin-bottom: 12px; border-radius: 10px; gap: 12px; }
  .icon-svg { width: 32px; height: 32px; }
- .btn-item .btn-sub { font-size: 12px; } /* v330 条30：手机档副标题同步降一档 */
+ .btn-item .btn-sub { font-size: 12px; margin-top: 2px; } /* v330 条30：手机档副标题同步降一档 */
  
  .modal-box { padding: 20px 16px; }
  .modal-title { font-size: 18px; } /* v664：手机档 20px → 18px（9.2 上限 18；页面级样式盖过公共 CSS，grep assets/*.css 查不出来） */

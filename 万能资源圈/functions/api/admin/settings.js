@@ -77,7 +77,11 @@ export async function onRequestGet(context) {
        · 老板真清空过的键（库里就是空串）不受影响：fillSettingDefaults 只补"键不存在"，空串原样返回，
          所以输入框仍是空的 —— 两种状态在后台也能一眼分清。 */
   fillSettingDefaults(obj);
-  return json({ ok: true, settings: obj });
+  /* v7.10（CAP-02）：公告并发保护版本号 —— settings 表 key=announcements_ver，没有则 ''。
+     从 settings 对象里摘掉原始 key，避免污染既有 settings 形状；单独用 ann_version 下发。 */
+  const annVersion = obj.announcements_ver != null ? String(obj.announcements_ver) : '';
+  delete obj.announcements_ver;
+  return json({ ok: true, settings: obj, ann_version: annVersion });
 }
 
 export async function onRequestPut(context) {
@@ -269,6 +273,21 @@ export async function onRequestPut(context) {
     } catch (e) { /* 解析失败按原样保存，交给上面的权限锁兜底 */ }
   }
 
+  /* v7.10（CAP-02）：公告乐观锁 —— 请求带了 announcements 且带了 ann_base_ver（字符串）时，
+     写入前比对库里当前 announcements_ver；不一致 → 409 conflict，不写任何设置、不写审计。
+     未带 ann_base_ver 不校验（兼容旧调用 / 强制覆盖）。必须放在所有权限校验与范围合并之后、任何写库之前。 */
+  if (b && Object.prototype.hasOwnProperty.call(b, 'announcements')
+    && b.ann_base_ver !== undefined && b.ann_base_ver !== null) {
+    const baseVer = String(b.ann_base_ver);
+    const curRow = await env.DB.prepare("SELECT value FROM settings WHERE key = 'announcements_ver'").first();
+    const curVer = curRow && curRow.value != null ? String(curRow.value) : '';
+    if (baseVer !== curVer) {
+      return json({ ok: false, conflict: true, msg: '公告已被其他人修改，请刷新后再改' }, 409);
+    }
+  }
+
+  let __annWrote = false;
+  let __newAnnVer = '';
   for (const key of ALLOWED_KEYS) {
     if (key in b) {
       const val = String(b[key] || '');
@@ -278,7 +297,17 @@ export async function onRequestPut(context) {
       } else {
         await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').bind(key, val).run();
       }
+      if (key === 'announcements') __annWrote = true;
     }
+  }
+
+  /* v7.10（CAP-02）：成功写入 announcements 后刷新 announcements_ver（含子账号范围合并分支，
+     因为它们最终也走上面同一个 ALLOWED_KEYS 写入循环）。 */
+  if (__annWrote) {
+    __newAnnVer = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const exVer = await env.DB.prepare("SELECT key FROM settings WHERE key = 'announcements_ver'").first();
+    if (exVer) await env.DB.prepare("UPDATE settings SET value = ? WHERE key = 'announcements_ver'").bind(__newAnnVer).run();
+    else await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('announcements_ver', ?)").bind(__newAnnVer).run();
   }
 
   try { await sweepDroppedKeys(env, __oldSettings, JSON.stringify(b)); } catch (e) {} /* v354：换掉的图/删掉的公告里的文件自动追删 */
@@ -286,7 +315,15 @@ export async function onRequestPut(context) {
   /* v789 修 H5：路径少一层 ../ → 更新设置审计从来没执行过。catch 也不能空吞，审计是安全能力，静默失败等于没有。 */
   try { const { audit } = await import('../../_utils.js'); const keys = Object.keys(b).filter(function (k) { return ALLOWED_KEYS.indexOf(k) >= 0; }); await audit(env, request, '更新设置', keys.join('、')); } catch (e1) { console.error('[audit] 更新设置留痕失败:', e1 && e1.message); }
   try { const { clearPublicCache } = await import('../../_utils.js'); await clearPublicCache(request); } catch (e6) {} /* v633：改完设置立刻失效公开缓存 */
-  return json({ ok: true, msg: '设置已保存' });
+  /* v7.10（CAP-02）：响应回传最新公告版本号（本次没写公告则回库里现值），供前端刷新基线 */
+  let __outAnnVer = __newAnnVer;
+  if (!__annWrote) {
+    try {
+      const vr = await env.DB.prepare("SELECT value FROM settings WHERE key = 'announcements_ver'").first();
+      __outAnnVer = vr && vr.value != null ? String(vr.value) : '';
+    } catch (eV2) { __outAnnVer = ''; }
+  }
+  return json({ ok: true, msg: '设置已保存', ann_version: __outAnnVer });
 }
 
 /**
@@ -340,8 +377,16 @@ export async function onRequestPost(context) {
   else await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?)').bind('announcements', val).run();
   /* 同步旧的 announcement 聚合字段（前台旧口径兜底） */
   try { await env.DB.prepare("UPDATE settings SET value = '' WHERE key = 'announcement'").run(); } catch (e3) {}
+  /* v7.10（CAP-02）：追加入口同样写了 announcements，刷新版本号并回传 */
+  let __postAnnVer = '';
+  try {
+    __postAnnVer = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const __exVer = await env.DB.prepare("SELECT key FROM settings WHERE key = 'announcements_ver'").first();
+    if (__exVer) await env.DB.prepare("UPDATE settings SET value = ? WHERE key = 'announcements_ver'").bind(__postAnnVer).run();
+    else await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('announcements_ver', ?)").bind(__postAnnVer).run();
+  } catch (eV3) { __postAnnVer = ''; }
   /* v789 修 H5：同上，路径少一层 ../ → 导入公告审计从来没执行过。 */
   try { const { audit } = await import('../../_utils.js'); await audit(env, request, '导入公告', String(item.title || '').trim()); } catch (e4) { console.error('[audit] 导入公告留痕失败:', e4 && e4.message); }
   try { const { clearPublicCache } = await import('../../_utils.js'); await clearPublicCache(request); } catch (e5) {} /* v633：公开设置现在有 60 秒缓存，写完必须清 */
-  return json({ ok: true, id: nextId });
+  return json({ ok: true, id: nextId, ann_version: __postAnnVer });
 }
