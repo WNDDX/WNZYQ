@@ -22,7 +22,7 @@
  <!-- v7.13（老板 12-25 第 1/2b/7 条）：浏览器标签头像 = 页面头像 = 后台头像，全站只认 /api/brand-icon
       （后端按当前【系统图标】实时输出圆形 SVG：配过就是那张，没配就是默认）。
       原来的内联 data URI / 静态 favicon.ico / logo.png 是"标签头像和头像不是一张"的根因，已全部撤掉。 -->
-<link rel="icon" type="image/svg+xml" href="/api/brand-icon">
+<link rel="icon" type="image/svg+xml" href="/api/brand-icon?v=0">
  <style id="critical-css">.modal-mask,.share-mask{display:none}.modal-mask.open,.share-mask.open{display:flex}.empty-tip{display:none}.empty-tip.show{display:flex}.back-top{visibility:hidden;opacity:0}.back-top.show{visibility:visible;opacity:.72} /* v367 条1：遮罩/空态/浮钮先藏——外部样式晚到窗口期不再裸奔（登录页"请输入"弹窗根因） *//* v336 条38：首屏关键样式内联（不等外链大文件） */
 :root{--blue1:#1976D2;--blue2:#64B5F6;--blue3:#BBDEFB;--green:#01C000;--red:#ff4444;--orange:#F57C00;--bg-page:#f2f7fd;--bg-light:#f5f7fa;--card-bg:#fff;--border:#d0d0d0;--text:#222;--text-light:#666;--text-faint:#999;--topbar-h:64px;--overlay-modal:rgba(0,0,0,0.76);--shadow-pop:0 4px 16px rgba(0,0,0,0.14);--shadow-blue:0 3px 10px rgba(30,136,229,0.3);--dur-fast:.10s;--dur-mid:.18s;--ease-out:cubic-bezier(.25,1,.5,1);color-scheme:light}/* v346 条21：首屏变量值已与 ui-common.css 公共层对齐（原 --orange/--shadow-pop/--dur-* 与公共层不同值） */
 body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
@@ -62,7 +62,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <link rel="canonical" href="https://wnzyq.pages.dev/shop"> <!-- v338 条212 -->
 <link rel="manifest" href="/api/brand-manifest"><!-- v712（老板三.5 品牌统一）：清单跟着后台【设置信息】的 名字/图标 走，四页同一个端点 -->
  <link rel="alternate" type="application/rss+xml" title="最新资源订阅" href="/rss">
- <link rel="apple-touch-icon" href="/api/brand-icon">
+ <link rel="apple-touch-icon" href="/api/brand-icon?v=0">
 <meta name="theme-color" content="#1976D2">
  <meta name="mobile-web-app-capable" content="yes">
  <meta name="apple-mobile-web-app-capable" content="yes">

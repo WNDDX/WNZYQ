@@ -725,7 +725,15 @@ if (window.showToast) window.showToast('模板已下载', 'success');
 });
 mask.querySelector('#impUploadBtn').addEventListener('click', function () { mask.querySelector('#impFile').click(); });
 mask.querySelector('#impFile').addEventListener('change', function () {
-var f = this.files && this.files[0]; if (!f) return;
+var f = this.files && this.files[0];
+if (!f) {
+
+var nm0 = mask.querySelector('#impFileName'); if (nm0) { nm0.value = ''; nm0.title = ''; }
+var pv0 = mask.querySelector('#impUpPv'); if (pv0) pv0.innerHTML = (window.__btnIcon ? window.__btnIcon('list') : '');
+var pr0 = mask.querySelector('#impPrev'); if (pr0) pr0.innerHTML = '';
+try { if (window.__upfieldSync) window.__upfieldSync(); } catch (e0) {}
+return;
+}
 var fname = String(f.name || '');
 
 (function () {

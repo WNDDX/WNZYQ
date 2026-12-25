@@ -15,7 +15,7 @@
  *       - 任何失败（取不到/非图/过大/SSRF 拒绝/超时）→ 一律回落默认圆形徽标，绝不 500。
  *   · SVG 内不插入任何用户字符串（mime 走白名单正则、图片走 base64），无 XML 注入面。
  *   · `?v=` 仅用于缓存破坏，忽略其值。
- *   · 缓存：public, max-age=300, must-revalidate；x-content-type-options: nosniff。
+ *   · 缓存：public, max-age=0, must-revalidate（v7.14：logo 图不带 ?v 与 preload 同 URL，改图后重开即校验取新）；x-content-type-options: nosniff。
  */
 const MAX_BYTES = 400 * 1024;
 const FETCH_TIMEOUT_MS = 5000;
@@ -236,7 +236,7 @@ function svgResponse(svg) {
     status: 200,
     headers: {
       'Content-Type': 'image/svg+xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=300, must-revalidate',
+      'Cache-Control': 'public, max-age=0, must-revalidate',
       'X-Content-Type-Options': 'nosniff',
       'Content-Length': String(svg.length)
     }

@@ -21,7 +21,7 @@
  <meta name="robots" content="noindex,nofollow">
  <!-- 注：favicon.ico 文件保留（标准文件名兜底，书签/收藏直接请求 /favicon.ico 的场景） -->
 <!-- R228（用户 09-21 19:42）：浏览器对 favicon 有独立硬缓存、刷新先闪旧图标 → 图标内联 data URI，HTML 一解析即在，零请求零缓存依赖 -->
-<link rel="icon" type="image/svg+xml" href="/api/brand-icon">
+<link rel="icon" type="image/svg+xml" href="/api/brand-icon?v=0">
  <style id="critical-css">.modal-mask{display:none}.modal-mask.open{display:flex}.empty-tip{display:none}.empty-tip.show{display:flex} /* v367 条1：遮罩/空态/浮钮先藏——外部样式晚到窗口期不再裸奔（登录页"请输入"弹窗根因） *//* v336 条38：首屏关键样式内联（不等外链大文件） */
 :root{color-scheme:light}/* v400 条8：首屏 :root 原复制公共层 21 个变量（v346 条21 对齐口径）——admin.html 头部本就阻塞加载 ui-common.css，重复定义已全部删除（--orange/--radius-micro 全站 0 引用=幽灵令牌一并删，--topbar-h 消费处自带同值 64px 兜底）；admin 专有 --blue-tint 在 admin.css :root */
 body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft YaHei",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
@@ -90,7 +90,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <!-- v712（老板：系统名称/图标可改并全站统一）：manifest 也按系统名称/图标动态生成，
       原来是写死的 /manifest.json（里面还是旧站名与旧图标）。后端接口不存在时浏览器只按无 manifest 处理，不影响页面。 -->
  <link rel="manifest" href="/api/brand-manifest">
- <link rel="apple-touch-icon" href="/api/brand-icon">
+ <link rel="apple-touch-icon" href="/api/brand-icon?v=0">
 <meta name="theme-color" content="#1976D2">
  <meta name="mobile-web-app-capable" content="yes">
  <meta name="apple-mobile-web-app-capable" content="yes">

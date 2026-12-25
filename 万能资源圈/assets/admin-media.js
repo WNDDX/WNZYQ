@@ -2458,6 +2458,8 @@ if (window.__haptic) window.__haptic();
 var del = document.getElementById('infoQrDel' + C);
 if (del) del.addEventListener('click', function () {
 __infoPending[k] = null;
+
+var _niDel = document.getElementById('infoNet' + C); if (_niDel) _niDel.value = '';
 __infoRefreshPanel(k);
 });
 
@@ -3260,17 +3262,22 @@ for (var i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;
 return h.toString(36);
 }
 function __brandIconUrl(logo) {
-var norm = __brandLogoNorm(logo) || DEF_ICON_CORE;
-return DEF_ICON_CORE + '?v=' + __brandIconVer(norm);
+
+return DEF_ICON_CORE;
 }
 
 function setPreview(url) {
 var img = byId('brandLogoPreview');
 if (!img) return;
-var want = __brandIconUrl(url);
+
+var norm = __brandLogoNorm(url);
+var want = norm ? (window.__imgSrcProxy ? window.__imgSrcProxy(norm) : norm) : DEF_ICON_CORE;
 if (img.getAttribute('data-src-want') === want) return;
 img.setAttribute('data-src-want', want);
 img.setAttribute('data-fb', '0');
+img.style.display = '';
+var pvBox = img.parentNode, phBox = pvBox && pvBox.querySelector ? pvBox.querySelector('.upfield-ph') : null;
+if (phBox) phBox.style.display = 'none';
 img.setAttribute('src', want);
 }
 

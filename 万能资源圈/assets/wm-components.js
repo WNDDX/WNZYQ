@@ -151,7 +151,6 @@ html += '<div class="upfield upfield--qr">' +
 '<div class="upfield-pv info-qr-box">' +
 '<img id="' + esc(qr.imgId) + '" loading="lazy" alt="' + esc(qr.alt || '二维码') + '" style="display:none" />' +
 '<button type="button" class="info-qr-del" id="' + esc(qr.delId) + '" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
-'<div class="upfield-empty" aria-hidden="true">+</div>' +
 '</div>' +
 '<div class="upfield-side">' + nInpQr +
 '<button type="button" class="btn-blue upfield-btn" id="' + esc(qr.addId) + '"><span class="btn-lab">上传本地图片</span></button>' +

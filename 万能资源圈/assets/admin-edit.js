@@ -155,6 +155,8 @@ function _safeSetPreview(preview, url, opts) {
 opts = opts || {};
 if (!preview) return;
 clearTimeout(__imgPreviewTimer);
+
+var __setSeq = (preview.__setSeq || 0) + 1; preview.__setSeq = __setSeq;
 if (url) {
 if (preview.getAttribute('src') !== url) { preview.removeAttribute('src'); preview.classList.remove('media-fail'); }
 
@@ -181,21 +183,25 @@ var _pSrc = window.__imgSrcProxy ? window.__imgSrcProxy(_probeUrl) : _probeUrl;
 var _uSrc = window.__imgSrcProxy ? window.__imgSrcProxy(url) : url;
 var probe = new Image();
 probe.onload = function () {
+if (preview.__setSeq !== __setSeq) return;
 preview.onerror = null; delete preview.dataset.fh;
 preview.classList.remove('media-fail');
 preview.src = _pSrc;
 preview.classList.add('show');
 };
 probe.onerror = function () {
+if (preview.__setSeq !== __setSeq) return;
 if (_tUrl && _probeUrl !== url) {
 var probe2 = new Image();
 probe2.onload = function () {
+if (preview.__setSeq !== __setSeq) return;
 preview.onerror = null; delete preview.dataset.fh;
 preview.classList.remove('media-fail');
 preview.src = _uSrc;
 preview.classList.add('show');
 };
 probe2.onerror = function () {
+if (preview.__setSeq !== __setSeq) return;
 __lastBadUrl = url;
 preview.onerror = null; preview.dataset.fh = '1';
 preview.src = window.WN_MEDIA_FALLBACK; if (preview && preview.classList) preview.classList.add('media-fail');
@@ -2569,6 +2575,7 @@ if (window.__haptic) window.__haptic();
 if (del) del.addEventListener('click', function () {
 if (panel && panel.classList.contains('is-off')) return;
 document.getElementById('fContactQr').value = '';
+if (net) net.value = '';
 __edContactRefresh();
 });
 if (net) net.addEventListener('change', function () {

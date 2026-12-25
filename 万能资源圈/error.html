@@ -21,7 +21,7 @@
 <meta name="robots" content="noindex,nofollow">
 <!-- v712：manifest 改走接口（后端按当前【系统名称 / 系统图标】下发；静态 manifest.json 保留兜底） -->
 <link rel="manifest" href="/api/brand-manifest">
-<link rel="apple-touch-icon" href="/api/brand-icon">
+<link rel="apple-touch-icon" href="/api/brand-icon?v=0">
 <meta name="theme-color" content="#1976D2">
  <meta name="mobile-web-app-capable" content="yes">
  <meta name="apple-mobile-web-app-capable" content="yes">
@@ -30,7 +30,7 @@
 <!-- v7.13（老板 12-25 第 1/2b/7 条）：浏览器标签头像 = 页面头像 = 后台头像，全站只认 /api/brand-icon
       （后端按当前【系统图标】实时输出圆形 SVG：配过就是那张，没配就是默认）。
       原来的内联 data URI / 静态 favicon.ico / logo.png 是"标签头像和头像不是一张"的根因，已全部撤掉。 -->
-<link rel="icon" type="image/svg+xml" href="/api/brand-icon">
+<link rel="icon" type="image/svg+xml" href="/api/brand-icon?v=0">
 <script>/* v587 用户 11-08（【错误页第一次进去瞬间是深色，加载完才恢复】）根因：
  首帧主题只在这里判定一次，而【纠正】发生在 motion.js 加载完之后——有些系统在页面极早期
  会先把 prefers-color-scheme 报成 dark、稍后才稳定成真实偏好，于是首帧写成了 dark，
@@ -354,7 +354,7 @@ window.__pullRefresh = {};
     if (lg.getAttribute('data-brand-logo') !== '1') lg.setAttribute('data-brand-logo', '1');
     /* v7.13：页面头像也走 /api/brand-icon?v=（与 favicon / 首页 / 顶栏 / 后台同一张圆形图）——
        自定义那张由后端解析并裁圆；不再把用户原图直接塞进 <img>。 */
-    if (lg.getAttribute('src') !== iconUrl) { lg.src = iconUrl; try { lg.classList.remove('media-fail'); delete lg.dataset.fh; } catch (eCl) {} }
+    if (lg.getAttribute('src') !== DEF_LOGO) { lg.src = DEF_LOGO; try { lg.classList.remove('media-fail'); delete lg.dataset.fh; } catch (eCl) {} } /* v7.14：页面头像与预载/静态 img 同 URL（不带 ?v），favicon 仍带 ?v */
     /* 替代文字也跟着站名走（原文是出厂品牌名；默认名时还原，避免读屏念旧名） */
     if (lg.getAttribute('data-brand-alt-orig') === null) lg.setAttribute('data-brand-alt-orig', lg.getAttribute('alt') || '');
     var _altOrig = lg.getAttribute('data-brand-alt-orig') || '';
