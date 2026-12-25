@@ -95,13 +95,12 @@ function ssrfBlockReason(rawUrl) {
 
 /* ===== 默认圆形徽标（纯 SVG，无外部引用、无站名文字） ===== */
 function defaultSvg() {
-  /* v7.16（老板 12-26 01:48 第 3 条）：没上传系统图标时不要再显示一枚「编出来的品牌头像」——
-     用中性占位符（浅灰圆 + 通用图片图标），页面/标签页/后台照着它显示；设置里预览为空态虚线+。 */
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="placeholder icon">'
-    + '<circle cx="32" cy="32" r="32" fill="#e9eef5"/>'
-    + '<circle cx="32" cy="32" r="31" fill="none" stroke="#cdd8e4" stroke-width="1.4"/>'
-    + '<path d="M19 41.5l8.2-9.4 5.6 5.9 4.4-5.2 7.8 8.7v4.5H19z" fill="#a8b8c8"/>'
-    + '<circle cx="24.5" cy="24.5" r="3.2" fill="#a8b8c8"/>'
+  /* v7.17（老板 12-26 02:26 第 2 条）：没上传图标时不要自造占位符 —— 改用系统现有占位图
+     （WN_MEDIA_FALLBACK 同一形状：浅灰圆角方块 + 灰色头像/感叹图形，24 视框；加载不出来也都用这张）。 */
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" role="img" aria-label="placeholder">'
+    + '<rect width="24" height="24" rx="3" fill="#f5f5f5"/>'
+    + '<path d="M12 3.5 C 9.4 3.5, 8.3 5.6, 8.3 8.4 C 8.3 11.2, 9.6 13.1, 11 13.6 C 11.6 13.8, 12.4 13.8, 13 13.6 C 14.4 13.1, 15.7 11.2, 15.7 8.4 C 15.7 5.6, 14.6 3.5, 12 3.5 Z" fill="#c3ccd6"/>'
+    + '<circle cx="12" cy="17.5" r="1.7" fill="#c3ccd6"/>'
     + '</svg>';
 }
 

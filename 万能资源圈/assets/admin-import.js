@@ -3051,7 +3051,6 @@ return g;
 };
 mkGroup('内容管理',
 row('资源采集', btnHtml('openExtCollectBtn', '资源采集', ' data-perm="external.view"'))
-+ row('外链台账', btnHtml('openLinkLedgerBtn', '外链台账', ' data-perm="external.view"'))
 + row('批量导入', '<button type="button" class="export-btn" id="batchImportBtn" data-perm="batch.import">批量导入</button>')
 + row('回收站点', btnHtml('recycleBtn', '回收站点', ' data-perm="danger.recycle"'))
 );
@@ -3076,8 +3075,6 @@ if (pwdGrp) { pwdGrp.className = ''; pwdGrp.style.marginTop = '6px'; accGrp.appe
 } catch (eP) { if (window.__silent) window.__silent(eP); }
 panel.querySelector('#batchImportBtn').addEventListener('click', openWizard);
 
-var _lkgBtn = panel.querySelector('#openLinkLedgerBtn');
-if (_lkgBtn && window.__decorateBtn) { try { window.__decorateBtn(_lkgBtn, 'share', 3); } catch (eLK) { if (window.__silent) window.__silent(eLK); } }
 panel.querySelector('#resetBtn').addEventListener('click', function () { openReset(); });
 panel.querySelector('#imgCheckBtn').addEventListener('click', function () { try { this.querySelector('.dot-badge') && this.querySelector('.dot-badge').remove(); } catch (eC) {} sysCheck(); });
 var _errBtn = panel.querySelector('#errLogBtn');

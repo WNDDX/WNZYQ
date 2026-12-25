@@ -1380,8 +1380,9 @@ window.__permLabel = {
 'batch.import': '批量导入', 'batch.price': '批量修改价格', 'batch.online': '批量显示与隐藏', 'batch.del': '批量删除',
 'data.stats': '查看统计', 'data.detail': '查看明细', 'data.ip': '查看访客 IP', 'data.export': '导出数据',
 'info.view': '查看联系方式', 'users': '账号管理',
-'external.view': '查看外部台账', 'external.add': '登记台账', 'external.edit': '修改台账',
-'external.del': '删除台账', 'external.fetch': '采集', 'external.export': '导出台账',
+'external.view': '打开采集', 'external.add': '添加资源', 'external.edit': '编辑资源与平台',
+'external.del': '删除资源与平台', 'external.fetch': '采集与发布', 'external.export': '导出采集',
+'external.probe': '试采地址', 'external.platform': '平台设置',
 
 'account.view': '查看下级账号', 'account.add': '新增下级账号', 'account.edit': '修改下级权限',
 'account.pwd': '修改下级密码', 'account.status': '冻结/解冻下级', 'account.sub': '下级再建下级',

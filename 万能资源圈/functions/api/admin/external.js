@@ -1,18 +1,14 @@
 /**
- * v459 外部链接台账（老板：把别家平台的商品链接收进来，点一下直达登录后的商品页，能看标题/封面/描述）
+ * 外部商品采集（平台档案 + 采集池 + 商品列表）
  *
- * GET  /api/admin/external?platform=&status=&q=   → { ok, platforms, links, counts }
+ * GET  /api/admin/external?op=goods.list&…  → 采集池列表（只读）
  * POST /api/admin/external  { op, ... }
- *   platform.save / platform.del                        （仅超级管理员）
- *   link.add / link.update / link.del / link.check
- * DELETE /api/admin/external?id=                        → 软删进回收站语义
- *
- * 只取标题 / 封面 / 描述（文字 + 图或视频链接），**不取价格**。
- * 状态判定按关键词表（方案 v3 第四节）：已售出 > 已删除 > 已下架 > 需登录 > 在售 > 判不出。
+ *   platform.save / platform.del
+ *   goods.list / goods.add / goods.del / goods.use / import / find.one / probe / collect / reconcile…
  */
-import { ensureAdminUsers, json, readJSON, requireAuth, requirePerm, audit, bjToday, bjNow } from '../../_utils.js';
+import { ensureAdminUsers, json, readJSON, requireAuth, requirePerm, audit } from '../../_utils.js';
 import { parsePerms } from '../../_perms.js';
-import { checkHttpUrl, failBody } from '../../_validate.js';
+import { checkHttpUrl } from '../../_validate.js';
 
 /* ===== v781 数据安全：两张表的状态必须同进同退 =====
    `external_goods.auto_hidden`（采集池：这条是不是被系统自动藏的）和 `products.is_hidden`
@@ -78,249 +74,8 @@ async function ensureExternal(env) {
     req_id TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`).run();
-  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS external_links (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    platform_id INTEGER NOT NULL DEFAULT 0,
-    platform TEXT NOT NULL DEFAULT '',
-    url TEXT NOT NULL DEFAULT '',
-    url_backup TEXT NOT NULL DEFAULT '',
-    title TEXT NOT NULL DEFAULT '',
-    cover TEXT NOT NULL DEFAULT '',
-    desc_text TEXT NOT NULL DEFAULT '',
-    desc_media TEXT NOT NULL DEFAULT '[]',
-    note TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'onsale',
-    status_hit TEXT NOT NULL DEFAULT '',
-    url_ok INTEGER NOT NULL DEFAULT 1,
-    url_msg TEXT NOT NULL DEFAULT '',
-    last_checked TEXT,
-    sort INTEGER NOT NULL DEFAULT 0,
-    req_id TEXT NOT NULL DEFAULT '',
-    created_by TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    deleted_at TEXT
-  )`).run();
-  try { await env.DB.prepare('CREATE INDEX IF NOT EXISTS idx_ext_links_pf ON external_links(platform_id)').run(); } catch (e) {}
-  /* v459 热修：Cloudflare 会把【执行时间偏长】的 POST 再跑一遍，而 INSERT 不幂等 ——
-     实测点一次保存，库里出现两条一模一样的记录（同一个请求、只发了 1 次 fetch）。
-     给写操作加请求幂等键 reqId：同一 reqId 再来一次，直接返回上次那条，不再插。 */
   try { await env.DB.prepare("ALTER TABLE external_platforms ADD COLUMN req_id TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
-  try { await env.DB.prepare("ALTER TABLE external_links ADD COLUMN req_id TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
   try { await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_ext_pf_req ON external_platforms(req_id) WHERE req_id <> ''").run(); } catch (e) {}
-  try { await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_ext_lk_req ON external_links(req_id) WHERE req_id <> ''").run(); } catch (e) {}
-  /* v79c 外链巡检证据（老板：判下架/失效容易判错）：
-     · check_fails   连续「抓取失败」次数（网络/超时/403/5xx/验证页/空响应）——只累计，不改状态
-     · last_reason   上一次判定依据（给人和日志看懂为什么判成这样）
-     · next_check_at 下次建议重试时间（按失败次数退避） */
-  try { await env.DB.prepare('ALTER TABLE external_links ADD COLUMN check_fails INTEGER NOT NULL DEFAULT 0').run(); } catch (e) {}
-  try { await env.DB.prepare("ALTER TABLE external_links ADD COLUMN last_reason TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
-  try { await env.DB.prepare("ALTER TABLE external_links ADD COLUMN next_check_at TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
-}
-
-/* ===== 状态关键词表（方案 v3 第四节；顺序即优先级） ===== */
-const KW = {
-  sold: ['已售出', '已卖出', '已售完', '卖掉啦', '已经卖出', '宝贝已卖出', '此商品已售出', '交易成功', '交易完成', '已成交',
-    '订单已完成', '买家已付款', '已拍下', '已被购买', '已抢光', '库存0', '库存 0', '剩余0件', '剩余 0 件'],
-  deleted: ['商品不存在', '宝贝不存在', '商品已删除', '已删除', '该宝贝已被删除', '找不到该商品', '页面不存在',
-    '已失效', '已过期', '该商品已失效', '商品已下架或删除'],
-  offdown: ['已下架', '商品已下架', '已关闭', '已停止出售', '违规下架', '审核不通过', '已冻结', '暂不销售'],
-  needlogin: ['请先登录', '请登录', '登录后查看', '需要登录', '安全验证', '滑动验证', '人机验证', '访问验证', '验证码'],
-  onsale: ['立即购买', '马上抢', '加入购物车', '拍下', '立即下单', '剩余', '库存', '在售', '可购买']
-};
-/* v79c：KW_ORDER 不再用（判定顺序改成「标题/状态区强证据 → 正文弱证据」，见 judgeLinkPage） */
-const KW_LABEL = { sold: '已售出', deleted: '已下架', offdown: '已下架', needlogin: '待核对', onsale: '在售' };
-const LINK_STATUS_LABEL = { onsale: '在售', sold: '已售出', offdown: '已下架', broken: '链接失效', check: '待核对' };
-
-/* ===== v79c 外链巡检判定（老板：判错才是大问题）=====
-   原则：**抓取失败 / 被拦截 / 超时 / 验证页 / 空响应 ≠ 失效**；**正文里飘过一句下架词 ≠ 失效**。
-   证据分三档：
-     ① 强证据：关键词出现在【标题】或【商品状态区】（class/id 带 status/shelf/stock/tag/badge 等的小元素）
-        → 明确写「已售出 / 已下架 / 已删除」才判对应状态；明确写「在售 / 立即购买…」才恢复 onsale；
-     ② 弱证据：下架词只出现在正文其它位置（推荐位、页脚、活动文案）→ 只记原因，**不改状态**；
-     ③ 不确定：网络/超时/403/5xx/验证页/空响应 → 保留原状态，只累计 check_fails 并给下次重试时间；
-        HTTP 404/410 连续 2 次才判 broken（一次可能是假 404/反爬）；
-        「需登录/验证页」记为 check（待核对），但不把已判定的 sold/offdown/broken 降回 check。
-   所有判定都带 reason，写进 last_reason + 备注。 */
-export const LINK_CHECK = {
-  NOTFOUND_CONFIRM: 2,          /* 连续 2 次 HTTP 404/410 才认定链接失效（broken） */
-  BASE_BACKOFF_MIN: 10,         /* 第一次失败 10 分钟后重试，之后翻倍 */
-  MAX_BACKOFF_MIN: 240,
-  OK_BACKOFF_MIN: 720           /* 判定成功后 12 小时内不必再看 */
-};
-const LINK_FAIL_LABEL = {
-  timeout: '抓取超时', network: '网络连不上', blocked: '被源站拦截', verify: '验证页拦截',
-  empty: '页面空响应', http_403: 'HTTP 403 禁止访问', forbidden: 'HTTP 403 禁止访问',
-  http_429: 'HTTP 429 被限流', http_5xx: 'HTTP 5xx 服务端错误', server: 'HTTP 5xx 服务端错误',
-  http_404: 'HTTP 404 页面不存在', http_410: 'HTTP 410 页面已删除', notfound: 'HTTP 404 页面不存在'
-};
-const LINK_NOTFOUND = { http_404: 1, http_410: 1, notfound: 1 };
-
-/* 把入参里的抓取失败归成一类（兼容 result/fail 字符串 或 status 数字） */
-export function linkFailKind(b) {
-  let kind = String((b && (b.result || b.fail)) || '').trim().toLowerCase();
-  const status = Number((b && b.status) || 0) || 0;
-  if (!kind && status) {
-    if (status === 401 || status === 403) kind = 'http_403';
-    else if (status === 404) kind = 'http_404';
-    else if (status === 410) kind = 'http_410';
-    else if (status === 429) kind = 'http_429';
-    else if (status >= 500) kind = 'http_5xx';
-  }
-  if (!kind) return '';
-  if (LINK_FAIL_LABEL[kind]) return kind;
-  if (/timeout|abort|timed/.test(kind)) return 'timeout';
-  if (/404/.test(kind)) return 'http_404';
-  if (/410/.test(kind)) return 'http_410';
-  if (/429/.test(kind)) return 'http_429';
-  if (/40[13]|forbid/.test(kind)) return 'http_403';
-  if (/5\d\d|server|error/.test(kind)) return 'http_5xx';
-  if (/verify|login|captcha|challenge/.test(kind)) return 'verify';
-  if (/empty/.test(kind)) return 'empty';
-  return 'network';
-}
-
-/* 从页面原文里切出三块：标题 / 商品状态区 / 正文（HTML 才分层；纯文本整段当标题区，兼容老「粘贴文本」调用） */
-export function inspectLinkHtml(raw) {
-  const s = String(raw || '');
-  const isHtml = /<[a-z!/][^>]*>/i.test(s);
-  if (!isHtml) {
-    const lines = s.split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean);
-    const compact = s.replace(/\s+/g, '');
-    return {
-      kind: 'text',
-      title: lines[0] || '',
-      statusZone: compact.length <= 400 ? s : lines.slice(0, 2).join(' '),
-      body: s
-    };
-  }
-  const clean = s.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ');
-  const pick = function (re) {
-    const mm = clean.match(re);
-    return mm ? plainText(mm[1]) : '';
-  };
-  const title = (pick(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']{0,200})["']/i)
-    || pick(/<meta[^>]+content=["']([^"']{0,200})["'][^>]+property=["']og:title["']/i)
-    || pick(/<title[^>]*>([\s\S]{0,200}?)<\/title>/i)
-    || pick(/<h1[^>]*>([\s\S]{0,200}?)<\/h1>/i)).slice(0, 200);
-  /* 商品状态区：class/id 里带 status / shelf / soldout / stock / state / tag / badge / label 的小元素文本 */
-  const ZONE_ATTR_RE = /(?:class|id)\s*=\s*["'][^"']*(?:goods-?status|item-?status|product-?status|status|shelf|sold-?out|soldout|stock|state|tag|badge|label|notice)[^"']*["']/i;
-  const ZONE_TAG_RE = /<(span|div|p|em|i|strong|b|small|li|dd|td)\b([^>]*)>([\s\S]{0,400}?)<\/\1>/gi;
-  const zone = [];
-  let zm, guard = 0;
-  while ((zm = ZONE_TAG_RE.exec(clean)) && zone.length < 12 && guard < 400) {
-    guard++;
-    if (!ZONE_ATTR_RE.test(zm[2] || '')) continue;
-    const t = plainText(zm[3]);
-    if (t && t.length <= 120) zone.push(t);
-  }
-  const body = plainText(clean).slice(0, 12000);
-  return { kind: 'html', title: title, statusZone: zone.join(' | ').slice(0, 800), body: body };
-}
-
-/* 只看页面内容：返回 { verdict, fail, status, hit, label, zone, reason } */
-export function judgeLinkPage(raw) {
-  const page = inspectLinkHtml(raw);
-  const zoneText = (page.title + ' ' + page.statusZone).trim();
-  const body = page.body || '';
-  const plainLen = body.replace(/\s+/g, '').length;
-
-  const find = function (txt, keys) {
-    for (const k of keys) {
-      for (const w of KW[k]) {
-        if (txt.indexOf(w) >= 0) return { key: k, word: w };
-      }
-    }
-    return null;
-  };
-
-  if (plainLen === 0 && page.kind === 'html') {
-    return { verdict: 'uncertain', fail: 'empty', status: '', hit: '', label: '', zone: '', reason: '页面没有可读内容（空响应），不判失效' };
-  }
-
-  /* 验证页 / 需登录：只看标题，或者整页很短（正常商品页也常藏一个登录框，不能拿正文里的登录词当验证页） */
-  let verifyHit = '';
-  for (const w of KW.needlogin) { if (page.title.indexOf(w) >= 0) { verifyHit = w; break; } }
-  if (!verifyHit && plainLen < 600) { for (const w of KW.needlogin) { if (body.indexOf(w) >= 0) { verifyHit = w; break; } } }
-  if (verifyHit) {
-    return { verdict: 'needlogin', fail: '', status: 'check', hit: verifyHit, label: '待核对', zone: '标题/验证页', reason: '页面要求登录或验证（' + verifyHit + '），不判失效，记为待核对' };
-  }
-
-  /* 强证据：标题 / 商品状态区 */
-  const zGone = find(zoneText, ['sold', 'deleted', 'offdown']);
-  if (zGone) {
-    const st = zGone.key === 'deleted' ? 'offdown' : zGone.key;
-    return { verdict: 'gone', fail: '', status: st, hit: zGone.word, label: KW_LABEL[zGone.key], zone: '标题/状态区', reason: '标题或商品状态区明确写着【' + zGone.word + '】' };
-  }
-  const zSale = find(zoneText, ['onsale']);
-  if (zSale) {
-    return { verdict: 'onsale', fail: '', status: 'onsale', hit: zSale.word, label: '在售', zone: '标题/状态区', reason: '标题或商品状态区显示【' + zSale.word + '】' };
-  }
-
-  /* 弱证据：只在正文其它位置出现 → 只记录，不改状态 */
-  const bGone = find(body, ['sold', 'deleted', 'offdown']);
-  if (bGone) {
-    return { verdict: 'weak_gone', fail: '', status: '', hit: bGone.word, label: '', zone: '正文', reason: '只在正文出现【' + bGone.word + '】（不在标题/状态区），证据不足，保持原状态' };
-  }
-  const bSale = find(body, ['onsale']);
-  if (bSale) {
-    return { verdict: 'weak_onsale', fail: '', status: '', hit: bSale.word, label: '', zone: '正文', reason: '正文出现【' + bSale.word + '】，未出现在标题/状态区，保持原状态' };
-  }
-  return { verdict: 'none', fail: '', status: '', hit: '', label: '', zone: '', reason: '页面里没看出明确状态，保持原状态' };
-}
-
-/* 旧函数名保留（其它地方若调用按强证据口径走）：返回 { status, hit, label }，空 status = 不改原状态 */
-function judgeStatus(text) {
-  const j = judgeLinkPage(text);
-  return { status: j.verdict === 'gone' || j.verdict === 'onsale' ? j.status : '', hit: j.hit, label: j.label };
-}
-
-/* ===== 链接形态：是不是【商品详情页】（只提示不拦，老板说判不准别卡他） ===== */
-function urlShape(url) {
-  const raw = String(url || '').trim();
-  if (!raw) return { ok: 0, msg: '请先填写商品链接' };
-  let u;
-  try { u = new URL(raw); } catch (e) { return { ok: 0, msg: '请填写完整网址' }; }
-  if (!/^https?:$/.test(u.protocol)) return { ok: 0, msg: '只支持网页链接' };
-  /* v463：实测号卡商城的商品页是 hash 路由 —— https://ck.nxqingxian.cn/shop#/pages/goods/index?goodsId=2163&promoCode=xxx
-     pathname 只有 /shop，参数全在 # 后面，原来既读不到 goodsId、又被路径里的 /index 误判成列表页。
-     现在：把 hash 一起纳入判断 + 认 goodsId/productId/skuId/itemId 这类驼峰参数 + 去掉 /index 这个危险黑名单
-     （uni-app 的路由大量叫 pages/xxx/index，拿它当列表页特征会大面积误报）。 */
-  const full = (u.pathname + '?' + u.searchParams.toString() + u.hash).toLowerCase();
-  const hasId = /[?&#](?:goods|product|sku|item)?_?id=[^&\s]+/.test(full);
-  if (hasId) return { ok: 1, msg: '' };   /* 带商品 id = 详情页，这个判断优先，后面不再猜 */
-  const badPaths = ['/list', '/search', '/category', '/cate', '/shoplist', '/result'];
-  for (const b of badPaths) {
-    if (full.indexOf(b) >= 0) {
-      return { ok: 0, msg: '请打开商品详情页' };
-    }
-  }
-  for (const g of ['/item', '/goods', '/product', '/detail', '/p/']) {
-    if (full.indexOf(g) >= 0) return { ok: 1, msg: '' };
-  }
-  return { ok: 0, msg: '请确认已打开商品详情页' };
-}
-
-/* 从域名猜平台名（只有平台档案里没匹配上时才用） */
-function guessPlatform(host) {
-  const h = String(host || '').toLowerCase();
-  if (/goofish|2\.taobao/.test(h)) return '闲鱼';
-  if (/taobao/.test(h)) return '淘宝';
-  if (/tmall/.test(h)) return '天猫';
-  if (/yangkeduo|pinduoduo/.test(h)) return '拼多多';
-  if (/1688/.test(h)) return '1688';
-  if (/xiaohongshu|xhs/.test(h)) return '小红书';
-  if (/douyin/.test(h)) return '抖音';
-  return '';
-}
-
-function normMedia(raw) {
-  let arr = [];
-  try { arr = JSON.parse(raw || '[]'); } catch (e) { arr = []; }
-  if (!Array.isArray(arr)) arr = [];
-  return JSON.stringify(arr.slice(0, 40).map(x => ({
-    t: (x && x.t === 'video') ? 'video' : 'image',
-    u: String((x && x.u) || '').slice(0, 1200)
-  })).filter(x => /^https?:\/\//i.test(x.u)));
 }
 
 /**
@@ -429,87 +184,11 @@ export async function onRequestGet(context) {
         page_size: url.searchParams.get('page_size')
       });
     }
-    const pf = Number(url.searchParams.get('platform') || 0) || 0;
-    const status = String(url.searchParams.get('status') || '').slice(0, 12);
-    const q = String(url.searchParams.get('q') || '').trim().slice(0, 40);
-
-    const pfRes = await env.DB.prepare(
-      `SELECT p.*, (SELECT COUNT(*) FROM external_links l WHERE l.platform_id = p.id AND l.deleted_at IS NULL) AS cnt
-       FROM external_platforms p ORDER BY p.sort ASC, p.id ASC`
-    ).all();
-
-    /* v7.7（审计 B）：外链列表 —— 两处修正：
-       ① 截断不再静默：`total`（同一个 WHERE 的 COUNT(*)）+ `truncated`（total > limit）+ `limit` 随响应回；
-       ② 子账号「只看自己登记的」从「SQL 之后 JS 过滤」挪进 SQL —— 否则 LIMIT 500 是按全站先取的，
-          自己那条排在第 501 位就永远看不到；总数也用同一个 WHERE 数。 */
-    let where = 'deleted_at IS NULL';
-    const binds = [];
-    if (pf) { where += ' AND platform_id = ?' + (binds.length + 1); binds.push(pf); }
-    if (status) { where += ' AND status = ?' + (binds.length + 1); binds.push(status); }
-    if (q) {
-      const n = binds.length + 1;
-      /* 三个独立编号各绑一次：D1 的 bind 是按位置走的，同一个 ?n 复用有风险 */
-      where += ` AND (title LIKE ?${n} OR note LIKE ?${n + 1} OR url LIKE ?${n + 2})`;
-      binds.push('%' + q + '%', '%' + q + '%', '%' + q + '%');
-    }
-    const isSuper = auth.role === 'super';
-    /* 子账号：只给自己登记的（后续可扩到下级；先按最小权限来） */
-    if (!isSuper) { where += ' AND created_by = ?' + (binds.length + 1); binds.push(auth.username); }
-
-    const LINK_LIMIT = 500;
-    const fromSql = ' FROM external_links WHERE ' + where;
-    const cntStmtX = binds.length ? env.DB.prepare('SELECT COUNT(*) AS n' + fromSql).bind(...binds) : env.DB.prepare('SELECT COUNT(*) AS n' + fromSql);
-    const cntRowX = await cntStmtX.first();
-    const linkTotal = Number((cntRowX && cntRowX.n) || 0);
-
-    /* 排序：优先失效/待核对，其次最久没巡检的 */
-    const sql = 'SELECT *' + fromSql + ` ORDER BY CASE status WHEN 'offdown' THEN 0 WHEN 'broken' THEN 0 WHEN 'check' THEN 1 ELSE 2 END ASC,
-             COALESCE(last_checked, '1970-01-01') ASC, sort ASC, id DESC LIMIT ` + LINK_LIMIT;
-
-    const stmt = binds.length ? env.DB.prepare(sql).bind(...binds) : env.DB.prepare(sql);
-    const { results } = await stmt.all();
-
+    const pfRes = await env.DB.prepare('SELECT p.* FROM external_platforms p ORDER BY p.sort ASC, p.id ASC').all();
     const perms = parsePerms(typeof auth.perms === 'string' ? auth.perms : JSON.stringify(auth.perms || {}));
-
-    const links = results || [];
-
-    const counts = { all: links.length, onsale: 0, sold: 0, offdown: 0, broken: 0, check: 0 };
-    links.forEach(l => { if (counts[l.status] != null) counts[l.status]++; });
-
-    /* v462：导出 CSV（老板要拿出去对结算） */
-    if (url.searchParams.get('format') === 'csv') {
-      const permsOk = isSuper || !!(perms.external && perms.external.export);
-      if (!permsOk) return json({ ok: false, msg: '该功能未开放' }, 403);
-      const ST = { onsale: '在售', sold: '已售出', offdown: '已下架', broken: '链接失效', check: '待核对' };
-      const cell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""').replace(/\r?\n/g, ' / ') + '"';
-      const head = ['平台', '标题', '状态', '商品链接', '备用链接', '封面图', '描述文字', '描述图或视频', '备注', '上次巡检', '登记时间', '登记人'];
-      const lines = [head.map(cell).join(',')];
-      links.forEach(l => {
-        let media = '';
-        try { media = (JSON.parse(l.desc_media || '[]') || []).map(x => (x.t === 'video' ? '[视频] ' : '') + x.u).join(' | '); } catch (e) { media = ''; }
-        lines.push([l.platform, l.title, ST[l.status] || l.status, l.url, l.url_backup, l.cover, l.desc_text, media, l.note, l.last_checked, l.created_at, l.created_by].map(cell).join(','));
-      });
-      const csv = '\ufeff' + lines.join('\r\n');
-      /* v7.8：北京时间用 `_utils.bjToday()`（原 `new Date(Date.now() + 8*3600000)…` 本地写法） */
-      const fn = '外部链接-' + bjToday() + '.csv';
-      return new Response(csv, {
-        status: 200,
-        headers: {
-          'Content-Type': 'text/csv; charset=utf-8',
-          'Content-Disposition': 'attachment; filename="' + encodeURIComponent(fn) + '"; filename*=UTF-8\'\'' + encodeURIComponent(fn)
-        }
-      });
-    }
-
     return json({
       ok: true,
       platforms: pfRes.results || [],
-      links,
-      /* v7.7（审计 B）：截断如实告知 —— total 是同一 WHERE 的 COUNT(*)，truncated = total > limit（本次 500） */
-      total: linkTotal,
-      limit: LINK_LIMIT,
-      truncated: linkTotal > LINK_LIMIT,
-      counts,
       me: { username: auth.username, role: auth.role, perms }
     });
   } catch (e) {
@@ -593,8 +272,6 @@ export async function onRequestPost(context) {
       if (op === 'platform.del') {
         const id = Number(b.id || 0) || 0;
         if (!id) return json({ ok: false, msg: '缺少平台 ID' }, 400);
-        const used = await env.DB.prepare('SELECT COUNT(*) AS n FROM external_links WHERE platform_id=? AND deleted_at IS NULL').bind(id).first();
-        if (used && used.n > 0) return json({ ok: false, msg: '该平台下仍有 ' + used.n + ' 条链接，先删链接再删平台' }, 400);
         await env.DB.prepare('DELETE FROM external_platforms WHERE id=?').bind(id).run();
         try { await audit(env, request, '删除采集平台', '#' + id); } catch (eA3) {}
         /* v476：删平台时，它采来的商品会变成【孤儿】——platform_id 指向不存在的平台，
@@ -610,86 +287,10 @@ export async function onRequestPost(context) {
       return json({ ok: false, msg: '未知操作：' + op }, 400);
     }
 
-    /* --- 链接：按 op 校验权限 --- */
-    /* v664：probe（只探不写）必须显式映射到 external.probe ——
-       否则会先被这道通用门按 external.edit 拦掉，下面 probe 自己那道校验永远走不到（死代码）。 */
-    const needPerm = op === 'probe' ? 'external.probe'
-      : (op === 'link.add' ? 'external.add'
-      : (op === 'link.del' ? 'external.del'
-      : (op === 'link.touch' ? 'external.view' : 'external.edit')));
+    /* probe（只探不写）显式映射到 external.probe，其余采集操作沿用 external.edit 兜底 */
+    const needPerm = op === 'probe' ? 'external.probe' : 'external.edit';
     const auth = await requirePerm(env, request, needPerm);
     if (auth instanceof Response) return auth;
-
-    if (op === 'link.add' || op === 'link.update') {
-      const id = Number(b.id || 0) || 0;
-      const platformId = Number(b.platform_id || 0) || 0;
-      const rawUrl = String(b.url || '').trim().slice(0, 1200);
-      if (!rawUrl) return json({ ok: false, msg: '商品链接不能为空' }, 400);
-      if (!/^https?:\/\//i.test(rawUrl)) return json({ ok: false, msg: '请填写完整网址' }, 400);
-      let host = '';
-      try { host = new URL(rawUrl).host; } catch (e) { return json({ ok: false, msg: '链接格式不正确' }, 400); }
-
-      let platformName = String(b.platform || '').trim().slice(0, 40);
-      if (!platformName && platformId) {
-        const p = await env.DB.prepare('SELECT name FROM external_platforms WHERE id=?').bind(platformId).first();
-        if (p) platformName = p.name;
-      }
-      if (!platformName) platformName = guessPlatform(host) || host;
-
-      const shape = urlShape(rawUrl);
-      const payload = [
-        platformId,
-        platformName,
-        rawUrl,
-        String(b.url_backup || '').trim().slice(0, 1200),
-        String(b.title || '').trim().slice(0, 300),
-        String(b.cover || '').trim().slice(0, 1200),
-        String(b.desc_text || '').slice(0, 8000),
-        normMedia(b.desc_media),
-        String(b.note || '').slice(0, 4000),
-        String(b.status || 'onsale').slice(0, 12) || 'onsale',
-        shape.ok ? 1 : 0,
-        shape.msg || ''
-      ];
-
-      if (id) {
-        const old = await env.DB.prepare('SELECT id, created_by FROM external_links WHERE id=? AND deleted_at IS NULL').bind(id).first();
-        if (!old) return json({ ok: false, msg: '该链接已失效' }, 404);
-        if (!isSuper && String(old.created_by) !== String(auth.username)) return json({ ok: false, msg: '仅可修改本人登记的平台' }, 403);
-        await env.DB.prepare(`UPDATE external_links SET platform_id=?, platform=?, url=?, url_backup=?, title=?, cover=?,
-          desc_text=?, desc_media=?, note=?, status=?, url_ok=?, url_msg=? WHERE id=?`).bind(...payload, id).run();
-        return json({ ok: true, id, url_warn: shape.ok ? '' : shape.msg });
-      }
-
-      const reqId = String(b.reqId || '').slice(0, 60);
-      if (reqId) {
-        const dup = await env.DB.prepare('SELECT id FROM external_links WHERE req_id = ?').bind(reqId).first();
-        if (dup) return json({ ok: true, id: dup.id, dup: true, url_warn: shape.ok ? '' : shape.msg });
-      }
-      try {
-        const r = await env.DB.prepare(`INSERT INTO external_links
-          (platform_id, platform, url, url_backup, title, cover, desc_text, desc_media, note, status, url_ok, url_msg, created_by, last_checked, req_id)
-          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?, datetime('now'), ?)`).bind(...payload, auth.username, reqId).run();
-        return json({ ok: true, id: (r.meta && r.meta.last_row_id) || 0, url_warn: shape.ok ? '' : shape.msg });
-      } catch (eIns) {
-        if (reqId) {
-          const dup2 = await env.DB.prepare('SELECT id FROM external_links WHERE req_id = ?').bind(reqId).first();
-          if (dup2) return json({ ok: true, id: dup2.id, dup: true, url_warn: shape.ok ? '' : shape.msg });
-        }
-        throw eIns;
-      }
-    }
-
-    if (op === 'link.del') {
-      const id = Number(b.id || 0) || 0;
-      if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
-      const old = await env.DB.prepare('SELECT id, created_by FROM external_links WHERE id=? AND deleted_at IS NULL').bind(id).first();
-      /* v7.12（B-13）：删除不存在/已删的 id → 404（与 products 一致；原来回 200 {ok:true} 是假成功） */
-      if (!old) return json({ ok: false, msg: '记录不存在或已删除' }, 404);
-      if (!isSuper && String(old.created_by) !== String(auth.username)) return json({ ok: false, msg: '仅可删除本人登记的平台' }, 403);
-      await env.DB.prepare("UPDATE external_links SET deleted_at = datetime('now') WHERE id=?").bind(id).run();
-      return json({ ok: true });
-    }
 
     /* ---------- v591：只探不写（老板 11-09 第 9 条）----------
        给【这个地址到底能不能采】和平台横评用：拉一次页面、走同一套解析，只返回条数和样例，
@@ -1200,133 +801,14 @@ export async function onRequestPost(context) {
       return json({ ok: true });
     }
 
-    /* 点【打开】= 我看过了：只刷新巡检时间，不改状态（判断要真看到页面内容才做） */
-    if (op === 'link.touch') {
-      const id = Number(b.id || 0) || 0;
-      if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
-      await env.DB.prepare("UPDATE external_links SET last_checked = datetime('now') WHERE id=? AND deleted_at IS NULL").bind(id).run();
-      return json({ ok: true });
-    }
-
-    /* 状态判定（v79c 证据分级）：
-       入参可以用 b.text/b.html（页面原文）或 b.result/b.status（抓取层结果：timeout/network/403/5xx…）。
-       v7.10（CAP-01）：都【未传】时由服务器抓这条 url（fetchPage，与采集同一套）再走同一套 judgeLinkPage 判定，
-       浏览器抓不了外站（CORS/登录墙），后台 UI 只需传 { op:'link.check', id }。
-       规则见 judgeLinkPage / linkFailKind：抓取失败/被拦/验证页/空响应只累计 check_fails、保留原状态；
-       只有标题或商品状态区明确写「已售出/已下架/已删除」才判对应状态；正文里出现的下架词不改状态。 */
-    if (op === 'link.check') {
-      const id = Number(b.id || 0) || 0;
-      if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
-      const when = bjNow().slice(0, 16); /* v7.8：`bjNow()` 是 'YYYY-MM-DD HH:MM:SS'，截 16 位与原写法逐字节相同 */
-      const row = await env.DB.prepare('SELECT * FROM external_links WHERE id=? AND deleted_at IS NULL').bind(id).first();
-      if (!row) return json({ ok: false, msg: '该链接已失效' }, 404);
-      const cur = String(row.status || 'onsale');
-      const prevFails = Number(row.check_fails || 0) || 0;
-
-      /* 客户端是否提供了抓取证据（text/html 页面原文，或 result/fail/status 抓取层结果） */
-      const clientProvided = !!(b && (b.text != null || b.html != null || b.result != null || b.fail != null || b.status != null));
-      let failKind = '';
-      let pageText = '';
-      if (clientProvided) {
-        failKind = linkFailKind(b);
-        pageText = String(b.text || b.html || '').slice(0, 20000);
-      } else {
-        /* v7.10（CAP-01）：服务端抓页 —— 超时/403/5xx/空响应 → uncertain 保留原状态；
-           HTTP 404/410 累计 check_fails，连续 2 次才判 broken（与客户端口径完全一致）。 */
-        let pg = null;
-        try { pg = await fetchPage(String(row.url || ''), 15000); }
-        catch (eF) { pg = { ok: false, status: 0, text: '', aborted: true }; }
-        if (!pg || !pg.ok) {
-          if (!pg || pg.aborted || !pg.status) failKind = 'timeout';
-          else failKind = linkFailKind({ status: pg.status });
-          if (!failKind) failKind = 'network';
-        } else {
-          pageText = String(pg.text || '').slice(0, 20000);
-          if (!pageText.trim()) failKind = 'empty';
-        }
-      }
-
-      let status = cur, fails = 0, hit = '', label = '', verdict = '', reason = '', uncertain = false;
-      if (failKind) {
-        uncertain = true;
-        fails = prevFails + 1;
-        verdict = 'uncertain';
-        reason = (LINK_FAIL_LABEL[failKind] || '抓取失败') + ' → 不确定，保留原状态（连续第 ' + fails + ' 次）';
-        if (LINK_NOTFOUND[failKind] && fails >= LINK_CHECK.NOTFOUND_CONFIRM) {
-          verdict = 'notfound_confirmed';
-          status = 'broken';
-          reason = (LINK_FAIL_LABEL[failKind] || 'HTTP 404') + ' 连续 ' + fails + ' 次 → 判定链接失效';
-        }
-      } else {
-        const j = judgeLinkPage(pageText);
-        verdict = j.verdict; hit = j.hit; label = j.label; reason = j.reason;
-        if (j.fail) {
-          uncertain = true;
-          fails = prevFails + 1;
-          verdict = 'uncertain';
-          reason = j.reason + '（连续第 ' + fails + ' 次）';
-        } else if (j.verdict === 'gone') {
-          status = j.status; fails = 0;
-        } else if (j.verdict === 'onsale') {
-          status = 'onsale'; fails = 0;
-        } else if (j.verdict === 'needlogin') {
-          /* 需登录/验证：只在「没结论/在售/待核对」时记 check，不把已判定的已售出/已下架/失效降级 */
-          status = (cur === '' || cur === 'onsale' || cur === 'check') ? 'check' : cur;
-          fails = 0;
-        } else {
-          /* weak_gone / weak_onsale / none：证据不足，不动状态；weak 也不计入抓取失败 */
-          status = cur; fails = 0;
-        }
-      }
-
-      let noteLine = when + ' 巡检：' + reason + (hit ? '（命中【' + hit + '】）' : '');
-      if (status !== cur) {
-        noteLine += '；状态：' + (LINK_STATUS_LABEL[cur] || cur) + ' → ' + (LINK_STATUS_LABEL[status] || status);
-      }
-      const newNote = ((row.note || '') + '\n' + noteLine).trim().slice(-4000);
-      /* 下次建议重试：失败按 10/20/40… 分钟退避（上限 240），成功一次 12 小时后再看 */
-      const backoff = fails > 0
-        ? Math.min(LINK_CHECK.MAX_BACKOFF_MIN, LINK_CHECK.BASE_BACKOFF_MIN * Math.pow(2, Math.min(fails - 1, 5)))
-        : LINK_CHECK.OK_BACKOFF_MIN;
-      await env.DB.prepare(
-        "UPDATE external_links SET status=?, status_hit=?, last_reason=?, check_fails=?, next_check_at=datetime('now', ?), note=?, last_checked=datetime('now') WHERE id=?"
-      ).bind(status, hit || (row.status_hit || ''), String(reason).slice(0, 200), fails, '+' + backoff + ' minutes', newNote, id).run();
-      return json({
-        ok: true, status: status, prev_status: cur, hit: hit, label: label, verdict: verdict,
-        reason: reason, fails: fails, uncertain: uncertain, next_check_min: backoff, note: noteLine
-      });
-    }
-
     return json({ ok: false, msg: '未知操作：' + op }, 400);
   } catch (e) {
     return json({ ok: false, msg: '操作失败：' + (e && e.message || '未知错误') }, 500);
   }
 }
 
-/* ===== DELETE：等同于 link.del（软删） ===== */
-export async function onRequestDelete(context) {
-  const { env, request } = context;
-  try {
-    await ensureAdminUsers(env);
-    await ensureExternal(env);
-    const auth = await requirePerm(env, request, 'external.del');
-    if (auth instanceof Response) return auth;
-    const id = Number(new URL(request.url).searchParams.get('id') || 0) || 0;
-    if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
-    const old = await env.DB.prepare('SELECT id, created_by FROM external_links WHERE id=? AND deleted_at IS NULL').bind(id).first();
-    /* v7.12（B-13）：DELETE 不存在/已删的 id → 404（与 products 一致） */
-    if (!old) return json({ ok: false, msg: '记录不存在或已删除' }, 404);
-    if (auth.role !== 'super' && String(old.created_by) !== String(auth.username)) return json({ ok: false, msg: '仅可删除本人登记的平台' }, 403);
-    await env.DB.prepare("UPDATE external_links SET deleted_at = datetime('now') WHERE id=?").bind(id).run();
-    return json({ ok: true });
-  } catch (e) {
-    /* v7.12（B-10）：500 不回显内部原始错误 */
-    return json(failBody('删除外链台账', e, '删除失败，请稍后重试'), 500);
-  }
-}
-
 /* ================= v470 采集（老板重新定义：从外站抓商品 → 商品池 → 他挑着上架） =================
-   与上面的【台账】共存，但主入口改成：平台设置 → 外部商品采集 → 弹窗。
+   主入口：平台设置 → 外部商品采集 → 弹窗。
    只抓：标题 / 封面 / 详情长图。价格不抓（老板自己定价）。 */
 
 export async function ensureCollect(env) {
