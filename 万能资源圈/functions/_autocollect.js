@@ -112,7 +112,9 @@ export async function collectOne(env, p) {
 
 export async function listAutoPlatforms(env) {
   try {
-    const r = await env.DB.prepare("SELECT id, name, mall_url FROM external_platforms WHERE COALESCE(mall_url,'')<>'' OR auto_collect=1 ORDER BY sort ASC, id ASC").all(); /* v537（老板）：录进去的平台每天全采，不再依赖每个平台的开关 */
+    /* v7.15（老板 12-26 00:14 实测：关掉【每天自动采集】仍显示每天自动、仍每天自动采 → 开关失效）：
+       严格按平台自己的 auto_collect 开关决定要不要自动采；关了就绝不再纳入每日自动任务。 */
+    const r = await env.DB.prepare("SELECT id, name, mall_url FROM external_platforms WHERE auto_collect=1 AND COALESCE(mall_url,'')<>'' ORDER BY sort ASC, id ASC").all();
     return (r && r.results) || [];
   } catch (e) { return []; }
 }

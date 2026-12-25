@@ -561,18 +561,25 @@ export async function onRequestPost(context) {
         const mode = b.fetch_mode === 'server' ? 'server' : 'paste';
         const sort = Number(b.sort || 0) || 0;
         const autoC = b.auto_collect ? 1 : 0;   /* v530：每天 0 点自动采一次 */
+        /* v7.15（老板 12-26：关掉「源站下架时自动隐藏本店资源」开关不生效）：原来 platform.save 只写 auto_collect、
+           根本没写 auto_hide（新建/编辑都落回默认 1），开关怎么关都存不进去。现在两个开关一起落库（缺省 1）。 */
+        const autoH = (b.auto_hide === undefined || b.auto_hide === null) ? 1 : (b.auto_hide ? 1 : 0);
         if (id) {
-          try { await env.DB.prepare('UPDATE external_platforms SET name=?, domain=?, login_url=?, note=?, settle_note=?, fetch_mode=?, sort=?, mall_url=?, auto_collect=? WHERE id=?')
-            .bind(name, domain, loginUrl, note, settle, mode, sort, mallUrl, autoC, id).run(); }
-          catch (eU) { await env.DB.prepare('UPDATE external_platforms SET name=?, domain=?, login_url=?, note=?, settle_note=?, fetch_mode=?, sort=?, auto_collect=? WHERE id=?')
-            .bind(name, domain, loginUrl, note, settle, mode, sort, autoC, id).run(); }
-          try { await audit(env, request, '修改采集平台', name + (autoC ? '（开启每天自动采集）' : '')); } catch (eA) {}
+          try { await env.DB.prepare('UPDATE external_platforms SET name=?, domain=?, login_url=?, note=?, settle_note=?, fetch_mode=?, sort=?, mall_url=?, auto_collect=?, auto_hide=? WHERE id=?')
+            .bind(name, domain, loginUrl, note, settle, mode, sort, mallUrl, autoC, autoH, id).run(); }
+          catch (eU) {
+            try { await env.DB.prepare('UPDATE external_platforms SET name=?, domain=?, login_url=?, note=?, settle_note=?, fetch_mode=?, sort=?, mall_url=?, auto_collect=? WHERE id=?')
+              .bind(name, domain, loginUrl, note, settle, mode, sort, mallUrl, autoC, id).run(); }
+            catch (eU2) { await env.DB.prepare('UPDATE external_platforms SET name=?, domain=?, login_url=?, note=?, settle_note=?, fetch_mode=?, sort=?, mall_url=? WHERE id=?')
+              .bind(name, domain, loginUrl, note, settle, mode, sort, mallUrl, id).run(); }
+          }
+          try { await audit(env, request, '修改采集平台', name + (autoC ? '（开启每天自动采集）' : '') + (!autoH ? '（关闭源站下架自动隐藏）' : '')); } catch (eA) {}
           return json({ ok: true, id });
         }
         try {
-          const r = await env.DB.prepare('INSERT INTO external_platforms (name, domain, login_url, note, settle_note, fetch_mode, sort, req_id, mall_url, auto_collect) VALUES (?,?,?,?,?,?,?,?,?,?)')
-            .bind(name, domain, loginUrl, note, settle, mode, sort, reqId, mallUrl, autoC).run();
-          try { await audit(env, request, '新增采集平台', name + (autoC ? '（开启每天自动采集）' : '')); } catch (eA2) {}
+          const r = await env.DB.prepare('INSERT INTO external_platforms (name, domain, login_url, note, settle_note, fetch_mode, sort, req_id, mall_url, auto_collect, auto_hide) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+            .bind(name, domain, loginUrl, note, settle, mode, sort, reqId, mallUrl, autoC, autoH).run();
+          try { await audit(env, request, '新增采集平台', name + (autoC ? '（开启每天自动采集）' : '') + (!autoH ? '（关闭源站下架自动隐藏）' : '')); } catch (eA2) {}
           return json({ ok: true, id: (r.meta && r.meta.last_row_id) || 0 });
         } catch (eIns) {
           /* 唯一索引撞了 = 同一个请求重放，把已有那条还回去 */
