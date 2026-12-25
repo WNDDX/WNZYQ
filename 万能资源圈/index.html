@@ -246,7 +246,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 <div class="wrap" id="mainContent" role="main"><!-- v346 条70/67：skip-link 目标 + 主区语义 -->
  <div class="logo-wrap">
  <div class="logo-box"><!-- R53：logo 去链接（特效 hover/active/进场动画全保留） -->
- <img class="logo-img" id="logoImage" src="/api/brand-icon" alt="" decoding="async" style="opacity:0" onload="this.style.opacity='1';var p=this.parentNode;p.style.opacity='1';if(p&&!p.classList.contains('logo-enter'))p.classList.add('logo-enter');" onerror="this.style.opacity='1';var p=this.parentNode;if(p){p.style.opacity='1';if(!p.classList.contains('logo-enter'))p.classList.add('logo-enter');}this.onerror=null;this.classList&&this.classList.add('media-fail');this.src=(window.WN_MEDIA_FALLBACK||'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22/%3E');">
+ <img class="logo-img" id="logoImage" src="/api/brand-icon?img=1" alt="" decoding="async" style="opacity:0" onload="this.style.opacity='1';var p=this.parentNode;p.style.opacity='1';if(p&&!p.classList.contains('logo-enter'))p.classList.add('logo-enter');" onerror="this.style.opacity='1';var p=this.parentNode;if(p){p.style.opacity='1';if(!p.classList.contains('logo-enter'))p.classList.add('logo-enter');}this.onerror=null;this.classList&&this.classList.add('media-fail');this.src=(window.WN_MEDIA_FALLBACK||'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22/%3E');">
  <div class="logo-fail-icon" id="logoFail">
  <svg width="64" height="64" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
@@ -305,7 +305,7 @@ const CONFIG = {
  resourceUrl: "shop",
  serviceWeixinUrl: "https://work.weixin.qq.com/kfid/kfc39748ad948e8b691",
  groupWeixinUrl: "https://work.weixin.qq.com/gm/8036a2badd7daab25b1764b62c3bff9a",
- logoImg: "/api/brand-icon",
+ logoImg: "/api/brand-icon?img=1",
  /* v383：三张二维码（kefu/qun/gzh.png 静态文件已删）+ 两条跳转链接全量改走后台【设置信息】——
  启动时 fetch /api/settings 覆盖下面的值；这里的链接仅为拉取失败时的出厂兜底 */
  serviceQrImg: "",
@@ -425,7 +425,7 @@ function applySettings(s) {
   if (/^(?:https?:)?\/\//i.test(b) || /^data:/i.test(b) || b.charAt(0) === '/') return b;
   return '/' + b;
  }
- function __brandIconUrl(v) { return '/api/brand-icon'; } /* v7.14：与预载/静态 img 同 URL（不带 ?v，避免重复请求；接口 no-cache 自校验） */
+ function __brandIconUrl(v) { return '/api/brand-icon?img=1'; } /* v7.14：页面 logo 图专用 URL（与静态 img 同 URL；与 favicon 的 ?v= 区分，防并发重复请求） */
  var _brandLogo = '';
  if (__hasKey(s, 'shop_logo')) { var _bl0 = __txt(s.shop_logo); if (_bl0) { _brandLogo = __brandIconUrl(_bl0); CONFIG.logoImg = _brandLogo; } }
  /* v712：ui-common.js 是 defer 脚本（下载/执行都在本内联脚本之后），而本机/快网下 /api/settings 的响应

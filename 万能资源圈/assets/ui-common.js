@@ -5585,6 +5585,7 @@ setTimeout(function () { try { adopt(document.body); } catch (e) { if (window.__
 'use strict';
 var DEF_NAME = '万能资源圈';
 var DEF_LOGO = '/api/brand-icon';
+var DEF_IMG = DEF_LOGO + '?img=1';
 
 var LEGACY_LOGO_RE = /^(?:\/)?assets\/images\/logo\.png(?:[?#].*)?$/i;
 var BRAND_ICON_RE = /^\/api\/brand-icon(?:[?#].*)?$/i;
@@ -5732,8 +5733,8 @@ for (var d = 0; d < imgs.length; d++) {
 var im = imgs[d];
 if (im.getAttribute('data-brand-logo') !== '1') im.setAttribute('data-brand-logo', '1');
 
-if (im.getAttribute('src') !== DEF_LOGO) {
-im.setAttribute('src', DEF_LOGO);
+if (im.getAttribute('src') !== DEF_IMG) {
+im.setAttribute('src', DEF_IMG);
 
 try { im.classList.remove('media-fail'); delete im.dataset.fh; } catch (eCl) {}
 }

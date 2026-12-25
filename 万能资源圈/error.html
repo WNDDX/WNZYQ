@@ -118,7 +118,7 @@ html,body{overscroll-behavior:none;}@media (hover:hover) and (pointer:fine){html
 </head>
 <body><a class="skip-link" href="#mainContent">跳到主要内容</a>
 <div class="box" id="mainContent" role="main"><!-- v346 条70/67：skip-link 目标 + 主区语义 -->
- <div class="logo"><!-- R51：logo 去掉链接纯展示（跳转由下方【导航页】按钮承担） --><img id="errLogo" alt="万能资源圈" decoding="async" style="opacity:0" onload="this.style.opacity='1';var p=this.parentNode;p.style.opacity='1';if(p&&!p.classList.contains('logo-enter'))p.classList.add('logo-enter');"></div>
+ <div class="logo"><!-- R51：logo 去掉链接纯展示（跳转由下方【导航页】按钮承担） --><img id="errLogo" src="/api/brand-icon?img=1" alt="万能资源圈" decoding="async" style="opacity:0" onload="this.style.opacity='1';var p=this.parentNode;p.style.opacity='1';if(p&&!p.classList.contains('logo-enter'))p.classList.add('logo-enter');"></div>
  <div class="code" id="errorCode" role="heading" aria-level="1">万能资源圈・错误</div>
  <div class="title" id="errorTitle">页面访问异常</div>
  <div class="desc" id="errorDesc">可能的原因如下：<br><ul class="err-reasons"><li>①地址有误</li><li>②页面已删除</li><li>③服务暂不可用</li></ul>可点击【导航页】或【资源页】继续浏览</div>
@@ -354,7 +354,7 @@ window.__pullRefresh = {};
     if (lg.getAttribute('data-brand-logo') !== '1') lg.setAttribute('data-brand-logo', '1');
     /* v7.13：页面头像也走 /api/brand-icon?v=（与 favicon / 首页 / 顶栏 / 后台同一张圆形图）——
        自定义那张由后端解析并裁圆；不再把用户原图直接塞进 <img>。 */
-    if (lg.getAttribute('src') !== DEF_LOGO) { lg.src = DEF_LOGO; try { lg.classList.remove('media-fail'); delete lg.dataset.fh; } catch (eCl) {} } /* v7.14：页面头像与预载/静态 img 同 URL（不带 ?v），favicon 仍带 ?v */
+    if (lg.getAttribute('src') !== (DEF_LOGO + '?img=1')) { lg.src = DEF_LOGO + '?img=1'; try { lg.classList.remove('media-fail'); delete lg.dataset.fh; } catch (eCl) {} } /* v7.14：页面头像与预载/静态 img 同 URL（不带 ?v），favicon 仍带 ?v */
     /* 替代文字也跟着站名走（原文是出厂品牌名；默认名时还原，避免读屏念旧名） */
     if (lg.getAttribute('data-brand-alt-orig') === null) lg.setAttribute('data-brand-alt-orig', lg.getAttribute('alt') || '');
     var _altOrig = lg.getAttribute('data-brand-alt-orig') || '';
