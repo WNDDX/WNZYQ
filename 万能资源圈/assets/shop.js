@@ -399,7 +399,7 @@ window.__ogDynamic = function (p) {
 try {
 if (!p) return;
 var set = function (sel, val) { var m = document.querySelector(sel); if (m && val) m.setAttribute('content', val); };
-set('meta[property="og:title"]', (p.title || '') + '，' + (DATA.shopName || '万能资源圈'));
+set('meta[property="og:title"]', (p.title ? String(p.title).trim() + '・资源' : ((DATA.shopName || '万能资源圈') + '・资源')));
 set('meta[name="description"]', p.desc || '');
 set('meta[property="og:description"]', p.desc || '');
 var cover = __productCovers(p)[0] || '';
@@ -484,9 +484,11 @@ try {
 var cfg = (typeof SHOP_CONFIG !== 'undefined') ? SHOP_CONFIG : null;
 var name = DATA.shopName || (cfg && cfg.shopName) || '';
 var logo = DATA.shopLogo || (cfg && cfg.shopLogo) || '/api/brand-icon';
-if (typeof window.__applyBrand === 'function') window.__applyBrand({ name: name, logo: logo });
-else document.title = ((!name || name === '万能资源圈') ? '万能资源圈' : name) + '・资源';
-if (shopNameEl) shopNameEl.textContent = (!name || name === '万能资源圈') ? '万能资源圈・资源' : name;
+var nm = String(name == null ? '' : name).trim();
+var brandName = (!nm || nm === '万能资源圈') ? '万能资源圈' : nm;
+if (typeof window.__applyBrand === 'function') window.__applyBrand({ name: brandName, logo: logo });
+else document.title = brandName + '・资源';
+if (shopNameEl) shopNameEl.textContent = brandName + '・资源';
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 window.__shopSyncBrand = __syncBrand;
