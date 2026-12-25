@@ -307,7 +307,7 @@ return;
 }
 if (kind === 'video') {
 
-if (phEl) { phEl.style.display = ''; phEl.textContent = '视频加载中…'; }
+if (phEl) { phEl.style.display = ''; phEl.textContent = '视频加载中'; }
 var vd = document.createElement('video');
 vd.className = 'upfield-img'; vd.dataset.lf = '1'; vd.muted = true; vd.playsInline = true; vd.preload = 'metadata';
 vd.style.opacity = '0';
