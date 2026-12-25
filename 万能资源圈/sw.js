@@ -13,7 +13,7 @@
    v788：导航请求不再拦截（修热加载 transferSize 涨 2~7 倍），putCache 补 return（缓存写入以前是假的）。
    v712：导航网络失败 → 回落站内 /error.html（离线兜底，老板 2026-12-24 拍板）；install 只预缓存离线错误页最小集合。
    v7.13：品牌图标统一 /api/brand-icon，离线预缓存去掉包内 logo.png 两项（包内图片已下线）。 */
-const CACHE_NAME = 'wnzyq-1798216385216';
+const CACHE_NAME = 'wnzyq-1798216671327';
 
 /* v712：离线兜底预缓存清单——只放【错误页那一页能用上的】最小集合（5 个，约 70KB）：
    - /error.html：离线兜底页本体（导航失败时回给浏览器的那一张）
