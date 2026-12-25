@@ -399,9 +399,12 @@ window.__ogDynamic = function (p) {
 try {
 if (!p) return;
 var set = function (sel, val) { var m = document.querySelector(sel); if (m && val) m.setAttribute('content', val); };
-set('meta[property="og:title"]', (p.title ? String(p.title).trim() + '・资源' : ((DATA.shopName || '万能资源圈') + '・资源')));
+var __ogTitle = p.title ? (String(p.title).trim() + '・资源') : ((DATA.shopName || '万能资源圈') + '・资源');
+set('meta[property="og:title"]', __ogTitle);
+set('meta[name="twitter:title"]', __ogTitle);
 set('meta[name="description"]', p.desc || '');
 set('meta[property="og:description"]', p.desc || '');
+set('meta[name="twitter:description"]', p.desc || '');
 var cover = __productCovers(p)[0] || '';
 if (cover) { set('meta[property="og:image"]', cover); set('meta[name="twitter:image"]', cover); }
 } catch (e0) { if (window.__silent) window.__silent(e0); }

@@ -5657,11 +5657,19 @@ var iconUrl = DEF_LOGO + '?v=' + __brandVer(logo);
 var shareImg = customLogo ? logoAbs : originAbs;
 
 
+var keepSsrTitle = false;
+try {
+var cnEl = document.querySelector('link[rel="canonical"]');
+var cnHref = cnEl ? String(cnEl.getAttribute('href') || '') : '';
+if (/[?&](?:pid|cid)=\d+/.test(cnHref) && /\/shop(?:\.html)?\/?$/i.test(String(location.pathname || ''))) keepSsrTitle = true;
+} catch (eSSR) {}
 var suffix = __brandPageSuffix();
 var fullTitle = suffix ? (name + '・' + suffix) : name;
+if (!keepSsrTitle) {
 try { if (document.title !== fullTitle) document.title = fullTitle; } catch (eT) {}
 __brandSetAttr(document.querySelector('meta[property="og:title"]'), 'content', fullTitle);
 __brandSetAttr(document.querySelector('meta[name="twitter:title"]'), 'content', fullTitle);
+}
 
 
 __brandSetAttr(document.querySelector('meta[property="og:site_name"]'), 'content', name);
@@ -5693,8 +5701,10 @@ if (sc.textContent !== next) sc.textContent = next;
 
 
 try {
+if (!keepSsrTitle) {
 var ogImgs = document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"]');
 for (var j = 0; j < ogImgs.length; j++) __brandSetAttr(ogImgs[j], 'content', shareImg);
+}
 } catch (eO) {}
 
 
