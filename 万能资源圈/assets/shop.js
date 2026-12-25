@@ -52,7 +52,7 @@ return one ? [one] : [];
 window.__productCovers = __productCovers;
 function __priceText(price) {
 var n = Number(price) || 0;
-if (!(n > 0)) return '免费';
+if (!(n > 0)) return '';
 return window.formatPrice ? window.formatPrice(n) : ('¥' + n);
 }
 function __cacheKey(page, cid, subCid, kw) {
@@ -483,7 +483,7 @@ function __syncBrand() {
 try {
 var cfg = (typeof SHOP_CONFIG !== 'undefined') ? SHOP_CONFIG : null;
 var name = DATA.shopName || (cfg && cfg.shopName) || '';
-var logo = DATA.shopLogo || (cfg && cfg.shopLogo) || '';
+var logo = DATA.shopLogo || (cfg && cfg.shopLogo) || '/api/brand-icon';
 if (typeof window.__applyBrand === 'function') window.__applyBrand({ name: name, logo: logo });
 else document.title = ((!name || name === '万能资源圈') ? '万能资源圈' : name) + '・资源';
 if (shopNameEl) shopNameEl.textContent = (!name || name === '万能资源圈') ? '万能资源圈・资源' : name;
@@ -1943,7 +1943,7 @@ __ncRO.observe(grid);
 function buildProductCard(p, __isOffline, __withFav) {
 var card = document.createElement('div');
 card.className = 'product-card'; card.setAttribute('role', 'button'); card.tabIndex = 0;
-card.setAttribute('aria-label', String(p.title || '').trim() + (Number(p.price || 0) > 0 ? '，' + Number(p.price) + ' 元' : '，免费'));
+card.setAttribute('aria-label', String(p.title || '').trim() + (Number(p.price || 0) > 0 ? '，' + Number(p.price) + ' 元' : ''));
 card.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openModal(p); } });
 card.setAttribute('data-pid', p.id || 0);
 var __orig = (__productCovers(p)[0] || '');
@@ -1994,14 +1994,17 @@ if (_cName) _metaParts.push(_cName);
 _meta.textContent = _metaParts.join('，');
 body.appendChild(_meta);
 var _pr = Number(p.price || 0);
+var __priceStr = __priceText(_pr);
+if (__priceStr) {
 var prow = document.createElement('div');
 prow.className = 'card-price-row';
 var pEl = document.createElement('span');
 pEl.className = 'card-price';
 pEl.setAttribute('data-contrast-skip', 'brand-orange');
-pEl.textContent = __priceText(_pr);
+pEl.textContent = __priceStr;
 prow.appendChild(pEl);
 body.appendChild(prow);
+}
 card.appendChild(img);
 card.appendChild(body);
 if (!__isOffline) card.addEventListener('click', function () { if (Date.now() - (window.__ctxShownAt || 0) < 300) return; openModal(p); });
@@ -2723,6 +2726,7 @@ mask.innerHTML = '<div class="modal-box fav-box">'
 + '<div class="fav-foot">收藏已自动保存</div>'
 + '</div></div>';
 document.body.appendChild(mask);
+try { if (window.__decorateBtn) window.__decorateBtn(mask.querySelector('#favBoxLabel'), 'add', 3); } catch (eIco) { if (window.__silent) window.__silent(eIco); }
 mask.addEventListener('click', function (ev) { if (ev.target === mask) closeFavModal(); });
 var __mn = mask.querySelector('#favNewBoxMini');
 if (__mn) __mn.addEventListener('click', function (ev) { ev.preventDefault(); __favPrompt('新建收藏夹', '夹名（最多 12 字）', '', function (name) { var id = window.__favAddBox(name); if (id) { __favView = { mode: 'box' }; __renderFavModal(); } }); });
@@ -2964,7 +2968,10 @@ chip.innerHTML = '<span class="fav-chip-name">' + __favEsc(b.name) + '</span><sp
 el.appendChild(chip);
 });
 var labBox = document.getElementById('favBoxLabel');
-if (labBox) labBox.textContent = '+ 收藏夹 ' + window.__favBoxes().length;
+if (labBox) {
+var __lbLab = labBox.querySelector('.btn-lab') || labBox;
+__lbLab.textContent = '+ 收藏夹 ' + window.__favBoxes().length;
+}
 }
 if (elSub) {
 var subs = window.__favSubs();
@@ -4160,6 +4167,7 @@ if (text) {
 modalPrice.textContent = text;
 modalPrice.style.display = '';
 } else {
+modalPrice.textContent = '';
 modalPrice.style.display = 'none';
 }
 }
@@ -4526,6 +4534,7 @@ if (window.showShareLinkModal) window.showShareLinkModal('分享资源链接', u
 else { if (window.__shareCopyText) { try { window.__shareCopyText(url); } catch (e) { if (window.__silent) window.__silent(e); } } showToast(window.T('copied'), 'success'); }
 });
 var resourceCodeBtn = document.getElementById('resourceCodeBtn');
+try { if (window.__decorateBtn && resourceCodeBtn) window.__decorateBtn(resourceCodeBtn, 'key', 3); } catch (eIco1) { if (window.__silent) window.__silent(eIco1); }
 var resourceCodeInput = document.getElementById('resourceCodeInput');
 var resourceCodeError = document.getElementById('resourceCodeError');
 var resourceContent = document.getElementById('resourceContent');
@@ -4594,6 +4603,7 @@ input.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }, 300);
 });
 var resourceDirectBtn = document.getElementById('resourceDirectBtn');
+try { if (window.__decorateBtn && resourceDirectBtn) window.__decorateBtn(resourceDirectBtn, 'show', 3); } catch (eIco2) { if (window.__silent) window.__silent(eIco2); }
 var resourceDirectRow = document.getElementById('resourceDirectRow');
 if (resourceDirectBtn) {
 resourceDirectBtn.addEventListener('click', function () {
@@ -6182,7 +6192,7 @@ try { live = (typeof __favLiveOf === 'function') ? __favLiveOf(it.id) : null; } 
 if (live) { title = String(live.title || ''); pr = Number(live.price || 0); }
 }
 if (!title) title = '（资源已下架）';
-lines.push((i + 1) + '. ' + title + '  ¥' + pr);
+lines.push((i + 1) + '. ' + title + (pr > 0 ? ('  ¥' + pr) : ''));
 }
 var text = lines.join('\r\n') + '\r\n';
 var safeName = String(box.name || '未命名').replace(/[\\\/:*?"<>|\r\n\t]/g, '').slice(0, 30) || '未命名';
@@ -7039,7 +7049,7 @@ var price = Number((live && live.price != null ? live.price : it.price) || 0);
 var cid = Number((live && live.cid) || it.cid || 0);
 return '<div class="cmp-col">'
 + '<div class="cmp-t">' + __ctxEsc(title) + '</div>'
-+ '<div class="cmp-r"><span>价格</span><b>' + (price > 0 ? ('¥' + price) : '免费') + '</b></div>'
++ (price > 0 ? ('<div class="cmp-r"><span>价格</span><b>' + __ctxEsc(__priceText(price)) + '</b></div>') : '')
 + '<div class="cmp-r"><span>分类</span><b>' + __ctxEsc(__ctxCatName(cid)) + '</b></div>'
 + '<button type="button" class="btn-ghost cmp-del" data-cmp-del="' + Number(it.id) + '">移出对比</button>'
 + '</div>';
@@ -7092,7 +7102,7 @@ var price = Number((p && p.price != null ? p.price : live.price) || 0);
 var d = String(desc == null ? (live.desc || '') : desc).replace(/\s+/g, ' ').trim();
 if (d.length > 80) d = d.slice(0, 80) + '…';
 var text = '【' + title + '】' + String.fromCharCode(10)
-+ '价格：¥' + price + String.fromCharCode(10)
++ (price > 0 ? ('价格：¥' + price + String.fromCharCode(10)) : '')
 + '简介：' + (d || '暂无简介') + String.fromCharCode(10)
 + '链接：https://wnzyq.pages.dev/shop?pid=' + id;
 if (window.__ctxCopyText) window.__ctxCopyText(text, '全文已复制');

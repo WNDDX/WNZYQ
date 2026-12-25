@@ -157,6 +157,8 @@ if (!preview) return;
 clearTimeout(__imgPreviewTimer);
 if (url) {
 if (preview.getAttribute('src') !== url) { preview.removeAttribute('src'); preview.classList.remove('media-fail'); }
+
+if (preview.style.display === 'none') preview.style.display = '';
 preview.classList.add('show');
 } else if (opts.hideEmpty) {
 preview.style.display = 'none';
@@ -2459,7 +2461,14 @@ function __edSyncEntryLabel() {
 if (!edBtnEl) return;
 var on = !!(fContactCustom && fContactCustom.checked);
 var v = edTitleEl ? String(edTitleEl.value || '').trim() : '';
-edBtnEl.textContent = (on && v) ? v : '咨询客服';
+var txt = (on && v) ? v : '咨询客服';
+
+if (!edBtnEl.querySelector('.btn-ico') && window.__decorateBtn) {
+try { window.__decorateBtn(edBtnEl, 'service', 3); } catch (eED) { if (window.__silent) window.__silent(eED); }
+}
+var __edLab = edBtnEl.querySelector('.btn-lab');
+if (__edLab) __edLab.textContent = txt;
+else edBtnEl.textContent = txt;
 }
 window.__edSyncEntryLabel = __edSyncEntryLabel;
 if (edTitleEl) edTitleEl.addEventListener('input', __edSyncEntryLabel);
@@ -2490,8 +2499,11 @@ var d = document.getElementById('edContactQrDel');
 var a = document.getElementById('edContactQrAdd');
 
 if (qr) { img.src = window.__imgSrcProxy(qr); img.style.display = ''; } else { img.removeAttribute('src'); img.style.display = 'none'; }
+
+var _pvq2 = img.parentNode;
+if (_pvq2 && _pvq2.classList) { if (qr) _pvq2.classList.add('has-img'); else _pvq2.classList.remove('has-img'); }
 if (d) d.style.display = qr ? '' : 'none';
-if (a) a.style.display = qr ? 'none' : '';
+if (a) a.style.display = '';
 }
 window.__edContactRefresh = __edContactRefresh;
 

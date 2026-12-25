@@ -11,15 +11,17 @@
  */
 /* 变更说明统一维护在《规范》【修订记录】；本文件只保留运行所需代码与最新一条摘要。
    v788：导航请求不再拦截（修热加载 transferSize 涨 2~7 倍），putCache 补 return（缓存写入以前是假的）。
-   v712：导航网络失败 → 回落站内 /error.html（离线兜底，老板 2026-12-24 拍板）；install 只预缓存离线错误页最小集合。 */
-const CACHE_NAME = 'wnzyq-1798131877907';
+   v712：导航网络失败 → 回落站内 /error.html（离线兜底，老板 2026-12-24 拍板）；install 只预缓存离线错误页最小集合。
+   v7.13：品牌图标统一 /api/brand-icon，离线预缓存去掉包内 logo.png 两项（包内图片已下线）。 */
+const CACHE_NAME = 'wnzyq-1798206970941';
 
 /* v712：离线兜底预缓存清单——只放【错误页那一页能用上的】最小集合（5 个，约 70KB）：
    - /error.html：离线兜底页本体（导航失败时回给浏览器的那一张）
    - /assets/motion.css、/assets/motion.js：错误页只引这两个本地资源（它不加载 ui-common，v336 精简决策）
-   - /assets/images/logo.png 与 /assets/images/logo.png?v=330：错误页 logo 走带版本号的地址（缓存键含 query，两个都留）
+   - v7.13：原来这里还有 logo.png / logo.png?v=330 两项 —— 包内图片已下线，品牌图标改走 /api/brand-icon
+     （/api/ 按策略一律不缓存，所以这里不再预缓存任何图片）
    以后要扩大离线范围：别把整站清单搬回 install，改成页面空闲（requestIdleCallback）分批预热（见下方 install 注释）。 */
-const OFFLINE_PRECACHE = ['/error.html', '/assets/motion.css', '/assets/motion.js', '/assets/images/logo.png', '/assets/images/logo.png?v=330'];
+const OFFLINE_PRECACHE = ['/error.html', '/assets/motion.css', '/assets/motion.js'];
 
 /* v633：原来这里有一份 STATIC_ASSETS 预缓存清单（17 个文件）。install 改成【一个字节都不下】之后
    （见下方 install 注释：预缓存把首屏拖到 9.8 秒），这份清单已经没有任何代码读它，

@@ -911,7 +911,7 @@ renderStatCards(state.statsOverview, state.statsCmpPrev ? state.statsOverviewPre
 state._homeVersion = res.version || '';
 __saveAdminState();
 renderProducts();
-renderCategories();
+renderCategories(state.categories);
 refreshCatCnts();
 if (state.settings) {
 _safe(function () { if (window.__infoApply) window.__infoApply(state.settings); document.getElementById('annMode').value = state.settings.announcement_mode || 'always'; syncSelectDisplay(document.getElementById('annMode')); if (window.__annModeHint) window.__annModeHint(); });
@@ -1302,6 +1302,8 @@ if (c.parent_id !== 0 && !out.find(function (x) { return x.id === c.id; })) out.
 return out;
 }
 function renderCategories(list) {
+
+list = list || state.categories || [];
 
 var box = document.getElementById('catList'); var _minH = box.offsetHeight; if (_minH > 0) box.style.minHeight = _minH + 'px';
 

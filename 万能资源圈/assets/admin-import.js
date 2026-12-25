@@ -680,12 +680,24 @@ mask.setAttribute('data-stash-node', '1');
 mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="批量导入"><button class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16"><use href="#wn-ico-x"/></svg></button>' +
 '<h2 class="modal-title">批量导入</h2><div class="form" id="impBody">' +
 '<p class="imp-lead">先导入分类，再导资源</p>' +
-'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="export-btn" id="impTpl" style="flex:1">下载模板</button>' +
-'<button class="export-btn" id="impUploadBtn" style="flex:1">上传表格</button><input type="file" id="impFile" accept=".xlsx,.xls,.xml" style="display:none"></div>' +
+'<button type="button" class="export-btn imp-tpl-btn" id="impTpl">下载模板</button>' +
+
+'<div class="upfield imp-up" id="impUpField">' +
+'<div class="upfield-pv" id="impUpPv" aria-hidden="true"></div>' +
+'<div class="upfield-side">' +
+'<input class="input upfield-url" id="impFileName" type="text" readonly value="" placeholder="未选择表格文件" aria-label="已选表格文件">' +
+'<button type="button" class="btn-blue upfield-btn" id="impUploadBtn">上传表格</button>' +
+'</div>' +
+'<input type="file" id="impFile" accept=".xlsx,.xls,.xml" style="display:none">' +
+'</div>' +
 '<div id="impPrev" style="margin-top:10px"></div>' +
 '<div class="imp-hist" id="impHist"></div></div>' +
 '<div class="modal-footer"><button type="button" class="modal-close" data-x="1">关闭</button></div></div>';
 document.body.appendChild(mask);
+
+var __impPv0 = mask.querySelector('#impUpPv');
+if (__impPv0 && window.__btnIcon) __impPv0.innerHTML = window.__btnIcon('list');
+try { if (window.__autoDecorate) window.__autoDecorate(mask); } catch (eAD0) { if (window.__silent) window.__silent(eAD0); }
 renderImpHist(mask.querySelector('#impHist'));
 requestAnimationFrame(function () {
 mask.classList.add('open');
@@ -715,6 +727,19 @@ mask.querySelector('#impUploadBtn').addEventListener('click', function () { mask
 mask.querySelector('#impFile').addEventListener('change', function () {
 var f = this.files && this.files[0]; if (!f) return;
 var fname = String(f.name || '');
+
+(function () {
+var sz = Number(f.size) || 0;
+var szTxt = sz < 1024 ? (sz + ' B') : (sz < 1048576 ? ((sz / 1024).toFixed(0) + ' KB') : ((sz / 1048576).toFixed(1) + ' MB'));
+var extTxt = (fname.split('.').pop() || '').toUpperCase().slice(0, 4) || '表格';
+var nmEl = mask.querySelector('#impFileName');
+if (nmEl) { nmEl.value = fname; nmEl.title = fname; }
+var pvEl = mask.querySelector('#impUpPv');
+if (pvEl) {
+pvEl.innerHTML = (window.__btnIcon ? window.__btnIcon('list') : '') +
+'<b class="imp-up-ext">' + esc(extTxt) + '</b><span class="imp-up-size">' + esc(szTxt) + '</span>';
+}
+})();
 var rd = new FileReader();
 rd.onload = function () {
 
@@ -1477,6 +1502,18 @@ return '<div class="u-row" data-uid="' + u.id + '" data-pid="' + Number(u.parent
 body.innerHTML = __usBarHtml()
 + '<div class="u-tree">' + rows + '</div>'
 + (__usTotal > __usSize ? '<div class="uni-pager" id="usPager"></div>' : '');
+
+try {
+var __uaIco = { edit: 'edit', pwd: 'key', status: '', del: 'del' };
+Array.prototype.forEach.call(body.querySelectorAll('.u-row .u-ops [data-ua]'), function (b) {
+if (b.querySelector('.btn-ico')) return;
+var ua = b.getAttribute('data-ua') || '';
+
+var ic = ua === 'status' ? (b.getAttribute('data-st') === '1' ? 'show' : 'hide') : (__uaIco[ua] || '');
+if (ic && window.__decorateBtn) window.__decorateBtn(b, ic);
+});
+} catch (eUI) { if (window.__silent) window.__silent(eUI); }
+try { if (window.__autoDecorate) window.__autoDecorate(body); } catch (eADec) { if (window.__silent) window.__silent(eADec); }
 
 try {
 var __ub = document.getElementById('usBody');
@@ -3011,8 +3048,13 @@ row('资源采集', btnHtml('openExtCollectBtn', '资源采集', ' data-perm="ex
 + row('回收站点', btnHtml('recycleBtn', '回收站点', ' data-perm="danger.recycle"'))
 );
 
+
+try {
+if (!window.__permLabel) window.__permLabel = {};
+if (!window.__permLabel['system.check']) window.__permLabel['system.check'] = '系统体检';
+} catch (ePL) { if (window.__silent) window.__silent(ePL); }
 mkGroup('系统维护',
-row('系统体检', btnHtml('imgCheckBtn', '系统体检', '', 1))
+row('系统体检', btnHtml('imgCheckBtn', '系统体检', ' data-perm="system.check"', 1))
 + row('前端报错', btnHtml('errLogBtn', '前端报错', ' data-perm="system.err"'))
 + row('性能实测', btnHtml('vitalsBtn', '性能实测', ' data-perm="system.vitals"'))
 + row('清空测试数据', btnHtml('resetBtn', '清空数据', ' data-perm="danger.clear"')));
@@ -3025,6 +3067,9 @@ var pwdGrp = document.getElementById('pwdGroup');
 if (pwdGrp) { pwdGrp.className = ''; pwdGrp.style.marginTop = '6px'; accGrp.appendChild(pwdGrp); }
 } catch (eP) { if (window.__silent) window.__silent(eP); }
 panel.querySelector('#batchImportBtn').addEventListener('click', openWizard);
+
+var _lkgBtn = panel.querySelector('#openLinkLedgerBtn');
+if (_lkgBtn && window.__decorateBtn) { try { window.__decorateBtn(_lkgBtn, 'share', 3); } catch (eLK) { if (window.__silent) window.__silent(eLK); } }
 panel.querySelector('#resetBtn').addEventListener('click', function () { openReset(); });
 panel.querySelector('#imgCheckBtn').addEventListener('click', function () { try { this.querySelector('.dot-badge') && this.querySelector('.dot-badge').remove(); } catch (eC) {} sysCheck(); });
 var _errBtn = panel.querySelector('#errLogBtn');

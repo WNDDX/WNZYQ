@@ -5,7 +5,7 @@
  * 浏览器标签页、PWA 安装名、分享卡片、图标都要跟着变，而不是各自写死「万能资源圈」。
  *
  * 数据源：settings 的 `shop_name` / `shop_logo`（与公开 /api/settings 同一份键），
- * 兜底：名字「万能资源圈」、图标 /assets/images/logo.png（DB 异常或无值都按兜底走，绝不 500）。
+ * 兜底：名字「万能资源圈」、图标 /api/brand-icon（圆形品牌图标；DB 异常或无值都按兜底走，绝不 500）。
  *
  * 缓存：这是要「改名后尽快可见」的东西，所以只给 60 秒 + must-revalidate，
  *       并清 public cache（settings 保存时 clearPublicCache 已带 /api/brand-manifest，
@@ -16,59 +16,26 @@
 import { PUBLIC_SETTING_KEYS } from '../_utils.js';
 
 const FALLBACK_NAME = '万能资源圈';
-const FALLBACK_ICON = '/assets/images/logo.png';
+/* v7.13（老板 12-25）：全站图标统一走圆形品牌图标接口，不再读 assets/images 包内图片 */
+const FALLBACK_ICON = '/api/brand-icon';
 const DEFAULT_DESC = '汇聚软件工具、在线课程、电子书、游戏点卡、AI 工具等虚拟资源';
 const THEME_COLOR = '#1976D2';
 
-/** 按扩展名推断 MIME（推断不出按 png） */
-function iconTypeOf(url) {  const s = String(url || '').split('?')[0].toLowerCase();
-  if (/\.svg$/.test(s)) return 'image/svg+xml';
-  if (/\.webp$/.test(s)) return 'image/webp';
-  if (/\.jpe?g$/.test(s)) return 'image/jpeg';
-  if (/\.ico$/.test(s)) return 'image/x-icon';
-  return 'image/png';
-}
-
-function iconSizeOf(url) {
-  const s = String(url || '').split('?')[0].toLowerCase();
-  if (/\.svg$/.test(s)) return 'any';
-  return '512x512';
-}
-
-/** v7.12（线上旧数据实测）：settings 里历史存过不带前导斜杠的 `assets/images/logo.png`。
-    manifest 里的 src 是相对 /api/ 解析的（→ /api/assets/... 404），所以这里统一补成站点根路径；
-    http(s)/data 外链保持原样。 */
-function normLogo(u) {
-  const s = String(u == null ? '' : u).trim().slice(0, 500);
-  if (!s) return '';
-  if (/^(?:https?:)?\/\//i.test(s) || /^data:/i.test(s) || s.charAt(0) === '/') return s;
-  return '/' + s;
-}
+/* v7.13：包内不再携带 logo 图片，manifest 图标统一指向 /api/brand-icon（圆形品牌图标） */
 
 export async function onRequestGet(context) {
   const { env } = context;
   let name = FALLBACK_NAME;
-  let logo = FALLBACK_ICON;
   let desc = DEFAULT_DESC;
   try {
-    const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('shop_name','shop_logo','shop_slogan')").all();
+    const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('shop_name','shop_slogan')").all();
     const map = {};
     for (const r of (results || [])) map[r.key] = r.value;
     if (map.shop_name && String(map.shop_name).trim()) name = String(map.shop_name).trim().slice(0, 20);
-    if (map.shop_logo && String(map.shop_logo).trim()) logo = normLogo(map.shop_logo) || FALLBACK_ICON;
     if (map.shop_slogan && String(map.shop_slogan).trim()) desc = String(map.shop_slogan).trim().slice(0, 120);
     /* 只用 PUBLIC_SETTING_KEYS 里确认公开的键（防未来有人往 settings 里塞敏感键被这里读出来） */
     if (PUBLIC_SETTING_KEYS.indexOf('shop_name') === -1) name = FALLBACK_NAME;
   } catch (e) { /* DB 异常 → 全用兜底，绝不 500（manifest 挂掉会让浏览器报错并反复重试） */ }
-
-  const icons = [];
-  /* 默认图标（站点自带，始终可用） */
-  icons.push({ src: FALLBACK_ICON, sizes: '512x512', type: 'image/png', purpose: 'any' });
-  icons.push({ src: FALLBACK_ICON, sizes: '192x192', type: 'image/png', purpose: 'any' });
-  /* 自定义 logo（与默认不同才追加，避免重复项） */
-  if (logo && logo !== FALLBACK_ICON) {
-    icons.push({ src: logo, sizes: iconSizeOf(logo), type: iconTypeOf(logo), purpose: 'any' });
-  }
 
   const manifest = {
     name: name,
@@ -79,7 +46,11 @@ export async function onRequestGet(context) {
     display: 'standalone',
     background_color: THEME_COLOR,
     theme_color: THEME_COLOR,
-    icons: icons,
+    /* v7.13：圆形品牌图标（自定义 logo 由 /api/brand-icon 自己解析并裁圆；旧值/空按默认） */
+    icons: [
+      { src: FALLBACK_ICON, sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+      { src: FALLBACK_ICON, sizes: '512x512', type: 'image/svg+xml', purpose: 'any' }
+    ],
   };
 
   const res = new Response(JSON.stringify(manifest), {
@@ -96,4 +67,10 @@ export async function onRequestGet(context) {
 export async function onRequestHead(context) {
   const r = await onRequestGet(context);
   return new Response(null, { status: r.status, headers: r.headers });
+}
+
+/* v7.13：补 OPTIONS —— 本地真后端（dev/_local_backend）不跑 _middleware.js，
+   没有它 OPTIONS 会 405；线上由中间件统一回 204 + Allow，这里保持一致。 */
+export async function onRequestOptions() {
+  return new Response(null, { status: 204, headers: { Allow: 'GET, HEAD, OPTIONS' } });
 }

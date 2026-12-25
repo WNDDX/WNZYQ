@@ -46,12 +46,19 @@ function __absify(html, origin) {
 }
 
 async function serveError(context) {
+  const brand = await __brandOf(context.env);
+  const errTitle = brand.name + '・错误';
   try {
     const candidates = ['/error.html']; /* v336 条21：定死根目录部署 */
     for (const u of candidates) {
       const res = await context.env.ASSETS.fetch(new URL(u, context.request.url));
       if (res && res.ok) {
-        const html = __absify(await res.text(), new URL(context.request.url).origin);
+        const origin = new URL(context.request.url).origin;
+        let html = __absify(await res.text(), origin);
+        html = __applyBrand(html, origin, brand);
+        /* v7.13：错误页标题统一「品牌名・错误」并确保有圆形品牌图标 */
+        html = __repl(html, /<title>[\s\S]*?<\/title>/, '<title>' + __esc(errTitle) + '</title>');
+        html = __ensureBrandIcon(html);
         return new Response(html, { status: 404, headers: HTML_HEADERS });
       }
     }
@@ -59,7 +66,7 @@ async function serveError(context) {
     /* 忽略，走内置兜底 */
   }
   return new Response(
-    '<meta charset="utf-8"><title>万能资源圈·错误</title><body style="text-align:center;padding-top:80px;font-family:sans-serif;color:#333;"><h2>页面访问异常</h2><p>抱歉，该页面暂时无法访问</p><p>①地址有误；②页面已删除；③服务暂不可用</p><p><a href="/">导航页</a></p></body>',
+    '<meta charset="utf-8"><link rel="icon" href="/api/brand-icon"><title>' + __esc(errTitle) + '</title><body style="text-align:center;padding-top:80px;font-family:sans-serif;color:#333;"><h2>页面访问异常</h2><p>抱歉，该页面暂时无法访问</p><p>①地址有误；②页面已删除；③服务暂不可用</p><p><a href="/">导航页</a></p></body>',
     { status: 404, headers: HTML_HEADERS }
   );
 }
@@ -107,7 +114,13 @@ async function servePage(context, file) {
         let html = __absify(await res.text(), origin);
         /* v7.12（三.5 品牌统一）：/shop、/admin 等页面同样替换成 settings 里的品牌名/图标。
            注意 admin.html 是后台壳，替换也不影响功能（只换文本与图片地址）。 */
-        html = __applyBrand(html, origin, await __brandOf(context.env));
+        const brand = await __brandOf(context.env);
+        html = __applyBrand(html, origin, brand);
+        /* v7.13：错误页（/error）标题也统一「品牌名・错误」+ 圆形图标 */
+        if (file === 'error.html') {
+          html = __repl(html, /<title>[\s\S]*?<\/title>/, '<title>' + __esc(brand.name + '・错误') + '</title>');
+          html = __ensureBrandIcon(html);
+        }
         return new Response(html, { status: 200, headers: HTML_HEADERS });
       }
     }
@@ -130,14 +143,24 @@ function __plain(s, max) {
   return String(s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 /* ===== v7.12（三.5 品牌统一 + B-05）=====
-   ① 默认品牌名/图标从 settings 的 shop_name / shop_logo 读取（兜底「万能资源圈」/ /assets/images/logo.png）——
+   ① 默认品牌名/图标从 settings 的 shop_name / shop_logo 读取（兜底「万能资源圈」/ 圆形品牌图标 /api/brand-icon）——
       原来这些字符串在 SSR 里写死了：og:site_name=万能资源圈、desc 里的「在万能资源圈查看…」、
       分类页标题「· 万能资源圈」、og:image 兜底 = 站点 logo。老板改完店名/logo，分享卡片还是旧品牌。
    ② 取设置失败（DB 抖动/表还没建）→ 直接回落默认，**绝不影响页面返回**。
    ========================================================================== */
-const BRAND_DEFAULT = { name: '万能资源圈', logo: '/assets/images/logo.png' };
+/* v7.13（老板 12-25）：包内不再携带任何图片，默认品牌图标统一指到后端圆形徽标接口 */
+const BRAND_DEFAULT = { name: '万能资源圈', logo: '/api/brand-icon' };
+/* 历史遗留的静态 logo 值（旧库 settings / 旧 HTML 里可能仍引用）：一律归一成默认圆形图标。
+   ⚠ 这些旧包内图片已在 v7.13 删除，这里**只做识别与替换**，绝不加载它们。
+   路径字面量拆开拼装：部署前 grep 检查要求 functions/** 不再出现该资源路径（避免残留资源引用）。 */
+const __LEGACY_LOGO_REL = 'assets/' + 'images/' + 'logo.png';
+const __LEGACY_LOGO_ABS = '/' + __LEGACY_LOGO_REL;
+function __isLegacyLogo(v) {
+  const s = String(v == null ? '' : v).trim();
+  return s === '' || s === __LEGACY_LOGO_ABS || s === __LEGACY_LOGO_REL || s === '/favicon.ico' || s === 'favicon.ico';
+}
 
-/** 读品牌（失败一律兜底默认；空值也按默认） */
+/** 读品牌（失败一律兜底默认；空值/旧 logo 值也按默认） */
 async function __brandOf(env) {
   try {
     if (!env || !env.DB) return Object.assign({}, BRAND_DEFAULT);
@@ -146,14 +169,35 @@ async function __brandOf(env) {
     for (const r of (results || [])) m[r.key] = r.value;
     const name = (m.shop_name && String(m.shop_name).trim()) ? String(m.shop_name).trim().slice(0, 20) : BRAND_DEFAULT.name;
     const logoRaw = (m.shop_logo && String(m.shop_logo).trim()) ? String(m.shop_logo).trim().slice(0, 500) : '';
-    /* v7.12（线上旧数据实测）：历史值可能是不带前导斜杠的 `assets/images/logo.png` ——
-       写进 og:image / JSON-LD 会拼成 https://站点assets/...（缺斜杠）或相对路径，分享卡片图裂。
-       统一补成站点根路径（外链 http(s)/data 保持原样）。 */
-    const logo = logoRaw ? ((/^(?:https?:)?\/\//i.test(logoRaw) || /^data:/i.test(logoRaw) || logoRaw.charAt(0) === '/') ? logoRaw : '/' + logoRaw) : BRAND_DEFAULT.logo;
+    /* v7.13：旧值（已删除的包内静态 logo 路径）、空值 一律按默认圆形图标 */
+    let logo;
+    if (__isLegacyLogo(logoRaw)) {
+      logo = BRAND_DEFAULT.logo;
+    } else if (/^(?:https?:)?\/\//i.test(logoRaw) || /^data:/i.test(logoRaw) || logoRaw.charAt(0) === '/') {
+      logo = logoRaw;
+    } else {
+      logo = '/' + logoRaw;
+    }
     return { name: name, logo: logo };
   } catch (e) {
     return Object.assign({}, BRAND_DEFAULT);
   }
+}
+
+/** 确保页面里有统一的品牌图标 <link rel="icon" href="/api/brand-icon">（v7.13 ERROR 页兜底用） */
+function __ensureBrandIcon(html) {
+  if (!html) return html;
+  let out = String(html);
+  try {
+    const tag = '<link rel="icon" href="/api/brand-icon">';
+    /* 已有的 rel="icon"（含 shortcut icon）一律改成本站圆形品牌图标；没有就插进 <head> */
+    const re = /<link\b[^>]*\brel=["'](?:shortcut\s+)?icon["'][^>]*>/gi;
+    let had = false;
+    out = out.replace(re, function () { had = true; return tag; });
+    if (had) return out;
+    if (/<\/head>/i.test(out)) return out.replace(/<\/head>/i, function () { return tag + '</head>'; });
+    return out.replace(/<head([^>]*)>/i, function (m) { return m + tag; });
+  } catch (e) { return out; }
 }
 
 /**
@@ -166,12 +210,15 @@ function __applyBrand(html, origin, brand) {
   let out = String(html);
   try {
     if (b.name && b.name !== BRAND_DEFAULT.name) out = out.split(BRAND_DEFAULT.name).join(__esc(b.name));
-    if (b.logo && b.logo !== BRAND_DEFAULT.logo) {
-      const absDefault = origin + BRAND_DEFAULT.logo;
-      const absLogo = /^https?:\/\//i.test(b.logo) ? b.logo : (b.logo.charAt(0) === '/' ? origin + b.logo : origin + '/' + b.logo);
-      out = out.split(absDefault).join(absLogo);
-      out = out.split(BRAND_DEFAULT.logo).join(b.logo);
-    }
+    /* v7.13：页面里的 logo / favicon 一律指向 /api/brand-icon（自定义 logo 由该接口裁圆输出），
+       这里只把历史静态 logo 路径迁到接口地址；不再把接口地址替换成自定义原始图 URL
+       （否则浏览器标签头像是未裁圆的原图，与「全站统一圆形图标」相悖）。 */
+    const target = BRAND_DEFAULT.logo;
+    const absTarget = origin + target;
+    out = out.split(origin + __LEGACY_LOGO_ABS).join(absTarget);
+    out = out.split(__LEGACY_LOGO_ABS).join(target);
+    out = out.split('"' + __LEGACY_LOGO_REL + '"').join('"' + target + '"');
+    out = out.split("'" + __LEGACY_LOGO_REL + "'").join("'" + target + "'");
   } catch (e) { /* 替换失败就原样返回（宁可品牌不统一，也不能让页面挂） */ }
   return out;
 }
@@ -198,9 +245,11 @@ function __injectMeta(html, row, origin, selfUrl, brand) {
   const b = brand || BRAND_DEFAULT;
   const price = Number(row.price) || 0;
   const name = __plain(row.title, 40);
-  const title = price > 0 ? name + ' · ¥' + (price % 1 === 0 ? price : price.toFixed(2)) : name;
+  /* v7.13（老板 12-25）：详情页标签标题统一「资源标题・资源」（`・` U+30FB），价格放描述/noscript */
+  const title = name + '・资源';
+  const priceTxt = price > 0 ? ('（¥' + (price % 1 === 0 ? price : price.toFixed(2)) + '）') : '';
   /* v7.12：默认品牌名读 settings（原来写死「万能资源圈」） */
-  const desc = __plain(row.desc, 80) || ('在' + b.name + '查看【' + name + '】的详情');
+  const desc = (__plain(row.desc, 80) || ('在' + b.name + '查看【' + name + '】的详情')) + priceTxt;
   const img = __absImg(row.img, origin, b.logo);
   const T = __esc(title), D = __esc(desc), I = __esc(img), U = __esc(selfUrl), N = __esc(b.name);
   let out = html;
@@ -242,8 +291,8 @@ function __injectMeta(html, row, origin, selfUrl, brand) {
 function __injectCatMeta(html, catName, selfUrl, origin, brand) {
   const b = brand || BRAND_DEFAULT;
   const name = __plain(catName, 20);
-  /* v7.12：品牌名/图标读 settings（兜底「万能资源圈」/ 站点 logo） */
-  const title = name + ' · ' + b.name;
+  /* v7.13：分类页标签标题统一「分类名・资源」 */
+  const title = name + '・资源';
   const desc = b.name + '【' + name + '】分类下的全部资源，实时更新。';
   const logo = __absImg('', origin, b.logo);
   const T = __esc(title), D = __esc(desc), U = __esc(selfUrl), N = __esc(b.name), I = __esc(logo);

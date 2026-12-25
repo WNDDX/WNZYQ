@@ -59,6 +59,13 @@ Array.prototype.forEach.call(root.querySelectorAll('select'), function (sel) {
 try { if (window.__syncSelectDisplay) window.__syncSelectDisplay(sel); } catch (e1) { if (window.__silent) window.__silent(e1); }
 });
 }
+function decorateScope(root) {
+if (!root) return;
+try { if (window.__autoDecorate) window.__autoDecorate(root); } catch (e0) { if (window.__silent) window.__silent(e0); }
+Array.prototype.forEach.call(root.querySelectorAll('[data-ico]'), function (b) {
+try { if (window.__decorateBtn) window.__decorateBtn(b, b.getAttribute('data-ico'), Number(b.getAttribute('data-pri')) || 3); } catch (e1) { if (window.__silent) window.__silent(e1); }
+});
+}
 function syncPerm(root) {
 if (!root || !root.querySelectorAll) return;
 Array.prototype.forEach.call(root.querySelectorAll('[data-perm]'), function (el) {
@@ -150,10 +157,10 @@ return '<div class="extl-row" data-id="' + esc(String(l.id)) + '">' +
 '<div class="extl-res" data-f="res" title="' + esc(recent) + '">' + (recent ? ('最近结果：' + esc(recent)) : '最近结果：—') + '</div>' +
 '</div>' +
 '<div class="extl-ops">' +
-'<button type="button" class="row-btn" data-extl="check" data-perm="external.edit">巡检</button>' +
-'<button type="button" class="row-btn" data-extl="edit" data-perm="external.edit">编辑</button>' +
-'<button type="button" class="row-btn danger" data-extl="del" data-perm="external.del">删除</button>' +
-'<button type="button" class="row-btn" data-extl="open" data-perm="external.view">打开</button>' +
+'<button type="button" class="row-btn" data-extl="check" data-perm="external.edit" data-ico="check">巡检</button>' +
+'<button type="button" class="row-btn" data-extl="edit" data-perm="external.edit" data-ico="edit">编辑</button>' +
+'<button type="button" class="row-btn danger" data-extl="del" data-perm="external.del" data-ico="del">删除</button>' +
+'<button type="button" class="row-btn" data-extl="open" data-perm="external.view" data-ico="show">打开</button>' +
 '</div>' +
 '</div>';
 }
@@ -211,13 +218,14 @@ var filtered = !!(S.q || S.status || S.pf);
 if (!all.length) {
 if (filtered) {
 bodyEl.innerHTML = (window.__adminEmpty ? window.__adminEmpty('未找到相关内容', '换个关键词或清空筛选再试') : '<div class="extc-empty">未找到相关内容</div>') +
-'<div class="extl-center"><button type="button" class="row-btn" data-extl-clear="1">清除筛选</button></div>';
+'<div class="extl-center"><button type="button" class="row-btn" data-extl-clear="1" data-ico="close">清除筛选</button></div>';
 } else {
 var canAdd = !window.__permCan || window.__permCan('external.add');
-var emptyHint = canAdd ? '点【新增外链】登记第一条' : '当前账号只能查看，登记请找有权限的账号';
+var emptyHint = canAdd ? '点【新增外链】填标题、平台、链接并保存' : '当前账号只能查看，登记找有权限的账号';
 bodyEl.innerHTML = window.__adminEmpty ? window.__adminEmpty('暂无外链', emptyHint) : '<div class="extc-empty">暂无外链</div>';
 }
 syncPerm(bodyEl);
+decorateScope(bodyEl);
 return;
 }
 var rowsHtml = st.items.map(rowHtml).join('');
@@ -235,13 +243,15 @@ try { bodyEl.scrollTop = 0; } catch (e0) { if (window.__silent) window.__silent(
 });
 }
 syncPerm(bodyEl);
+decorateScope(bodyEl);
 }
 function paintError(msg) {
 if (!S.mask) return;
 var bodyEl = S.mask.querySelector('#extlBody');
 if (!bodyEl) return;
 bodyEl.innerHTML = (window.__adminEmpty ? window.__adminEmpty('读取失败', msg || '请稍后重试') : '<div class="imp-err">' + esc(msg || '读取失败') + '</div>') +
-'<div class="extl-center"><button type="button" class="row-btn" data-extl-retry="1">重试</button></div>';
+'<div class="extl-center"><button type="button" class="row-btn" data-extl-retry="1" data-ico="refresh">重试</button></div>';
+decorateScope(bodyEl);
 }
 function load() {
 if (!S.mask) return Promise.resolve(null);
@@ -395,7 +405,7 @@ m.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label
 '<select class="input" id="extlFstatus">' + stOpts + '</select>' +
 '<p class="imp-err" id="extlFerr" role="alert" style="min-height:20px;margin:0 0 8px"></p>' +
 '</div>' +
-'<div class="modal-footer"><button type="button" class="modal-inner-btn" id="extlFsave">' + (isEdit ? '保存' : '添加') + '</button>' +
+'<div class="modal-footer"><button type="button" class="modal-inner-btn" id="extlFsave" data-ico="save">' + (isEdit ? '保存' : '添加') + '</button>' +
 '<button type="button" class="modal-close" data-x="1">取消</button></div>' +
 '</div>';
 document.body.appendChild(m);
@@ -408,6 +418,7 @@ var x = m.querySelector('.modal-close-x');
 if (x) { try { x.focus({ preventScroll: true }); } catch (eF) { try { x.focus(); } catch (eF2) {} } }
 });
 upgradeSelects(m);
+decorateScope(m);
 m.addEventListener('click', function (e) {
 if (e.target === m || (e.target.closest && e.target.closest('[data-x]'))) closeForm(true);
 });
@@ -511,6 +522,7 @@ m.id = 'extLinkMask';
 m.innerHTML = '<div class="modal-box extl-box" role="dialog" aria-modal="true" aria-label="外链台账">' +
 (window.__frag ? window.__frag.modalHead('外链台账') :
 '<button type="button" class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button><h2 class="modal-title">外链台账</h2>') +
+'<p class="extl-intro">外链台账：集中登记外部平台上的资源链接，可搜索、筛选、点开跳转，还能检查链接是否还能打开。</p>' +
 '<div class="extl-tools">' +
 '<select id="extlPf" class="input extl-sel" aria-label="按平台筛选"><option value="0">全部平台</option></select>' +
 '<select id="extlSt" class="input extl-sel" aria-label="按状态筛选">' +
@@ -520,9 +532,9 @@ m.innerHTML = '<div class="modal-box extl-box" role="dialog" aria-modal="true" a
 '<option value="check">待核对</option>' +
 '</select>' +
 '<input id="extlQ" class="input extl-search" type="search" autocomplete="off" placeholder="搜标题、备注或链接" aria-label="搜索外链">' +
-'<button type="button" class="row-btn" id="extlRefresh" data-perm="external.view">刷新</button>' +
-'<button type="button" class="row-btn btn-fit-soft" id="extlCheckPage" data-perm="external.edit">巡检本页</button>' +
-'<button type="button" class="btn-blue btn-inline" id="extlAdd" data-perm="external.add">新增外链</button>' +
+'<button type="button" class="row-btn btn-fit-soft" id="extlRefresh" data-perm="external.view" data-ico="refresh">刷新</button>' +
+'<button type="button" class="row-btn btn-fit-soft" id="extlCheckPage" data-perm="external.edit" data-ico="check">巡检本页</button>' +
+'<button type="button" class="btn-blue btn-inline" id="extlAdd" data-perm="external.add" data-ico="add">新增外链</button>' +
 '</div>' +
 '<div class="extl-trunc" id="extlTrunc" hidden></div>' +
 '<div class="extl-body" id="extlBody">' + loadingHtml() + '</div>' +
@@ -539,6 +551,7 @@ if (x) { try { x.focus({ preventScroll: true }); } catch (eF) { try { x.focus();
 });
 upgradeSelects(m);
 syncPerm(m);
+decorateScope(m);
 m.addEventListener('click', function (e) {
 if (e.target === m || (e.target.closest && e.target.closest('[data-x]'))) closeLedger();
 });

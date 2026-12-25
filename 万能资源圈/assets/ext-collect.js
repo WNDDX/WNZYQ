@@ -238,6 +238,17 @@ document.body.appendChild(m);
 S.mask = m;
 requestAnimationFrame(function () { m.classList.add('open'); });
 bindSelects(m);
+(function () {
+try {
+var __tabIco = { goods: 'list', pf: 'gear', runs: 'cal' };
+Array.prototype.forEach.call(m.querySelectorAll('.extc-tab'), function (b) {
+if (b.querySelector('svg')) return;
+var ic = __tabIco[b.getAttribute('data-tab')] || '';
+if (ic && window.__btnIcon) b.insertAdjacentHTML('afterbegin', window.__btnIcon(ic));
+});
+} catch (eTI) { if (window.__silent) window.__silent(eTI); }
+})();
+try { if (window.__autoDecorate) window.__autoDecorate(m); } catch (eAD) { if (window.__silent) window.__silent(eAD); }
 if (window.syncBodyLock) window.syncBodyLock();
 m.addEventListener('click', function (e) {
 if (e.target === m || (e.target.closest && e.target.closest('[data-x]'))) {
@@ -396,13 +407,19 @@ if (!bar) return;
 var n = selIds().length;
 bar.innerHTML = '已选 <span class="batch-count">' + n + '</span> 个' +
 '<div class="batch-group">' +
-'<button type="button" class="batch-btn" data-act="batchuse" data-noico="1">发布选中</button>' +
-'<button type="button" class="batch-btn" data-act="selpage" data-noico="1">选中本页</button>' +
-'<button type="button" class="batch-btn danger" data-act="delbatch" data-noico="1">批量删除</button>' +
-'<button type="button" class="batch-btn" data-act="delunused" data-noico="1">清理未发布</button>' +
-'<button type="button" class="batch-btn" data-act="selnone" data-noico="1">取消选中</button>' +
+'<button type="button" class="batch-btn" data-act="batchuse">发布选中</button>' +
+'<button type="button" class="batch-btn" data-act="selpage">选中本页</button>' +
+'<button type="button" class="batch-btn danger" data-act="delbatch">批量删除</button>' +
+'<button type="button" class="batch-btn" data-act="delunused">清理未发布</button>' +
+'<button type="button" class="batch-btn" data-act="selnone">取消选中</button>' +
 '</div>';
 try {
+var __bIco = { batchuse: 'up', selpage: 'check', delbatch: 'del', delunused: 'close', selnone: 'close' };
+Array.prototype.forEach.call(bar.querySelectorAll('.batch-btn'), function (b) {
+if (b.querySelector('.btn-ico')) return;
+var act = b.getAttribute('data-act') || '';
+if (window.__decorateBtn && __bIco[act]) window.__decorateBtn(b, __bIco[act]);
+});
 } catch (eI) {}
 if (window.__setBatchBar) window.__setBatchBar(bar, n > 0);
 else bar.classList.toggle('show', n > 0);
@@ -1145,6 +1162,7 @@ mountRte(m.querySelector('#epNoteHost'), 'epNote', isEdit ? String(p.note || '')
 });
 (function () {
 var pb = m.querySelector('#epProbe'); if (!pb) return;
+try { if (window.__decorateBtn) window.__decorateBtn(pb, 'check', 3); } catch (eDic) { if (window.__silent) window.__silent(eDic); }
 pb.addEventListener('click', function () {
 var tip = m.querySelector('#epProbeTip');
 var u = m.querySelector('#epMall').value.trim();
@@ -1219,6 +1237,7 @@ m.innerHTML = '<div class="modal-box ' + (extraCls || '') + '" role="dialog" ari
 '<div class="form">' + bodyHtml + '</div>' +
 '<div class="modal-footer">' + footHtml + '</div></div>';
 document.body.appendChild(m);
+try { if (window.__autoDecorate) window.__autoDecorate(m); } catch (eAD0) { if (window.__silent) window.__silent(eAD0); }
 if (window.lockBodyScroll) window.lockBodyScroll(true);
 else if (window.syncBodyLock) window.syncBodyLock();
 requestAnimationFrame(function () {

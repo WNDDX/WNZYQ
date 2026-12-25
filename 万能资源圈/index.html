@@ -12,13 +12,13 @@
 <meta property="og:site_name" content="万能资源圈">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:url" content="https://wnzyq.pages.dev/">
-<meta property="og:image" content="https://wnzyq.pages.dev/assets/images/logo.png">
+<meta property="og:image" content="https://wnzyq.pages.dev/api/brand-icon">
 <meta property="og:image:width" content="512">
 <meta property="og:image:height" content="512">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="万能资源圈・导航">
 <meta name="twitter:description" content="优质资源聚合平台"> <!-- v295（用户 10-04 02:52）：分享描述统一→优质资源聚合平台 -->
-<meta name="twitter:image" content="https://wnzyq.pages.dev/assets/images/logo.png">
+<meta name="twitter:image" content="https://wnzyq.pages.dev/api/brand-icon">
  <link rel="stylesheet" href="/assets/ui-common.css">
  <script>/* v587 用户 11-08（错误页首帧闪深色）同一根因，四页统一：
  首帧主题只判一次，而纠正要等 motion.js 加载完——有些系统早期会把 prefers-color-scheme
@@ -44,19 +44,20 @@
 <link rel="stylesheet" href="/assets/motion.css">
  <!-- R243 条4：每页脚本预载——head 内提前发起脚本请求（弱网进页面提速），四页统一 -->
  <link rel="preload" href="/assets/ui-common.js" as="script">
-<!-- 注：favicon.ico 文件保留（标准文件名兜底，书签/收藏直接请求 /favicon.ico 的场景） -->
-<!-- R228（用户 09-21 19:42）：浏览器对 favicon 有独立硬缓存、刷新先闪旧图标 → 图标内联 data URI，HTML 一解析即在，零请求零缓存依赖 -->
-<link rel="icon" type="image/png" href="data:image/png;base64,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">
+<!-- v7.13（老板 12-25 第 1/2b/7 条）：浏览器标签头像 = 页面头像 = 后台头像，全站只认 /api/brand-icon
+      （后端按当前【系统图标】实时输出圆形 SVG：配过就是那张，没配就是默认）。
+      原来的内联 data URI / 静态 favicon.ico / logo.png 是"标签头像和头像不是一张"的根因，已全部撤掉。 -->
+<link rel="icon" type="image/svg+xml" href="/api/brand-icon">
 <link rel="canonical" href="https://wnzyq.pages.dev/"> <!-- v338 条212：网址规范化 -->
 <!-- v712：manifest 改走接口（后端按当前【系统名称 / 系统图标】实时下发，改品牌后安装到桌面也是新名新图；静态 manifest.json 保留兜底） -->
 <link rel="manifest" href="/api/brand-manifest">
-<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/api/brand-icon">
 <meta name="theme-color" content="#1976D2">
  <meta name="mobile-web-app-capable" content="yes">
  <meta name="apple-mobile-web-app-capable" content="yes">
  <meta name="apple-mobile-web-app-status-bar-style" content="default">
  <meta name="apple-mobile-web-app-title" content="万能资源圈">
-<link rel="preload" href="/assets/images/logo.png?v=330" as="image">
+<link rel="preload" href="/api/brand-icon" as="image">
 <style>/* v402 条7：原 .modal-mask 预藏规则随本地弹窗删除——三键弹窗统一走 ui-common kf-box 唯一源 */
 /* 变量唯一源：--blue1/2/3、--orange、--green、--red 等全部由 ui-common.css :root 提供，本页禁止再定义 */
 *{
@@ -239,14 +240,14 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
  <link rel="preconnect" href="https://work.weixin.qq.com" crossorigin>
 
 <script type="application/ld+json">
-{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"万能资源圈","inLanguage":"zh-CN"},{"@type":"Organization","name":"万能资源圈","url":"https://wnzyq.pages.dev/","logo":"https://wnzyq.pages.dev/assets/images/logo.png"}]}
+{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"万能资源圈","inLanguage":"zh-CN"},{"@type":"Organization","name":"万能资源圈","url":"https://wnzyq.pages.dev/","logo":"https://wnzyq.pages.dev/api/brand-icon"}]}
 </script>
 </head>
 <body><a class="skip-link" href="#mainContent">跳到主要内容</a>
 <div class="wrap" id="mainContent" role="main"><!-- v346 条70/67：skip-link 目标 + 主区语义 -->
  <div class="logo-wrap">
  <div class="logo-box"><!-- R53：logo 去链接（特效 hover/active/进场动画全保留） -->
- <img class="logo-img" id="logoImage" src="/assets/images/logo.png?v=330" alt="" decoding="async" style="opacity:0" onload="this.style.opacity='1';var p=this.parentNode;p.style.opacity='1';if(p&&!p.classList.contains('logo-enter'))p.classList.add('logo-enter');" onerror="this.style.opacity='1';var p=this.parentNode;if(p){p.style.opacity='1';if(!p.classList.contains('logo-enter'))p.classList.add('logo-enter');}this.onerror=null;this.classList&&this.classList.add('media-fail');this.src=(window.WN_MEDIA_FALLBACK||'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22/%3E');">
+ <img class="logo-img" id="logoImage" src="/api/brand-icon" alt="" decoding="async" style="opacity:0" onload="this.style.opacity='1';var p=this.parentNode;p.style.opacity='1';if(p&&!p.classList.contains('logo-enter'))p.classList.add('logo-enter');" onerror="this.style.opacity='1';var p=this.parentNode;if(p){p.style.opacity='1';if(!p.classList.contains('logo-enter'))p.classList.add('logo-enter');}this.onerror=null;this.classList&&this.classList.add('media-fail');this.src=(window.WN_MEDIA_FALLBACK||'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22/%3E');">
  <div class="logo-fail-icon" id="logoFail">
  <svg width="64" height="64" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
@@ -305,7 +306,7 @@ const CONFIG = {
  resourceUrl: "shop",
  serviceWeixinUrl: "https://work.weixin.qq.com/kfid/kfc39748ad948e8b691",
  groupWeixinUrl: "https://work.weixin.qq.com/gm/8036a2badd7daab25b1764b62c3bff9a",
- logoImg: "/assets/images/logo.png",
+ logoImg: "/api/brand-icon",
  /* v383：三张二维码（kefu/qun/gzh.png 静态文件已删）+ 两条跳转链接全量改走后台【设置信息】——
  启动时 fetch /api/settings 覆盖下面的值；这里的链接仅为拉取失败时的出厂兜底 */
  serviceQrImg: "",
@@ -411,7 +412,23 @@ function applySettings(s) {
  /* v712（老板 2026-12-24）：系统名称 + 系统图标——全站唯一入口 window.__applyBrand（ui-common.js）。
     标题 / og / twitter / JSON-LD / 标签页图标 / 首页 logo / h1 全部由它统一改（后缀按 pathname 自动补「・导航」）；
     默认（没配 / 空串）时保持出厂不动。CONFIG.logoImg 同步一份，下拉刷新重拉 logo 也跟着用新图标。 */
- if (__hasKey(s, 'shop_logo')) { var _brandLogo = __txt(s.shop_logo); if (_brandLogo) CONFIG.logoImg = _brandLogo; }
+ /* v7.13：系统图标统一走 /api/brand-icon —— 后台若还存着历史值 assets/images/logo.png（带不带斜杠）一律当默认，
+    免得本页 logo 去取一张已下线的包内图（404 → 感叹号占位）。与 ui-common __applyBrand 同一份判定。 */
+ function __brandVer(str) { /* 与 ui-common __brandVer 同一算法：同一张图同一个 v，换图必换 v */
+  var s0 = String(str || ''), h = 5381;
+  for (var i0 = 0; i0 < s0.length; i0++) h = ((h * 33) ^ s0.charCodeAt(i0)) >>> 0;
+  return h.toString(36);
+ }
+ function __brandLogoBase(v) { /* 与 ui-common __brandNormLogo 同口径：归一后决定「默认 / 自定义」 */
+  var b = __txt(v);
+  if (!b) return '/api/brand-icon';
+  if (/^(?:\/)?(?:assets\/images\/logo\.png|\/api\/brand-icon)(?:[?#].*)?$/i.test(b)) return '/api/brand-icon';
+  if (/^(?:https?:)?\/\//i.test(b) || /^data:/i.test(b) || b.charAt(0) === '/') return b;
+  return '/' + b;
+ }
+ function __brandIconUrl(v) { return '/api/brand-icon?v=' + __brandVer(__brandLogoBase(v)); }
+ var _brandLogo = '';
+ if (__hasKey(s, 'shop_logo')) { var _bl0 = __txt(s.shop_logo); if (_bl0) { _brandLogo = __brandIconUrl(_bl0); CONFIG.logoImg = _brandLogo; } }
  /* v712：ui-common.js 是 defer 脚本（下载/执行都在本内联脚本之后），而本机/快网下 /api/settings 的响应
     可能比 defer 脚本先到 —— 那一刻 window.__applyBrand 还不存在，直接调就把品牌名丢了（页面永远停出厂名）。
     所以先记下这次的品牌参数，函数到位后再套（函数在就立即套；不在就等 50ms 轮询 + DOMContentLoaded/load 兜底）。

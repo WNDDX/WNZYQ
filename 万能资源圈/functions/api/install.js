@@ -192,7 +192,7 @@ async function adminsExist(env) {
    ⚠ 只加新键，既有键的值一个字没动。 */
 const DEFAULT_SETTINGS = [
   { key: 'shop_name', value: '万能资源圈' },
-  { key: 'shop_logo', value: '/assets/images/logo.png' },
+  { key: 'shop_logo', value: '' }, /* v7.13：默认空=走 /api/brand-icon 内置圆形徽标，包内不再带图片 */
   { key: 'contact_url', value: 'https://work.weixin.qq.com/kfid/kfc39748ad948e8b691' },
   { key: 'group_url', value: 'https://work.weixin.qq.com/gm/8036a2badd7daab25b1764b62c3bff9a' }, // v383：群聊跳转链接（二维码三键 contact_qr/group_qr/gzh_qr 默认空，后台【设置信息】上传）
   { key: 'resource_bind_limit', value: '1' }, // R92→R94：一码允绑设备上限，默认 1 台（后台可调，无上限）

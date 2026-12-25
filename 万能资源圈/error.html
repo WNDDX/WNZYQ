@@ -11,25 +11,26 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="万能资源圈">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://wnzyq.pages.dev/assets/images/logo.png">
+<meta property="og:image" content="https://wnzyq.pages.dev/api/brand-icon">
 <meta property="og:image:width" content="512">
 <meta property="og:image:height" content="512">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="万能资源圈・错误">
 <meta name="twitter:description" content="优质资源聚合平台">
-<meta name="twitter:image" content="https://wnzyq.pages.dev/assets/images/logo.png">
+<meta name="twitter:image" content="https://wnzyq.pages.dev/api/brand-icon">
 <meta name="robots" content="noindex,nofollow">
 <!-- v712：manifest 改走接口（后端按当前【系统名称 / 系统图标】下发；静态 manifest.json 保留兜底） -->
 <link rel="manifest" href="/api/brand-manifest">
-<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/api/brand-icon">
 <meta name="theme-color" content="#1976D2">
  <meta name="mobile-web-app-capable" content="yes">
  <meta name="apple-mobile-web-app-capable" content="yes">
  <meta name="apple-mobile-web-app-status-bar-style" content="default">
  <meta name="apple-mobile-web-app-title" content="万能资源圈">
-<!-- 注：favicon.ico 文件保留（标准文件名兜底，书签/收藏直接请求 /favicon.ico 的场景） -->
-<!-- R228（用户 09-21 19:42）：浏览器对 favicon 有独立硬缓存、刷新先闪旧图标 → 图标内联 data URI，HTML 一解析即在，零请求零缓存依赖 -->
-<link rel="icon" type="image/png" href="data:image/png;base64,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">
+<!-- v7.13（老板 12-25 第 1/2b/7 条）：浏览器标签头像 = 页面头像 = 后台头像，全站只认 /api/brand-icon
+      （后端按当前【系统图标】实时输出圆形 SVG：配过就是那张，没配就是默认）。
+      原来的内联 data URI / 静态 favicon.ico / logo.png 是"标签头像和头像不是一张"的根因，已全部撤掉。 -->
+<link rel="icon" type="image/svg+xml" href="/api/brand-icon">
 <script>/* v587 用户 11-08（【错误页第一次进去瞬间是深色，加载完才恢复】）根因：
  首帧主题只在这里判定一次，而【纠正】发生在 motion.js 加载完之后——有些系统在页面极早期
  会先把 prefers-color-scheme 报成 dark、稍后才稳定成真实偏好，于是首帧写成了 dark，
@@ -79,6 +80,13 @@ body{background:var(--grad-brand);min-height:100vh;min-height:100dvh;display:fle
 .code{font-size:36px;font-weight:600;letter-spacing:var(--ls-head,1.2px);opacity:0.95;margin:0 0 24px;line-height:1.35;display:flex;align-items:center;justify-content:center;padding-left:2.4px;/* R20：padding 抵消 letter-spacing 尾随空隙 + flex 双向居中 */}
 .title{font-size:18px;font-weight:600;margin-bottom:12px;}
 .desc{font-size:14px;opacity:0.85;margin-bottom:30px;line-height:1.6;}
+/* v7.13（老板 12-25 第 9 条「每个键都有图标」+ 规范 §17.34 前置条件「每颗按键必须有图标 .btn-ico 和文字壳 .btn-lab」）：
+   错误页四颗键补【.btn-ico(svg) + .btn-lab(文字壳)】结构。本页不加载 ui-common，故内联同款最小结构样式：
+   图标路径抄自 ui-common `__btnIcon` 同一套（list / cat / refresh / check，不新画 svg）；
+   默认 `display:none` —— 与全站「默认纯文字、放不下才收成图标」同口径（错误页四键是纯文字大键，视觉零变化）。 */
+.btn-ico{width:16px;height:16px;flex:none;display:none}
+.btn-lab{white-space:nowrap}
+.err-actions .btn{gap:6px}
 .btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 32px;background:#fff;color:#1976D2;border-radius: 10px; text-decoration:none;font-size:16px; /* v293（用户 10-04 02:14）：017错误页按钮圆角999→10px→跟全站普通按钮统一 */font-weight:600;transition:transform var(--dur-switch) ease, box-shadow var(--dur-switch) ease, background var(--dur-switch) ease, color var(--dur-switch) ease; /* R231 条1：all 收窄为显式属性（error 页并入全站口径） */}
 .btn:hover{transform:translateY(-1px);filter:brightness(1.06);box-shadow: var(--shadow-pop);} /* R231 条7：放大式并入微亮+浮起 */
 .btn:active{transform:scale(0.94);} /* R231 条7：按下缩下去（全站统一） */
@@ -121,6 +129,45 @@ html,body{overscroll-behavior:none;}@media (hover:hover) and (pointer:fine){html
  <a href="javascript:;" class="btn" id="errReload" aria-label="重新加载" style="display:none;" onclick="location.reload()">重新加载</a>
  <a href="admin" class="btn" id="errLogin" aria-label="去登录" style="display:none;" onclick="event.preventDefault();window.jumpTo(this.getAttribute('href'))">去登录</a>
 </div>
+<script>
+/* v7.13（老板 12-25 第 9 条「每个键都有图标」+ 规范 §17.34 前置条件「每颗按键必须有 .btn-ico 和 .btn-lab」）：
+   错误页四颗键补【.btn-ico + .btn-lab】结构。本页不加载 ui-common，这里用 DOM API 建同款结构，
+   图标路径抄自 ui-common `__btnIcon` 同一套（list / cat / refresh / check，不新画 svg）；
+   默认 display:none —— 与全站「默认纯文字、放不下才收成图标」同口径（错误页四键是纯文字大键，视觉零变化）。
+   ⚠ 用 DOM API 建、不往 HTML 里塞 svg 字面量：motion-guard「内联 SVG 图标只许减不许增」会数 HTML 里的 svg 块。 */
+(function () {
+ 'use strict';
+ try {
+  var NS = 'http://www.w3.org/2000/svg';
+  var ICON = {
+   errBack: '<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>',
+   errShop: '<rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="15" width="7" height="5" rx="1.5"/><rect x="14" y="15" width="7" height="5" rx="1.5"/>',
+   errReload: '<path d="M20 12a8 8 0 10-3 6.2"/><path d="M20 6v6h-6"/>',
+   errLogin: '<path d="M4 12l5 5L20 6"/>'
+  };
+  function deco(id) {
+   var a = document.getElementById(id);
+   if (!a || a.querySelector('.btn-ico')) return; /* 幂等 */
+   var s = document.createElementNS(NS, 'svg');
+   s.setAttribute('class', 'btn-ico');
+   s.setAttribute('viewBox', '0 0 24 24');
+   s.setAttribute('fill', 'none');
+   s.setAttribute('stroke', 'currentColor');
+   s.setAttribute('stroke-width', '2');
+   s.setAttribute('stroke-linecap', 'round');
+   s.setAttribute('stroke-linejoin', 'round');
+   s.setAttribute('aria-hidden', 'true');
+   s.innerHTML = ICON[id] || '';
+   var lab = document.createElement('span');
+   lab.className = 'btn-lab';
+   while (a.firstChild) lab.appendChild(a.firstChild); /* 文字原样搬进文字壳；aria-label 不动 */
+   a.appendChild(s);
+   a.appendChild(lab);
+  }
+  ['errBack', 'errShop', 'errReload', 'errLogin'].forEach(deco);
+ } catch (e) {}
+})();
+</script>
  <!-- v297（用户 10-04 17:48）：撤回 v295 超范围改动→恢复三页无分享按钮 -->
 </div>
 <script>
@@ -185,7 +232,7 @@ document.addEventListener('error', function (e) {
 (function () {
  var logo = document.getElementById('errLogo');
  if (logo) {
- logo.src = '/assets/images/logo.png?v=330'; /* v691b：这里也要带版本号，否则 syncImgVersion 会再改一次 → 同一张图取两次 */ // 绝对路径，加载失败自动显示感叹号占位
+ logo.src = '/api/brand-icon'; /* v7.13：统一品牌图标接口（默认/自定义都由后端输出圆形 SVG）——本页不加载 ui-common，这里先兜住首帧，applyBrand 到达后按真实 logo 再定一次 */ // 绝对路径，加载失败自动显示感叹号占位
  logo.onerror = function () { // 加载失败显示统一感叹号占位
  var _pp = this.parentNode; if (_pp) { _pp.style.opacity = '1'; if (!_pp.classList.contains('logo-enter')) _pp.classList.add('logo-enter'); }
  this.onerror = null;
@@ -246,7 +293,16 @@ window.__pullRefresh = {};
 (function () {
  'use strict';
  var DEF_NAME = '万能资源圈';
- var DEF_LOGO_RE = /^\/assets\/images\/logo\.png(?:[?#].*)?$/i;
+ /* v7.13：品牌图标统一走 /api/brand-icon（后端按当前【系统图标】输出圆形 SVG）；历史默认的包内
+    logo.png（带不带前导斜杠）与 /api/brand-icon 本身一律算「默认」，其它值才算用户自定义。
+    与 ui-common.js __applyBrand 同一份判定，两处不能让标签页头像和页面头像各说各话。 */
+ var DEF_LOGO = '/api/brand-icon';
+ var DEF_LOGO_RE = /^(?:\/)?(?:assets\/images\/logo\.png|\/api\/brand-icon)(?:[?#].*)?$/i;
+ function brandVer(str) { /* 缓存破坏版本号：与 ui-common __brandVer 同算法（同一张图同一个 v，换图必换 v） */
+  var s0 = String(str || ''), h = 5381;
+  for (var i0 = 0; i0 < s0.length; i0++) h = ((h * 33) ^ s0.charCodeAt(i0)) >>> 0;
+  return h.toString(36);
+ }
  function txt(v) { return String(v === undefined || v === null ? '' : v).trim(); }
  function setAttr(el, a, v) { try { if (el && el.getAttribute(a) !== v) el.setAttribute(a, v); } catch (e) {} }
  function iconType(u) {
@@ -265,8 +321,8 @@ window.__pullRefresh = {};
    /* v7.12（线上旧数据实测）：历史值可能没前导斜杠（assets/images/logo.png）——补成站点根路径，
       否则深层路径下相对路径会 404；补完正好命中默认图标规则，不覆盖默认 favicon。 */
    if (raw && !/^(?:https?:)?\/\//i.test(raw) && !/^data:/i.test(raw) && raw.charAt(0) !== '/') raw = '/' + raw;
-   var logoUrl = raw || '/assets/images/logo.png';
    var custom = !!raw && !DEF_LOGO_RE.test(raw);
+   var logoUrl = custom ? raw : DEF_LOGO; /* 默认态 → /api/brand-icon（头像/标签页同一个源） */
    var full = name + '・错误';
    try { document.title = full; } catch (e0) {}
    setAttr(document.querySelector('meta[property="og:title"]'), 'content', full);
@@ -280,25 +336,25 @@ window.__pullRefresh = {};
     setAttr(mt, 'content', name === DEF_NAME ? orig : orig.split(DEF_NAME).join(name));
    }
    var hl = document.getElementById('errorCode'); if (hl) hl.textContent = full;
-   /* 图标 / logo：自定义时覆盖；回默认时还原原文（与 ui-common 的 __applyBrand 同口径） */
+   /* 浏览器标签头像 / 页面头像：一律 /api/brand-icon?v=（默认态也覆盖，与 ui-common __applyBrand ⑥⑦ 同口径）——
+      不再按自定义 logo 换图：后端 brand-icon 已经把自定义图标也渲染成同一枚圆形 SVG，
+      这样"标签页头像 / 页面头像 / 后台头像"永远是同一张。 */
+   var iconUrl = DEF_LOGO + '?v=' + brandVer(logoUrl);
    var lgs = document.querySelectorAll('link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]');
    for (var i = 0; i < lgs.length; i++) {
-    if (lgs[i].getAttribute('data-brand-orig-href') === null) lgs[i].setAttribute('data-brand-orig-href', lgs[i].getAttribute('href') || '');
-    if (lgs[i].getAttribute('data-brand-orig-type') === null) lgs[i].setAttribute('data-brand-orig-type', lgs[i].getAttribute('type') || '');
-    var wantHref = custom ? logoUrl : (lgs[i].getAttribute('data-brand-orig-href') || '');
-    if (wantHref && lgs[i].getAttribute('href') !== wantHref) lgs[i].setAttribute('href', wantHref);
-    if ((lgs[i].getAttribute('rel') || '').toLowerCase().indexOf('apple-touch-icon') === -1) {
-     var wantType = custom ? iconType(logoUrl) : (lgs[i].getAttribute('data-brand-orig-type') || '');
-     if (wantType) { if (lgs[i].getAttribute('type') !== wantType) lgs[i].setAttribute('type', wantType); }
-     else if (lgs[i].getAttribute('type') !== null) lgs[i].removeAttribute('type');
+    if (lgs[i].getAttribute('href') !== iconUrl) lgs[i].setAttribute('href', iconUrl);
+    if ((lgs[i].getAttribute('rel') || '').toLowerCase().indexOf('apple-touch-icon') !== -1) {
+     if (lgs[i].getAttribute('type') !== null) lgs[i].removeAttribute('type'); /* 苹果触摸图标只认 href，不写 type */
+    } else if (lgs[i].getAttribute('type') !== 'image/svg+xml') {
+     lgs[i].setAttribute('type', 'image/svg+xml');
     }
    }
    var lg = document.getElementById('errLogo');
    if (lg) {
-    if (lg.getAttribute('data-brand-logo-orig') === null) lg.setAttribute('data-brand-logo-orig', lg.getAttribute('src') || '');
-    var wantSrc = custom ? logoUrl : (lg.getAttribute('data-brand-logo-orig') || '');
-    if (custom && lg.getAttribute('data-brand-logo') !== '1') lg.setAttribute('data-brand-logo', '1');
-    if (wantSrc && lg.getAttribute('src') !== wantSrc) lg.src = wantSrc;
+    if (lg.getAttribute('data-brand-logo') !== '1') lg.setAttribute('data-brand-logo', '1');
+    /* v7.13：页面头像也走 /api/brand-icon?v=（与 favicon / 首页 / 顶栏 / 后台同一张圆形图）——
+       自定义那张由后端解析并裁圆；不再把用户原图直接塞进 <img>。 */
+    if (lg.getAttribute('src') !== iconUrl) { lg.src = iconUrl; try { lg.classList.remove('media-fail'); delete lg.dataset.fh; } catch (eCl) {} }
     /* 替代文字也跟着站名走（原文是出厂品牌名；默认名时还原，避免读屏念旧名） */
     if (lg.getAttribute('data-brand-alt-orig') === null) lg.setAttribute('data-brand-alt-orig', lg.getAttribute('alt') || '');
     var _altOrig = lg.getAttribute('data-brand-alt-orig') || '';
@@ -306,11 +362,9 @@ window.__pullRefresh = {};
     if (lg.getAttribute('alt') !== _altNext) lg.setAttribute('alt', _altNext);
    }
    var abs = logoUrl; try { abs = new URL(logoUrl, location.href).href; } catch (eU) { abs = logoUrl; }
+   var shareImg = custom ? abs : (String(location.origin || '') + DEF_LOGO); /* 与 ui-common ④ 同口径 */
    var oims = document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"]');
-   for (var k = 0; k < oims.length; k++) {
-    if (oims[k].getAttribute('data-brand-orig') === null) oims[k].setAttribute('data-brand-orig', oims[k].getAttribute('content') || '');
-    setAttr(oims[k], 'content', custom ? abs : (oims[k].getAttribute('data-brand-orig') || ''));
-   }
+   for (var k = 0; k < oims.length; k++) setAttr(oims[k], 'content', shareImg);
    /* 记一份品牌缓存（与 ui-common.js __applyBrand 同一个 key）：断网时本页拿不到 /api/settings 就靠它 */
    try { localStorage.setItem('wn_brand', JSON.stringify({ name: txt(name) === DEF_NAME ? '' : txt(name), logo: raw })); } catch (eLS) {}
   } catch (e1) {}

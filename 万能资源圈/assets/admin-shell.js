@@ -234,6 +234,59 @@ var inputValue = document.getElementById('inputValue');
 var inputOk = document.getElementById('inputOk');
 var inputCancel = document.getElementById('inputCancel');
 var inputCallback = null;
+var inputRowEl = document.getElementById('inputRow');
+var inputUploadBtn = document.getElementById('inputUploadBtn');
+var inputPv = null;
+var inputKind = '';
+function __upInputEnsure() {
+if (!inputRowEl || inputPv) return;
+inputPv = document.createElement('div');
+inputPv.className = 'upfield-pv';
+inputPv.id = 'inputPreview';
+var ph = document.createElement('span');
+ph.className = 'upfield-ph';
+ph.id = 'inputPreviewPh';
+ph.textContent = '预览';
+inputPv.appendChild(ph);
+var side = document.createElement('div');
+side.className = 'upfield-side';
+inputRowEl.insertBefore(inputPv, inputRowEl.firstChild);
+inputRowEl.appendChild(side);
+if (inputValue) { inputValue.classList.add('upfield-url'); side.appendChild(inputValue); }
+if (inputUploadBtn) { inputUploadBtn.classList.add('upfield-btn'); side.appendChild(inputUploadBtn); }
+}
+function __upInputPv(kind, url) {
+if (!inputPv) return;
+var u = String(url === undefined || url === null ? '' : url).trim();
+var phEl = document.getElementById('inputPreviewPh');
+Array.prototype.slice.call(inputPv.querySelectorAll('img, video')).forEach(function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+if (phEl) phEl.style.display = u ? 'none' : '';
+if (!u) {
+if (phEl) phEl.textContent = (kind === 'video' ? '视频' : (kind === 'file' ? '文件' : '预览'));
+return;
+}
+if (kind === 'image') {
+var im = document.createElement('img');
+im.className = 'upfield-img';
+im.alt = '图片预览';
+im.decoding = 'async';
+im.src = (window.__imgSrcProxy ? window.__imgSrcProxy(u) : u);
+inputPv.appendChild(im);
+return;
+}
+if (kind === 'video') {
+var vd = document.createElement('video');
+vd.className = 'upfield-img';
+vd.src = u; vd.muted = true; vd.playsInline = true; vd.preload = 'metadata';
+inputPv.appendChild(vd);
+return;
+}
+if (phEl) {
+phEl.style.display = '';
+var _nm = u.split('/').pop() || '文件';
+phEl.textContent = _nm.length > 10 ? _nm.slice(0, 10) : _nm;
+}
+}
 function showInput(title, tip, placeholder, callback, defaultValue, uploadKind) {
 try {
 if (window.__adminLoggedIn !== true) { if (window.__silent) window.__silent(new Error('guard:login')); return { close: function () {} }; }
@@ -244,20 +297,43 @@ inputValue.placeholder = placeholder || '请输入内容';
 inputValue.value = defaultValue || '';
 inputCallback = callback;
 var fileExtras = document.getElementById('fileInputExtras');
+inputKind = uploadKind ? String(uploadKind) : '';
+if (uploadKind) __upInputEnsure();
+function __upInputLabel(txt) {
+if (!inputUploadBtn) return;
+if (!inputUploadBtn.querySelector('.btn-ico') && window.__decorateBtn) {
+try { window.__decorateBtn(inputUploadBtn, 'up', 3); } catch (eD) { if (window.__silent) window.__silent(eD); }
+}
+var lab = inputUploadBtn.querySelector('.btn-lab');
+if (lab) { lab.textContent = txt; return; }
+var ico = inputUploadBtn.querySelector('.btn-ico');
+if (ico) {
+lab = document.createElement('span');
+lab.className = 'btn-lab';
+lab.textContent = txt;
+inputUploadBtn.appendChild(lab);
+return;
+}
+inputUploadBtn.textContent = txt;
+}
 if (uploadKind === 'file') {
-inputRow.classList.add('has-upload');
-inputUploadBtn.textContent = '上传本地文件';
+inputRowEl.classList.add('has-upload', 'upfield');
+if (inputPv) inputPv.style.display = '';
+__upInputLabel('上传本地文件');
 inputUploadBtn.dataset.kind = 'file';
 if (fileExtras) fileExtras.style.display = 'block';
 } else if (uploadKind) {
-inputRow.classList.add('has-upload');
-inputUploadBtn.textContent = uploadKind === 'video' ? '上传本地视频' : '上传本地图片';
+inputRowEl.classList.add('has-upload', 'upfield');
+if (inputPv) inputPv.style.display = '';
+__upInputLabel(uploadKind === 'video' ? '上传本地视频' : '上传本地图片');
 inputUploadBtn.dataset.kind = uploadKind;
 if (fileExtras) fileExtras.style.display = 'none';
 } else {
-inputRow.classList.remove('has-upload');
+inputRowEl.classList.remove('has-upload', 'upfield');
+if (inputPv) inputPv.style.display = 'none';
 if (fileExtras) fileExtras.style.display = 'none';
 }
+if (uploadKind) __upInputPv(inputKind, inputValue.value);
 inputMask.classList.add('open');
 setTimeout(function () { inputValue.focus(); }, 100);
 }
@@ -293,6 +369,7 @@ inputUploadBtn.classList.add('copy-ok');
 setTimeout(function () { inputUploadBtn.classList.remove('copy-ok'); }, 1200);
 } catch (eOk) { if (window.__silent) window.__silent(eOk); }
 inputValue.value = url;
+try { __upInputPv(inputKind, url); } catch (ePv) { if (window.__silent) window.__silent(ePv); }
 if (note) toast(note, 'info');
 inputOk.click();
 }
@@ -343,6 +420,10 @@ if (e.target === this) { this.classList.remove('open'); inputCallback = null; }
 });
 inputValue.addEventListener('keydown', function (e) {
 if (e.key === 'Enter') inputOk.click();
+});
+inputValue.addEventListener('input', function () {
+if (!inputKind) return;
+try { __upInputPv(inputKind, inputValue.value); } catch (ePv2) { if (window.__silent) window.__silent(ePv2); }
 });
 var variantMask = document.getElementById('variantMask');
 var variantModalTitle = document.getElementById('variantModalTitle');
@@ -1149,7 +1230,7 @@ window.__permLabel = {
 'account.del': '删除下级账号',
 'settings.ann': '公告设置', 'settings.contact': '客服与二维码', 'settings.mode': '公告显示方式',
 'settings.bindlimit': '绑定上限设置', 'settings.write': '店铺信息与风格',
-'system.logs': '操作日志', 'system.err': '前端报错', 'system.vitals': '性能实测',
+'system.logs': '操作日志', 'system.err': '前端报错', 'system.vitals': '性能实测', 'system.check': '系统体检',
 'system.cache': '清除缓存', 'system.file': '无用文件清理',
 'danger.recycle': '回收站点', 'danger.clear': '清空数据', 'danger.backup': '备份', 'danger.restore': '还原',
 'products.copy': '复制资源', 'ann.preview': '预览公告', 'ann.hide': '隐藏公告',

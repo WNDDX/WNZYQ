@@ -10,7 +10,8 @@
  *  在 admin.html 后台里增删改/显示隐藏即可，这个文件就不需要再改了。
  *
  *  【图片说明】
- *  - 仅 logo 用本地图片：assets/images/logo.png（替换这个文件即可）
+ *  - 系统图标（顶栏/标签页/后台头像）统一走 /api/brand-icon：后端按【后台 → 设置信息】里的系统图标
+ *    实时输出一张圆形 SVG；没配就是默认图标。包内不再放 logo 等图片文件（v7.13）
  *  - 资源封面、详情图、类型图、视频都用网络 URL（https://...）
  *
  *  【价格说明】
@@ -33,7 +34,7 @@ window.IMG_VERSION = 'v330';
 window.SHOP_CONFIG = {
   // —— 平台信息 ——
   shopName: "万能资源圈",
-  shopLogo: "/assets/images/logo.png",
+  shopLogo: "/api/brand-icon", /* v7.13：默认品牌图标接口（不再指向包内 logo.png） */
   // 全局默认客服链接（资源或类型没单独设置时，咨询客服按钮跳这里）
   defaultContactUrl: "https://work.weixin.qq.com/kfid/kfc39748ad948e8b691",
 

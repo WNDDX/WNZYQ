@@ -686,6 +686,7 @@ export async function clearPublicCache(request) {
       '/api/settings',
       /* v7.12（三.5 品牌统一）：改名/换图标后 Web App Manifest 立刻跟着变（不缓存旧品牌名） */
       '/api/brand-manifest',
+      '/api/brand-icon',
       '/api/shop/home',
       '/__cf_home_cache_v631u', /* v633：首页缓存用的是这个固定键，原来只删 /api/shop/home 删不到，公告/资源改了首页要等 20 秒 */
       '/api/stats/count', /* v348 条29：前台【一共多少资源】也一并清，改完立刻是新数字 */
