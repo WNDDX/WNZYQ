@@ -306,9 +306,15 @@ inputPv.appendChild(im);
 return;
 }
 if (kind === 'video') {
-if (phEl) { phEl.style.display = 'none'; }
+
+if (phEl) { phEl.style.display = ''; phEl.textContent = '视频加载中…'; }
 var vd = document.createElement('video');
 vd.className = 'upfield-img'; vd.dataset.lf = '1'; vd.muted = true; vd.playsInline = true; vd.preload = 'metadata';
+vd.style.opacity = '0';
+vd.addEventListener('loadeddata', function () {
+vd.style.opacity = '1';
+if (phEl) { phEl.style.display = 'none'; }
+});
 vd.addEventListener('error', function () {
 if (vd.parentNode) vd.parentNode.removeChild(vd);
 if (phEl) { phEl.style.display = ''; phEl.textContent = '视频无法预览'; }
