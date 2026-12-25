@@ -297,9 +297,10 @@ var im = document.createElement('img');
 im.className = 'upfield-img'; im.alt = ''; im.decoding = 'async'; im.dataset.lf = '1';
 if (phEl) phEl.style.display = 'none';
 im.addEventListener('error', function () {
-if (im.parentNode) im.parentNode.removeChild(im);
-if (phEl) { phEl.style.display = ''; phEl.textContent = '图片无法预览'; }
-try { if (window.__upfieldSync) window.__upfieldSync(); } catch (e0) {}
+if (im.dataset.pvFb === '1') return;
+im.dataset.pvFb = '1'; im.style.display = ''; im.style.opacity = '1';
+
+im.src = window.WN_MEDIA_FALLBACK || '';
 });
 im.src = (window.__imgSrcProxy ? window.__imgSrcProxy(u) : u);
 inputPv.appendChild(im);
@@ -317,7 +318,14 @@ if (phEl) { phEl.style.display = 'none'; }
 });
 vd.addEventListener('error', function () {
 if (vd.parentNode) vd.parentNode.removeChild(vd);
-if (phEl) { phEl.style.display = ''; phEl.textContent = '视频无法预览'; }
+if (phEl) phEl.style.display = 'none';
+
+if (!inputPv.querySelector('.pv-fb')) {
+var vfb = document.createElement('img');
+vfb.className = 'pv-fb'; vfb.alt = ''; vfb.dataset.lf = '1'; vfb.dataset.pvFb = '1';
+vfb.src = window.WN_MEDIA_FALLBACK || '';
+inputPv.appendChild(vfb);
+}
 try { if (window.__upfieldSync) window.__upfieldSync(); } catch (e1) {}
 }, true);
 vd.src = u;

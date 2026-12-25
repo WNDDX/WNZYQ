@@ -5822,12 +5822,26 @@ pv.__upfErr = 1;
 pv.addEventListener('error', function (e) {
 var t = e.target;
 if (!t || !t.closest || t.closest('.upfield-pv') !== pv) return;
+if (t.dataset.pvFb === '1') return;
 t.dataset.lf = '1'; t.dataset.pvFail = '1';
+
+if (t.tagName === 'VIDEO') {
 t.style.setProperty('display', 'none', 'important');
-var ph = pv.querySelector('.upfield-ph');
-if (!ph) { ph = document.createElement('span'); ph.className = 'upfield-ph'; pv.appendChild(ph); }
-ph.style.setProperty('display', 'flex', 'important');
-ph.textContent = (t.tagName === 'VIDEO') ? '视频无法预览' : '图片无法预览';
+if (!pv.querySelector('.pv-fb')) {
+var fb = document.createElement('img');
+fb.className = 'pv-fb'; fb.alt = ''; fb.decoding = 'async';
+fb.dataset.lf = '1'; fb.dataset.pvFb = '1';
+fb.src = window.WN_MEDIA_FALLBACK || '';
+pv.appendChild(fb);
+}
+var php = pv.querySelector('.upfield-ph'); if (php) php.style.display = 'none';
+sched();
+return;
+}
+
+t.src = window.WN_MEDIA_FALLBACK || '';
+t.style.removeProperty('display'); t.style.display = ''; t.style.opacity = '1';
+var ph2 = pv.querySelector('.upfield-ph'); if (ph2) ph2.style.display = 'none';
 sched();
 }, true);
 pv.addEventListener('load', function (e) {
@@ -5864,6 +5878,7 @@ var _sa = m.getAttribute('src') || '';
 if (m.dataset.pvSrc !== _sa) {
 m.dataset.pvSrc = _sa;
 if (m.dataset.pvFail) { delete m.dataset.pvFail; m.style.removeProperty('display'); }
+if (m.dataset.pvFb && !/^data:image\/svg\+xml/.test(_sa)) delete m.dataset.pvFb;
 }
 if (m.dataset.pvFail === '1' || m.style.display === 'none' || m.offsetParent === null) continue;
 var src = m.currentSrc || _sa;

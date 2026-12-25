@@ -95,15 +95,13 @@ function ssrfBlockReason(rawUrl) {
 
 /* ===== 默认圆形徽标（纯 SVG，无外部引用、无站名文字） ===== */
 function defaultSvg() {
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="brand icon">'
-    + '<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">'
-    + '<stop offset="0" stop-color="#4F9BF5"/><stop offset="1" stop-color="#1565C0"/>'
-    + '</linearGradient></defs>'
-    + '<circle cx="32" cy="32" r="32" fill="url(#bg)"/>'
-    + '<path d="M32 11 L52 22.5 L32 34 L12 22.5 Z" fill="#ffffff"/>'
-    + '<path d="M14 30.5 L32 40.5 L50 30.5 L50 36.5 L32 46.5 L14 36.5 Z" fill="#ffffff" fill-opacity="0.72"/>'
-    + '<path d="M14 40 L32 50 L50 40 L50 46 L32 56 L14 46 Z" fill="#ffffff" fill-opacity="0.42"/>'
-    + '<circle cx="32" cy="32" r="31.2" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="1.2"/>'
+  /* v7.16（老板 12-26 01:48 第 3 条）：没上传系统图标时不要再显示一枚「编出来的品牌头像」——
+     用中性占位符（浅灰圆 + 通用图片图标），页面/标签页/后台照着它显示；设置里预览为空态虚线+。 */
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="placeholder icon">'
+    + '<circle cx="32" cy="32" r="32" fill="#e9eef5"/>'
+    + '<circle cx="32" cy="32" r="31" fill="none" stroke="#cdd8e4" stroke-width="1.4"/>'
+    + '<path d="M19 41.5l8.2-9.4 5.6 5.9 4.4-5.2 7.8 8.7v4.5H19z" fill="#a8b8c8"/>'
+    + '<circle cx="24.5" cy="24.5" r="3.2" fill="#a8b8c8"/>'
     + '</svg>';
 }
 
