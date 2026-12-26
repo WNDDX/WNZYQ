@@ -140,14 +140,14 @@ export async function onRequestPost(context) {
       if (!_sChk2.ok) return json({ ok: false, msg: _sChk2.msg, key: 'sort' }, 400);
       _vSort = _sChk2.value;
     }
+    /* v7.19：绑定设备上限留空/0 = 无上限(0)；填了必须 1~100 整数；未传默认 1 */
     let _vBind = 1;
-    if (b.bindLimit !== undefined && b.bindLimit !== null && b.bindLimit !== '') {
-      const _bChk = checkBindLimit(b.bindLimit, '绑定设备上限');
-      if (!_bChk.ok) {
-        const n0 = Number(b.bindLimit);
-        if (isFinite(n0) && n0 >= 0 && n0 < 1) _vBind = 1;
-        else return json({ ok: false, msg: _bChk.msg, key: 'bindLimit' }, 400);
-      } else {
+    if (b.bindLimit !== undefined && b.bindLimit !== null) {
+      const _bs = String(b.bindLimit).trim();
+      if (_bs === '' || Number(_bs) === 0) _vBind = 0;
+      else {
+        const _bChk = checkBindLimit(b.bindLimit, '绑定设备上限');
+        if (!_bChk.ok) return json({ ok: false, msg: _bChk.msg, key: 'bindLimit' }, 400);
         _vBind = _bChk.value;
       }
     }

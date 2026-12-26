@@ -157,8 +157,8 @@ export async function onRequestGet(context) {
     const map = {};
     (vrows || []).forEach((v) => {
       const code = String(v.resource_code || '').trim();
-      const vLimit = parseInt(v.bind_limit, 10);
-      const limit = vLimit >= 1 ? vLimit : globalLimit;
+      const _bRaw = (v.bind_limit === null || v.bind_limit === undefined || v.bind_limit === '') ? NaN : Number(v.bind_limit);
+      const limit = (_bRaw === 0) ? 0 : (_bRaw >= 1 ? Math.floor(_bRaw) : globalLimit); /* v7.19：0=无上限，返回 0 */
       const list = byV[v.id] || [];
       let curCount = 0;
       if (code) {
@@ -226,8 +226,8 @@ export async function onRequestGet(context) {
     vRow = await env.DB.prepare('SELECT resource_code FROM product_variants WHERE id = ?').bind(variantId).first();
   }
   const curCode = vRow ? String(vRow.resource_code || '').trim() : '';
-  const vLimit = vRow ? parseInt(vRow.bind_limit, 10) : NaN;
-  const limit = vLimit >= 1 ? vLimit : Math.max(1, parseInt(limitRaw, 10) || 1);
+  const _vRawB = (vRow && vRow.bind_limit !== null && vRow.bind_limit !== undefined && vRow.bind_limit !== '') ? Number(vRow.bind_limit) : NaN;
+  const limit = (_vRawB === 0) ? 0 : (_vRawB >= 1 ? Math.floor(_vRawB) : Math.max(1, parseInt(limitRaw, 10) || 1)); /* v7.19：0=无上限 */
   let curCount = 0;
   if (curCode) {
     try {

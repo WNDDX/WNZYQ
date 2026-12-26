@@ -38,14 +38,17 @@ try {
 list = (root || document).querySelectorAll('.active, .on, .is-active, .selected, [aria-selected="true"], [aria-current]');
 } catch (eQ) { return; }
 for (var i = 0; i < list.length; i++) {
-try { window.__scrollIntoCenter(list[i]); } catch (e0) {}
+try {
+if (list[i].closest && list[i].closest('.rte-toolbar')) continue;
+window.__scrollIntoCenter(list[i]);
+} catch (e0) {}
 }
 };
 try {
 
 document.addEventListener('click', function (e) {
 var t = e.target && e.target.closest ? e.target.closest(
-'[role="tab"], .tab, .set-nav button, .extc-tab, .rte-btn, .variant-tab, .time-btn, .cp-item, .logs-rbtn, .view-btn'
+'[role="tab"], .tab, .set-nav button, .extc-tab, .variant-tab, .time-btn, .cp-item, .logs-rbtn, .view-btn'
 ) : null;
 if (!t) return;
 
@@ -498,7 +501,7 @@ var variantModalTitle = document.getElementById('variantModalTitle');
 var vName = document.getElementById('vName');
 var vTitle = document.getElementById('vTitle');
 
-var vHidden = document.getElementById('vHidden');
+var vVisible = document.getElementById('vVisible');
 var vContactUrl = document.getElementById('vContactUrl');
 var vPrice = document.getElementById('vPrice');
 var vSort = document.getElementById('vSort');

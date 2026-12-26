@@ -2857,6 +2857,8 @@ mask.innerHTML = '<div class="modal-box" style="max-width:var(--modal-w-sm,480px
 + '</div></div>';
 document.body.appendChild(mask);
 mask.classList.add('open');
+mask.style.display = 'flex';
+try { if (window.__raiseMask) window.__raiseMask(mask); } catch (eFSRm) {}
 if (window.lockBodyScroll) window.lockBodyScroll(true);
 function close() { try { document.body.removeChild(mask); } catch (e) {} if (window.syncBodyLock) window.syncBodyLock(); else if (window.lockBodyScroll) window.lockBodyScroll(false); }
 mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
@@ -4761,13 +4763,14 @@ try { fallbackCopy(url); } catch (e) { if (window.__silent) window.__silent(e); 
 }
 if (shareLinkText) { try { shareLinkText.classList.add('copy-ok-text'); setTimeout(function(){ try{ shareLinkText.classList.remove('copy-ok-text'); }catch (e) { if (window.__silent) window.__silent(e); } }, 1500); } catch (e) { if (window.__silent) window.__silent(e); } }
 showToast(window.T('copied'), 'success');
-if (shareMask) { shareMask.classList.add('open'); setBodyLock(true); }
+if (shareMask) { shareMask.classList.add('open'); shareMask.style.display = 'flex'; try { if (window.__raiseMask) window.__raiseMask(shareMask); } catch (eRm) {} setBodyLock(true); }
 } catch (e) {
-if (shareMask) { shareMask.classList.add('open'); setBodyLock(true); }
+if (shareMask) { shareMask.classList.add('open'); shareMask.style.display = 'flex'; try { if (window.__raiseMask) window.__raiseMask(shareMask); } catch (eRm2) {} setBodyLock(true); }
 }
 }
 function closeShare() {
-shareMask.classList.remove('open'); setBodyLock(false);
+if (shareMask) { shareMask.classList.remove('open'); shareMask.style.display = ''; }
+setBodyLock(false);
 }
 shareClose.addEventListener('click', closeShare);
 if (shareLinkText) {

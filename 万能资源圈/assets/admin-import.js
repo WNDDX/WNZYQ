@@ -605,7 +605,7 @@ return apiCall('admin/batch', { method: 'POST', body: JSON.stringify({
 action: 'import.variant',
 productId: pid, name: vName, price: pc2.val, desc: r[3] || '',
 resourceCode: String(r[4] || '').trim() === '●●●●' ? '' : String(r[4] || '').trim(),
-resourceContent: r[5] || '', bindLimit: Number(r[6]) || 1,
+resourceContent: r[5] || '', bindLimit: (function () { var _s = String(r[6] == null ? '' : r[6]).trim(); if (_s === '' || _s === '无上限' || _s === '不限' || Number(_s) === 0) return 0; var _n = Number(_s); return isFinite(_n) && _n >= 1 ? _n : 1; })(),
 isHidden: /隐藏/.test(r[7] || '') ? 1 : 0, sort: Number(r[8]) || 0
 }) });
 }).then(function (x) {

@@ -50,6 +50,7 @@ refreshBindings(v.id);
 }
 
 var _bindingsMerged = [];
+var _bindingsUnlimited = false;
 function __buildBindingsMerged(res) {
 var rows = res.list || [];
 var issues = res.issues || [];
@@ -68,6 +69,7 @@ return merged;
 }
 function renderBindings(res) {
 var issues = res.issues || [];
+_bindingsUnlimited = (res.limit === 0);
 var summary = document.getElementById('bindingsSummary');
 var _st = { wait: 0, used: 0, exp: 0 };
 issues.forEach(function (it) {
@@ -75,7 +77,7 @@ if (it.status === '待用') _st.wait++;
 else if (it.status === '已用') _st.used++;
 else _st.exp++;
 });
-summary.textContent = '已绑定 ' + (res.cur_count || 0) + ' / 待绑定 ' + _st.wait + ' / 已过期 ' + _st.exp + ' / 资源码绑定上限 ' + res.limit;
+summary.textContent = '已绑定 ' + (res.cur_count || 0) + ' / 待绑定 ' + _st.wait + ' / 已过期 ' + _st.exp + ' / 资源码绑定上限 ' + (res.limit === 0 ? '无上限' : res.limit);
 var codeBox = document.getElementById('bindingsCode');
 var codeVal = document.getElementById('bindingsCodeVal');
 var codeCopy = document.getElementById('bindingsCodeCopy');
@@ -154,7 +156,7 @@ tr.appendChild(tdCode);
 var tdStatus = document.createElement('td');
 var _spTxt = '', _spColor = '';
 if (m.binding) { _spTxt = '已绑定'; _spColor = 'var(--green-strong)'; }
-else if (m.issue && m.issue.status === '待用') { _spTxt = '剩 ' + m.issue.remaining_days + ' 天'; _spColor = '#1976D2'; }
+else if (m.issue && m.issue.status === '待用') { _spTxt = _bindingsUnlimited ? '长期有效' : ('剩 ' + m.issue.remaining_days + ' 天'); _spColor = '#1976D2'; }
 else if (m.issue) { _spTxt = '已过期'; _spColor = '#999'; }
 if (_spTxt) {
 var sp = document.createElement('span');
@@ -538,7 +540,7 @@ var vRows = [['所属资源标题', '类型名称', '类型价格', '类型简�
 vRows.push([
 __xl(v.product_title), __xl(v.name), Number(v.price) || 0, __xl(v.desc),
 __xl(v.resource_code), __xl(v.resource_content || ''),
-v.bind_limit || 1, v.is_hidden ? '隐藏' : '显示', v.sort || 0, v.bindings || 0
+((v.bind_limit === 0 || v.bind_limit === '0') ? '无上限' : (v.bind_limit || 1)), v.is_hidden ? '隐藏' : '显示', v.sort || 0, v.bindings || 0
 ]);
 });
 sheets.push({ name: '类型', rows: vRows });

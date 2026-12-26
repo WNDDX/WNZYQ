@@ -69,14 +69,19 @@ export async function onRequestPut(context) {
     sort = _s.value;
   }
 
-  // R106：绑定设备上限（1~100 整数）。v7.12 C4（与 variants.js 的 POST 同一套口径）：
-  // 显式传了 0 / 负数 / 小数 / >100 / 非数字 → 400；没传 / undefined / null / ''（或纯空白）→ 沿用库里旧值。
-  let bindLimit = Math.max(1, parseInt(vrow.bind_limit, 10) || 1);
-  const __bindGiven = hasKey('bindLimit') && b.bindLimit !== null && String(b.bindLimit).trim() !== '';
-  if (__bindGiven) {
-    const _b = checkBindLimit(b.bindLimit, '绑定设备上限');
-    if (!_b.ok) return json({ ok: false, msg: _b.msg, key: 'bindLimit' }, 400);
-    bindLimit = _b.value;
+  // R106→v7.19：绑定设备上限 0/留空 = 无上限；未设置(NULL)仍回落 1；填了必须 1~100 整数。
+  // 原值无上限(0)且这次没传该字段 → 保持 0，不能被 Math.max(1,..) 改回 1。
+  const __oldBindRaw = (vrow.bind_limit === null || vrow.bind_limit === undefined || vrow.bind_limit === '') ? NaN : Number(vrow.bind_limit);
+  let bindLimit = (__oldBindRaw === 0) ? 0 : Math.max(1, parseInt(vrow.bind_limit, 10) || 1);
+  if (hasKey('bindLimit') || hasKey('bind_limit')) {
+    const __bRaw = (b.bindLimit !== undefined ? b.bindLimit : b.bind_limit);
+    const __bStr = (__bRaw === null || __bRaw === undefined) ? '' : String(__bRaw).trim();
+    if (__bStr === '' || Number(__bStr) === 0) bindLimit = 0; /* 留空 / 0 = 无上限 */
+    else {
+      const _b = checkBindLimit(__bRaw, '绑定设备上限');
+      if (!_b.ok) return json({ ok: false, msg: _b.msg, key: 'bindLimit' }, 400);
+      bindLimit = _b.value;
+    }
   }
   let isHidden = Number(vrow.is_hidden) ? 1 : 0;
   if (hasKey('isHidden')) isHidden = b.isHidden ? 1 : 0;

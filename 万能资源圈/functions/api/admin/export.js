@@ -319,7 +319,7 @@ export async function onRequestGet(context) {
       /* v633：解锁后内容也导出（否则备份恢复后客户拿到的码是空的）。
          只有超级管理员才给明文——子账号本来就没有【看全部解锁内容】的权限，导出不能成为后门。 */
       resource_content: auth.role === 'super' ? String(v.resource_content || '') : '',
-      bind_limit: Number(v.bind_limit) || 0,
+      bind_limit: (v.bind_limit === null || v.bind_limit === undefined || v.bind_limit === '') ? null : Number(v.bind_limit), /* v7.19：0=无上限保留，NULL=未设置 */
       is_hidden: v.is_hidden || 0,
       sort: v.sort || 0,
       bindings: v.bindings,

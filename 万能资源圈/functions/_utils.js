@@ -537,7 +537,7 @@ export function cleanVariant(v) {
     resourceCode: v.resource_code || '',
     resourceContent: v.resource_content || '',
     isHidden: v.is_hidden || 0,
-    bindLimit: v.bind_limit || 0,   // R106：类型级绑定上限（0/未设置=按全局设置兜底）
+    bindLimit: (v.bind_limit === null || v.bind_limit === undefined || v.bind_limit === '') ? null : Number(v.bind_limit), /* v7.19：0=无上限（明确设置）；NULL/空=未单独设置，按全局默认兜底（老数据口径不变） */
   };
 }
 

@@ -106,12 +106,19 @@ export async function onRequestPost(context) {
     if (!_s.ok) return json({ ok: false, msg: _s.msg, key: 'sort' }, 400);
     _sort = _s.value;
   }
-  // R106：绑定设备上限（1~100 整数）。v7.12 C4：显式 0 / 负数 / 小数 / >100 / 非数字 → 400；
-  // 未传 / undefined / null / ''（或纯空白）→ 默认 1（老行为不变）。
+  /* v7.19（老板 12-26）：绑定设备上限【留空=无上限】，落库 bind_limit=0；
+     填了仍是 1~100 整数（显式 0 也视作无上限；负数/小数/>100/非数字 → 400）。
+     未传该字段（老调用方）保持默认 1 不变。 */
   let bindLimit = 1;
-  const __bindGiven = b.bindLimit !== undefined && b.bindLimit !== null && String(b.bindLimit).trim() !== '';
-  if (__bindGiven) {
-    const _b = checkBindLimit(b.bindLimit, '绑定设备上限');
+  const __bindHas = Object.prototype.hasOwnProperty.call(b, 'bindLimit') || Object.prototype.hasOwnProperty.call(b, 'bind_limit');
+  const __bindRaw = (b.bindLimit != null ? b.bindLimit : b.bind_limit);
+  const __bindStr = (__bindRaw === undefined || __bindRaw === null) ? '' : String(__bindRaw).trim();
+  if (__bindHas && __bindStr === '') {
+    bindLimit = 0; /* 显式留空 = 无上限 */
+  } else if (__bindHas && Number(__bindStr) === 0) {
+    bindLimit = 0; /* 0 = 无上限（兼容 API 调用） */
+  } else if (__bindStr !== '') {
+    const _b = checkBindLimit(__bindRaw, '绑定设备上限');
     if (!_b.ok) return json({ ok: false, msg: _b.msg, key: 'bindLimit' }, 400);
     bindLimit = _b.value;
   }

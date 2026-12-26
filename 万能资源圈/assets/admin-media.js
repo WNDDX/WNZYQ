@@ -2678,7 +2678,7 @@ vName.value = v ? (v.name || '') : '';
 vTitle.value = v ? (v.title || '') : '';
 document.getElementById('vDescEditor').innerHTML = v ? (v.desc || '') : '';
 }
-vHidden.checked = v ? !!v.isHidden : false;
+vVisible.checked = v ? !v.isHidden : true;
 vContactUrl.value = v ? (v.contactUrl || '') : '';
 vPrice.value = v ? (v.price || '') : '';
 vSort.value = v ? (v.sort || 0) : 0;
@@ -2692,8 +2692,9 @@ var _v = String(this.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(
 if (this.value !== _v) { this.value = _v; try { this.setSelectionRange(_p, _p); } catch (eP) {} }
 });
 }
+
 var _vbl = document.getElementById('vBindLimit');
-_vbl.value = v && v.bindLimit ? v.bindLimit : 1;
+_vbl.value = (v && v.bindLimit === 0) ? '' : ((v && v.bindLimit) ? v.bindLimit : 1);
 document.getElementById('vContentEditor').innerHTML = v ? (v.resourceContent || '') : '';
 variantMask.classList.add('open');
 
@@ -2849,6 +2850,17 @@ toast('资源码要 8 位 ' + _code.length + ' 位）', 'error');
 try { vResourceCode.focus(); vResourceCode.select(); } catch (eS) {}
 return;
 }
+
+var _blRaw = String(document.getElementById('vBindLimit').value == null ? '' : document.getElementById('vBindLimit').value).trim();
+var _blVal = 0;
+if (_blRaw !== '') {
+if (!/^\d+$/.test(_blRaw) || Number(_blRaw) < 1 || Number(_blRaw) > 100) {
+toast('上限填 1~100', 'error');
+try { document.getElementById('vBindLimit').focus(); } catch (eBl) {}
+return;
+}
+_blVal = Number(_blRaw);
+}
 var isLocalVariant = !state.editingId;
 var data = {
 productId: state.editingId,
@@ -2857,13 +2869,13 @@ title: vTitle.value.trim(),
 desc: window.__rteClean(document.getElementById('vDescEditor')),
 img: '',
 video: '',
-isHidden: vHidden.checked,
+isHidden: !vVisible.checked,
 contactUrl: vContactUrl.value.trim(),
 price: Number(vPrice.value) || 0,
 sort: Number(vSort.value) || 0,
 resourceCode: _code,
 resourceContent: window.__rteClean(document.getElementById('vContentEditor')),
-bindLimit: Math.max(1, parseInt(document.getElementById('vBindLimit').value, 10) || 1)
+bindLimit: _blVal
 };
 if (isLocalVariant) {
 var _li = (typeof state._editVariantIdx === 'number') ? state._editVariantIdx : -1;

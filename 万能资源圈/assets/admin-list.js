@@ -833,7 +833,7 @@ return api('admin/variants', { method: 'POST', body: JSON.stringify({
 productId: _newId, name: v.name, title: v.title || '', desc: v.desc || '', img: v.img || '', video: v.video || '',
 contactUrl: v.contactUrl || '', price: v.price || 0, sort: v.sort || 0,
 resourceCode: v.resourceCode || '', resourceContent: v.resourceContent || '', isHidden: v.isHidden || 0,
-bindLimit: Math.max(1, parseInt(v.bindLimit, 10) || 1)
+bindLimit: (v.bindLimit === 0) ? 0 : Math.max(1, parseInt(v.bindLimit, 10) || 1)
 }) }).then(function (r2) { if (!r2 || !r2.ok) _fail++; return r2; }).catch(function () { _fail++; });
 });
 });

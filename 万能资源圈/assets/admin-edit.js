@@ -1656,7 +1656,7 @@ var cmd = this.dataset.cmd;
 if (__rte.editor !== editorEl || !__rte.range) return;
 if (!(cmd === 'underline' && rteUnderlineLink(editorEl))) document.execCommand(cmd, false, null);
 rteFocusStay(editorEl);
-updateRteActive();
+updateRteActive(true);
 });
 });
 Array.prototype.forEach.call(barEl.querySelectorAll('.rte-select[data-cmd]'), function (sel) {
@@ -2373,7 +2373,7 @@ var text = (e.clipboardData || window.clipboardData).getData('text/plain') || ''
 if (text) document.execCommand('insertText', false, text);
 });
 
-function updateRteActive() {
+function updateRteActive(skipScroll) {
 
 var _ae = (window.__rte && window.__rte.editor) || rteEditor;
 var _aid = (_ae && _ae.id) || 'fDetail';
@@ -2389,9 +2389,11 @@ btn.classList.remove('active');
 });
 
 try {
+if (skipScroll !== true) {
 var _tb = document.querySelector('.rte-toolbar[data-editor="' + _aid + '"]');
 var _on = _tb ? _tb.querySelector('.rte-btn.active') : null;
 if (_on && window.__scrollIntoCenter) window.__scrollIntoCenter(_on);
+}
 } catch (eT) { if (window.__silent) window.__silent(eT); }
 }
 rteEditor.addEventListener('keyup', updateRteActive);

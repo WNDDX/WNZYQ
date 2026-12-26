@@ -245,15 +245,20 @@ export async function onRequestPost(context) {
   // R221：60 天兑换窗口——发放超过 60 天的码不再允许新设备兑换（明确文案）；
   // 已绑定设备走上方通行证路径不受影响（绑定 = 永久，跨 60 天照常解锁）
   // R243 条3：窗口判定改读合并 SELECT 带回的 in_window（不再单独发窗口查询）
-  if (!issue.in_window) {
+  // v7.19：无上限类型（bind_limit=0）的码长期有效，不受 60 天兑换窗口限制
+  const __vUnlimEarly = (v.bind_limit !== null && v.bind_limit !== undefined && String(v.bind_limit).trim() !== '' && Number(v.bind_limit) === 0);
+  if (!issue.in_window && !__vUnlimEarly) {
     return json({ ok: false, msg: '资源码已过期，请联系客服' }, 401, extraHeaders);
   }
 
   // 6. 码正确：绑定上限判定
   // R221：按"每个码"计数；后台可调，默认 1 台
   // R106：绑定设备上限挪进类型编辑表单——类型自身设置优先，未设置再按全局设置（默认 1）
-  const vLimit = parseInt(v.bind_limit, 10);
-  const limit = vLimit >= 1 ? vLimit : Math.max(1, parseInt(await getSetting(env, 'resource_bind_limit', '1'), 10) || 1);
+  // v7.19（老板 12-26）：类型绑定上限留空=无上限（库中存 0）——不限绑定设备数，
+  //   同一个资源码谁都能解锁、码不会自动变；且无上限类型的码不受 60 天兑换期限制（可长期使用）。
+  const _blRaw = (v.bind_limit === null || v.bind_limit === undefined || String(v.bind_limit).trim() === '') ? NaN : Number(v.bind_limit);
+  const unlimited = _blRaw === 0;
+  const limit = unlimited ? 0 : (_blRaw >= 1 ? Math.floor(_blRaw) : Math.max(1, parseInt(await getSetting(env, 'resource_bind_limit', '1'), 10) || 1));
   const bindCode = String(issue.code);
   /* v643：这里原先还有一道【读快照计数 cnt → 判满 → 提前拒绝】，现已删除。
      它和下面第 7 步的条件插入是两个互不同步的判据：cnt 是第 5 步那条 SELECT 的快照，
@@ -275,11 +280,20 @@ export async function onRequestPost(context) {
        改为【条件插入】：把【已绑定数 < 上限】写进 INSERT 的 WHERE 子查询，
        由数据库在同一条语句、同一把写锁内一次性判定，条件不成立就落 0 行。
        参数共 9 个：前 6 个给 INSERT 的列，后 3 个给 WHERE 里的子查询（D1 用位置 ? 重复传值，不用 ?1 ?2 编号参数）。 */
-    const _ins = await env.DB.prepare(
-      `INSERT INTO resource_bindings (variant_id, product_id, device_token, ua, code, region)
-       SELECT ?, ?, ?, ?, ?, ?
-       WHERE (SELECT COUNT(*) FROM resource_bindings WHERE variant_id = ? AND code = ?) < ?`
-    ).bind(variantId, productId, device, ua, bindCode, (request.cf && request.cf.region) || '', variantId, bindCode, limit).run();
+    let _ins;
+    if (unlimited) {
+      /* v7.19：无上限类型——不判设备数，任何新设备都可绑定同一个码（重复/并发由已绑定查询与唯一索引幂等兜底） */
+      _ins = await env.DB.prepare(
+        `INSERT INTO resource_bindings (variant_id, product_id, device_token, ua, code, region)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).bind(variantId, productId, device, ua, bindCode, (request.cf && request.cf.region) || '').run();
+    } else {
+      _ins = await env.DB.prepare(
+        `INSERT INTO resource_bindings (variant_id, product_id, device_token, ua, code, region)
+         SELECT ?, ?, ?, ?, ?, ?
+         WHERE (SELECT COUNT(*) FROM resource_bindings WHERE variant_id = ? AND code = ?) < ?`
+      ).bind(variantId, productId, device, ua, bindCode, (request.cf && request.cf.region) || '', variantId, bindCode, limit).run();
+    }
 
     /* 条件插入落 0 行 = 计数已达上限（本设备或别人占满都可能）。
        v643 修正注释：同设备并发时这里也会走到——第 1 条提交后，后续几条的 WHERE 子查询即算出【已满】，
@@ -300,7 +314,7 @@ export async function onRequestPost(context) {
       } catch (e2) { _now = 0; _mine = 0; }
       if (_mine > 0) {
         bound = true; /* 本设备已在绑定表里（并发重复提交）：幂等成功，不能报【已满】 */
-      } else if (_now >= limit) {
+      } else if (!unlimited && _now >= limit) {
         /* v7.10（OPT-06）：绑定设备已满 → 409（业务冲突），响应体保留 {ok:false,msg} */
         return json({ ok: false, msg: '该码绑定设备已满（上限 ' + limit + ' 台），请联系客服。注意：换浏览器、无痕模式、清除缓存都会被识别为新设备' }, 409, extraHeaders);
       } else {

@@ -756,7 +756,7 @@ try {
 var mask = document.createElement('div');
 mask.className = 'share-mask open';
 mask.setAttribute('role', 'dialog');
-mask.style.cssText = 'position:fixed;inset:0;background:var(--overlay-modal, rgba(0,0,0,0.76));z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+mask.style.cssText = 'position:fixed;inset:0;background:var(--overlay-modal, rgba(0,0,0,0.76));z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;visibility:visible;opacity:1;';
 mask.innerHTML =
 '<div class="share-box" style="background:var(--card-bg);border-radius:var(--r-l,12px);position:relative;padding:24px;width:100%;max-width:var(--modal-w-sm,480px);text-align:center;box-shadow:var(--shadow-modal);animation:modalIn var(--dur-slow) var(--spring,ease);">' +
 '<button class="modal-close-x" data-share-x type="button" aria-label="关闭" style="position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;border:none;background:var(--danger-bg,#fdecea);color:var(--red-strong,#c62828);font-size:16px; /* v356 条4：×键纳入全站红系 */cursor:pointer;line-height:1;transition:transform var(--dur-fast) var(--ease-press), opacity var(--dur-fast) var(--ease-press);"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
