@@ -2213,6 +2213,7 @@ if (im.dataset.lb) return;
 im.dataset.lb = '1';
 im.style.cursor = 'zoom-in';
 im.addEventListener('click', function (ev) {
+ev.preventDefault();
 ev.stopPropagation();
 var srcs = Array.prototype.map.call(root.querySelectorAll('img'), function (x2) { return x2.currentSrc || x2.src; });
 window.openLightbox(im.currentSrc || im.src, { list: srcs, from: im });
@@ -2222,7 +2223,7 @@ root.querySelectorAll('video').forEach(function (v) {
 if (v.dataset.lb) return;
 v.dataset.lb = '1';
 v.style.cursor = 'zoom-in';
-v.addEventListener('click', function (ev) { ev.stopPropagation(); v.pause(); window.openLightbox(v.currentSrc || v.src); });
+v.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); v.pause(); window.openLightbox(v.currentSrc || v.src); });
 });
 };
 window.triggerViewAnim = function (el) { if (!el) return; el.classList.remove('view-switch-anim'); void el.offsetWidth; el.classList.add('view-switch-anim'); };
@@ -3909,6 +3910,12 @@ var mask = n.parentNode;
 if (!mask || !mask.classList) return;
 if (!mask.classList.contains('modal-mask') && !mask.classList.contains('share-mask')) return;
 if (n.dataset && n.dataset.foldTopPinned === '1') return;
+var _hasArrow = false;
+try {
+if (el && el.querySelector && el.querySelector('.rte-expand, .ann-tabs-fold, .toggle-arrow')) _hasArrow = true;
+else if (el && el.parentNode && el.parentNode.querySelector && el.parentNode.querySelector('.ann-tabs-fold')) _hasArrow = true;
+} catch (eArrow) {}
+if (!_hasArrow) return;
 var mt = parseFloat(getComputedStyle(n).marginTop);
 if (!isFinite(mt) || mt < 0) return;
 n.style.setProperty('margin-top', mt + 'px', 'important');
