@@ -2849,7 +2849,7 @@ mask.innerHTML = '<div class="modal-box" style="max-width:var(--modal-w-sm,480px
 + '<div class="modal-content"><div class="modal-title-row"><div class="modal-title" id="favShareTitle">' + __favEsc(((box && box.name) ? box.name : '收藏夹') + '-分享') + '</div></div>'
 + '<div class="fav-share-sec"><div class="fav-share-head"><div class="fav-share-lab">链接</div>'
 + '<button type="button" class="btn-ghost" id="favShareCopyLink">复制链接</button></div>'
-+ '<div class="share-link" id="favShareLinkVal" role="button" tabindex="0" aria-label="点击复制链接">正在生成</div></div>'
++ '<div class="wn-dlglink" id="favShareLinkVal" role="button" tabindex="0" aria-label="点击复制链接">正在生成</div></div>'
 + '<div class="fav-share-sec"><div class="fav-share-head"><div class="fav-share-lab">二维码</div>'
 + '<button type="button" class="btn-ghost" id="favShareCopyQr">复制二维码</button></div>'
 + '<div class="fav-qr-wrap" id="favShareQrWrap"><div class="fav-qr-loading">生成中</div></div>'
@@ -2857,8 +2857,17 @@ mask.innerHTML = '<div class="modal-box" style="max-width:var(--modal-w-sm,480px
 + '</div></div>';
 document.body.appendChild(mask);
 mask.classList.add('open');
-mask.style.display = 'flex';
+mask.style.setProperty('display', 'flex', 'important');
 try { if (window.__raiseMask) window.__raiseMask(mask); } catch (eFSRm) {}
+try {
+var _fb = mask.querySelector('.modal-box');
+if (_fb) {
+_fb.style.setProperty('display', 'block', 'important');
+_fb.style.setProperty('visibility', 'visible', 'important');
+_fb.style.setProperty('opacity', '1', 'important');
+_fb.style.setProperty('transform', 'none', 'important');
+}
+} catch (eFSRm2) {}
 if (window.lockBodyScroll) window.lockBodyScroll(true);
 function close() { try { document.body.removeChild(mask); } catch (e) {} if (window.syncBodyLock) window.syncBodyLock(); else if (window.lockBodyScroll) window.lockBodyScroll(false); }
 mask.addEventListener('click', function (e) { if (e.target === mask) close(); });
@@ -4751,6 +4760,20 @@ var _orig = window.openContactModal;
 window.openContactModal = function () { var r = _orig.apply(this, arguments); observe(); return r; };
 }
 })();
+function __shareShowMask(m) {
+if (!m) return;
+try { m.classList.add('open'); m.style.setProperty('display', 'flex', 'important'); } catch (e0) {}
+try { if (window.__raiseMask) window.__raiseMask(m); } catch (e1) {}
+try {
+var b = m.querySelector('.wn-dlgbox');
+if (b) {
+b.style.setProperty('display', 'block', 'important');
+b.style.setProperty('visibility', 'visible', 'important');
+b.style.setProperty('opacity', '1', 'important');
+b.style.setProperty('transform', 'none', 'important');
+}
+} catch (e2) {}
+}
 function openShare() {
 try {
 topShareBtn.classList.add('active');
@@ -4763,13 +4786,13 @@ try { fallbackCopy(url); } catch (e) { if (window.__silent) window.__silent(e); 
 }
 if (shareLinkText) { try { shareLinkText.classList.add('copy-ok-text'); setTimeout(function(){ try{ shareLinkText.classList.remove('copy-ok-text'); }catch (e) { if (window.__silent) window.__silent(e); } }, 1500); } catch (e) { if (window.__silent) window.__silent(e); } }
 showToast(window.T('copied'), 'success');
-if (shareMask) { shareMask.classList.add('open'); shareMask.style.display = 'flex'; try { if (window.__raiseMask) window.__raiseMask(shareMask); } catch (eRm) {} setBodyLock(true); }
+if (shareMask) { __shareShowMask(shareMask); setBodyLock(true); }
 } catch (e) {
-if (shareMask) { shareMask.classList.add('open'); shareMask.style.display = 'flex'; try { if (window.__raiseMask) window.__raiseMask(shareMask); } catch (eRm2) {} setBodyLock(true); }
+if (shareMask) { __shareShowMask(shareMask); setBodyLock(true); }
 }
 }
 function closeShare() {
-if (shareMask) { shareMask.classList.remove('open'); shareMask.style.display = ''; }
+if (shareMask) { shareMask.classList.remove('open'); shareMask.style.removeProperty('display'); }
 setBodyLock(false);
 }
 shareClose.addEventListener('click', closeShare);
