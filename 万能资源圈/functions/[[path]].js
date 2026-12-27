@@ -333,7 +333,10 @@ function __repl(html, re, text) {
 }
 function __injectMeta(html, row, origin, selfUrl, brand) {
   const b = brand || BRAND_DEFAULT;
-  const price = Number(row.price) || 0;
+  /* v7.22（Q1 口径一致）：页面价格按「默认可见类型价优先，无类型才用商品价」——与卡片/详情同一口径；
+     SSR 描述、JSON-LD Product 价格都用它，避免“页面不显示价格、结构化数据却写 19 元”的不一致。 */
+  const __vCount = Number(row.visible_variant_count) || 0;
+  const price = __vCount > 0 ? (Number(row.default_price) || 0) : (Number(row.price) || 0);
   const name = __plain(row.title, 40);
   /* v7.13（老板 12-25）：详情页标签标题统一「资源标题・资源」（`・` U+30FB），价格放描述/noscript */
   const title = name + '・资源';
@@ -496,7 +499,10 @@ async function serveShopWithMeta(context) {
     try {
       /* v7.22（LINK-06）：多取一个 id —— Product 结构化数据要用它当 sku/productID */
       const row = await context.env.DB.prepare(
-        'SELECT id, title, "desc", img, price FROM products WHERE id = ? AND is_online = 1 AND is_hidden = 0 AND deleted_at IS NULL'
+        'SELECT p.id, p.title, p."desc", p.img, p.price, ' +
+        '(SELECT v.price FROM product_variants v WHERE v.product_id = p.id AND COALESCE(v.is_hidden,0) = 0 ORDER BY v.sort ASC, v.id ASC LIMIT 1) AS default_price, ' +
+        '(SELECT COUNT(*) FROM product_variants v WHERE v.product_id = p.id AND COALESCE(v.is_hidden,0) = 0) AS visible_variant_count ' +
+        'FROM products p WHERE p.id = ? AND p.is_online = 1 AND p.is_hidden = 0 AND p.deleted_at IS NULL'
       ).bind(pid).first();
       if (row && row.title) html = __injectMeta(html, row, url.origin, url.origin + '/shop?pid=' + pid, brand);
       else if (!row) gone = true;
