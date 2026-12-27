@@ -4,9 +4,12 @@
 import { ensureSoftDelete } from './_utils.js';
 
 export async function onRequestGet(context) {
-  const { env } = context;
+  const { env, request } = context;
   await ensureSoftDelete(env); /* v440：先迁移软删列 */
-  const origin = 'https://wnzyq.pages.dev';
+  /* v7.22（A11Y-13）：origin 随请求走（原来写死 https://wnzyq.pages.dev）——
+     换自定义域名后订阅源里的 <link>/<guid> 立刻跟着变，与 sitemap.xml 同一口径（new URL(request.url).origin）。 */
+  let origin = 'https://wnzyq.pages.dev';
+  try { origin = new URL(request.url).origin; } catch (eO) { /* 取不到退回默认域名 */ }
   /* v7.12（三.5 品牌统一）：订阅源标题跟 settings.shop_name 走（兜底「万能资源圈」；取设置失败不影响出源） */
   let __shopName = '万能资源圈';
   try {
@@ -16,7 +19,9 @@ export async function onRequestGet(context) {
   let items = '';
   try {
     const { results } = await env.DB.prepare(
-      "SELECT id, title, \"desc\", updated_at FROM products WHERE deleted_at IS NULL AND is_online = 1 AND is_hidden = 0 ORDER BY id DESC LIMIT 20"
+      /* v7.22（A11Y-13）：隐藏过滤改 COALESCE(is_hidden,0) = 0 —— 老数据 is_hidden 为 NULL 时
+         原来的 `is_hidden = 0` 会把它排除掉（与 sitemap.xml 的口径不一致）。 */
+      "SELECT id, title, \"desc\", updated_at FROM products WHERE deleted_at IS NULL AND is_online = 1 AND COALESCE(is_hidden,0) = 0 ORDER BY id DESC LIMIT 20"
     ).all();
     items = (results || []).map(function (p) {
       const d = new Date((p.updated_at || '').replace(' ', 'T') + 'Z');

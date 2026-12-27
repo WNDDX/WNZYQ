@@ -622,7 +622,7 @@ cpTxt.className = 'cpd-text';
 cpTxt.textContent = '资源';
 var cpArrow = document.createElement('span');
 cpArrow.className = 'toggle-arrow';
-cpArrow.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>';
+cpArrow.innerHTML = '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>';
 cpDisp.appendChild(cpTxt); cpDisp.appendChild(cpArrow);
 cpDisp.title = '资源码';
 var cpPanel = document.createElement('div');
@@ -664,22 +664,39 @@ cd.className = 'row-btn code-slot';
 cd.style.cssText = 'font-family:monospace;letter-spacing:1px;font-weight:600;background:var(--blue1);color:#fff;border-color:var(--blue1);';
 cd.textContent = v.resourceCode;
 try { if (window.__decorateBtn) window.__decorateBtn(cd, 'key', 5); } catch (e2) { if (window.__silent) window.__silent(e2); }
-cd.title = v.resourceCode + '（点击复制并生成新码）';
+cd.title = v.resourceCode + '（点击复制资源码）';
 item.appendChild(cd);
-(function (cvObj, cdEl) {
+var rt = document.createElement('button');
+rt.type = 'button';
+rt.className = 'row-btn code-rotate';
+rt.textContent = '换码';
+rt.title = '换一个新资源码（旧码 60 天内仍可用）';
+item.appendChild(rt);
+(function (cvObj, cdEl, rtEl) {
 if (window.__permCan && !window.__permCan('products.code')) {
 cdEl.disabled = true;
 cdEl.style.cursor = 'default';
 cdEl.title = window.__permWhy ? window.__permWhy('products.code') : '该功能未开放';
+rtEl.disabled = true;
+rtEl.style.cursor = 'default';
+rtEl.title = window.__permWhy ? window.__permWhy('products.code') : '该功能未开放';
 return;
 }
 cdEl.addEventListener('click', function (ev) {
 ev.stopPropagation();
-if (cdEl.disabled || window.__issueInFlight) return;
-if (window.__btnBusy) window.__btnBusy(cdEl);
-__issueCode(cvObj, function () { if (window.__btnIdle) window.__btnIdle(cdEl); renderCodePanel(variants); });
+if (window.__codeBtnVisible && !window.__codeBtnVisible(cdEl)) return;
+if (window.__copyVariantCode) window.__copyVariantCode(cvObj);
+else if (window.__copyCodeValue) window.__copyCodeValue(cvObj.resourceCode);
 });
-})(v, cd);
+rtEl.addEventListener('click', function (ev) {
+ev.stopPropagation();
+if (window.__codeBtnVisible && !window.__codeBtnVisible(rtEl)) return;
+if (rtEl.disabled || window.__issueInFlight) return;
+if (!window.__rotateVariantCode) return;
+if (window.__btnBusy) window.__btnBusy(rtEl);
+window.__rotateVariantCode(cvObj, function () { if (window.__btnIdle) window.__btnIdle(rtEl); renderCodePanel(variants); });
+});
+})(v, cd, rt);
 } else {
 var nc = document.createElement('button');
 nc.type = 'button';

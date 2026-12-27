@@ -124,6 +124,16 @@ export async function onRequestPost(context) {
       await recordAdminLogin(env, request, row.username); /* v789：传真实账号（登录请求里没有新 cookie，反查会落成 admin） */
       await audit(env, request, '登录', '管理后台', row.username);
     } catch (e0) {}
+    /* v7.22（S-04）：**清理触发冗余** —— 原来全仓只有前台 /api/track 会调 maybeDailyCleanup，
+       站点没访客、只有管理员用后台 → 永远不清理、不归档、不写存储报告。
+       现在登录成功也顺带触发同一个每日清理（waitUntil 后台跑、失败绝不影响登录；10 分钟进程内节流 +
+       last_cleanup_date 双重幂等，多触发几次也只是多跑几片预算内的小片）。 */
+    try {
+      const job = import('../../_cleanup.js')
+        .then(function (m) { return m.maybeDailyCleanup(env); })
+        .catch(function (e1) { console.error('登录触发每日清理失败（不影响登录）:', e1 && e1.message); });
+      if (context.waitUntil) context.waitUntil(job);
+    } catch (eC) { console.error('每日清理挂载失败（不影响登录）:', eC && eC.message); }
     return json({ ok: true, username: row.username }, 200, { 'Set-Cookie': cookie });
   } catch (e) {
     // R27：错误细节只进服务端日志，对外返回通用提示（与 _middleware.js 全局错误策略对齐，避免泄露内部信息）

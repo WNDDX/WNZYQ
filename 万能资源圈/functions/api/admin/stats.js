@@ -4,23 +4,16 @@
  */
 import { bjDayEndUtcExclusive, bjDayStartUtc, bjNow, bjRangeFilter, bjToday, ensureBindingsTable, ensureSoftDelete, json, requirePerm, toUtcStamp, RETENTION_DAYS } from '../../_utils.js';
 
-/* v616：60 秒同参记忆。
-   背景：2026-11-12 线上 D1 免费额度（每日 500 万行读取）被用光，全站接口 500。
-   元凶是这个接口——它一次要跑十来条 COUNT(*)/GROUP BY 扫 stats 表，
-   而刷新一次页面/连跑几轮自动化就会把同一份统计重复算很多遍。
-   命中记忆时不碰数据库，行数读取直接归零；数据最多旧 60 秒（统计页本来就不是秒级要求）。
-   记忆键带上角色与分类范围，避免子账号读到超级管理员的口径。 */
-const __statsMemo = new Map();
-function __memoGet(k) {
-  const v = __statsMemo.get(k);
-  if (v && Date.now() - v.t < 60000) return v.d;
-  if (v) __statsMemo.delete(k);
-  return null;
-}
-function __memoSet(k, d) {
-  if (__statsMemo.size > 40) __statsMemo.clear();
-  __statsMemo.set(k, { t: Date.now(), d });
-}
+/* v7.22（LINK-01）：**已删除 v616 的 60 秒同参内存记忆 `__statsMemo`**。
+   原委：v616 为省 D1 读额度加了 60 秒同参缓存，结果后台新建/隐藏/删除资源后，
+   同一 URL 再取统计仍是旧值（`X-Stats-Cache: hit`，products=19 而 online+invisible=18 之类不自洽），
+   最长旧 60 秒；且 `clearPublicCache()` 清不到 isolate 内存里的这份 Map。
+   按老板/审计口径「**首要 correctness**」：取消 memo，每次请求实时查库。
+   （同时把响应 Cache-Control 从 `private, max-age=300` 改为 `no-store` ——
+    原值会让浏览器把统计 JSON 缓存 5 分钟，等于换了个地方继续给旧值。）
+   ⚠ 代价：统计接口每次都真打 D1（原 memo 手写注释说它是 2026-11-12 读额度耗尽的元凶）。
+     统计页不是秒级要求、也不是高频页面，接受；若日后要恢复缓存，必须做成**写接口可失效 + 跨 isolate 生效**
+     的版本号机制（如 settings 里 bump 一个 stats_ver 进缓存键），不能再用 isolate 内存 Map。 */
 
 /* ===== v788 性能修复：把"按北京日过滤"从 SQL 表达式改成"应用层算好的 UTC 区间" =====
    实测症状：数据统计页一次请求读 7,300 行 / 99,570 B / 1,382 ms，每次都全表扫。
@@ -62,13 +55,8 @@ export async function onRequestGet(context) {
 
   // 日期范围参数
   const url = new URL(request.url);
-  const __memoKey = url.searchParams.toString() + '|' + (auth.role || '') + '|' + (scopeIds ? scopeIds.join(',') : 'all') + '|d' + (hasDetail ? 1 : 0); /* v666：明细权限要进缓存键，否则同范围两个账号共用到错的那份 */
-  const __memo = __memoGet(__memoKey);
-  if (__memo) {
-    return new Response(JSON.stringify(__memo), {
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, max-age=300', 'X-Stats-Cache': 'hit' },
-    });
-  }
+  /* v7.22（LINK-01）：原 60 秒同参记忆（__statsMemoKey 命中直接返回旧值）已删除 —— 每次实时查询 */
+
   /* v788：日期参数先做格式校验（YYYY-MM-DD）。
      原来 start_date=abc 会一路算到 new Date('abc').toISOString() 抛 RangeError，
      用户看到的是"接口错误：Invalid time value"；更糟的是这类异常一旦被吞掉，
@@ -349,9 +337,9 @@ export async function onRequestGet(context) {
     recent_truncated: hasDetail ? recent.length >= recentLimit : false,
     detail: hasDetail, /* v666：false = 这个账号没有【查看明细】，前端三张表显示"没有【查看明细】权限" */
   };
-  __memoSet(__memoKey, __payload); /* v616：同一份参数 60 秒内不再重算 */
+  /* v7.22（LINK-01）：原 `__memoSet(__memoKey, __payload)` 已随内存记忆一并删除；响应也不允许被缓存 */
   return new Response(JSON.stringify(__payload), {
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, max-age=300' },
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
   });
   } catch (e) {
     return json({ ok: false, msg: '接口错误：' + (e && e.message || String(e)) }); /* v440 自诊断：线上真库错误直出 */

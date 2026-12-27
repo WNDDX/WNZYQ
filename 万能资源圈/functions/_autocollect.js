@@ -58,8 +58,10 @@ async function lockFresh(env) {
   return isFinite(t) && (Date.now() - t) < LOCK_MS;
 }
 
-/* 采一个平台：接口优先 → 页面解析 → 入库 + 盘点（与手动采集走同一套 ingestGoodsList，避免两套规则漂移） */
-export async function collectOne(env, p) {
+/* 采一个平台：接口优先 → 页面解析 → 入库 + 盘点（与手动采集走同一套 ingestGoodsList，避免两套规则漂移）
+   v7.22（S-18）：增加第 3 个参数 origin（来自触发这次自动采集的请求）——
+   自动隐藏/恢复改了 products.is_hidden 后要清公开缓存，清缓存需要站点 origin。 */
+export async function collectOne(env, p, origin) {
   const mall = String(p.mall_url || '').trim();
   if (!mall) return { id: p.id, name: p.name, ok: false, msg: '未填写商城地址' };
 
@@ -95,7 +97,8 @@ export async function collectOne(env, p) {
      先按归一化链接再按标题认人、新行写 last_seen_at、连续 2 轮没采到才自动隐藏、再出现自动恢复。 */
   const ing = await ingestGoodsList(env, { id: p.id, name: p.name }, list, {
     username: 'auto', via: via, html: pageHtml, declaredTotal: via === 'api' ? declaredTotal : 0,
-    cap: CAP, source: 'autocollect'
+    cap: CAP, source: 'autocollect',
+    origin: String(origin || '') /* v7.22（S-18）：自动隐藏/恢复后清公开缓存 */
   });
 
   try { await env.DB.prepare("UPDATE external_platforms SET last_auto_at = datetime('now') WHERE id=?").bind(p.id).run(); } catch (e) {}
@@ -126,6 +129,7 @@ export async function listAutoPlatforms(env) {
 export async function runAutoCollect(env, opt) {
   opt = opt || {};
   const budget = Number(opt.budget) > 0 ? Number(opt.budget) : BUDGET_MS;
+  const origin = String(opt.origin || ''); /* v7.22（S-18）：透传给 collectOne → 清公开缓存用 */
   const day = bjToday();
   const prev = await readState(env);
   const startIdx = (prev.day === day) ? Math.max(0, Math.min(prev.idx || 0, 1e9)) : 0;
@@ -145,7 +149,7 @@ export async function runAutoCollect(env, opt) {
   while (i < rows.length) {
     /* 至少采一个，之后按预算收手，剩下的下次访问接着来 */
     if (i > from && Date.now() - t0 > budget) break;
-    try { detail.push(await collectOne(env, rows[i])); }
+    try { detail.push(await collectOne(env, rows[i], origin)); }
     catch (e) { detail.push({ id: rows[i].id, name: rows[i].name, ok: false, msg: '采集失败：' + ((e && e.message) || '') }); }
     i++;
   }
@@ -187,9 +191,12 @@ export async function maybeAutoCollect(context, opt) {
 
   await writeSetting(env, LOCK_KEY, new Date().toISOString().slice(0, 19).replace('T', ' '));
 
+  /* v7.22（S-18）：拿触发这次自动采集的请求 origin（自动隐藏/恢复后清公开缓存用；取不到就留空跳过） */
+  const _origin = (function () { try { return new URL(context.request.url).origin; } catch (eO) { return ''; } })();
+
   const job = async function () {
     try {
-      const r = await runAutoCollect(env, { budget: opt.budget });
+      const r = await runAutoCollect(env, { budget: opt.budget, origin: opt.origin || _origin });
       out.done = r.done; out.idx = r.idx; out.total = r.total; out.added = r.added;
     } catch (e) {
       console.error('自动采集失败（不影响访问):', e && e.message);

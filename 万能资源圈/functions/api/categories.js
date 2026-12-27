@@ -8,7 +8,16 @@ import { ensureSoftDelete, json } from '../_utils.js';
 export async function onRequestGet(context) {
   const { request, env } = context;
 
-  await ensureSoftDelete(env); /* v440：先迁移软删列（线上旧库无此列，缺它接口 500） */  const cacheKey = new Request(new URL(request.url).toString()); /* v633：同上，键要与清除缓存一致 */
+  await ensureSoftDelete(env); /* v440：先迁移软删列（线上旧库无此列，缺它接口 500） */
+  /* v7.22（S-18）：缓存键只保留【真正影响结果】的查询参数（白名单）——
+     原来键 = 完整 URL（request.url），于是 `?x=随机数` 每次都生成新键并 cache.put，
+     既能拿脚本刷满边缘缓存，也让 clearPublicCache 删的裸键 '/api/categories' 永远对不上。
+     本接口结果只取决于分类数据本身（无任何查询参数会改变结果）→ 白名单为空，键固定为 origin+pathname。 */
+  const _cu = new URL(request.url);
+  const normUrl = new URL(_cu.origin + _cu.pathname);
+  const CAT_KEEP = []; /* 无查询参数影响结果；如日后新增（如 ?parent=1）须同步加这里 + clearPublicCache 的键 */
+  CAT_KEEP.forEach(function (k) { if (_cu.searchParams.has(k)) normUrl.searchParams.set(k, _cu.searchParams.get(k)); });
+  const cacheKey = new Request(normUrl.toString()); /* v633：键要与清除缓存一致 */
   const cache = caches.default;
 
   const cached = await cache.match(cacheKey);

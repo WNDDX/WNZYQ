@@ -56,8 +56,15 @@ export async function onRequestPost(context) {
 
   /* v7.8：这行可能是**冷归档**的（`{"_archived":1}`，正文在 R2 fav-cold/<gid>.json）。
      主人回来 → restore:true：从 R2 取回并**写回 D1**（自愈，下次不用再去 R2）。
-     取不到/没有 bucket 时 readSpaceDataRaw 返回 '{}' → hasData=false，等于空夹（不会 500）。 */
-  const data = readSpaceData(await readSpaceDataRaw(env, row, { restore: true }));
+     v7.22（S-07）：取不回来（没绑桶 / 读失败 / 内容不是 JSON）时 `readSpaceDataRaw` 返回 **null**。
+     这时**绝不能**回 hasData:false —— 前端拿到「服务端是空的 + 本地非空」会立刻 saveNow() 把 D1 那一行
+     覆盖成本地内容，归档里的其余收藏就永久丢了（R2 里还在，但没人再引用）。
+     所以回 503 + retry:true，让前端这次什么都不做（前端对非 200/非 ok 就是直接 return），稍后重试。 */
+  const raw = await readSpaceDataRaw(env, row, { restore: true });
+  if (raw === null) {
+    return json({ ok: false, retry: true, code: 'RESTORE_FAILED', msg: '收藏内容暂时读取失败，请稍后重试' }, 503);
+  }
+  const data = readSpaceData(raw);
   const hasData = data.boxes.length > 0 || data.subs.length > 0;
   const updatedAt = (row && row.updated_at) || now;
 

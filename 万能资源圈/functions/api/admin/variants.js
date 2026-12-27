@@ -4,7 +4,7 @@
  * POST /api/admin/variants                   → 新增类型
  * body: { productId, name, desc, img, video, contactUrl, sort, resourceCode, resourceContent, isHidden }
  */
-import { json, requireAuth, requirePerm, productScopeOk, readJSON, cleanVariant, ensureVariantColumns, ensureBindingsTable, ensureCodeIssuesTable } from '../../_utils.js';
+import { clearPublicCache, json, requireAuth, requirePerm, productScopeOk, readJSON, cleanVariant, ensureVariantColumns, ensureBindingsTable, ensureCodeIssuesTable } from '../../_utils.js';
 import { visibleCode, parsePerms } from '../../_perms.js';
 import { checkPrice, checkSort, checkBindLimit, failBody } from '../../_validate.js';
 
@@ -149,6 +149,9 @@ export async function onRequestPost(context) {
     )
     .run();
 
+  /* v7.22（S-18）：新建类型后公开缓存必须失效 —— 原来只有【改/删】清，新类型要等
+     /api/products 20 秒 / 单品详情靠请求时重算，后台已显示、前台看不到。 */
+  try { await clearPublicCache(request); } catch (eC) {}
   try { const { audit } = await import('../../_utils.js'); await audit(env, request, '新增类型', name); } catch (e) {}
   return json({ ok: true, id: r.meta.last_row_id });
   } catch (e1) { return json(failBody('新增类型', e1, '新增类型失败，请稍后重试'), 500); }

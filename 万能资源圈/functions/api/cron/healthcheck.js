@@ -23,10 +23,16 @@
  *     · 或自建一个只有 6 行的 Worker + Cron Trigger 反过来 fetch 这个地址
  *
  * 参数：
- *   ?op=status   只看最近状态和最近 10 条告警，**不做检查**（给人和脚本看）
+ *   ?op=status   只看最近状态和最近 10 条告警，**不做检查**（给人和脚本看；v7.22 起要管理员登录）
  *   ?force=1     立刻检查一次，无视 4 分钟节流（要管理员登录，防止外人刷）
  *
- * 安全：
+ * 安全（v7.22 · S-25 收口）：
+ *   · `op=status` 带最近 10 条告警原文（内部错误文案）→ **必须管理员登录**，否则 401 JSON；
+ *     外部定时器只打不带 op 的触发口（它只看 200/ready，不需要原文）。
+ *   · 匿名触发（外部免费定时器，没有 cookie）**返回体不打内部文案**：只给 ready / fails / 状态码 +
+ *     一句「正常 / 服务异常」；详细 msg 只在管理员登录时返回。
+ *   · 可选口令：在 CF 配了环境变量 `CRON_KEY` 时，非管理员触发必须带 `?key=` 或 `X-Cron-Key`；
+ *     没配则维持原样（当前线上没有配、外部定时器也就无 cookie 可带）→ 保留公开 GET 触发。
  *   · 公开 GET 只做只读自检 + 节流内的两三次小查询，无法被用来放大攻击；
  *   · 不返回任何密钥、cookie、表内容；
  *   · 响应带 Cache-Control: no-store，避免被 CDN 缓存成假状态。
@@ -231,7 +237,16 @@ async function main(context) {
 
   const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
 
+  /* v7.22（S-25）：先看有没有管理员登录态。getAuthAdmin 在**没有 cookie 时一个查询都不发**
+     （外部定时器/匿名调用零成本），所以这里可以无条件取一次，后面按 reveal 决定给不给细节。 */
+  const admin = await getAuthAdmin(env, request).catch(() => null);
+  const reveal = !!admin;
+
   if (url.searchParams.get('op') === 'status') {
+    /* v7.22（S-25）：状态详情带最近 10 条告警原文（内部错误文案）→ 必须管理员登录。
+       外部定时器只打不带 op 的触发口（见 docs/告警配置.md），不走这条；
+       后台/人肉排障用的是带 cookie 的浏览器，照常能看。 */
+    if (!admin) return json({ ok: false, msg: '查看状态需要先登录后台' }, 401, headers);
     const res = await statusOnly(env);
     /* 状态接口也要 no-store，否则外部定时器读到旧状态会误判 */
     res.headers.set('Cache-Control', 'no-store');
@@ -239,9 +254,14 @@ async function main(context) {
   }
 
   const force = url.searchParams.get('force') === '1';
-  if (force) {
-    const who = await getAuthAdmin(env, request).catch(() => null);
-    if (!who) return json({ ok: false, msg: '强制自检需要先登录后台' }, 401, headers);
+  if (force && !admin) return json({ ok: false, msg: '强制自检需要先登录后台' }, 401, headers);
+
+  /* v7.22（S-25）：可选外部口令。配了 `CRON_KEY` 环境变量就要求 `?key=` / `X-Cron-Key` 一致；
+     没配（现状）保持公开 GET 触发 —— 外部免费定时器没有 cookie 也没法带密钥。 */
+  const cronKey = (env.CRON_KEY == null) ? '' : String(env.CRON_KEY);
+  if (cronKey && !admin) {
+    const given = String(url.searchParams.get('key') || request.headers.get('X-Cron-Key') || '');
+    if (given !== cronKey) return json({ ok: false, msg: '缺少外部定时口令' }, 401, headers);
   }
 
   const prev = await readState(env);
@@ -254,7 +274,10 @@ async function main(context) {
       ready: prev.ready,
       fails: prev.fails,
       skipped: 'throttle',
-      msg: prev.ready ? '正常（' + Math.round((now - prev.at) / 1000) + ' 秒前刚查过）' : (ALERT_PREFIX + '健康检查异常（' + Math.round((now - prev.at) / 1000) + ' 秒前的结果）：' + (prev.err || '')),
+      /* 匿名调用不吐内部文案（v7.22 · S-25）：只给「正常 / 服务异常」 */
+      msg: reveal
+        ? (prev.ready ? '正常（' + Math.round((now - prev.at) / 1000) + ' 秒前刚查过）' : (ALERT_PREFIX + '健康检查异常（' + Math.round((now - prev.at) / 1000) + ' 秒前的结果）：' + (prev.err || '')))
+        : (prev.ready ? '正常' : '服务异常'),
       lastAlertAt: prev.alertAt ? bjFromMs(prev.alertAt) : '',
       recorded: false,
     }, 200, headers);
@@ -303,9 +326,12 @@ async function main(context) {
     status: r.status,
     ms: r.ms,
     recorded,
-    msg: r.ok
-      ? (alertMsg || '正常')
-      : (recorded ? (ALERT_PREFIX + alertMsg) : (ALERT_PREFIX + '健康检查失败第 ' + fails + ' 次（未到告警阈值 ' + FAIL_THRESHOLD + '）：' + (r.err || ''))),
+    /* v7.22（S-25）：只有管理员登录才回详细 msg（含内部错误文案）；匿名只给「正常 / 服务异常」 */
+    msg: reveal
+      ? (r.ok
+        ? (alertMsg || '正常')
+        : (recorded ? (ALERT_PREFIX + alertMsg) : (ALERT_PREFIX + '健康检查失败第 ' + fails + ' 次（未到告警阈值 ' + FAIL_THRESHOLD + '）：' + (r.err || ''))))
+      : (r.ok ? '正常' : '服务异常'),
     lastAlertAt: alertAt ? bjFromMs(alertAt) : '',
   }, 200, headers);
 }

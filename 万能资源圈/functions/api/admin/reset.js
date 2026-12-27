@@ -32,6 +32,10 @@
  *   还得再写一套失败清理逻辑。收益（可回滚）不抵复杂度，本轮不做；真需要回滚就走 D1 的备份导出。
  */
 import { json, requirePerm, readJSON, verifyPassword, audit, clearPublicCache, CONTACT_BUTTON_DEFAULTS } from '../../_utils.js';
+/* v7.22（S-22）：dbBatch 不再自留副本 —— 直接用 `_cleanup.js` 的**唯一实现**
+   （同名同签名：有 DB.batch 用 batch（隐式事务、尽量原子），没有则逐条 run，失败照常抛出）。
+   本文件原来那份 55-60 行的本地副本已删除，口径与「彻底删除/批量」那条链保持一份。 */
+import { dbBatch } from '../../_cleanup.js';
 
 /* 表名白名单守卫：TABLES 是写死的常量，但既然要拼进 SQL，落笔前再校验一次，
    以后有人把它改成动态来源（比如从请求里取表名）也不会变成 SQL 注入。 */
@@ -40,24 +44,6 @@ const IDENT_OK = /^[a-z_][a-z0-9_]*$/;
 /* 需要一并重置自增 id 的表（新数据从 1 开始，便于比对测试结果）。
    注意：必须和下面 TABLES 里的表名一致，否则 batch 里那条 `sqlite_sequence` 会删不到东西。 */
 const SEQ_TABLES = ['products', 'product_variants', 'categories', 'stats', 'external_goods', 'external_platforms'];
-
-/**
- * 执行一组语句，尽量原子。
- *
- * D1 运行时提供 `DB.batch()`：多条语句在一个隐式事务里执行，任一失败整体回滚——这是本仓库唯一
- * 可靠的原子手段（见 _utils.js `ensureThumbOk`，全仓也只有那一处在用）。本地测试/旧运行时不提供
- * batch 时退化成逐条执行：此时**没有**原子性，但失败会照常抛出，由调用方记成失败——绝不吞掉。
- *
- * @param {object} env Workers 环境（要有 env.DB）
- * @param {Array} stmts 已 bind 好的 D1PreparedStatement 数组
- * @returns {Promise<Array>} 每条语句的执行结果（含 meta.changes）
- */
-async function dbBatch(env, stmts) {
-  if (typeof env.DB.batch === 'function') return await env.DB.batch(stmts);
-  const out = [];
-  for (const s of stmts) out.push(await s.run());
-  return out;
-}
 
 export async function onRequestPost(context) {
   const { env, request } = context;

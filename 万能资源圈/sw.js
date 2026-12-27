@@ -4,16 +4,40 @@
  *  - 页面导航（index/shop/admin/error）→ **完全不拦截**，交还浏览器原生请求（v788，见下方 fetch 里
  *    的详细注释与实测数据：SW 转发会把整页解码后再跨进程交给页面，热加载 transferSize 涨 2~7 倍）。
  *    页面级缓存由 _headers 的 `no-cache, must-revalidate` + 条件请求（304 零字节）负责，全站四页同口径。
+ *    （唯一例外：导航**网络失败**时回落站内 /error.html 离线兜底，v712 老板拍板。）
  *  - JS / CSS（业务代码频繁改动）→ 网络优先：每次校验拿最新，断网才回缓存。
- *  - 图片等其他静态资源 → 缓存优先 + 后台更新（减少弱网条件下的请求往返）。
+ *  - 图片等**可安全缓存的静态资源** → 缓存优先 + 后台更新（减少弱网条件下的请求往返）。
  *  - /api/ 一律不缓存，始终走网络。
- *  - 任何非 200、或内容类型为 HTML 的 /assets 响应一律不缓存（防止错误页伪装成脚本/样式）。
+ *  - 任何非 200、或内容类型为 HTML 的响应一律不缓存（防止错误页伪装成脚本/样式）。
+ *
+ * ── v7.22（S-16）：只缓存「能安全缓存的静态资源」，并给缓存桶一个上限 ──────────────
+ *   原来 fetch 把 `/api/` 之外的**所有**同源 GET 都写进 Cache Storage：`/img/` 的图、
+ *   `/img/videos/` 的视频、`/files/` 的下载附件全算，没有体积/类型上限、没有淘汰 →
+ *   用户设备上的 Cache Storage 只增不减（看过的图/下过的附件都留着，只有换 CACHE_NAME 才清）。
+ *   现在：
+ *     · 只接管 `/assets/`（JS/CSS/字体…）与 `/img/`（图片）；
+ *     · **不碰** `/files/` 下载文件、`/img/videos/`、扩展名 `.mp4/.webm/.mov/.m4v`，
+ *       以及 `content-type` 为 `video/`、`audio/`、`application/octet-stream`、
+ *       `application/pdf`、`application/zip`（等压缩包）的响应 → 直接 return，交给浏览器原生处理；
+ *     · 单条上限 `MAX_CACHE_BYTES`（声明了 content-length 时按它卡），条目上限 `MAX_CACHE_ENTRIES`
+ *       （超了从最旧的开始淘汰，离线兜底那 3 个文件永不淘汰）；`CACHE_NAME` 升到 `wnzyq-v722`。
  */
 /* 变更说明统一维护在《规范》【修订记录】；本文件只保留运行所需代码与最新一条摘要。
+   v7.22：只缓存可安全缓存的静态资源（/assets/、/img/ 小图），不缓存 /files/ 与视频；单条与总条目有上限。
    v788：导航请求不再拦截（修热加载 transferSize 涨 2~7 倍），putCache 补 return（缓存写入以前是假的）。
    v712：导航网络失败 → 回落站内 /error.html（离线兜底，老板 2026-12-24 拍板）；install 只预缓存离线错误页最小集合。
    v7.13：品牌图标统一 /api/brand-icon，离线预缓存去掉包内 logo.png 两项（包内图片已下线）。 */
-const CACHE_NAME = 'wnzyq-1798282531032';
+const CACHE_NAME = 'wnzyq-1798388156159';
+
+/* v7.22（S-16）：缓存上限 —— 单条响应体积上限 / 缓存条目总数上限。
+   单条 1MB：JS/CSS（最大 shop.js 约 580KB 未压缩）能进缓存，而视频/大附件这类几十 MB 的绝进不来
+   （它们本来也已被类型与路径规则挡在门外，这里是第三道闸）。 */
+const MAX_CACHE_BYTES = 1024 * 1024;
+const MAX_CACHE_ENTRIES = 240;
+/* 视频扩展名：不缓存（/img/videos/ 下按扩展名直出，content-type 也是 video/，这里双保险） */
+const BAD_EXT_RE = /\.(mp4|webm|mov|m4v)$/i;
+/* 下载/媒体/二进制类 content-type：不缓存 */
+const BAD_CT_RE = /^(?:video\/|audio\/|application\/(?:octet-stream|pdf|zip|x-rar-compressed|x-7z-compressed|x-tar|gzip))/i;
 
 /* v712：离线兜底预缓存清单——只放【错误页那一页能用上的】最小集合（5 个，约 70KB）：
    - /error.html：离线兜底页本体（导航失败时回给浏览器的那一张）
@@ -67,15 +91,55 @@ self.addEventListener('activate', function (event) {
   );
 });
 
-// 判断响应是否可缓存：必须 200，且 /assets 下的脚本/样式绝不允许是 HTML（防止缓存错误页）
+/** 请求 URL 的路径部分（同源，去掉查询串） */
+function pathOf(url) {
+  try { return new URL(url, self.location.origin).pathname || ''; } catch (e) {
+    return String(url || '').split('?')[0];
+  }
+}
+
+/* v7.22（S-16）：这个请求该不该由 SW 接管？
+   只有 /assets/（JS/CSS/字体…）与 /img/（图片）接管；
+   /api/、/files/（下载附件）、/img/videos/ 与视频扩展名一律不接管 —— 直接 return，
+   让浏览器原生发请求（大文件流式下载不绕 SW，也不会被写进 Cache Storage）。 */
+function isCacheableRequest(req) {
+  var path = pathOf(req.url);
+  if (!path) return false;
+  if (path.indexOf('/api/') === 0) return false;
+  if (path.indexOf('/files/') === 0) return false;
+  if (path.indexOf('/img/videos/') === 0) return false;
+  if (BAD_EXT_RE.test(path)) return false;
+  if (path.indexOf('/assets/') === 0) return true;
+  if (path.indexOf('/img/') === 0) return true;
+  return false;
+}
+
+/* 判断响应是否可缓存：必须 200；HTML 一律不缓存；视频/下载/二进制类型不缓存；超体积不缓存。 */
 function isCacheable(req, res) {
   if (!res || res.status !== 200 || res.type === 'opaque') return false;
-  var url = (req.url || '').split('?')[0];
-  if (/\/assets\//.test(url) || /\.(js|css)($|\?)/.test(url)) {
-    var ct = res.headers.get('content-type') || '';
-    if (/text\/html/i.test(ct)) return false;
-  }
+  var path = pathOf(req.url);
+  if (BAD_EXT_RE.test(path)) return false;
+  var ct = String(res.headers.get('content-type') || '').toLowerCase();
+  if (BAD_CT_RE.test(ct)) return false;
+  if (/text\/html/i.test(ct)) return false;
+  /* 声明了 content-length 就按它卡（超限的大图不进缓存）；没声明（分块/函数直出）时靠类型白名单兜底 */
+  var len = Number(res.headers.get('content-length') || 0);
+  if (len > MAX_CACHE_BYTES) return false;
   return true;
+}
+
+/* v7.22（S-16）：条目数上限 —— 超了从最旧的开始淘汰；离线兜底那 3 个文件永不淘汰。 */
+function pruneCache(cache) {
+  return cache.keys().then(function (reqs) {
+    if (!reqs || reqs.length <= MAX_CACHE_ENTRIES) return null;
+    var extra = reqs.length - MAX_CACHE_ENTRIES;
+    var dels = [];
+    for (var i = 0; i < reqs.length && dels.length < extra; i++) {
+      if (OFFLINE_PRECACHE.indexOf(pathOf(reqs[i].url)) !== -1) continue;
+      dels.push(cache.delete(reqs[i]));
+    }
+    return Promise.all(dels);
+  }).catch(function () { return null; });
 }
 
 /* v788 修：这里原来**丢掉了 cache.put 的 Promise** ——
@@ -85,11 +149,12 @@ function isCacheable(req, res) {
    写缓存就被中断。实测后果：多次访问后 Cache Storage 里只有零星几张图，
    **0 个 HTML / 0 个 JS / 0 个 CSS** —— 所谓"离线可用"其实是 Chromium 的 HTTP 磁盘缓存
    在 stale 回退，换设备/清缓存后离线能力为零（deep-runtime 实测）。
-   补上 return，缓存才真的写进去，SW 的离线能力才是真的。 */
+   补上 return，缓存才真的写进去，SW 的离线能力才是真的。
+   v7.22：写完顺手按条目上限淘汰最旧的（pruneCache）。 */
 function putCache(req, res) {
   var clone = res.clone();
   return caches.open(CACHE_NAME).then(function (cache) {
-    return cache.put(req, clone);
+    return cache.put(req, clone).then(function () { return pruneCache(cache); });
   });
 }
 
@@ -186,6 +251,10 @@ self.addEventListener('fetch', function (event) {
     );
     return;
   }
+
+  /* v7.22（S-16）：其余同源 GET 只有「可安全缓存的静态资源」才接管（见 isCacheableRequest）。
+     /files/ 下载文件、视频、以及其它非静态资源一律直接 return —— 交还浏览器原生请求。 */
+  if (!isCacheableRequest(req)) return;
 
   // R298：图片 / 字体 / 其它静态资源 → 缓存优先 + 后台更新
   // v797（纯注释修正，逻辑零改动）：原来是「缓存命中直接返回，不发网络请求」——**这是错的**。

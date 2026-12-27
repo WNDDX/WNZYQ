@@ -6,7 +6,7 @@
  *   platform.save / platform.del
  *   goods.list / goods.add / goods.del / goods.use / import / find.one / probe / collect / reconcile…
  */
-import { ensureAdminUsers, json, readJSON, requireAuth, requirePerm, audit } from '../../_utils.js';
+import { clearPublicCache, ensureAdminUsers, json, readJSON, requireAuth, requirePerm, audit } from '../../_utils.js';
 import { parsePerms } from '../../_perms.js';
 import { checkHttpUrl } from '../../_validate.js';
 
@@ -615,7 +615,8 @@ export async function onRequestPost(context) {
          （一次偶然没采到/只抓了一页就藏）。现在统一走 ingestGoodsList。 */
       const _ing = await ingestGoodsList(env, { id: pid, name: p.name, auto_hide: p.auto_hide }, list, {
         username: auth0.username, via: via, html: pg.text, declaredTotal: via === 'api' ? apiTotal : 0,
-        cap: 120, source: 'collect'
+        cap: 120, source: 'collect',
+        origin: (function () { try { return new URL(request.url).origin; } catch (eO) { return ''; } })()
       });
       const added = _ing.added;
       const dup = _ing.dup;
@@ -1089,7 +1090,8 @@ export async function ingestGoodsList(env, pf, list, opt) {
     listLen: items.length,
     declaredTotal: Number(opt.declaredTotal) || declaredTotalFromHtml(opt.html || '', items.length),
     autoHide: autoHide,
-    explicitGone: goneSeen
+    explicitGone: goneSeen,
+    origin: opt.origin || '' /* v7.22（S-18）：自动隐藏/恢复后清公开缓存要用 */
   });
   out.partial = rec.partial;
   out.partial_reason = rec.partial_reason || '';
@@ -1237,6 +1239,11 @@ export async function reconcilePlatform(env, pid, seenIds, opt) {
         } catch (eH) { out.sync_errors.push('隐藏采集#' + x.id + '：' + ((eH && eH.message) || '未知错误')); }
       }
     }
+  }
+  /* v7.22（S-18）：本轮真的自动隐藏/恢复了上架资源 → products.is_hidden 变了，公开缓存必须失效
+     （原来只改库不清缓存，前台最长按 max-age 旧 20 秒~5 分钟）。origin 由调用方传入（无 request 时留空跳过）。 */
+  if ((out.restored || out.auto_hidden) && opt && opt.origin) {
+    try { await clearPublicCache(opt.origin); } catch (eC) { /* 清缓存失败不影响采集结果 */ }
   }
   return out;
 }

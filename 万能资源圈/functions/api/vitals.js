@@ -16,15 +16,29 @@
  *   ③ 所有字符串截断（path 200）
  *   ④ 失败一律返回 200 —— 前端是 sendBeacon，返 500 只会让它重试
  *   ⑤ 不存明文 IP，只存哈希前 16 位（够判"同一台设备"，又不留 PII）
+ *   ⑥ v7.22（S-11）：整包上限 `MAX_BODY_BYTES` —— 超大 body 直接 413 拒收；只认上面那几个已知字段，
+ *      其它字段一律忽略（不建表、不加列、不存任意文本）。
  *
- * 保留：90 天（在 admin 查询里顺手清理，不额外开定时任务）。
+ * 保留：60 天（统一走 `_cleanup.js` 的 SIMPLE_TABLES，`web_vitals(created_at)`）。
  */
-import { json, readJSON, rateLimit } from '../_utils.js';
+import { json, rateLimit } from '../_utils.js';
 
 const RATE_PER_MIN = 30;
 const MAX_LCP = 120000, MAX_CLS = 10, MAX_INP = 120000, MAX_TTFB = 120000, MAX_FCP = 120000;
+const MAX_BODY_BYTES = 4 * 1024; /* v7.22（S-11）：正常一条 ~150B，4KB 足够 */
 
 function cut(s, n) { return String(s == null ? '' : s).slice(0, n); }
+
+/* v7.22（S-11）：有上限地读 JSON —— 先看 content-length，再按文本长度卡一次；超限交给调用方回 413。 */
+async function readBoundedJson(request, maxBytes) {
+  const cl = Number(request.headers.get('content-length') || 0);
+  if (isFinite(cl) && cl > maxBytes) return { tooBig: true, data: {} };
+  let txt = '';
+  try { txt = await request.text(); } catch (e) { return { tooBig: false, data: {} }; }
+  if (txt && txt.length > maxBytes) return { tooBig: true, data: {} };
+  if (!txt) return { tooBig: false, data: {} };
+  try { return { tooBig: false, data: JSON.parse(txt) }; } catch (e) { return { tooBig: false, data: {} }; }
+}
 /* 数值校验：非数字/负数/超出物理上限 → 0（0 表示"没测到"，统计时会被排除） */
 function num(v, max) {
   const n = Number(v);
@@ -47,7 +61,9 @@ export async function onRequestPost(context) {
   try {
     /* v7.12（B-12）：公开写接口挂 IP 级限流（60 次/分钟；原来连发 40 次 0 个 429） */
     if (!rateLimit(request, 'vitals', 60)) return json({ ok: true, skipped: 'rate' });
-    const body = await readJSON(request);
+    const rd = await readBoundedJson(request, MAX_BODY_BYTES);
+    if (rd.tooBig) return json({ ok: false, msg: '上报内容过大' }, 413); /* v7.22（S-11）：超大 body 直接拒 */
+    const body = rd.data || {};
 
     const lcp = num(body.lcp, MAX_LCP);
     const cls = num(body.cls, MAX_CLS);
@@ -57,7 +73,8 @@ export async function onRequestPost(context) {
     /* 一个都没测到就别入库了（有些浏览器禁了 PerformanceObserver） */
     if (!lcp && !cls && !inp && !fcp && !ttfb) return json({ ok: true, skipped: 'empty' });
 
-    const path = cut(body.path, 200) || '/';
+    let path = cut(body.path, 200) || '/';
+    if (path.charAt(0) !== '/') path = '/'; /* v7.22（S-11）：只收站内路径（没有前导 / 的当根路径） */
     const vw = Math.min(4000, Math.max(0, parseInt(body.vw, 10) || 0));
     const conn = cut(body.conn, 20);
     const iph = hashIp(request.headers.get('CF-Connecting-IP') || 'unknown');

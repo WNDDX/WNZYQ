@@ -151,11 +151,30 @@ export async function onRequestGet(context) {
     } catch (eM) { /* 脱敏失败按原文返回 */ }
   }
 
+  /* v7.22（S-14）：带上存储水位报告 + 告警 —— `_cleanup.js` 每天写 `settings.storage_report` /
+     `storage_alert`，此前**全仓没有任何读取方**（护栏写得出、看不见）。
+     这里原样回传，前端（系统体检）之后可直接显示；解析失败 / 键不存在一律给 null，
+     且只在本接口（已 requirePerm('info.view') 登录态）返回，未登录拿不到。 */
+  let storageReport = null;
+  let storageAlert = null;
+  try {
+    const rs = await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('storage_report', 'storage_alert')").all();
+    for (const r of ((rs && rs.results) || [])) {
+      let v = null;
+      try { v = r.value ? JSON.parse(r.value) : null; } catch (eJ) { v = null; }
+      if (r.key === 'storage_report') storageReport = v;
+      else if (r.key === 'storage_alert') storageAlert = v;
+    }
+  } catch (eStore) { /* 读不到就给 null，不影响信息中心原有字段 */ }
+
   return json({
     ok: true,
     lastSeen: last,
     delta: { view: (dView && dView.n) || 0, contact: (dContact && dContact.n) || 0, unlock: (dUnlock && dUnlock.n) || 0, favorite: (dFav && dFav.n) || 0, bind: (dBind && dBind.n) || 0, login: (dLogin && dLogin.n) || 0, audit: (dAudit && dAudit.n) || 0 },
     today: { view: (tView && tView.n) || 0, contact: (tContact && tContact.n) || 0, unlock: (tUnlock && tUnlock.n) || 0, favorite: (tFav && tFav.n) || 0, bind: (tBind && tBind.n) || 0 },
+    /* v7.22（S-14）：存储水位/告警（可能为 null = 清理链还没写过或解析失败） */
+    storage_report: storageReport,
+    storage_alert: storageAlert,
     /* pid 只在服务端用于范围过滤，不下发（对外字段与改前完全一致） */
     recent: rows.map(function (r) { return { at: r.at, type: r.type, who: r.who, region: r.region, title: r.title, extra: r.extra, unread: r.unread }; }),
     serverNow: new Date().toISOString()

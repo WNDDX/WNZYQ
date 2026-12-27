@@ -2962,7 +2962,7 @@ reset(); return;
 }
 if (cmsg) cmsg.className = 'imp-lead';
 setMsg((moreClean > 0)
-? '已清理 ' + (d.deleted || 0) + ' 个文件（单次上限 100 个，还有 ' + moreClean + ' 个，可再点一次继续清理）'
+? '已清理 ' + (d.deleted || 0) + ' 个文件（单次上限 ' + (d.limit || 12) + ' 个，还有 ' + moreClean + ' 个，可再点一次继续清理）'
 : '已清理 ' + (d.deleted || 0) + ' 个文件');
 if (window.showToast) window.showToast('已清理 ' + (d.deleted || 0) + ' 个无用文件', 'success');
 reset();

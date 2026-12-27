@@ -607,13 +607,13 @@ window.showAlert = function (msg, title) {
 try {
 var mask = document.createElement('div');
 mask.className = 'modal-mask alert-mask open';
-mask.style.cssText = 'position:fixed;inset:0;background:var(--overlay-modal, rgba(0,0,0,0.76));z-index:10060;display:flex;align-items:center;justify-content:center;padding:16px;';
+mask.style.cssText = 'position:fixed;inset:0;background:var(--overlay-modal, rgba(0,0,0,0.76));display:flex;align-items:center;justify-content:center;padding:16px;';
 mask.innerHTML =
-'<div class="modal-box" style="background:var(--card-bg);border-radius:12px;width:100%;max-width:var(--modal-w-md);padding:24px 22px;position:relative;text-align:center;max-height:min(88vh,88dvh);overflow-y:auto;min-height:auto;">' +
+'<div class="modal-box" style="background:var(--card-bg);border-radius:12px;width:100%;max-width:var(--modal-w-md);padding:24px;position:relative;text-align:center;max-height:min(88vh,88dvh);overflow-y:auto;min-height:auto;">' +
 '<button type="button" class="modal-close-x" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
 '<div class="modal-title" style="font-size:18px;color:var(--text);margin-bottom:14px;letter-spacing:1px;padding:0 32px;text-align:center;"></div>' +
 '<div class="alert-body" style="font-size:14px;color:var(--text-light);line-height:1.7;word-break:break-word;overflow-wrap:anywhere;margin-bottom:20px;text-align:center;"></div>' +
-'<div style="display:flex;"><button type="button" class="alert-ok" style="flex:1;border:none;border-radius:10px;height:46px;padding:0;background:var(--blue1);color:var(--text-on-brand);font-size:16px;font-weight:600;cursor:pointer;letter-spacing:1.2px;transition:transform var(--dur-fast) var(--ease-press), opacity var(--dur-fast) var(--ease-press);box-shadow:var(--shadow-blue); /* v293（用户 10-04 02:14）：044JS生成阴影收归5档→0 2px 6px rgba(30,136,229,0.25)改var(--shadow-blue) */ -webkit-tap-highlight-color:transparent;">确定</button></div>' +
+'<div style="display:flex;"><button type="button" class="alert-ok" style="flex:1;border:none;border-radius:10px;height:var(--btn-h,36px);padding:0 12px;background:var(--blue1);color:var(--text-on-brand);font-size:16px;font-weight:600;cursor:pointer;letter-spacing:1.2px;transition:transform var(--dur-fast) var(--ease-press), opacity var(--dur-fast) var(--ease-press);box-shadow:var(--shadow-blue); /* v293（用户 10-04 02:14）：044JS生成阴影收归5档→0 2px 6px rgba(30,136,229,0.25)改var(--shadow-blue) */ -webkit-tap-highlight-color:transparent;">确定</button></div>' +
 '</div>';
 var titleEl = mask.querySelector('.modal-title');
 var bodyEl = mask.querySelector('.alert-body');

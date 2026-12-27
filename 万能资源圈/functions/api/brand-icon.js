@@ -15,8 +15,16 @@
  *       - 任何失败（取不到/非图/过大/SSRF 拒绝/超时）→ 一律回落默认圆形徽标，绝不 500。
  *   · SVG 内不插入任何用户字符串（mime 走白名单正则、图片走 base64），无 XML 注入面。
  *   · `?v=` 仅用于缓存破坏，忽略其值。
- *   · 缓存：public, max-age=0, must-revalidate（v7.14：logo 图不带 ?v 与 preload 同 URL，改图后重开即校验取新）；x-content-type-options: nosniff。
+ *   · 缓存：public, max-age=300, must-revalidate + ETag（v7.22 · S-17/S-23）+ x-content-type-options: nosniff。
+ *     v7.22：原来 `max-age=0, must-revalidate` 且**没有 ETag** → 每个页面加载（favicon/logo/preload 好几次）
+ *     都回源读一次 D1，自定义 logo 还要再 fetch 一次（读放大）。
+ *     现在：`max-age=300` 浏览器侧短缓存 5 分钟；ETag = hash(shop_name + shop_logo)（**稳定**，不含随机/时间），
+ *     带 `If-None-Match` 命中直接回 304 无 body（连自定义 logo 的回源 fetch 都省掉）。
+ *     改 logo / 改站名时：后台保存设置会走 `clearPublicCache` 清边缘缓存，前端 `?v=` 版本号也随之变 → 立刻换新。
+ *     `?img=1`（前台 logo 图用）与 `?v=` 都只当查询参数忽略，行为不变。
  */
+import { shortDigest } from '../_utils.js';
+
 const MAX_BYTES = 400 * 1024;
 const FETCH_TIMEOUT_MS = 5000;
 const MAX_REDIRECTS = 3;
@@ -228,16 +236,45 @@ async function loadCustomLogo(logoRaw, siteOrigin) {
   }
 }
 
-function svgResponse(svg) {
-  return new Response(svg, {
-    status: 200,
-    headers: {
-      'Content-Type': 'image/svg+xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=0, must-revalidate',
-      'X-Content-Type-Options': 'nosniff',
-      'Content-Length': String(svg.length)
-    }
-  });
+/* ===== v7.22（S-17/S-23）：稳定 ETag + 304 条件请求 + 5 分钟短缓存 ===== */
+const CACHE_CONTROL = 'public, max-age=300, must-revalidate';
+
+/** 稳定 ETag：只由 settings 的 shop_name + shop_logo 决定（不含随机/时间）→ 同一份配置必得同一个值。 */
+function etagOf(shopName, logoRaw) {
+  return 'W/"' + shortDigest(String(shopName || '') + '\n' + String(logoRaw || '')) + '"';
+}
+
+/** If-None-Match 命中？（弱比较；兼容逗号分隔列表与 `*`） */
+function etagHit(request, etag) {
+  const raw = String(request.headers.get('If-None-Match') || '');
+  if (!raw) return false;
+  if (raw.trim() === '*') return true;
+  const target = String(etag || '').replace(/^W\//, '');
+  for (const part of raw.split(',')) {
+    if (part.trim().replace(/^W\//, '') === target) return true;
+  }
+  return false;
+}
+
+function svgResponse(svg, etag) {
+  const headers = {
+    'Content-Type': 'image/svg+xml; charset=utf-8',
+    'Cache-Control': CACHE_CONTROL,
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Length': String(svg.length)
+  };
+  if (etag) headers['ETag'] = etag;
+  return new Response(svg, { status: 200, headers });
+}
+
+/** 304 无 body：只回缓存相关的头（ETag / Cache-Control / nosniff） */
+function notModified(etag) {
+  const headers = {
+    'Cache-Control': CACHE_CONTROL,
+    'X-Content-Type-Options': 'nosniff'
+  };
+  if (etag) headers['ETag'] = etag;
+  return new Response(null, { status: 304, headers: headers });
 }
 
 export async function onRequestGet(context) {
@@ -245,18 +282,27 @@ export async function onRequestGet(context) {
     const { env, request } = context;
     const url = new URL(request.url);
     let logoRaw = '';
+    let shopName = '';
+    /* v7.22：一次查询把 shop_logo 与 shop_name 一起读出来（ETag 的输入就是这两个键） */
     try {
-      const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'shop_logo'").first();
-      logoRaw = String((row && row.value) || '').trim().slice(0, 500);
-    } catch (eDb) { logoRaw = ''; }
+      const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key IN ('shop_logo','shop_name')").all();
+      for (const r of (results || [])) {
+        if (r.key === 'shop_logo') logoRaw = String(r.value || '').trim().slice(0, 500);
+        else if (r.key === 'shop_name') shopName = String(r.value || '').trim().slice(0, 100);
+      }
+    } catch (eDb) { logoRaw = ''; shopName = ''; }
 
-    if (LEGACY_LOGOS.indexOf(logoRaw) !== -1) return svgResponse(defaultSvg());
+    const etag = etagOf(shopName, logoRaw);
+    /* 条件请求先判：命中直接 304（无 body）—— 自定义 logo 的回源 fetch 也省掉了 */
+    if (etagHit(request, etag)) return notModified(etag);
+
+    if (LEGACY_LOGOS.indexOf(logoRaw) !== -1) return svgResponse(defaultSvg(), etag);
     const got = await loadCustomLogo(logoRaw, url.origin);
-    if (!got) return svgResponse(defaultSvg());
-    return svgResponse(customSvg(got.mime, got.b64));
+    if (!got) return svgResponse(defaultSvg(), etag);
+    return svgResponse(customSvg(got.mime, got.b64), etag);
   } catch (e) {
     /* 任何异常都绝不 500：回落默认圆形徽标 */
-    return svgResponse(defaultSvg());
+    return svgResponse(defaultSvg(), '');
   }
 }
 

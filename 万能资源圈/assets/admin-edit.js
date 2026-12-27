@@ -1128,12 +1128,13 @@ var codeSpan = document.createElement('span');
 codeSpan.className = 'v-code-group';
 codeSpan.style.cssText = 'display:inline-flex;align-items:center;gap:6px;flex-shrink:0;';
 if (v.resourceCode && v.resourceCode.trim()) {
+
 var codeBtn = document.createElement('button');
 codeBtn.type = 'button';
 codeBtn.className = 'row-btn code-slot';
 codeBtn.style.cssText = 'font-family:monospace;letter-spacing:1px;font-weight:600;background:var(--blue1);color:#fff;border-color:var(--blue1);';
 codeBtn.textContent = v.resourceCode;
-codeBtn.title = v.resourceCode + '（点击复制并生成新码）';
+codeBtn.title = v.resourceCode + '（点击复制资源码）';
 (function (cvObj, cBtn) {
 
 if (window.__permCan && !window.__permCan('products.code')) {
@@ -1142,26 +1143,47 @@ cBtn.style.cursor = 'default';
 cBtn.title = window.__permWhy ? window.__permWhy('products.code') : '该功能未开放';
 return;
 }
+
 cBtn.addEventListener('click', function (ev) {
 ev.preventDefault(); ev.stopPropagation();
-
-if (!cvObj || !cvObj.id) {
-var ok0 = window.__shareCopyText ? window.__shareCopyText(cvObj ? cvObj.resourceCode : '') : false;
-toast(ok0 ? '已复制' : '复制失败', ok0 ? 'success' : 'error');
-return;
-}
-
-if (cBtn.disabled || window.__issueInFlight) return;
-
-if (window.__btnBusy) window.__btnBusy(cBtn); else cBtn.disabled = true;
-__issueCode(cvObj, function () {
-
-if (window.__btnIdle) window.__btnIdle(cBtn); else cBtn.disabled = false;
-renderVariants();
-});
+if (window.__codeBtnVisible && !window.__codeBtnVisible(cBtn)) return;
+if (window.__copyVariantCode) window.__copyVariantCode(cvObj);
+else if (window.__copyCodeValue) window.__copyCodeValue(cvObj ? cvObj.resourceCode : '');
 });
 })(v, codeBtn);
 codeSpan.appendChild(codeBtn);
+
+if (v.id) {
+var codeRotate = document.createElement('button');
+codeRotate.type = 'button';
+codeRotate.className = 'row-btn code-rotate';
+codeRotate.textContent = '换码';
+codeRotate.title = '换一个新资源码（旧码 60 天内仍可用）';
+
+codeRotate.style.cssText = 'margin-left:2px;';
+(function (cvObj, rBtn) {
+if (window.__permCan && !window.__permCan('products.code')) {
+rBtn.disabled = true;
+rBtn.style.cursor = 'default';
+rBtn.title = window.__permWhy ? window.__permWhy('products.code') : '该功能未开放';
+return;
+}
+rBtn.addEventListener('click', function (ev) {
+ev.preventDefault(); ev.stopPropagation();
+if (window.__codeBtnVisible && !window.__codeBtnVisible(rBtn)) return;
+if (rBtn.disabled || window.__issueInFlight) return;
+if (!window.__rotateVariantCode) return;
+
+if (window.__btnBusy) window.__btnBusy(rBtn); else rBtn.disabled = true;
+window.__rotateVariantCode(cvObj, function () {
+
+if (window.__btnIdle) window.__btnIdle(rBtn); else rBtn.disabled = false;
+renderVariants();
+});
+});
+})(v, codeRotate);
+codeSpan.appendChild(codeRotate);
+}
 } else {
 var noCodeBtn = document.createElement('button');
 noCodeBtn.type = 'button';

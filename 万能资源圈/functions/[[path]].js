@@ -305,6 +305,11 @@ function __injectCatMeta(html, catName, selfUrl, origin, brand) {
   out = __repl(out, /(<meta property="og:description" content=")[^"]*(")/, '<meta property="og:description" content="' + D + '"');
   out = __repl(out, /(<meta property="og:image" content=")[^"]*(")/, '<meta property="og:image" content="' + I + '"');
   out = __repl(out, /(<meta property="og:site_name" content=")[^"]*(")/, '<meta property="og:site_name" content="' + N + '"');
+  /* v7.22（A11Y-03）：分类页原来只换 og:*，twitter:* 还是店铺默认值（twitter:title=品牌・资源、
+     twitter:description=优质资源聚合平台）——与 og:title / 分类描述不一致。这里补三条，与详情页同一口径。 */
+  out = __repl(out, /(<meta name="twitter:title" content=")[^"]*(")/, '<meta name="twitter:title" content="' + T + '"');
+  out = __repl(out, /(<meta name="twitter:description" content=")[^"]*(")/, '<meta name="twitter:description" content="' + D + '"');
+  out = __repl(out, /(<meta name="twitter:image" content=")[^"]*(")/, '<meta name="twitter:image" content="' + I + '"');
   return out;
 }
 
@@ -423,8 +428,13 @@ export async function onRequestGet(context) {
   if (path === '/') {
     return serveHome(context);
   }
-  // 静态资源兜底（子目录部署兼容）：根级 /assets/* /images/* /favicon.ico /manifest.json /sw.js 等
-  if (path.startsWith('/assets/') || path.startsWith('/images/') || path === '/favicon.ico' || path === '/manifest.json' || path === '/sw.js') {
+  // 静态资源兜底（子目录部署兼容）：根级 /assets/* /images/* /favicon.ico /sw.js 等
+  // v7.22（Q10 老板决定 A：清旧路径死配置 + 留 301 兼容）：/manifest.json 不再走静态兜底，
+  //   统一 301 到动态清单 /api/brand-manifest（品牌名/图标跟 settings 实时联动，静态旧清单已删）。
+  if (path === '/manifest.json') {
+    return Response.redirect(new URL('/api/brand-manifest', context.request.url).toString(), 301);
+  }
+  if (path.startsWith('/assets/') || path.startsWith('/images/') || path === '/favicon.ico' || path === '/sw.js') {
     return serveAsset(context, path);
   }
   /* v542 修复：sitemap.xml / robots.txt 原来没进白名单，被本 catch-all 当成"不存在的页面"返回 404——

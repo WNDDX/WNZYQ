@@ -126,6 +126,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <!-- ============ 主视图 ============ -->
  <div id="mainView" class="main-view" style="display:none">
+ <!-- v7.22（A11Y-11）：登录后主视图补一级标题（视觉隐藏，只给读屏/大纲用；登录页的 h1 此时已隐藏） -->
+ <h1 class="sr-only">资源管理后台</h1>
  <header class="topbar">
  <div class="topbar-inner">
  <div class="topbar-brand">
@@ -527,9 +529,9 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <!-- ============ 修改密码弹窗 ============ -->
  <div class="modal-mask" id="pwdMask">
- <div role="dialog" aria-modal="true" class="modal-box">
+ <div role="dialog" aria-modal="true" aria-labelledby="pwdTitle" class="modal-box">
  <button aria-label="关闭" class="modal-close-x" data-close="pwdMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <h2 class="modal-title">修改密码</h2>
+ <h2 class="modal-title" id="pwdTitle">修改密码</h2>
  <div class="form">
  <label for="oldPwd">原密码</label>
  <div class="pwd-wrap"><input class="input input-pwd" id="oldPwd" type="password" autocomplete="current-password" maxlength="50" /><button type="button" id="oldPwdEye" class="pwd-toggle" onclick="if(typeof toggleModalPwdVisibility==='function')toggleModalPwdVisibility('oldPwd','oldPwdEye');" aria-label="显示密码"><svg aria-hidden="true" class="pwd-eye-ico" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 5C7 5 2.73 8.11 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5C21.27 8.11 17 5 12 5zm0 12.5c-3.04 0-5.5-2.46-5.5-5.5S8.96 6.5 12 6.5 17.5 8.96 17.5 12 15.04 17.5 12 17.5zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button></div>
@@ -546,9 +548,9 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <!-- ============ 公告设置弹窗 ============ -->
  <div class="modal-mask" id="annMask">
- <div role="dialog" aria-modal="true" class="modal-box modal-wide">
+ <div role="dialog" aria-modal="true" aria-labelledby="annTitle" class="modal-box modal-wide">
  <button aria-label="关闭" class="modal-close-x" data-close="annMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <h2 class="modal-title">设置公告</h2>
+ <h2 class="modal-title" id="annTitle">设置公告</h2>
  <div class="form">
  <label>公告弹出频率</label>
  <select class="input" id="annMode">
@@ -594,9 +596,9 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <!-- ============ 设置信息弹窗（v384：三行=绿/蓝/青键+右缘三角，展开配二维码+链接，各行独立保存/收起） ============ -->
  <div class="modal-mask" id="infoMask">
- <div role="dialog" aria-modal="true" class="modal-box">
+ <div role="dialog" aria-modal="true" aria-labelledby="infoTitle" class="modal-box">
  <button aria-label="关闭" class="modal-close-x" data-close="infoMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <h2 class="modal-title">设置信息</h2>
+ <h2 class="modal-title" id="infoTitle">设置信息</h2>
  <div class="info-items">
  <!-- v712（老板新需求）：最上面新增「系统名称与图标」——系统名称与图标全站统一（管理页・管理 / 资源页・资源 / 导航页），
       后缀不变；浏览器标签标题与图标也跟着变。常显（.open），结构复用下面三项的 .info-item/.info-panel/.info-url-row。
@@ -676,9 +678,9 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  与导航页/资源页同一份弹窗；本地结构/样式整体删除（admin-media.js __infoPreview 直接调用唯一源） ============ -->
  <!-- ============ 信息中心弹窗（v386：总统计+三角展开细项列表；红点=距上次有新绑定/咨询） ============ -->
  <div class="modal-mask" id="infoCtMask">
- <div role="dialog" aria-modal="true" class="modal-box">
+ <div role="dialog" aria-modal="true" aria-labelledby="infoCtTitle" class="modal-box">
  <button aria-label="关闭" class="modal-close-x" data-close="infoCtMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <h2 class="modal-title">信息</h2>
+ <h2 class="modal-title" id="infoCtTitle">信息</h2>
  <div class="ct-summary" id="ctSummary">
  <div class="ct-cells">
  <!-- v736 条2（老板 12-02 拍板，历史口径【新增绑定 / 咨询点击 / 内容查看 / 资源访问 / 新增收藏】五格已被取代）：
@@ -712,7 +714,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <!-- ============ 资源编辑弹窗 ============ -->
  <div class="modal-mask" id="editMask">
- <div role="dialog" aria-modal="true" class="modal-box modal-wide">
+ <div role="dialog" aria-modal="true" aria-labelledby="editTitle" class="modal-box modal-wide">
  <button aria-label="关闭" class="modal-close-x" data-close="editMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button> <h2 class="modal-title" id="editTitle">编辑资源</h2>
  <div class="form">
  <label for="fTitle">标题</label><input id="fTitle" maxlength="100" />
@@ -836,7 +838,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <!-- ============ 分类编辑弹窗（名称 + 排序 + 级别 + 隐藏） ============ -->
  <div class="modal-mask" id="catMask">
- <div role="dialog" aria-modal="true" class="modal-box">
+ <div role="dialog" aria-modal="true" aria-labelledby="catModalTitle" class="modal-box">
  <button aria-label="关闭" class="modal-close-x" data-close="catMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <h2 class="modal-title" id="catModalTitle">新增分类</h2>
  <div class="form">
@@ -865,9 +867,9 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <!-- ============ 批量修改分类弹窗（下拉选择） ============ -->
  <div class="modal-mask" id="batchCatMask">
- <div role="dialog" aria-modal="true" class="modal-box">
+ <div role="dialog" aria-modal="true" aria-labelledby="batchCatTitle" class="modal-box">
  <button aria-label="关闭" class="modal-close-x" data-close="batchCatMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <h2 class="modal-title">批量修改分类</h2>
+ <h2 class="modal-title" id="batchCatTitle">批量修改分类</h2>
  <div style="font-size: 14px;color:var(--text-light);margin-bottom:12px;">选择目标分类，将选中的资源移动到该分类下</div>
  <div class="cat-picker" id="batchCatPicker" style="margin-bottom:16px;"><input type="hidden" id="batchCatSelect" value="0" /><div class="cat-picker-display" id="batchCatDisplay"><span class="cpd-text">请选择目标分类</span><span class="toggle-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="batchCatPanel"></div></div>
  <div class="modal-footer">
@@ -878,7 +880,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <!-- ============ 通用输入弹窗 ============ -->
  <div class="modal-mask" id="inputMask" style="z-index:6002;">
- <div role="dialog" aria-modal="true" class="modal-box">
+ <div role="dialog" aria-modal="true" aria-labelledby="inputTitle" class="modal-box">
  <button aria-label="关闭" class="modal-close-x" data-close="inputMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <h2 class="modal-title" id="inputTitle">请输入</h2>
  <div id="inputTip" style="font-size: 14px;color:var(--text-light);margin-bottom:12px;line-height:1.6;"></div>
@@ -893,16 +895,17 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <!-- ============ R92 绑定设备管理弹窗（类型行【绑定 N】徽章进入） ============ -->
  <div class="modal-mask" id="bindingsMask">
- <div role="dialog" aria-modal="true" class="modal-box">
+ <div role="dialog" aria-modal="true" aria-labelledby="bindingsTitle" class="modal-box">
  <button aria-label="关闭" class="modal-close-x" data-close="bindingsMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <h2 class="modal-title" id="bindingsTitle">绑定设备</h2>
  <div style="font-size: 14px;color:var(--text-faint);margin:6px 0 12px;text-align:center;" id="bindingsSummary"></div>
  <!-- R96 当前资源码展示行：绑满自动换码后从这里拿最新码发给访客
- R100（用户回退 R98）：复制按键恢复——点按键复制 + 点码文本也能复制，两个都行 -->
+ v7.22（老板 12-27 拍板 Q4）：码文字/复制键＝只复制当前码；右侧另起【换码】键（只生成新码，不自动复制、不弹确认） -->
  <div id="bindingsCode" style="display:none;font-size: 14px;margin:0 0 12px;align-items:center;gap:8px;">
  <span style="color:var(--text-faint);">当前资源码</span>
- <button type="button" class="row-btn" id="bindingsCodeVal" data-perm="products.code" style="font-family:monospace;letter-spacing:1px;font-weight:600;background:var(--blue1);color:#fff;border-color:var(--blue1);" title="点击复制并生成新码"></button>
- <button type="button" class="row-btn" id="bindingsCodeCopy" data-perm="products.code" style="margin-left:auto;">复制并生成新码</button>
+ <button type="button" class="row-btn" id="bindingsCodeVal" data-perm="products.code" style="font-family:monospace;letter-spacing:1px;font-weight:600;background:var(--blue1);color:#fff;border-color:var(--blue1);" title="点击复制资源码"></button>
+ <button type="button" class="row-btn" id="bindingsCodeCopy" data-perm="products.code" style="margin-left:auto;">复制</button>
+ <button type="button" class="row-btn" id="bindingsCodeRotate" data-perm="products.code" title="换一个新资源码（旧码 60 天内仍可用）">换码</button>
  </div>
  <!-- R223：资源码与绑定合并平铺表（老板定稿 8 列；一行=一台绑定设备，码信息每行填满，
  未绑定的码独占一行设备列显【—】；老绑定无码记录显示【早期绑定】） -->
@@ -911,8 +914,10 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
       表格是弹窗的主体内容，不该默认藏起来；外层 #bindingsScroll 已经负责横向滚动，
       窄屏时表格照样能滑，所以直接去掉 hidden。 -->
  <div id="bindingsScroll">
- <div style="font-size:12px;color:var(--text-faint,#999);padding:4px 6px;">左右滑动查看更多</div><div style="max-height:46vh;overflow:auto;">
+ <!-- v7.22（VIS-01）：提示只在表格真的能横滑时显示（admin-data.js __syncBindingsHint 按实际溢出切） -->
+ <div class="bind-tips" id="bindingsHint" style="font-size:12px;color:var(--text-faint,#999);padding:4px 6px;">左右滑动查看更多</div><div id="bindingsScrollBox" style="max-height:46vh;overflow:auto;">
  <table class="stat-table" id="bindingsTable">
+ <colgroup><col><col><col><col><col><col><col></colgroup>
  <thead><tr><th scope="col">资源码</th><th scope="col">有效状态</th><th scope="col">发放时间</th><th scope="col">设备</th><th scope="col">绑定时间</th><th scope="col">最近访问</th><th scope="col">操作</th></tr></thead>
  <tbody id="bindingsRows"></tbody>
  </table>
@@ -927,7 +932,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <!-- ============ 资源类型编辑弹窗 ============ -->
  <div class="modal-mask" id="variantMask">
- <div role="dialog" aria-modal="true" class="modal-box modal-wide">
+ <div role="dialog" aria-modal="true" aria-labelledby="variantModalTitle" class="modal-box modal-wide">
  <button aria-label="关闭" class="modal-close-x" data-close="variantMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <h2 class="modal-title" id="variantModalTitle">新增类型</h2>
  <div class="form">
@@ -1068,7 +1073,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <!-- ============ 通用确认弹窗 ============ -->
  <div class="modal-mask" id="confirmMask">
- <div role="dialog" aria-modal="true" class="modal-box">
+ <div role="dialog" aria-modal="true" aria-labelledby="confirmTitle" class="modal-box">
  <button aria-label="关闭" class="modal-close-x" data-close="confirmMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  <h2 class="modal-title" id="confirmTitle">操作确认</h2>
  <div id="confirmMsg" style="font-size:14px;color:var(--text-light);line-height:1.7;margin-bottom:20px;text-align:left;"></div>
@@ -1135,7 +1140,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <!-- v296（用户 10-04）：四页 warn 函数统一从 ui-common.js 加载，admin.html 不再内联定义 -->
  <!-- v297（用户 10-04 17:48）：撤回 v295 超范围改动→恢复三页无分享按钮 -->
 <div class="modal-mask" id="previewMask">
- <div role="dialog" aria-modal="true" class="modal-box preview-box" style="padding:0;">
+ <div role="dialog" aria-modal="true" aria-label="资源预览" class="modal-box preview-box" style="padding:0;">
  <!-- v518（老板：预览要跟前台资源页一模一样）：这里嵌入前台资源页本身，不再自己画一套预览 DOM -->
  <iframe class="preview-frame" id="previewFrame" title="前台真实预览" src="about:blank"></iframe>
  <!-- v781（老板 2026-12-06）：预览加载中只留闪光骨架，原来看不见的"正在准备预览"文字已删 -->

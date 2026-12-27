@@ -38,6 +38,7 @@ function fallbackHtml(shopName) {
   const _safe = _n.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<meta name="robots" content="noindex,follow">'
     + '<link rel="icon" href="/api/brand-icon">'
     /* v7.13：失效页标题统一「品牌名・错误」 */
     + '<title>' + _safe + '・错误</title></head>'
@@ -55,18 +56,30 @@ async function readShopName(env) {
   return '万能资源圈';
 }
 
-/** v7.13：把 shop.html 静态壳里的标题/站点名换成「品牌名・资源」（函数式 replace 防 $ 注入） */
+/** 把 shop.html 静态壳里的品牌统一换成 settings.shop_name 那套，并把 robots 改成 noindex,follow。
+ *  v7.13：标题换成「品牌名・资源」。
+ *  v7.22（A11Y-02）：原来只替了标题 / og:site_name / apple-title 三处，其余仍是旧品牌「万能资源圈」
+ *    （description、keywords、og:title、og:description、twitter:title、twitter:description、JSON-LD 的 name）。
+ *    现在与 `[[path]].js` 的 `__applyBrand` 同一口径：把静态壳里写死的默认品牌名**整页字面替换**成当前品牌名
+ *    （split/join 是字面替换，不走 replace 替换串 → 品牌名里带 `$&` 也不会被展开），标题再统一成「品牌名・资源」。
+ *  v7.22（A11Y-06）：分享壳不是搜索入口（无效码也是 200），robots 统一 `noindex,follow`。 */
 function applyShareBrand(html, shopName) {
   const name = String(shopName || '').trim() ? String(shopName).trim().slice(0, 20) : '万能资源圈';
   const esc = function (s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   };
   const escName = esc(name);
+  const DEF_NAME = '万能资源圈';
   let out = String(html);
   try {
+    /* 整页品牌替换（description / keywords / og:* / twitter:* / JSON-LD name 一并覆盖） */
+    if (name !== DEF_NAME) out = out.split(DEF_NAME).join(escName);
     out = out.replace(/<title>[\s\S]*?<\/title>/, function () { return '<title>' + escName + '・资源</title>'; });
     out = out.replace(/(<meta property="og:site_name" content=")[^"]*(")/, function (m, a, b) { return a + escName + b; });
     out = out.replace(/(<meta name="apple-mobile-web-app-title" content=")[^"]*(")/, function (m, a, b) { return a + escName + b; });
+    /* A11Y-06：分享壳 robots 一律 noindex,follow（HTTP 头里也带 X-Robots-Tag 双保险） */
+    out = out.replace(/<meta\s+name=["']robots["']\s+content=["'][^"']*["']\s*\/?>/i,
+      function () { return '<meta name="robots" content="noindex,follow">'; });
   } catch (e) { /* 替换失败按原样返回 */ }
   return out;
 }
@@ -104,10 +117,11 @@ export async function onRequest(context) {
     return new Response(method === 'HEAD' ? null : fallbackHtml(__shopName), { status: 200, headers: HTML_HEADERS });
   }
 
-  /* v7.13：有效/无效分享码走 shop.html 时，也把静态标题换成「品牌名・资源」 */
+  /* v7.13：有效/无效分享码走 shop.html 时，也把静态标题换成「品牌名・资源」
+     v7.22：整壳品牌统一 + robots → noindex,follow（A11Y-02 / A11Y-06） */
   html = applyShareBrand(html, await readShopName(context.env));
 
-  const headers = { ...HTML_HEADERS };
+  const headers = { ...HTML_HEADERS, 'x-robots-tag': 'noindex, follow' }; /* v7.22（A11Y-06）：分享壳不进搜索索引 */
   if (validCode) headers['x-share-code'] = code; /* 只给调试/日志用，不含任何内容信息 */
 
   return new Response(method === 'HEAD' ? null : html, { status: 200, headers });

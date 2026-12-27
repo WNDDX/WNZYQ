@@ -55,6 +55,25 @@ var n = Number(price) || 0;
 if (!(n > 0)) return '';
 return window.formatPrice ? window.formatPrice(n) : ('¥' + n);
 }
+function __cardPrice(p) {
+try {
+var list = (p && p.variants && p.variants.length) ? p.variants.slice() : [];
+if (list.length) {
+list.sort(function (a, b) { return (Number(a && a.sort) || 0) - (Number(b && b.sort) || 0); });
+var pick = null;
+for (var i = 0; i < list.length; i++) {
+var v = list[i];
+if (!v) continue;
+if (v.isHidden === true || v.isHidden === 1 || v.isHidden === '1') continue;
+pick = v; break;
+}
+if (!pick) pick = list[0];
+return Number(pick && pick.price) || 0;
+}
+} catch (e) { if (window.__silent) window.__silent(e); }
+return Number(p && p.price) || 0;
+}
+window.__cardPrice = __cardPrice;
 function __cacheKey(page, cid, subCid, kw) {
 return (cid || 0) + ':' + (subCid || 0) + ':' + (kw || '') + ':' + (page || 1);
 }
@@ -406,7 +425,11 @@ set('meta[name="description"]', p.desc || '');
 set('meta[property="og:description"]', p.desc || '');
 set('meta[name="twitter:description"]', p.desc || '');
 var cover = __productCovers(p)[0] || '';
-if (cover) { set('meta[property="og:image"]', cover); set('meta[name="twitter:image"]', cover); }
+if (cover) {
+var __absCover = cover;
+try { __absCover = new URL(cover, location.origin).href; } catch (eU) { __absCover = cover; }
+set('meta[property="og:image"]', __absCover); set('meta[name="twitter:image"]', __absCover);
+}
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 };
 var ob = document.createElement('div');
@@ -486,6 +509,7 @@ function __syncBrand() {
 try {
 var cfg = (typeof SHOP_CONFIG !== 'undefined') ? SHOP_CONFIG : null;
 var name = DATA.shopName || (cfg && cfg.shopName) || '';
+if (!name) { try { var _bnCache = JSON.parse(localStorage.getItem('wn_brand') || 'null'); if (_bnCache && _bnCache.name) name = String(_bnCache.name); } catch (eBN) { if (window.__silent) window.__silent(eBN); } }
 var logo = DATA.shopLogo || (cfg && cfg.shopLogo) || '/api/brand-icon';
 var nm = String(name == null ? '' : name).trim();
 var brandName = (!nm || nm === '万能资源圈') ? '万能资源圈' : nm;
@@ -1948,7 +1972,8 @@ __ncRO.observe(grid);
 function buildProductCard(p, __isOffline, __withFav) {
 var card = document.createElement('div');
 card.className = 'product-card'; card.setAttribute('role', 'button'); card.tabIndex = 0;
-card.setAttribute('aria-label', String(p.title || '').trim() + (Number(p.price || 0) > 0 ? '，' + Number(p.price) + ' 元' : ''));
+var __cardPr = __cardPrice(p);
+card.setAttribute('aria-label', String(p.title || '').trim() + (__cardPr > 0 ? '，' + __cardPr + ' 元' : ''));
 card.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openModal(p); } });
 card.setAttribute('data-pid', p.id || 0);
 var __orig = (__productCovers(p)[0] || '');
@@ -1998,7 +2023,7 @@ if (_vN > 0) _metaParts.push(_vN + ' 个类型');
 if (_cName) _metaParts.push(_cName);
 _meta.textContent = _metaParts.join('，');
 body.appendChild(_meta);
-var _pr = Number(p.price || 0);
+var _pr = __cardPr;
 var __priceStr = __priceText(_pr);
 if (__priceStr) {
 var prow = document.createElement('div');
@@ -2078,7 +2103,7 @@ var emptyTitle = document.getElementById('emptyTitle');
 var kw = searchInput.value.trim();
 emptyTip.querySelectorAll('.empty-clear-btn, .empty-desc').forEach(function (n) { n.parentNode.removeChild(n); });
 if (window.__loadFailed && !kw) {
-emptyTitle.textContent = window.__dbBusy ? '系统维护中，稍后刷新即可' : '网络没连上，稍后再试';
+emptyTitle.textContent = window.__dbBusy ? '系统维护中，稍后刷新即可' : (Number(window.__loadFailStatus) >= 500 ? '服务暂时不可用，稍后再试' : '网络没连上，稍后再试');
 emptyTip.classList.toggle('is-maint', !!window.__dbBusy);
 window.__maintBar(!!window.__dbBusy);
 var __retry = document.createElement('button');
@@ -4075,7 +4100,7 @@ resourceSection.style.display = 'none';
 return;
 }
 resourceSection.style.display = 'block';
-resourceError.style.display = 'none';
+__codeErrClear();
 resourceContent.style.display = 'none';
 resourceContent.innerHTML = '';
 var _cached = (currentProduct && currentVariant) ? __readUnlockCache(currentProduct.id, currentVariant.id) : null;
@@ -4495,7 +4520,7 @@ currentVariant = null;
 var resourceInput = document.getElementById('resourceCodeInput');
 if (resourceInput) resourceInput.value = '';
 var resourceError = document.getElementById('resourceCodeError');
-if (resourceError) resourceError.style.display = 'none';
+if (resourceError) __codeErrClear();
 var resourceContent = document.getElementById('resourceContent');
 if (resourceContent) { resourceContent.style.display = 'none'; resourceContent.innerHTML = ''; }
 var resourceInputRow = document.getElementById('resourceCodeInputRow');
@@ -4555,6 +4580,31 @@ var resourceCodeInput = document.getElementById('resourceCodeInput');
 var resourceCodeError = document.getElementById('resourceCodeError');
 var resourceContent = document.getElementById('resourceContent');
 var resourceCodeInputRow = document.getElementById('resourceCodeInputRow');
+function __codeErrShow(msg, focusBack) {
+try {
+if (!resourceCodeError) return;
+resourceCodeError.textContent = '';
+resourceCodeError.style.display = 'block';
+resourceCodeError.textContent = String(msg == null ? '' : msg);
+var __otp = document.getElementById('resourceCodeOtp');
+if (resourceCodeInput) { resourceCodeInput.setAttribute('aria-invalid', 'true'); resourceCodeInput.setAttribute('aria-describedby', 'resourceCodeError'); }
+if (__otp) { __otp.setAttribute('aria-invalid', 'true'); __otp.setAttribute('aria-describedby', 'resourceCodeError'); }
+if (focusBack) {
+var __cell = __otp ? __otp.querySelector('input') : null;
+var __target = __cell || resourceCodeInput;
+if (__target && __target.focus) { try { __target.focus({ preventScroll: true }); } catch (eF) { try { __target.focus(); } catch (eF2) {} } }
+}
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+function __codeErrClear() {
+try {
+if (resourceCodeError) resourceCodeError.style.display = 'none';
+var __otp2 = document.getElementById('resourceCodeOtp');
+if (resourceCodeInput) { resourceCodeInput.removeAttribute('aria-invalid'); resourceCodeInput.removeAttribute('aria-describedby'); }
+if (__otp2) { __otp2.removeAttribute('aria-invalid'); __otp2.removeAttribute('aria-describedby'); }
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+window.__codeErrClear = __codeErrClear;
 function verifyResourceCode() {
 if (!currentProduct || !currentVariant) return;
 if (!variantHasCode()) return;
@@ -4562,8 +4612,7 @@ var input = resourceCodeInput.value.trim();
 if (!input) {
 var _ck = __readUnlockCache(currentProduct.id, currentVariant.id);
 if (!_ck) {
-resourceCodeError.textContent = '请输入资源码';
-resourceCodeError.style.display = 'block';
+__codeErrShow('请输入资源码', true);
 return;
 }
 }
@@ -4575,11 +4624,10 @@ if (res === null) return;
 if (res && res.ok && res.content) {
 if (window.__haptic) window.__haptic();
 if (window.showToast) window.showToast('解锁成功', 'success');
-resourceCodeError.style.display = 'none';
+__codeErrClear();
 } else {
 var __codeMsg = (res && res.msg) || '资源码错误，请重试';
-resourceCodeError.textContent = __codeMsg;
-resourceCodeError.style.display = 'block';
+__codeErrShow(__codeMsg, true);
 if (__codeMsg === (window.T ? window.T('netFail') : '网络没连上，稍后再试')) {
 if (window.showToast) window.showToast(__codeMsg, 'error');
 }
@@ -4632,8 +4680,7 @@ if (res === null) return;
 if (res && res.ok && res.content) {
 if (window.showToast) window.showToast('已获取专属内容', 'success');
 } else {
-resourceCodeError.textContent = (res && res.msg) || '获取失败';
-resourceCodeError.style.display = 'block';
+__codeErrShow((res && res.msg) || '获取失败', false);
 }
 });
 });
@@ -5140,8 +5187,9 @@ opts = opts || {};
 var cachedVersion = opts.cachedVersion || '';
 var fetchOpts = opts.force ? { cache: 'no-store' } : { cache: 'no-cache' };
 var ts = opts.force ? ('&_t=' + Date.now()) : '';
-function __failFinish() {
+function __failFinish(httpStatus) {
 window.__loadFailed = true;
+window.__loadFailStatus = Number(httpStatus) || 0;
 if (window.__skelPhase) { window.__skelPhase = false; if (!DATA.products.length) loadFallback(); }
 renderAll();
 }
@@ -5154,10 +5202,11 @@ if (j && j.code === 'DB_BUSY') window.__dbBusy = true;
 return null;
 }).catch(function () { return null; });
 }
-return null;
+return { __httpStatus: Number(r.status) || 0 };
 })
 .then(function (res) {
 if (!res) { __failFinish(); return; }
+if (res.__httpStatus) { __failFinish(res.__httpStatus); return; }
 if (res.unchanged === true) {
 window.__lastFetchTime = Date.now();
 try {
@@ -5176,6 +5225,7 @@ try { __favShareAfterLoad(); } catch (eSh) { if (window.__silent) window.__silen
 return;
 }
 if (!res.ok) { __failFinish(); return; }
+window.__loadFailStatus = 0;
 window.__dbBusy = false;
 window.__maintBar(false);
 if (res.products) {
@@ -5821,6 +5871,13 @@ var currentView = localStorage.getItem('wnzyq_shop_view') || 'list';
 var _grid = document.getElementById('productGrid');
 if (_grid) _grid.classList.toggle('list-view', currentView === 'list');
 var __shopFlipper = null;
+function __syncViewPressed(view) {
+try {
+var gb = document.getElementById('viewGridBtn'), lb = document.getElementById('viewListBtn');
+if (lb) lb.setAttribute('aria-pressed', view === 'list' ? 'true' : 'false');
+if (gb) gb.setAttribute('aria-pressed', view === 'grid' ? 'true' : 'false');
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
 function setShopView(view) {
 currentView = view;
 localStorage.setItem('wnzyq_shop_view', view);
@@ -5838,6 +5895,7 @@ triggerViewAnim(grid);
 gridBtn.classList.add('active');
 listBtn.classList.remove('active');
 }
+__syncViewPressed(view);
 var hasSkel = grid.querySelectorAll('.card-skeleton').length > 0;
 if (hasSkel) renderSkeleton();
 __ncSyncLater(grid);
@@ -5866,6 +5924,7 @@ fallbackFn: setShopView,
 triggerAnim: triggerViewAnim,
 onChange: function (v) {
 currentView = v;
+__syncViewPressed(v);
 var hasSkel = productGrid.querySelectorAll('.card-skeleton').length > 0;
 if (hasSkel) renderSkeleton();
 __ncSyncLater(productGrid);

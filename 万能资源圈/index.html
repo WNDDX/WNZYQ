@@ -49,7 +49,7 @@
       原来的内联 data URI / 静态 favicon.ico / logo.png 是"标签头像和头像不是一张"的根因，已全部撤掉。 -->
 <link rel="icon" type="image/svg+xml" href="/api/brand-icon?v=0">
 <link rel="canonical" href="https://wnzyq.pages.dev/"> <!-- v338 条212：网址规范化 -->
-<!-- v712：manifest 改走接口（后端按当前【系统名称 / 系统图标】实时下发，改品牌后安装到桌面也是新名新图；静态 manifest.json 保留兜底） -->
+<!-- v712：manifest 改走接口（后端按当前【系统名称 / 系统图标】实时下发，改品牌后安装到桌面也是新名新图）。v7.23（Q10）：静态 manifest.json 已删除，旧链接 /manifest.json 由后端 301 到本接口 -->
 <link rel="manifest" href="/api/brand-manifest">
 <link rel="apple-touch-icon" href="/api/brand-icon?v=0">
 <meta name="theme-color" content="#1976D2">

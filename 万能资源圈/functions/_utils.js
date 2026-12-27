@@ -631,10 +631,12 @@ async function genAvailableCode(env, variantId) {
   return cand;
 }
 
-// R221：发码核心（复制即换码）——后台点【复制】时调用：
-//   ① 当前码记一条 issued（issued_at=now；已有未过期同码记录则不重复记，兼容迁移种子/同分钟重复点按）
+// R221：发码核心（换码）——后台点【换码】时调用：
+//   ① 被换下的旧码（当前 resource_code）**不作废**，而是从本次换码时刻重新起算 60 天兑换窗口
+//      （v7.22 Q4 老板最终口径：换码不提前作废任何旧码，所有旧码一律按各自 60 天规则到期；
+//        实现走 `_codes.js` 的 `refreshOldCodeWindow`，与 admin/variants/[id].js 手动改码同一份）
 //   ② 生成防撞新码写回类型行（面板立即可见新码，下一个客户用新码）
-//   返回 { ok, msg } 或 { ok:true, issuedCode:刚发出的码, code:面板新码 }
+//   返回 { ok, msg } 或 { ok:true, issuedCode:刚换下的旧码, code:面板新码 }
 //   v664：第 3 个参数 issuedBy = 发码账号名，落进 code_issues.issued_by（追溯用；客户自助验码时为空）
 export async function issueCodeForVariant(env, variantId, issuedBy) {
   const v = await env.DB.prepare('SELECT id, product_id, resource_code FROM product_variants WHERE id = ?').bind(variantId).first();
@@ -642,11 +644,18 @@ export async function issueCodeForVariant(env, variantId, issuedBy) {
   const oldCode = String(v.resource_code || '').trim();
   if (!oldCode) return { ok: false, msg: '请先设置资源码' };
   await ensureCodeIssuesTable(env);
-  const active = await env.DB.prepare(
-    "SELECT id FROM code_issues WHERE variant_id = ? AND code = ? AND status = 'issued' AND issued_at >= datetime('now','-" + RETENTION_DAYS + " days') LIMIT 1"
-  ).bind(variantId, oldCode).first();
-  if (!active) {
-    await env.DB.prepare('INSERT INTO code_issues (variant_id, product_id, code, issued_by) VALUES (?, ?, ?, ?)').bind(variantId, v.product_id || 0, oldCode, String(issuedBy || '')).run();
+  /* v7.22（Q4）：旧码重开 60 天窗口（已有记录 → 刷新 issued_at/清 revoked；没有 → 补插一条 issued）。
+     ⚠ 动态 import 与 _perms 同一写法：_utils.js 不放顶层 import，避免与其它共享模块出现循环依赖。 */
+  try {
+    const { refreshOldCodeWindow } = await import('./_codes.js');
+    await refreshOldCodeWindow(env, variantId, v.product_id || 0, oldCode, issuedBy);
+  } catch (eR) {
+    /* 旧码窗口刷新失败不能吞掉换码本身：先按原口径补插一条 issued（保证旧码至少可兑） */
+    console.error('v7.22 旧码重开 60 天窗口失败（降级补插 issued）:', eR && eR.message);
+    try {
+      await env.DB.prepare('INSERT INTO code_issues (variant_id, product_id, code, issued_by) VALUES (?, ?, ?, ?)')
+        .bind(variantId, v.product_id || 0, oldCode, String(issuedBy || '')).run();
+    } catch (eI) { /* 极端情况（只读库）：换码照常进行 */ }
   }
   const newCode = await genAvailableCode(env, variantId);
   await env.DB.prepare('UPDATE product_variants SET resource_code = ? WHERE id = ?').bind(newCode, variantId).run();
@@ -659,10 +668,14 @@ export async function issueCodeForVariant(env, variantId, issuedBy) {
 // v333 修：Cache API 是按【完整 URL（含查询串）】做键的。原来只删不带参数的 '/api/products'，
 //   而前台请求恒带 ?page=1&page_size=20 之类的查询串 → 那条缓存永远删不掉，只能干等 20 秒自然过期。
 //   现在把前台实际用到的几种写法一起删掉。
+// v7.22（S-18）：参数既可以是 Request，也可以是 origin 字符串（自动采集/后台任务没有 request 对象时
+//   传 origin 即可），并补上漏清的 `/api/shop/hot`（热度排序接口 300 秒边缘缓存）。
 export async function clearPublicCache(request) {
   try {
     const cache = caches.default;
-    const origin = new URL(request.url).origin;
+    const origin = (typeof request === 'string' && request)
+      ? request
+      : new URL(request.url).origin;
     const paths = [
       '/api/products',
       '/api/products?page=1&page_size=20',
@@ -688,6 +701,8 @@ export async function clearPublicCache(request) {
       '/api/brand-manifest',
       '/api/brand-icon',
       '/api/shop/home',
+      /* v7.22（S-18）：热度排序接口 300 秒边缘缓存（键=去掉查询串的 origin+pathname） */
+      '/api/shop/hot',
       '/__cf_home_cache_v631u', /* v633：首页缓存用的是这个固定键，原来只删 /api/shop/home 删不到，公告/资源改了首页要等 20 秒 */
       '/api/stats/count', /* v348 条29：前台【一共多少资源】也一并清，改完立刻是新数字 */
       /* v633：站点地图与订阅源也一起清——原来删掉分类后 sitemap 仍挂旧 cid，搜索引擎去抓空页 */
@@ -817,7 +832,12 @@ export function withAuth(handler) {
    后端要能判「这个 key 是不是本账号 24 小时内自己传的」而不只是一个时间。
    列用懒 ALTER 补（每 isolate 只试一次），老库/老记录 uploaded_by='' 表示「归不了属」→
    自动通道按「有台账且未过期」放行（保守：仍然要过引用核对，被引用的一律不删）。
-   ⚠ 第 3 个参数 who 可选：不传时 uploaded_by=''（与历史调用方完全兼容）。 */
+   ⚠ 第 3 个参数 who 可选：不传时 uploaded_by=''（与历史调用方完全兼容）。
+   v7.22（S-19）：改为**返回 boolean**（true=台账写入成功 / false=失败，仍然 try/catch 不抛）——
+   原来无论成功失败都没返回值，`api/upload.js` 里 `try { await recordUpload } catch { 回滚 }`
+   的 catch 分支永远走不到（台账失败被吞、文件留在桶里失去 24h 保护）。
+   现在调用方可以判 `if (!(await recordUpload(...)))`：upload.js 走回滚分支并报 500，
+   其余三个上传入口打 console.error 告警。 */
 let __upWhoColEnsured = false;
 export async function recordUpload(env, key, who) {
   try {
@@ -833,7 +853,12 @@ export async function recordUpload(env, key, who) {
       /* uploaded_by 列补不上（只读库等）→ 退回老口径记台账，绝不让上传失败 */
       await env.DB.prepare("INSERT INTO uploads (key, created_at) VALUES (?, datetime('now')) ON CONFLICT(key) DO NOTHING").bind(key).run();
     }
-  } catch (e) { /* 台账失败不影响上传 */ }
+    return true;
+  } catch (e) {
+    /* 台账失败本身仍不抛错（不影响上传主流程），但必须让调用方能看见 */
+    console.error('[upload] 上传台账写入失败:', key, (e && e.message) || e);
+    return false;
+  }
 }
 
 /* 拉全量内容文本（资源 + 类型 + 设置——公告也存在 settings 里），用于引用核对 */
@@ -1176,12 +1201,25 @@ export async function audit(env, request, action, target, whoOverride) {
   }
 }
 
-/* #68 公告软删：公开端下发 announcements 时摘掉带 deleted 标记的条目（回收站可见，60 天后随清理摘除） */
+/* #68 公告软删：公开端下发 announcements 时摘掉带 deleted 标记的条目（回收站可见，60 天后随清理摘除）
+   v7.22（LINK-02）：**同时摘掉 hidden（隐藏）条目** —— 原来只过滤 deleted，
+   后台上锁/隐藏的公告（hidden:1）仍经 /api/settings、/api/shop/home 完整下发（标题+正文），
+   等于"隐藏"只在前端自己人肉过滤，任何抓公开接口的人都能读到全文。
+   口径：公开接口只下发 `!deleted && !hidden` 的条目；后台编辑/预览走鉴权接口，不受影响。 */
 export function publicAnnouncements(value) {
   try {
     var arr = JSON.parse(value);
     if (!Array.isArray(arr)) return value;
-    return JSON.stringify(arr.filter(function (a) { return a && !a.deleted; }));
+    return JSON.stringify(arr.filter(function (a) {
+      if (!a) return false;
+      if (a.deleted) return false;
+      /* hidden 兼容 1 / true / '1' 等写法；'0' / 0 / false / 缺省 = 显示中 */
+      var h = a.hidden;
+      if (h === true || h === 1) return false;
+      if (typeof h === 'string' && h.trim() !== '' && h.trim() !== '0' && h.trim().toLowerCase() !== 'false') return false;
+      if (typeof h === 'number' && h !== 0) return false;
+      return true;
+    }));
   } catch (e) { return value; }
 }
 
@@ -1502,6 +1540,10 @@ export function fillSettingDefaults(obj) {
 const VOLATILE_SETTING_KEYS = [
   'last_cleanup_date', 'client_err_cleanup', 'last_global_sweep', 'vitals_cleanup',
   'auto_collect_state', 'auto_collect_lock', 'auto_collect_last',
+  /* v7.22（S-21）：存储报告/告警 + 健康检查状态 + 清理断点/游标 —— 全是每日清理/自检自己会改的内部键，
+     不进版本串（否则每跑一次清理，后台客户端版本号就变一次 → 白重拉全量）。 */
+  'storage_report', 'storage_alert', 'alert_state', 'alert_last',
+  'cleanup_progress', 'orphan_sweep_cursor', 'cold_sweep_cursor', 'global_cleanup_cursor',
 ];
 
 /* djb2 变体：稳定、够短、无依赖。设置值/分类名可能有几千字，绝不能把原值直接拼进版本串。

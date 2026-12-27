@@ -19,7 +19,7 @@
 <meta name="twitter:description" content="优质资源聚合平台">
 <meta name="twitter:image" content="https://wnzyq.pages.dev/api/brand-icon">
 <meta name="robots" content="noindex,nofollow">
-<!-- v712：manifest 改走接口（后端按当前【系统名称 / 系统图标】下发；静态 manifest.json 保留兜底） -->
+<!-- v712：manifest 改走接口（后端按当前【系统名称 / 系统图标】下发）。v7.23（Q10）：静态 manifest.json 已删除，旧链接 /manifest.json 由后端 301 到本接口 -->
 <link rel="manifest" href="/api/brand-manifest">
 <link rel="apple-touch-icon" href="/api/brand-icon?v=0">
 <meta name="theme-color" content="#1976D2">
@@ -78,7 +78,7 @@ body{margin:0;font-family:"Microsoft YaHei",system-ui,sans-serif;background:#f2f
 body{background:var(--grad-brand);min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px 20px var(--page-bottom-gap,24px); /* v293（用户 10-04 02:14）：070顶部留白20→24px→跟导航页统一 *//*R229(用户 09-21 19:44):底部留白全站统一,原20→24*/}
 .box{text-align:center;color:#fff;max-width:400px;}
 .code{font-size:36px;font-weight:600;letter-spacing:var(--ls-head,1.2px);opacity:0.95;margin:0 0 24px;line-height:1.35;display:flex;align-items:center;justify-content:center;padding-left:2.4px;/* R20：padding 抵消 letter-spacing 尾随空隙 + flex 双向居中 */}
-.title{font-size:18px;font-weight:600;margin-bottom:12px;}
+.title{font-size:18px;font-weight:600;margin-bottom:12px;} /* v7.23（A11Y-11）：本行标题改成 <h1>，字号/字重/外边距照旧（全局 * 已清零 margin）→ 外观零变化，读屏与搜索引擎终于有主标题 */
 .desc{font-size:14px;opacity:0.85;margin-bottom:30px;line-height:1.6;}
 /* v7.13（老板 12-25 第 9 条「每个键都有图标」+ 规范 §17.34 前置条件「每颗按键必须有图标 .btn-ico 和文字壳 .btn-lab」）：
    错误页四颗键补【.btn-ico(svg) + .btn-lab(文字壳)】结构。本页不加载 ui-common，故内联同款最小结构样式：
@@ -87,7 +87,7 @@ body{background:var(--grad-brand);min-height:100vh;min-height:100dvh;display:fle
 .btn-ico{width:16px;height:16px;flex:none;display:none}
 .btn-lab{white-space:nowrap}
 .err-actions .btn{gap:6px}
-.btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 32px;background:#fff;color:#1976D2;border-radius: 10px; text-decoration:none;font-size:16px; /* v293（用户 10-04 02:14）：017错误页按钮圆角999→10px→跟全站普通按钮统一 */font-weight:600;transition:transform var(--dur-switch) ease, box-shadow var(--dur-switch) ease, background var(--dur-switch) ease, color var(--dur-switch) ease; /* R231 条1：all 收窄为显式属性（error 页并入全站口径） */}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 32px;background:#fff; /* v7.23（Q2 2A / C-14）：原 padding:12px 32px 实测 45 高，是全站唯一 45 档；与全站 36 档统一（字号 16/圆角 10 不变） */color:#1976D2;border-radius: 10px; text-decoration:none;font-size:16px; /* v293（用户 10-04 02:14）：017错误页按钮圆角999→10px→跟全站普通按钮统一 */font-weight:600;transition:transform var(--dur-switch) ease, box-shadow var(--dur-switch) ease, background var(--dur-switch) ease, color var(--dur-switch) ease; /* R231 条1：all 收窄为显式属性（error 页并入全站口径） */}
 .btn:hover{transform:translateY(-1px);filter:brightness(1.06);box-shadow: var(--shadow-pop);} /* R231 条7：放大式并入微亮+浮起 */
 .btn:active{transform:scale(0.94);} /* R231 条7：按下缩下去（全站统一） */
 .err-actions{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;} /* v400 条10：底部跳转键弹性布局+统一间距（原各键内联 margin-left:14px） */
@@ -111,7 +111,7 @@ html,body{overscroll-behavior:none;}@media (hover:hover) and (pointer:fine){html
  /* v350 条8：原同一规则写了两遍（前一份少 margin-bottom），合并为一条 */
  .code { font-size: 26px; padding-left: 2.4px; margin-bottom: 20px; } /* R33：移动端同步对称 */
  .box { max-width: 100%; }
- .btn { padding: 10px 26px; font-size:14px; }
+ .btn { padding: 0 26px; font-size:14px; } /* v7.23：高度走基规则 36，覆盖只改左右内距与字号 */
 }
  /* v394-37：logoFadeIn 已迁 motion.css 唯一源 */
 </style>
@@ -120,7 +120,7 @@ html,body{overscroll-behavior:none;}@media (hover:hover) and (pointer:fine){html
 <div class="box" id="mainContent" role="main"><!-- v346 条70/67：skip-link 目标 + 主区语义 -->
  <div class="logo"><!-- R51：logo 去掉链接纯展示（跳转由下方【导航页】按钮承担） --><img id="errLogo" src="/api/brand-icon?img=1" alt="万能资源圈" decoding="async" style="opacity:0" onload="this.style.opacity='1';var p=this.parentNode;p.style.opacity='1';if(p&&!p.classList.contains('logo-enter'))p.classList.add('logo-enter');"></div>
  <div class="code" id="errorCode" role="heading" aria-level="1">万能资源圈・错误</div>
- <div class="title" id="errorTitle">页面访问异常</div>
+ <h1 class="title" id="errorTitle">页面访问异常</h1>
  <div class="desc" id="errorDesc">可能的原因如下：<br><ul class="err-reasons"><li>①地址有误</li><li>②页面已删除</li><li>③服务暂不可用</li></ul>可点击【导航页】或【资源页】继续浏览</div>
 <div class="err-actions"><!-- v400 条10：按钮间距由内联 margin-left:14px 改弹性布局统一 gap（窄窗口不挤压变形；隐藏键不留空隙，行为与原先一致） -->
  <a href="index" class="btn" id="errBack" aria-label="返回导航页" onclick="event.preventDefault();window.jumpTo(this.getAttribute('href'))">导航页</a>

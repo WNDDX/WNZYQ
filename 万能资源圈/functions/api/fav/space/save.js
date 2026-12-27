@@ -5,19 +5,111 @@
  * 200：{ ok:true, updated_at }
  * 401：{ ok:false, code:'NO_SPACE', msg:'请刷新页面' }   ← 没有合法 gid cookie（前端收到后先 init 再重传一次）
  * 400：{ ok:false, msg:'收藏内容超出上限' | '收藏内容格式不正确' | '缺少收藏内容' }
+ * 507：{ ok:false, msg:'收藏空间容量已满，请稍后再试' }   ← **只有新建行**会被拦（v7.22）
  *
  * ⚠ v7.6 起「库里没有这一行」不再返回 401：init 不再建空行（懒建行），第一次收藏的人本来就还没有行，
  *    这里 INSERT OR IGNORE 现补一行即可。**只有"连合法 gid cookie 都没有"才是 401**。
  *
  * 三件事一起做：
  *   ① 清洗 + 校验上限后整包写 fav_spaces.data（不整包信任前端）
- *   ② 顺带「登记链接」：boxes 里带了合法 shareCode 的，往 fav_links 插一条（已存在就不动）。
- *      被别人占用的码**不抢**——INSERT OR IGNORE + 后面的 UPDATE 带 space_id 条件，
- *      两处都不会改到别人的行。
+ *   ② 顺带「登记链接」：boxes 里带了合法 shareCode 的，往 fav_links 登记 / 续期（已存在就不新增）。
+ *      被别人占用的码**不抢**——只动 space_id + box_id 都是自己的那条。
  *   ③ v7.6：保存后如果一条收藏都没有、且没有任何 fav_links 引用 → 删掉这行（不留空行）。
+ *
+ * v7.22 存储治理（审计 S-01 / S-02）：
+ *   · **新建行前过全局总量护栏**（`checkNewSpaceBudget`：总行数 ≤5 万 且 data 总字节 ≤350MB）——
+ *     超限只拦新建，**已有行的更新照常放行**（不能因为别人刷爆容量让老用户存不下收藏）。
+ *   · **每空间 fav_links 上限** = `linkCapFor(夹数)`；同一 (space_id, box_id) 只更新不新增。
+ *   · 链接登记从「每夹 2 条 SQL」改成「一次查重 + 一次 batch」，最多 3 次往返（原来 100 个夹 = 200 次）。
  */
 import { json, readJSON, rateLimit } from '../../../_utils.js';
-import { ensureFavSpaceTables, readGid, bjNow, cleanSpaceData } from './_lib.js';
+import {
+  ensureFavSpaceTables, readGid, bjNow, cleanSpaceData, spaceExists,
+  checkNewSpaceBudget, noteNewSpaceCreated, linkCapFor, deleteFavColdObject,
+} from './_lib.js';
+
+/* D1 单条 SQL 的绑定参数上限是 100 → 每批 90 个码（留余量） */
+const CODE_CHUNK = 90;
+
+/**
+ * 把「夹 → 分享码」登记进 fav_links（上限内新增、已存在则续期、别人的码不抢）。
+ *
+ * @param {object} env Workers 环境
+ * @param {string} gid 空间 id（= fav_links.space_id）
+ * @param {Array} boxes 清洗后的夹列表
+ * @param {string} now 北京时间串
+ * @returns {Promise<{added:number, touched:number, skipped:number}>} 统计（失败不影响整包保存）
+ */
+async function syncFavLinks(env, gid, boxes, now) {
+  const out = { added: 0, touched: 0, skipped: 0 };
+  /* 同一个码只认第一次出现的那个夹（重复 code 会让 fav_links.code 主键冲突） */
+  const codeToBox = new Map();
+  for (const box of (boxes || [])) {
+    if (!box || !box.shareCode) continue;
+    if (codeToBox.has(box.shareCode)) continue;
+    codeToBox.set(box.shareCode, box.id);
+  }
+  const codes = Array.from(codeToBox.keys());
+  if (!codes.length) return out;
+
+  /* ① 本空间已经有多少条链接（判上限用）——数不出来就按「已满」保守处理：本次不新增 */
+  const cap = linkCapFor((boxes || []).length);
+  let used = cap;
+  try {
+    const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM fav_links WHERE space_id = ?').bind(gid).first();
+    used = Number((r && r.n) || 0);
+  } catch (e) {
+    console.error('fav_links 计数失败（本次不新增链接）:', e && e.message);
+    return out;
+  }
+
+  /* ② 一次查重：这些码在库里归谁（分批，通常就一批） */
+  const existing = new Map();
+  for (let i = 0; i < codes.length; i += CODE_CHUNK) {
+    const chunk = codes.slice(i, i + CODE_CHUNK);
+    const ph = chunk.map(() => '?').join(',');
+    try {
+      const r = await env.DB.prepare('SELECT code, space_id, box_id FROM fav_links WHERE code IN (' + ph + ')')
+        .bind(...chunk).all();
+      for (const row of ((r && r.results) || [])) existing.set(String(row.code), row);
+    } catch (e) {
+      console.error('fav_links 查重失败（本次不登记链接，收藏本身照常保存）:', e && e.message);
+      return out;
+    }
+  }
+
+  /* ③ 组语句：自己的码 → 续期；没主的码 → 上限内新增；别人的码 → 一律不动 */
+  const stmts = [];
+  for (const code of codes) {
+    const boxId = codeToBox.get(code);
+    const hit = existing.get(code);
+    if (hit) {
+      if (String(hit.space_id) === gid && String(hit.box_id) === String(boxId)) {
+        stmts.push(env.DB.prepare('UPDATE fav_links SET updated_at = ? WHERE code = ? AND space_id = ? AND box_id = ?')
+          .bind(now, code, gid, boxId));
+        out.touched++;
+      } else {
+        out.skipped++; /* 别人的码 / 本空间别的夹的码：绝不抢 */
+      }
+      continue;
+    }
+    if (used >= cap) { out.skipped++; continue; }
+    stmts.push(env.DB.prepare(
+      'INSERT OR IGNORE INTO fav_links (code, space_id, box_id, created_at, updated_at, last_access_at) VALUES (?, ?, ?, ?, ?, ?)'
+    ).bind(code, gid, boxId, now, now, ''));
+    used++;
+    out.added++;
+  }
+  if (!stmts.length) return out;
+  try {
+    if (typeof env.DB.batch === 'function') await env.DB.batch(stmts);
+    else for (const s of stmts) await s.run();
+  } catch (e) {
+    /* 吞掉并留痕：一条链接没登记上，不该让用户刚存的收藏整包失败 */
+    console.error('fav_links 登记失败（不影响收藏保存）:', e && e.message);
+  }
+  return out;
+}
 
 export async function onRequestPost(context) {
   const { env, request } = context;
@@ -37,15 +129,35 @@ export async function onRequestPost(context) {
   if (!cleaned.ok) return json({ ok: false, msg: cleaned.msg }, 400);
 
   await ensureFavSpaceTables(env);
-  /* v7.6【懒建行】：init 不再建空行（见 init.js），所以"库里还没有这一行"在这里是**常态**
-     —— 第一次真正收藏的人就是这种状态，不再是 401。有合法 gid cookie 就允许保存：
-     先 INSERT OR IGNORE 补行（并发两次也只会有一行），再 UPDATE 覆盖内容。 */
   const now = bjNow(0);
   const dataJson = JSON.stringify(cleaned.data);
+
+  /* v7.6【懒建行】：init 不再建空行（见 init.js），所以"库里还没有这一行"在这里是**常态**
+     —— 第一次真正收藏的人就是这种状态，不再是 401。有合法 gid cookie 就允许保存。
+     v7.22（S-01）：**只在新建行时**过全局总量护栏；已有行的更新不查、不拦。
+     先问一次"在不在"（只查主键、不读 data，避免每次 save 白读 480KB）。 */
+  let exists = false;
+  try { exists = await spaceExists(env, gid); } catch (e) { exists = false; }
+
+  if (!exists) {
+    const budget = await checkNewSpaceBudget(env);
+    if (!budget.ok) {
+      /* 507 Insufficient Storage：容量护栏挡下新建行。文案与前端无关（前端只关心 401/NO_SPACE）。 */
+      return json({ ok: false, msg: '收藏空间容量已满，请稍后再试' }, 507);
+    }
+    try {
+      const ins = await env.DB.prepare(
+        'INSERT OR IGNORE INTO fav_spaces (id, data, created_at, updated_at, last_seen_at) VALUES (?, ?, ?, ?, ?)'
+      ).bind(gid, dataJson, now, now, now).run();
+      /* 真的插进去一行才记账（并发两次只有一次 changes=1） */
+      if (Number((ins && ins.meta && ins.meta.changes) || 0) > 0) noteNewSpaceCreated();
+    } catch (e) {
+      console.error('fav_spaces 新建失败:', e && e.message);
+      return json({ ok: false, msg: '保存失败，请重试' }, 500);
+    }
+  }
+
   try {
-    await env.DB.prepare(
-      'INSERT OR IGNORE INTO fav_spaces (id, data, created_at, updated_at, last_seen_at) VALUES (?, ?, ?, ?, ?)'
-    ).bind(gid, dataJson, now, now, now).run();
     await env.DB.prepare('UPDATE fav_spaces SET data = ?, updated_at = ?, last_seen_at = ? WHERE id = ?')
       .bind(dataJson, now, now, gid).run();
   } catch (e) {
@@ -53,41 +165,25 @@ export async function onRequestPost(context) {
     return json({ ok: false, msg: '保存失败，请重试' }, 500);
   }
 
-  /* 登记链接：把「哪个夹的分享码」记到 fav_links，GET 分享才能 O(1) 从码查到空间。
-     单个码登记失败不影响整包保存（最坏情况是那个码的分享页查不到，收藏本身是安全的）。 */
-  for (const box of cleaned.data.boxes) {
-    if (!box.shareCode) continue;
-    try {
-      await env.DB.prepare(
-        'INSERT OR IGNORE INTO fav_links (code, space_id, box_id, created_at, updated_at, last_access_at) VALUES (?, ?, ?, ?, ?, ?)'
-      ).bind(box.shareCode, gid, box.id, now, now, '').run();
-      /* 只刷新"自己的"那条：where 里带 space_id + box_id，别人的同码行一个字都不会动 */
-      await env.DB.prepare('UPDATE fav_links SET updated_at = ? WHERE code = ? AND space_id = ? AND box_id = ?')
-        .bind(now, box.shareCode, gid, box.id).run();
-    } catch (e) {
-      /* 吞掉并留痕：一条链接没登记上，不该让用户刚存的收藏整包失败 */
-      console.error('fav_links 登记失败（不影响收藏保存）:', box.shareCode, e && e.message);
-    }
+  /* 登记链接：把「哪个夹的分享码」记到 fav_links，GET 分享才能 O(1) 从码查到空间。 */
+  try { await syncFavLinks(env, gid, cleaned.data.boxes, now); } catch (e) {
+    console.error('fav_links 登记异常（不影响收藏保存）:', e && e.message);
   }
 
-  /* v7.6【空空间回收】：清洗后一条收藏都没有（所有夹的 items 全空 + 没有任何订阅）→ 这行没有存在价值，
-     留着就是"空行堆存储"（审计 §1.2 的 A 处那类空行）。但**先看有没有分享链接指着它**：
-     fav_links 是「码 → 空间」的占位记录（故意不删，防旧码被复用指到别人的新夹），
-     有链接就照常留着这行（data 是空的，链接打开即空态），一条链接都没有才把行删掉。
-     顺序上必须放在下面登记链接**之后**：本次保存刚分享出去的夹也算"有链接引用"。 */
+  /* v7.6【空空间回收】：清洗后一条收藏都没有（一个夹都没有 + 没有任何订阅）→ 这行没有存在价值，
+     留着就是"空行堆存储"。但**先看有没有分享链接指着它**：有链接就照常留着这行。
+     顺序上必须放在登记链接**之后**：本次保存刚分享出去的夹也算"有链接引用"。 */
   try {
     const boxes = (cleaned.data && cleaned.data.boxes) || [];
     const subs = (cleaned.data && cleaned.data.subs) || [];
-    /* v7.6 口径（lead 复核后收窄）：只有「**真的一个夹都没有**、也没有订阅」才回收这行。
-       原来按"所有夹的 items 全空"判 —— 那会把用户起过名字的空夹（比如"想买的"）连夹名一起删掉，
-       而且前端本地总会带一个默认夹 ⇒ 会变成 save→删行→init 返回 fresh→前端再传回来的来回。
-       只留空壳 data 的行（一个夹都没有的那种 `{}`）仍由 track.js 每日任务按
-       data=''/'{}'/NULL 回收，那条不看 boxes，历史遗留的空行照样会被清掉。 */
+    /* v7.6 口径：只有「**真的一个夹都没有**、也没有订阅」才回收这行。 */
     const noItems = boxes.length === 0 && subs.length === 0;
     if (noItems) {
       const ref = await env.DB.prepare('SELECT 1 AS x FROM fav_links WHERE space_id = ? LIMIT 1').bind(gid).first();
       if (!ref || !ref.x) {
         await env.DB.prepare('DELETE FROM fav_spaces WHERE id = ?').bind(gid).run();
+        /* v7.22（S-07）：行没了 → 它在冷归档桶里的对象也一并 best-effort 删掉（否则成永久孤儿） */
+        await deleteFavColdObject(env, gid);
       }
     }
   } catch (e) {

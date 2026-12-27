@@ -65,6 +65,7 @@ export async function onRequestPost(context) {
     });
   }
 
-  try { await recordUpload(env, key, auth.username); } catch (e) {} /* v354：记台账 */
+  /* v7.22（S-19）：recordUpload 返回 boolean —— 台账失败不拦上传，但要告警（原 catch 永不触发） */
+  try { if (!(await recordUpload(env, key, auth.username))) console.error('[upload-file] 台账写入失败:', key); } catch (e) { console.error('[upload-file] 台账异常:', e && e.message); }
   return json({ ok: true, key, url: '/files/' + key });
 }

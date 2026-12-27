@@ -129,9 +129,9 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <!-- 视图切换按钮（公共 .view-btn，R8 统一配色：激活淡白底、未激活淡蓝底，与管理页完全同色） -->
  <div class="view-toggle on-blue btn-fit-group">
- <button type="button" class="view-btn active btn-fit" id="viewListBtn" title="列表视图" data-pri="1">
+ <button type="button" class="view-btn active btn-fit" id="viewListBtn" title="列表视图" data-pri="1" aria-pressed="true">
  <svg aria-hidden="true" class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg><span class="btn-lab">列表</span></button>
- <button type="button" class="view-btn btn-fit" id="viewGridBtn" title="网格视图" data-pri="1">
+ <button type="button" class="view-btn btn-fit" id="viewGridBtn" title="网格视图" data-pri="1" aria-pressed="false">
  <svg aria-hidden="true" class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span class="btn-lab">网格</span></button>
 
 
@@ -290,7 +290,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="resource-direct-row" id="resourceDirectRow" style="display:none">
  <button class="resource-code-btn" id="resourceDirectBtn" style="width:100%">获取专属内容</button>
  </div>
- <div class="resource-code-error alert-err" id="resourceCodeError" style="display:none">资源码错误，请重试</div>
+ <div class="resource-code-error alert-err" id="resourceCodeError" role="alert" aria-live="assertive" aria-atomic="true" style="display:none">资源码错误，请重试</div><!-- v7.23（A11Y-08）：原三无（无 role/live/atomic）→ 解锁失败红字出现时读屏会播报；隐藏/显示仍走内联 style，不改视觉 -->
  <!-- R244（用户 09-23 12:25）：解锁失败红字已含客服引导，灰色小字重复且颜色不统一，整套移除，只保留红色错误一行 -->
  <div class="resource-content" id="resourceContent" style="display:none"></div>
  </div>

@@ -1,44 +1,26 @@
 /**
- * POST /api/admin/issue-code   发码（R221 复制即换码，需登录）
+ * POST /api/admin/issue-code   换码（需登录）
  * body: { variantId }
  *
- * 后台【资源码】复制键专用：一个动作完成——
- *   当前码记一条 issued（60 天兑换窗口从本次点按起算）
- *   → 立即生成防撞新码写回类型行（面板即时出新码）
- *   → 返回 { issuedCode:刚复制出去的旧码, code:面板新码 }
- * 前端拿到响应后把 issuedCode 复制进剪贴板（复制的就是刚发出的码）。
+ * 后台【换码】键专用（v7.22 Q4 老板最终口径：复制与换码拆开，后端只做"换码"）：
+ *   ① 被换下的旧码（当前 resource_code）**不作废**，从本次换码时刻重新起算 60 天窗口
+ *      （见 `_utils.js issueCodeForVariant` → `_codes.js refreshOldCodeWindow`）；
+ *      所有旧码一律按各自 60 天规则到期失效，没有任何"提前作废"。
+ *   ② 生成防撞新码写回类型行（面板即时出新码）。
+ *   ③ 返回 { issuedCode: 被换下的旧码, code: 面板新码 }  —— 兼容前端字段名，
+ *      ⚠ 服务端不做"自动复制"（也不该做：剪贴板只能前端操作；按老板口径换码后不自动复制）。
+ *   ④ 无上限类型（bind_limit=0）与有上限类型**完全同一套逻辑**（上限只影响"每码可绑设备数"）。
  *
  * v664（老板：发码放开给子账号）：权限从超级管理员专属 `sensitive.super` 改为 `products.code`。
- *   ⚠ **必须先过范围锁再发码**：只勾了分类 3 的子账号，绝不能给分类 7 的资源发码——
- *   否则等于让他把别人客户的码发出去。顺序固定为【先查类型 → 查所属资源 → productScopeOk → 才动库】。
+ *   ⚠ **必须先过范围锁再换码**：只勾了分类 3 的子账号，绝不能给分类 7 的资源换码——
+ *   否则等于让他把别人客户的码换掉。顺序固定为【先查类型 → 查所属资源 → productScopeOk → 才动库】。
  *   超级管理员不受影响（`can()` 里 role==='super' 直接 true，catAllowed 也直接 true）。
  */
 import { audit, json, productScopeOk, requirePerm, readJSON, ensureCodeIssuesTable, ensureVariantColumns, issueCodeForVariant } from '../../_utils.js';
-/* v7.12（L-01）：作废逻辑已抽到共享模块 `_codes.js`，variants/[id].js 改码时用**同一份**实现
-   （原来只有本文件有 revokeStaleIssues，后台在类型表单里改码完全没有作废动作 → 旧码继续可用）。 */
-import { ensureRevokedColumn, revokeStaleIssues } from '../../_codes.js';
-
-/* ===== v8xx（遗留问题 3：换码不作废旧码 → 设备上限被成倍放大）=====
-   现状（改前）：「复制即换码」只做两件事 —— 把旧码记一条 issued、面板换一个新码。
-   于是**每一个曾经发出去的码，在 60 天窗口内都还能兑换**，而 unlock.js 的绑定上限是按
-   `(variant_id, code)` 计数的（一个码 = 一个 bind_limit 名额）。结果：
-     · 后台点 1 次复制 → 同时可兑换的码 = 2 个（刚复制的旧码 + 面板上那个当前码）；
-     · 点 N 次复制 → N+1 个码同时可兑换 → 该类型实际可绑设备 = (N+1) × bind_limit。
-   也就是说 bind_limit=1 的「一码一机」，被「复制 → 换码」无限放大：
-   第 1 次复制后能绑 2 台，第 9 次复制后能绑 10 台。
-
-   修法（状态机最小改动，不改绑定计数口径）：
-     发新码之前，把**同一 variant 下所有仍处 issued 的历史码**置为 status='revoked'。
-     已 bound 的码不动（那是真客户已经用掉的票，绑定额度按码算、且绑定时就已计入）。
-   改后：任何时刻可兑换的码恒为 2 个（本次刚发出的码 + 面板当前码，后者由 unlock.js 的
-     迁移回退路径按"当前 resource_code"认下来）→ 放大倍数恒为 2×bind_limit，与换码次数无关。
-
-   ⚠ 为什么不再进一步压到 1×：那需要把绑定计数口径从 `(variant_id, code)` 改成 `variant_id`
-     （同类型总设备数 ≤ bind_limit）。但「复制即换码」的整个业务流程就是【一个客户一个码】——
-     按类型计数会让第二个客户因为上一台设备占满而绑不上，属于产品决策，不在本次修复范围。
-     详见交付报告。
-   ================================================================= */
-/* v7.12：ensureRevokedColumn / revokeStaleIssues 已搬到 functions/_codes.js（见文件头 import）。 */
+/* v7.22（Q4）：换码**不再作废任何旧码** —— 原来这里调 `_codes.js` 的 revokeStaleIssues
+   （v8xx 遗留问题3 的"提前作废旧码"），按老板 2026-12-27 23:23 最终口径已移除；
+   旧码窗口刷新在 `issueCodeForVariant` 内部完成（与 variants/[id].js 手动改码同一份 `refreshOldCodeWindow`）。
+   `_codes.js` 里的 revokeStaleIssues / ensureRevokedColumn 保留（unlock 仍要识别历史 revoked 行），但不要在此调用。 */
 
 export async function onRequestPost(context) {
   const { env, request } = context; await (await import('../../_utils.js')).ensureAdminUsers(env);
@@ -69,16 +51,10 @@ export async function onRequestPost(context) {
     return json({ ok: false, msg: '操作太频繁，请稍后再试' }, 429);
   }
 
-  /* v8xx（遗留问题 3）：先作废旧码，再发新码。
-     顺序不能反：issueCodeForVariant 里对 oldCode 的 `active` 判定是「已有未过期的 issued 记录就不重复记」，
-     如果先发码、后作废，会把刚插进去的那条 issued（= 本次要发给客户的码）一起 revoke 掉，客户拿到就是废码。
-     keepCode = 当前 resource_code（本次要发的那个码），它自己保留原窗口、不参与作废。 */
-  const oldCode = String(vRow.resource_code || '').trim();
-  if (oldCode) {
-    await ensureRevokedColumn(env);
-    const revoked = await revokeStaleIssues(env, variantId, oldCode);
-    if (revoked) console.log('v8xx 换码作废：variant#' + variantId + ' 作废 ' + revoked + ' 个历史码（保留 ' + oldCode + '）');
-  }
+  /* v7.22（Q4 老板最终口径）：**不作废任何旧码**。
+     原来这里有 `revokeStaleIssues`（提前把同类型其它 issued 码置 revoked）——已按最终口径删除：
+     换码后所有旧码按各自 60 天规则到期失效（被换下的这个旧码窗口从本次换码重新起算，
+     由 issueCodeForVariant → refreshOldCodeWindow 负责）。 */
 
   /* v664：把发码人一起写进 code_issues.issued_by（原来查不出【这条码是谁发的】） */
   const r = await issueCodeForVariant(env, variantId, auth.username);

@@ -839,19 +839,47 @@ __adminProductCache = {};
 __adminProductCacheLoading = {};
 }
 
-function __issueCode(vObj, redraw) {
+function __copyCodeValue(code) {
+var txt = (code == null) ? '' : String(code).trim();
+if (!txt) { toast('暂无资源码', 'error'); return false; }
+var ok = window.__shareCopyText ? window.__shareCopyText(txt) : false;
+toast(ok ? '已复制资源码 ' + txt : '复制失败', ok ? 'success' : 'error');
+return !!ok;
+}
+
+function __copyVariantCode(vObj) {
+if (typeof vObj === 'string') return __copyCodeValue(vObj);
+if (!vObj) { toast('请先选择资源类型', 'error'); return false; }
+return __copyCodeValue(vObj.resourceCode);
+}
+
+function __codeBtnVisible(el) {
+if (!el || el.disabled) return false;
+try {
+var rects = el.getClientRects ? el.getClientRects() : [];
+if (el.offsetParent === null && (!rects || rects.length === 0)) return false;
+var pane = el.closest ? el.closest('.cat-picker-panel') : null;
+if (pane) {
+if (!pane.classList.contains('open')) return false;
+var cs = window.getComputedStyle ? window.getComputedStyle(pane) : null;
+if (cs && (cs.visibility === 'hidden' || cs.display === 'none' || cs.pointerEvents === 'none')) return false;
+}
+return true;
+} catch (e) { return true; }
+}
+function __rotateVariantCode(vObj, redraw) {
 if (!vObj || !vObj.id) { toast('请先选择资源类型', 'error'); if (redraw) { try { redraw(); } catch (e) { if (window.__silent) window.__silent(e); } } return; }
 if (window.__issueInFlight) return;
 window.__issueInFlight = true;
 api('admin/issue-code', { method: 'POST', body: JSON.stringify({ variantId: vObj.id }) }).then(function (res) {
 window.__issueInFlight = false;
 if (res && res.ok) {
-var ok = window.__shareCopyText ? window.__shareCopyText(res.issuedCode) : false;
-vObj.resourceCode = res.code;
+var newCode = res.code || res.issuedCode || '';
+vObj.resourceCode = newCode;
 (state.products || []).forEach(function (p) {
-(p.variants || []).forEach(function (vv) { if (vv && vv.id === vObj.id) { vv.resourceCode = res.code; } });
+(p.variants || []).forEach(function (vv) { if (vv && vv.id === vObj.id) { vv.resourceCode = newCode; } });
 });
-(state.variants || []).forEach(function (vv) { if (vv && vv.id === vObj.id) { vv.resourceCode = res.code; } });
+(state.variants || []).forEach(function (vv) { if (vv && vv.id === vObj.id) { vv.resourceCode = newCode; } });
 try {
 var _cps = document.querySelectorAll('.code-picker');
 for (var _i = 0; _i < _cps.length; _i++) {
@@ -861,9 +889,11 @@ try { _cp.__renderCodePanel(_cp.__product.variants); } catch (e0) { if (window._
 }
 }
 } catch (e1) { if (window.__silent) window.__silent(e1); }
+
+try { if (window.__dropBindingsCache) window.__dropBindingsCache(vObj.id); } catch (eDc) { if (window.__silent) window.__silent(eDc); }
 if (redraw) { try { redraw(); } catch (e) { if (window.__silent) window.__silent(e); } }
-toast(ok ? '新码已生成；旧码已复制，60 天内兑换有效（绑定后设备永久可用）'
-: '新码已生成（复制旧码失败，请手动复制：' + res.issuedCode + '）', 'success');
+var _rotMsg = '新码已生成（旧码 60 天内仍可用）';
+toast(_rotMsg, 'success');
 } else {
 if (redraw) { try { redraw(); } catch (e) { if (window.__silent) window.__silent(e); } }
 toast((res && res.msg) || '发码失败', 'error');
@@ -874,6 +904,12 @@ if (redraw) { try { redraw(); } catch (e) { if (window.__silent) window.__silent
 toast('发码失败：网络错误', 'error');
 });
 }
+window.__copyVariantCode = __copyVariantCode;
+window.__copyCodeValue = __copyCodeValue;
+window.__rotateVariantCode = __rotateVariantCode;
+window.__codeBtnVisible = __codeBtnVisible;
+
+window.__issueCode = __rotateVariantCode;
 function initStatsFilterBar() { var _g = document.querySelector('#panel-stats .time-filter'); var _wrap = _g && _g.parentNode; var _card = document.getElementById('statCards'); if (_wrap && _card && _wrap.parentNode) { var _bar = document.createElement('div'); _bar.id = 'statsFilterBar'; _bar.style.cssText = 'display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 14px;background:var(--card-bg,#fff);border-radius:10px; /* v293（用户 10-04 02:14）：054圆角统一→12px不在5档阶梯，改10px跟全站普通按钮/卡片统一 */ padding:12px 16px;box-shadow:var(--shadow-card);'; while (_wrap.firstChild) _bar.appendChild(_wrap.firstChild); _wrap.parentNode.removeChild(_wrap); _card.parentNode.insertBefore(_bar, _card.nextSibling); }
 }
 
@@ -2974,5 +3010,36 @@ tk(code ? ('【' + code + '】当前没有绑定设备') : '这一行没有解�
 } }
 ];
 }, 10);
+})();
+
+
+(function () {
+function focusDialog(mask) {
+var box = mask && mask.querySelector ? mask.querySelector('.modal-box') : null;
+if (!box) return;
+if (!box.hasAttribute('tabindex')) box.setAttribute('tabindex', '-1');
+try {
+
+if (mask.contains(document.activeElement) && document.activeElement !== document.body) return;
+} catch (e0) { if (window.__silent) window.__silent(e0); }
+try { box.focus({ preventScroll: true }); } catch (e1) { try { box.focus(); } catch (e2) { if (window.__silent) window.__silent(e2); } }
+}
+function boot() {
+try {
+if (typeof MutationObserver !== 'function' || !document.body) return;
+var mo = new MutationObserver(function (muts) {
+for (var i = 0; i < muts.length; i++) {
+var t = muts[i].target;
+if (!t || !t.classList || !t.classList.contains('modal-mask')) continue;
+var isOpen = t.classList.contains('open');
+if (isOpen && !t.__a11yOpenFocused) { t.__a11yOpenFocused = true; focusDialog(t); }
+else if (!isOpen && t.__a11yOpenFocused) { t.__a11yOpenFocused = false; }
+}
+});
+mo.observe(document.body, { attributes: true, attributeFilter: ['class'], subtree: true });
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
 })();
 

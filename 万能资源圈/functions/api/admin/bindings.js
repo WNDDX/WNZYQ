@@ -22,6 +22,11 @@ function maskCode(auth, perms, code, createdBy, cid) {
 // status='issued' 待用 / 'bound' 已用；【已过期】按 issued_at 距今超 60 天动态判定。
 // v7.7（审计 A1）：这里的 60 不再写死，用全站唯一保留期常量 `RETENTION_DAYS`（functions/_utils.js）——
 //   与「资源码 60 天可兑换窗口」（unlock.js 验码 / _utils.issueCodeForVariant）是同一个数，三处同源。
+// v7.22（Q4 老板最终口径）：**所有类型（含无上限 bind_limit=0）统一按 60 天窗口算状态**——
+//   issued 码一律显示「剩 N 天」（remaining_days = RETENTION_DAYS - 已过天数），到期显示「已过期」；
+//   **不再有"无上限类型 issued 码长期有效"的特例**（前端 assets/admin-data.js 的 _bindingsUnlimited
+//   文案特例由前端同步去掉）。`limit=0` 仍然只表示「不限制绑定设备数」，与有效期无关。
+//   返回字段不变：{ code, issued_at, remaining_days, status }。
 function issueView(row) {
   let ageDays = RETENTION_DAYS;
   try {

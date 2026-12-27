@@ -11,10 +11,13 @@
  *   验码不再只对"当前码"，改为查该类型 60 天窗口内的发码记录（code_issues）；
  *   后台点【复制】= 发码：旧码入 issued 记录（窗口从点复制时刻起算）+ 面板立即出新码；
  *   R96 绑满自动换码退役——换码只由后台复制触发，绑定上限（bind_limit）保留，限制单个码可绑设备数；
- *   v8xx（遗留问题 3）：后台换码时会把同类型下仍处 issued 的历史码置为 status='revoked'
- *     （见 admin/issue-code.js），这里同步加一道 status==='revoked' 的拒绝——
- *     否则"作废"只是写了个状态没人看，旧码照样能兑换，作废等于没做。
+ *   v8xx（遗留问题 3）：加一道 status==='revoked' 的拒绝——识别库里**历史**被作废的码
+ *     （v7.22 Q4 起换码/改码不再提前作废任何旧码，这条只用于兼容历史数据；当前面板码仍有复活例外）；
  *   60 天是兑换窗口：窗口内的码可兑换、绑定后设备永久可用；超 60 天的码兑换被拒（明确文案）；
+ *   v7.22（Q4 老板最终口径）：**无上限类型与有上限类型完全同一套 60 天规则**
+ *     （原先让 bind_limit=0 的码跳过 60 天窗口的 __vUnlimEarly 特例已移除）；
+ *     换码不再提前作废任何旧码（换码时旧码从换码时刻重新起算 60 天窗口，到期自然失效）；
+ *     库里已有的历史 revoked 行仍被拒绝（见下方第 5 步后的判定），当前面板码保留复活例外；
  *   升级迁移：库里还没有发码记录的类型按旧机制比对当前码，命中即顺手补一条 issued 记录
  *   （老客户手里已发的码照常可兑换，issued_at 取首次兑换时刻，窗口起点只晚不早于上线时刻）。
  *
@@ -213,7 +216,8 @@ export async function onRequestPost(context) {
     }
   }
 
-  /* v8xx（遗留问题 3）：换码作废——被后台换码动作 revoke 掉的历史码不再可兑换。
+  /* v8xx（遗留问题 3）：作废——库里历史被 revoke 掉的码不再可兑换
+     （v7.22 Q4 起换码不再制造 revoked 行，这里只兼容历史数据）。
      位置很关键：必须在【第 4 步通行证查询】之后——已经绑定过的设备走上面的 boundHit 分支直接放行，
      不受这里影响（宽松模式：换码只废旧码的入场资格，老客户不掉线）。
      这里**不计入错码次数**（wrongHit）：它是个真码，只是过期作废了，
@@ -245,17 +249,20 @@ export async function onRequestPost(context) {
   // R221：60 天兑换窗口——发放超过 60 天的码不再允许新设备兑换（明确文案）；
   // 已绑定设备走上方通行证路径不受影响（绑定 = 永久，跨 60 天照常解锁）
   // R243 条3：窗口判定改读合并 SELECT 带回的 in_window（不再单独发窗口查询）
-  // v7.19：无上限类型（bind_limit=0）的码长期有效，不受 60 天兑换窗口限制
-  const __vUnlimEarly = (v.bind_limit !== null && v.bind_limit !== undefined && String(v.bind_limit).trim() !== '' && Number(v.bind_limit) === 0);
-  if (!issue.in_window && !__vUnlimEarly) {
+  /* v7.22（Q4 老板最终口径）：**所有类型（无上限与有上限）完全同一套逻辑**——
+     所有发行码一律按 `code_issues.issued_at + RETENTION_DAYS(60) 天` 判是否可兑；
+     原来 v7.19 的 `__vUnlimEarly`（bind_limit=0 的码跳过 60 天窗口）已按最终口径移除。
+     `unlimited` 现在只用于第 7 步"跳过设备数量上限（bind_limit=0）"，不再影响有效期。 */
+  if (!issue.in_window) {
     return json({ ok: false, msg: '资源码已过期，请联系客服' }, 401, extraHeaders);
   }
 
   // 6. 码正确：绑定上限判定
   // R221：按"每个码"计数；后台可调，默认 1 台
   // R106：绑定设备上限挪进类型编辑表单——类型自身设置优先，未设置再按全局设置（默认 1）
-  // v7.19（老板 12-26）：类型绑定上限留空=无上限（库中存 0）——不限绑定设备数，
-  //   同一个资源码谁都能解锁、码不会自动变；且无上限类型的码不受 60 天兑换期限制（可长期使用）。
+  // v7.19（老板 12-26）：类型绑定上限留空=无上限（库中存 0）——不限绑定设备数，同一码谁都能解锁。
+  // v7.22（Q4）：无上限**只管设备数量**（bind_limit=0 不判已绑台数），
+  //   有效期与有上限完全一致（见上一步 60 天窗口，无上限不再有"长期有效"特例）。
   const _blRaw = (v.bind_limit === null || v.bind_limit === undefined || String(v.bind_limit).trim() === '') ? NaN : Number(v.bind_limit);
   const unlimited = _blRaw === 0;
   const limit = unlimited ? 0 : (_blRaw >= 1 ? Math.floor(_blRaw) : Math.max(1, parseInt(await getSetting(env, 'resource_bind_limit', '1'), 10) || 1));

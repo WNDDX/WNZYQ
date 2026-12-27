@@ -77,11 +77,18 @@ export async function onRequestPost(context) {
   }
   /* v688（QA 实测 P1）：记上传台账，这是 `global-cleanup` 那条【24 小时内新上传的不删】的唯一依据。
      v705（老板 11-27【失败当成功】专项第 3 条）：台账失败 → 先尽量删掉刚传的，再返回失败，让用户重试。
-     v7.12：第 3 个参数传上传人（自动追删通道 L-04 要判「本账号 24h 内上传」）。 */
+     v7.22（S-19）：`recordUpload` 现在返回 boolean（成功 true / 失败 false，内部仍 try/catch 不抛）——
+     原来它什么都不返回、也不抛，下面那个 `catch` 分支**永远走不到**：台账失败被静默吞掉，
+     文件留在桶里却不在 24h 保护台账中（可能立刻被当孤儿删，或永远成孤儿）。
+     现在改为按返回值判：false → 回滚刚上传的文件 + 返回 500，让用户重试（台账失败时不给成功）。 */
+  let __ledgerOk = false;
   try {
-    await recordUpload(env, key, auth.username);
+    __ledgerOk = (await recordUpload(env, key, auth.username)) === true;
   } catch (e) {
-    console.error('[upload] 台账写入失败，已回滚本次上传：', key, (e && e.message) || e);
+    __ledgerOk = false;
+  }
+  if (!__ledgerOk) {
+    console.error('[upload] 台账写入失败，已回滚本次上传：', key);
     try { await bucket.delete(key); } catch (e2) { /* 删不掉就留给 global-cleanup 按孤儿兜底 */ }
     return json({ ok: false, msg: '上传记录异常，请重试' }, 500);
   }

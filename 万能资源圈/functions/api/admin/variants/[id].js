@@ -4,18 +4,19 @@
  * DELETE /api/admin/variants/:id   → 删除类型
  */
 import { clearPublicCache, ensureBindingsTable, ensureCodeIssuesTable, ensureSoftDelete, ensureVariantColumns, json, productScopeOk, readJSON, requireAuth, requirePerm, sweepDroppedKeys } from '../../../_utils.js';
-import { revokeStaleIssues } from '../../../_codes.js';
+import { refreshOldCodeWindow } from '../../../_codes.js';
 import { checkPrice, checkSort, checkBindLimit } from '../../../_validate.js';
 
 /* #116 信息锁：掩码回写保护——前端回显的码是掩码 ●●●●，保存时保留库里的真码 */
-/* ===== v7.12（B-22 局部更新 + B-04 数值边界 + L-01 改码作废旧码）=====
+/* ===== v7.12（B-22 局部更新 + B-04 数值边界 + L-01 改码）=====
    B-22（第一轮审计）：原来 `PUT /api/admin/variants/:id` 必须把整个对象回传（缺 name 就 400
    「请填写类型名称」），与 `PUT /api/admin/products/:id`（传什么更新什么）口径不一致，
    脚本/批量改码容易踩。现在：**没传的字段一律沿用库里旧值**（只传 resourceCode 也能改码）；
    ⚠ 顺带修掉一个隐藏 bug：原来没传 resourceCode 时 outCode='' → 会把已有资源码清空。
    B-04：price 0~9999999.99（2 位小数）、sort 0~999999 整数、bindLimit 1~100 整数。
-   L-01（第二轮审计）：改 resource_code 后**旧码不失效** —— 与 issue-code.js 同一份作废逻辑
-   （`_codes.revokeStaleIssues`）：把该类型其它仍处 issued 的历史码置 revoked（保留当前面板码）。 */
+   v7.22（Q4 老板最终口径）：手动改码**不再提前作废旧码**（原 L-01 的 revokeStaleIssues 已删）——
+   改为给被换下的旧码重新起算 60 天窗口（`_codes.refreshOldCodeWindow`），
+   旧码 60 天内仍可兑换、满 60 天到期失效；已有绑定记录一律不动。 */
 export async function onRequestPut(context) {
   const { env, request, params } = context;
 
@@ -145,17 +146,19 @@ export async function onRequestPut(context) {
     )
     .run();
 
-  /* ===== v7.12（L-01）：改了资源码 → 旧码立刻作废 =====
-     与「复制即换码」(`issue-code.js` → `_codes.revokeStaleIssues`) 同一份实现：
-     把该 variant 下所有仍 issued 且 code ≠ 新码的记录置 revoked。
-     unlock.js 对 revoked 码直接回 401「资源码已失效」（面板当前码有例外复活路径，所以
-     「把码改回旧码」仍然可用）。已绑定的设备不受影响（宽松模式：换码只废旧码的入场资格）。 */
-  let __revoked = 0;
+  /* ===== v7.22（Q4 老板最终口径）：手动改码不作废旧码，只给旧码重新起算 60 天窗口 =====
+     与「换码」(issue-code.js → _utils.issueCodeForVariant → `_codes.refreshOldCodeWindow`) 同一份实现：
+     被换下的旧码（__oldCode）→ code_issues 里已有记录就刷新 issued_at=now/清 revoked，
+     没有就补插一条 issued。旧码 60 天内仍可兑换，满 60 天到期；已有绑定记录不动。
+     ⚠ 不再调用 revokeStaleIssues（提前作废旧码已被老板最终口径否决）。 */
+  let __refreshed = 0;
   if (__codeChanged) {
     try {
       await ensureCodeIssuesTable(env);
-      __revoked = await revokeStaleIssues(env, id, outCode);
-    } catch (eR) { console.error('改码作废旧码失败（不拦主流程）:', eR && eR.message); }
+      if (__oldCode) {
+        __refreshed = await refreshOldCodeWindow(env, id, vrow.product_id, __oldCode, auth.username);
+      }
+    } catch (eR) { console.error('改码给旧码重开 60 天窗口失败（不拦主流程）:', eR && eR.message); }
   }
 
   await clearPublicCache(request);
@@ -163,9 +166,9 @@ export async function onRequestPut(context) {
   try {
     const { audit } = await import('../../../_utils.js');
     await audit(env, request, __codeChanged ? '编辑类型（含改资源码）' : '编辑类型',
-      String(name || '') || ('#' + id) + (__codeChanged ? '（作废旧码 ' + __revoked + ' 个）' : ''));
+      String(name || '') || ('#' + id) + (__codeChanged ? '（旧码按 60 天规则继续有效）' : ''));
   } catch (e) {}
-  return json({ ok: true, codeChanged: __codeChanged, revoked: __revoked });
+  return json({ ok: true, codeChanged: __codeChanged, revoked: 0, refreshed: __refreshed });
 }
 
 export async function onRequestDelete(context) {

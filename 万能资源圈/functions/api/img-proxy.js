@@ -276,6 +276,13 @@ export async function onRequestGet(context) {
   const u = sp.get('u') || '';
 
   if (!/^https?:\/\//i.test(u)) return new Response('bad url', { status: 400 });
+  /* v7.22（S-17 保守加固）：上游地址长度封顶 1500 字符。
+     为什么：本路由的缓存键就是**完整请求 URL**（含 u），30 天 immutable；不给 u 长度封顶，
+     等于允许随便塞超长 key 进边缘缓存（每个 PoP 各存一份）。正常图床地址远小于 1500，
+     这条只挡异常长串，不改变正常代理/防盗链/超时/大小上限的既有行为。 */
+  if (u.length > 1500) {
+    return new Response('bad url', { status: 400, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+  }
   /* v7.12（B-15 SSRF）：内网 / 回环 / 元数据地址在这里就拒掉（不回源、不写缓存） */
   {
     const _blocked = ssrfBlockReason(u);

@@ -69,7 +69,69 @@ export const LIMITS = {
   title: 120,
   note: 40,
   img: 500,            /* 图片地址：与后台各处 input maxlength=500 同口径 */
+  /* v7.22（S-02）：每个空间能登记的分享链接条数上限 —— 与夹数量挂钩，见 linkCapFor() */
+  linksMin: 50,
+  linksPerBox: 3,
+  linksSlack: 10,
 };
+
+/** 每个空间的 `fav_links` 条数上限 = max(50, 夹数×3 + 10)。
+ *  为什么与夹数挂钩：一个夹最多一条分享链接，但允许用户删夹重建、留一点余量；
+ *  不设上限的话 `save` 一次能带 100 个带 shareCode 的夹 → 匿名脚本可以拿它灌 `fav_links`（审计 S-02）。 */
+export function linkCapFor(boxCount) {
+  const n = Number(boxCount);
+  const boxes = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  return Math.max(LIMITS.linksMin, boxes * LIMITS.linksPerBox + LIMITS.linksSlack);
+}
+
+/* ── 全局总量护栏（v7.22 · S-01 · P0）────────────────────────────────────────
+ * 背景：匿名 gid 只是 32 位 hex（**不签名**），任何人造一个 cookie 就能新建一行 fav_spaces，
+ *   每行最大 480KB（LIMITS.bytes）→ 约 1040 行就能把 D1 免费档 500MB 打满（审计 S-01）。
+ * 口径：
+ *   · **只拦「新建行」，已有行的更新一律放行** —— 容量满了也不能让老用户存不下自己的收藏。
+ *   · 总行数 ≥ 50,000 **或** data 总字节 ≥ 350MB（367,001,600 B，给 500MB 留 150MB 余量）→ 拒新建。
+ *   · 两个阈值都可以用 env 覆盖（本地测试 / 将来调阈值不用改代码）。
+ * 成本控制（省 D1 读额度，不是为了"帮攻击者"）：
+ *   · `COUNT(*) + SUM(LENGTH(data))` 是**全表扫**，绝不能每个 save 都跑一遍（5 万行扫一次
+ *     就吃掉日读额度的一成）→ 结果按 isolate 缓存 SPACE_BUDGET.cacheMs（60 秒），
+ *     且每新建 SPACE_BUDGET.recheckEvery（25）行就强制重查一次（把最多能多建的行数钉死在 25 行内）。
+ *   · 查询失败**按放行处理**：容量查询挂了不该让所有人存不了收藏（攻击者也没法让它挂）。
+ *   ⚠ 缓存在 isolate 内在每次 save 前更新 → 多 isolate 并发时最多各自多建 25 行，量级可忽略。
+ */
+export const SPACE_BUDGET = {
+  maxRows: 50000,                    /* 总行数硬上限 */
+  maxBytes: 350 * 1024 * 1024,       /* data 总字节硬上限（367,001,600 B） */
+  cacheMs: 60 * 1000,                /* 结果缓存时长 */
+  recheckEvery: 25,                  /* 期间又新建了多少行就强制重查 */
+};
+let __spaceBudget = { at: 0, rows: 0, bytes: 0, created: 0 };
+
+/** 新建 fav_spaces 行之前调用：超限则返回 `ok:false`（调用方拒写 507/429）。
+ *  @returns {Promise<{ok:boolean, rows:number, bytes:number, maxRows:number, maxBytes:number}>} */
+export async function checkNewSpaceBudget(env) {
+  const maxRows = Number(env && env.FAV_SPACE_MAX_ROWS) || SPACE_BUDGET.maxRows;
+  const maxBytes = Number(env && env.FAV_SPACE_MAX_BYTES) || SPACE_BUDGET.maxBytes;
+  const now = Date.now();
+  const fresh = __spaceBudget.at > 0 && (now - __spaceBudget.at) < SPACE_BUDGET.cacheMs;
+  if (!fresh || __spaceBudget.created >= SPACE_BUDGET.recheckEvery) {
+    try {
+      const r = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(LENGTH(data)), 0) AS b FROM fav_spaces').first();
+      __spaceBudget = { at: now, rows: Number(r && r.n) || 0, bytes: Number(r && r.b) || 0, created: 0 };
+    } catch (e) {
+      console.error('收藏空间容量检查失败（按放行处理）:', e && e.message);
+      __spaceBudget = { at: now, rows: 0, bytes: 0, created: 0 };
+      return { ok: true, rows: 0, bytes: 0, maxRows: maxRows, maxBytes: maxBytes };
+    }
+  }
+  const rows = __spaceBudget.rows + __spaceBudget.created;
+  const bytes = __spaceBudget.bytes;
+  return { ok: (rows < maxRows) && (bytes < maxBytes), rows: rows, bytes: bytes, maxRows: maxRows, maxBytes: maxBytes };
+}
+
+/** 成功新建了一行 fav_spaces 之后调用（让缓存的余量记账跟着走）。 */
+export function noteNewSpaceCreated() {
+  __spaceBudget.created += 1;
+}
 
 /* ── 建表 ─────────────────────────────────────────────────────────────────── */
 let __spaceTablesReady = false;
@@ -329,6 +391,18 @@ export async function getSpace(env, gid) {
   }
 }
 
+/** 只问「这一行在不在」—— 不取 data（单行最大 480KB，save 每次都要判存在性，别白读）。
+ *  @returns {Promise<boolean>} 查询失败也返回 false（调用方会按新建行处理，最坏是多重查一次预算） */
+export async function spaceExists(env, gid) {
+  if (!gid) return false;
+  try {
+    const r = await env.DB.prepare('SELECT 1 AS x FROM fav_spaces WHERE id = ?').bind(gid).first();
+    return !!(r && r.x);
+  } catch (e) {
+    return false;
+  }
+}
+
 /* ── v7.8：冷归档（沉睡空间正文搬到 R2）的读侧还原 ─────────────────────────────
    归档形态（写入方：`functions/_cleanup.js` 的 `archiveColdSpaces`）：
      · D1 `fav_spaces.data` = 恰好 `{"_archived":1}` —— 15 字节的**标记**，正文没了
@@ -339,6 +413,27 @@ export async function getSpace(env, gid) {
 /** 归档标记里的对象 key 前缀（与 _cleanup.js 的 ARCHIVE_PREFIX 同值，两边必须一致）。 */
 export const ARCHIVE_KEY_PREFIX = 'fav-cold/';
 
+
+/**
+ * best-effort 删除某个空间在冷归档桶里的对象（`fav-cold/<gid>.json`）。
+ * 用在哪：① 归档还原成功（正文已写回 D1，R2 那份是冗余）② fav_spaces 行被删（空空间回收）之后。
+ * 失败只记日志：删不掉最坏是留一个孤儿对象（每日清理的 coldSweep 还会再扫）。
+ * @returns {Promise<boolean>} 真的调了 delete 并成功 = true
+ */
+export async function deleteFavColdObject(env, id) {
+  const gid = String(id || '');
+  if (!gid) return false;
+  const bucket = env && env.IMAGE_BUCKET;
+  if (!bucket || typeof bucket.delete !== 'function') return false;
+  try {
+    await bucket.delete(ARCHIVE_KEY_PREFIX + gid + '.json');
+    return true;
+  } catch (e) {
+    console.error('收藏冷归档对象删除失败（忽略，每日清理还会再扫）:', e && e.message);
+    return false;
+  }
+}
+
 /**
  * 读一行 `fav_spaces` 的 data **原文**；若这行是归档标记（`{"_archived":1}`）→ 从 R2 取回正文。
  *
@@ -347,7 +442,11 @@ export const ARCHIVE_KEY_PREFIX = 'fav-cold/';
  * @param {{restore?: boolean}} [opts] restore=true → 取回后**写回 D1**（自愈，下次不用再去 R2）
  *        · 主人 init 回来用 true（这行本来就该活着了）
  *        · 分享 GET 用 false（只读，别因为路人打开分享就改别人的行）
- * @returns {Promise<string>} data 原文（还原失败/无 bucket → `'{}'`，绝不让调用方收到 undefined）
+ * @returns {Promise<string|null>} data 原文；**归档行读不回来时返回 `null`**
+ *   v7.22（S-07）：原来"读失败/没桶/内容不可用"一律返回 `'{}'` —— 调用方（init）会把它当成
+ *   "服务端是空的"，而前端拿到 hasData=false + 本地非空时会 saveNow() 把 D1 那一行覆盖掉，
+ *   归档里剩下的收藏就永久丢了（R2 里还在，但没人再引用它）。
+ *   现在明确区分：**读不回来 = null（调用方报「请稍后重试」，绝不当成空）**。
  */
 export async function readSpaceDataRaw(env, row, opts) {
   const raw = String((row && row.data) == null ? '' : row.data);
@@ -360,7 +459,7 @@ export async function readSpaceDataRaw(env, row, opts) {
   const bucket = env && env.IMAGE_BUCKET;
   if (!bucket || typeof bucket.get !== 'function') {
     console.error('收藏空间归档还原失败：没有 IMAGE_BUCKET 绑定', row && row.id);
-    return '{}';
+    return null;
   }
   const key = (obj && obj.key) || (ARCHIVE_KEY_PREFIX + String((row && row.id) || '') + '.json');
 
@@ -378,7 +477,7 @@ export async function readSpaceDataRaw(env, row, opts) {
     }
   } catch (eG) {
     console.error('收藏空间归档读回失败（' + key + '）:', eG && eG.message);
-    return '{}';
+    return null;
   }
 
   let usable = false;
@@ -388,13 +487,24 @@ export async function readSpaceDataRaw(env, row, opts) {
   } catch (eJ) { usable = false; }
   if (!usable) {
     console.error('收藏空间归档内容不可用（' + key + '）：空或不是 JSON 对象');
-    return '{}';
+    return null;
   }
 
   if (o.restore) {
-    /* 自愈：把正文写回 D1（下次直接读，不用再打 R2）。写回失败不算致命 —— 本次内容照样返回。 */
+    /* 自愈：把正文写回 D1（下次直接读，不用再打 R2）。
+       v7.22（S-06）：**条件更新** —— 只有这一行此刻仍写着归档标记才写回。
+       否则（用户在归档后被 save 过、或另一次还原已经写回）就用 0 行命中跳过，
+       绝不能拿 R2 里的旧内容盖掉用户刚保存的新内容。 */
     try {
-      await env.DB.prepare('UPDATE fav_spaces SET data = ? WHERE id = ?').bind(text, row && row.id).run();
+      const u = await env.DB.prepare('UPDATE fav_spaces SET data = ? WHERE id = ? AND data = ?')
+        .bind(text, row && row.id, raw).run();
+      const changed = Number((u && u.meta && u.meta.changes) || 0);
+      if (changed > 0) {
+        /* 写回成功 → R2 那份是冗余，best-effort 删掉（S-07：还原后不再留孤儿对象） */
+        await deleteFavColdObject(env, row && row.id);
+      } else {
+        console.error('收藏空间归档还原未命中（这行已被并发更新，保留 D1 现状）:', key);
+      }
     } catch (eU) {
       console.error('收藏空间归档还原写回失败（' + key + '）:', eU && eU.message);
     }

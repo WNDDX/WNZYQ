@@ -65,6 +65,7 @@ export async function onRequestPost(context) {
   }
 
   const note = ext === 'mov' ? '（提示：mov 在部分浏览器可能无法直接播放，建议转成 mp4 再上传）' : '';
-  try { await recordUpload(env, key, auth.username); } catch (e) {} /* v354：记台账 */
+  /* v7.22（S-19）：recordUpload 返回 boolean —— 台账失败不拦上传，但要告警（原 catch 永不触发） */
+  try { if (!(await recordUpload(env, key, auth.username))) console.error('[upload-video] 台账写入失败:', key); } catch (e) { console.error('[upload-video] 台账异常:', e && e.message); }
   return json({ ok: true, key, url: '/img/' + key, note: note });
 }

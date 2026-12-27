@@ -9,17 +9,31 @@
  * ① 只收 4 类：js / promise / resource / custom。别的类型一律丢弃，防止被当垃圾桶。
  * ② 同一 msga+页面，30 分钟内合并计数（cnt+1），不无限膨胀——一个坏循环能刷出十万条。
  * ③ 单 IP 每分钟最多收 8 条新记录，超了直接 200 丢弃（不报错，前端是"发了不管"）。
- * ④ 长度全部截断：msg 300 / stack 2000 / page 300。防止有人拿它塞大文件。
+ * ④ 长度全部截断：msg 300 / stack 1500 / page 300。防止有人拿它塞大文件。
+ *     v7.22（S-11）：另加**整包上限** `MAX_BODY_BYTES` —— 超大 body 直接 413 拒收（不再读进内存再截字段）。
  * ⑤ 不存完整 UA，只存前 200 字；不存明文 IP，存哈希前 16 位（够定位"同一台设备"，又不留 PII）。
  * ⑥ 失败一律返回 ok:true —— 前端是 sendBeacon，返回 500 只会让浏览器重试。
  */
-import { json, readJSON, rateLimit } from '../_utils.js';
+import { json, rateLimit } from '../_utils.js';
 
 const KINDS = ['js', 'promise', 'resource', 'custom'];
 const DEDUP_MIN = 30;      // 同一条错误 30 分钟内合并
 const RATE_PER_MIN = 8;    // 单 IP 每分钟最多新增
+const MAX_BODY_BYTES = 16 * 1024;  // v7.22（S-11）：单次上报体上限（正常一条 1~3KB）
 
 function cut(s, n) { return String(s == null ? '' : s).slice(0, n); }
+
+/* v7.22（S-11）：有上限地读 JSON —— 先看 content-length，再按文本长度卡一次。
+   超限返回 { tooBig:true }，调用方回 413（不再把超大 body 读进内存之后再靠字段截断兜底）。 */
+async function readBoundedJson(request, maxBytes) {
+  const cl = Number(request.headers.get('content-length') || 0);
+  if (isFinite(cl) && cl > maxBytes) return { tooBig: true, data: {} };
+  let txt = '';
+  try { txt = await request.text(); } catch (e) { return { tooBig: false, data: {} }; }
+  if (txt && txt.length > maxBytes) return { tooBig: true, data: {} };
+  if (!txt) return { tooBig: false, data: {} };
+  try { return { tooBig: false, data: JSON.parse(txt) }; } catch (e) { return { tooBig: false, data: {} }; }
+}
 
 /* 轻量哈希：够做【同一台设备】的归类，不做安全用途 */
 function hashIp(ip) {
@@ -38,13 +52,15 @@ export async function onRequestPost(context) {
     /* v7.12（B-12）：公开写接口挂 IP 级限流（原来只有 DB 内 8 条/分的计数，连发 40 次 0 个 429）。
        超限与其它静默丢弃同口径（返回 ok:true + skipped）—— 前端是 sendBeacon，返 429 只会让它重试。 */
     if (!rateLimit(request, 'clienterr', 60)) return json({ ok: true, skipped: 'rate' });
-    const body = await readJSON(request);
+    const rd = await readBoundedJson(request, MAX_BODY_BYTES);
+    if (rd.tooBig) return json({ ok: false, msg: '上报内容过大' }, 413); /* v7.22（S-11）：超大 body 直接拒 */
+    const body = rd.data || {};
     const kind = KINDS.indexOf(body.kind) !== -1 ? body.kind : 'js';
     const msg = cut(body.msg, 300).trim();
     if (!msg) return json({ ok: true, skipped: 'empty' });
 
     const page = cut(body.page, 300);
-    const stack = cut(body.stack, 2000);
+    const stack = cut(body.stack, 1500); /* v7.22（S-11）：2000 → 1500（单行体积封顶） */
     const ua = cut(request.headers.get('User-Agent'), 200);
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
     const iph = hashIp(ip);

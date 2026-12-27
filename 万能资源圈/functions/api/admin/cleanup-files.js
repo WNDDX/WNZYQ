@@ -11,17 +11,25 @@
  *   这两处恒 400「请输入超级管理员密码」，且调用方不查 ok → 完全静默、自动追删全死。
  *   修法：新增**安全自动通道** —— 请求体带 `auto:true` 且**不带 password** 时，
  *   不需要超管密码，但每个 key 必须同时满足：
- *     ① key 在 uploads 台账里存在，且 created_at 在 **24 小时**内（近期上传）；
+ *     ① key 在 uploads 台账里存在（在册）；
  *     ② 台账里记了上传人时，必须是**本账号**（超级管理员不受限）；
  *     ③ 引用核对（buildContentText）确认**无任何引用**（被引用的一律跳过，绝不误删）。
  *   任一条件不满足 → 该 key 被拒，并在响应的 rejected 里给出原因；一个都没通过 → 403 + 明确 msg。
  *   带 password 的**旧路径保持原样**（校验超管密码 → 直接清，不受 24h 限制）。
  *   两者都带（password + auto）→ 按旧路径（有密码就是人工确认）。
+ *
+ * ── v7.22（S-09 收口：自动通道不再按上传时长拒绝）─────────────────────────────
+ *   原来这里多一道「created_at 必须在 24 小时内，否则 expired 拒绝」：
+ *   换封面 / 删详情图时被换下的**旧图**（往往是几天前传的）永远走不到自动删 →
+ *   只增不减，除非管理员进「系统体检 → 清理无用文件」手动清。
+ *   现在：**不再看上传时长**，只要「在册 + 本人上传 + 引用核对无引用」三条同时满足就删。
+ *   为什么安全：真正的闸是【引用核对】——还被任何资源/类型/设置引用的 key 一律跳过；
+ *   24 小时保护仍然保留在另两条路上：全局孤儿清理（admin/global-cleanup.js）与每日孤儿清扫
+ *   （_cleanup.js 的 orphans 片）都要求「台账存在且已过 24 小时」才动，新上传的文件不会被误伤。
  * ========================================================================== */
 import { audit, json, requireAuth, requirePerm, readJSON, buildContentText, verifyPassword } from '../../_utils.js';
 
 const KEY_RE = /^(?:images|videos|files)\/\d{4}\/\d{2}\/[0-9a-fA-F-]{36}(?:_t)?\.[a-zA-Z0-9]+$/;
-const AUTO_GRACE_HOURS = 24;
 const MAX_KEYS = 200;
 
 /** 把 uploads 台账里这些 key 的记录读出来（表不存在/失败 → 空对象，自动通道会因此全部拒绝） */
@@ -109,7 +117,7 @@ export async function onRequestPost(context) {
     return json({ ok: true, deleted: deleted });
   }
 
-  /* ── 自动通道（auto:true，无密码）：只删「本账号 24h 内上传 且 确认无引用」的 key ── */
+  /* ── 自动通道（auto:true，无密码）：只删「本账号上传 且 确认无引用」的 key ── */
   if (!keys.length) return json({ ok: true, deleted: 0, rejected: [] });
   const ledger = await readLedger(env, keys);
   const contentText = await buildContentText(env);
@@ -122,12 +130,10 @@ export async function onRequestPost(context) {
   for (const key of keys) {
     const rec = ledger[key];
     if (!rec) { rejected.push({ key: key, reason: 'no_ledger', msg: '没有上传记录，不能用自动通道删除' }); continue; }
-    const ageH = (Date.now() - Date.parse(String(rec.created_at).replace(' ', 'T') + 'Z')) / 3600000;
-    if (!isFinite(ageH) || ageH >= AUTO_GRACE_HOURS) {
-      rejected.push({ key: key, reason: 'expired', msg: '超过 24 小时的上传不能自动删除，请用超级管理员密码手动清理' });
-      continue;
-    }
-    /* 上传人：台账里有记就要求是本人（超级管理员不受限）；老记录没有上传人 → 按未过期放行（保守但可追） */
+    /* 上传人：台账里有记就要求是本人（超级管理员不受限）；老记录没有上传人 → 按在册放行（保守但可追）。
+       v7.22（S-09）：原来这里还有一道「超过 24 小时 → expired 拒绝」，现已去掉：
+       换封面/删详情图被换下的旧图多半传于几天前，按旧规则永远删不掉（只增不减）。
+       安全由其余三条保证：台账在册 + 本人上传 + 引用核对无引用（还被引用的直接跳过）。 */
     if (rec.uploaded_by && String(rec.uploaded_by) !== String(auth.username) && auth.role !== 'super') {
       rejected.push({ key: key, reason: 'not_owner', msg: '只能自动删除本人上传的文件' });
       continue;
