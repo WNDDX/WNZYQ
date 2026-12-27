@@ -2616,9 +2616,12 @@ if (lb) {
 var lcs = getComputedStyle(lb);
 var lt = (lb.textContent || '').trim();
 if (lcs.display !== 'none' && lcs.visibility !== 'hidden' && lt) {
+var lhid = __hideDeco(lb);
 var lw = lb.getBoundingClientRect().width;
+var lcw = lb.clientWidth, lsw = lb.scrollWidth;
+__showDeco(lhid);
 if (lw < 1) over = true;
-else if (lb.clientWidth > 0 && lb.scrollWidth > lb.clientWidth + 2) over = true;
+else if (lcw > 0 && lsw > lcw + 2) over = true;
 }
 }
 }
