@@ -1633,7 +1633,9 @@ var annStatusBtn = document.createElement('button');
 annStatusBtn.className = 'row-btn status-btn ' + (a.hidden ? 'status-hidden' : 'status-online');
 annStatusBtn.textContent = a.hidden ? '隐藏' : '显示';
 annStatusBtn.title = '点击切换为' + (a.hidden ? '显示' : '隐藏');
-annStatusBtn.addEventListener('click', function (e) { e.stopPropagation(); a.hidden = a.hidden ? 0 : 1; var _lab = this.querySelector('.btn-lab'); if (_lab) _lab.textContent = a.hidden ? '隐藏' : '显示'; else this.textContent = a.hidden ? '隐藏' : '显示'; this.classList.remove('status-online', 'status-hidden'); this.classList.add(a.hidden ? 'status-hidden' : 'status-online'); this.title = '点击切换为' + (a.hidden ? '显示' : '隐藏'); });
+
+annStatusBtn.setAttribute('aria-pressed', a.hidden ? 'false' : 'true');
+annStatusBtn.addEventListener('click', function (e) { e.stopPropagation(); a.hidden = a.hidden ? 0 : 1; var _lab = this.querySelector('.btn-lab'); if (_lab) _lab.textContent = a.hidden ? '隐藏' : '显示'; else this.textContent = a.hidden ? '隐藏' : '显示'; this.classList.remove('status-online', 'status-hidden'); this.classList.add(a.hidden ? 'status-hidden' : 'status-online'); this.title = '点击切换为' + (a.hidden ? '显示' : '隐藏'); this.setAttribute('aria-pressed', a.hidden ? 'false' : 'true'); });
 if (window.__decorateBtn) window.__decorateBtn(annStatusBtn, a.hidden ? 'hide' : 'show', 2);
 var pvBtn = document.createElement('button'); pvBtn.className = 'row-btn'; pvBtn.textContent = '预览'; pvBtn.title = '按访客看到的样式预览';
 pvBtn.addEventListener('click', function (e) { e.stopPropagation(); openAnnPreview(pvBtn, a.id); });

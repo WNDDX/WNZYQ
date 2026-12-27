@@ -685,11 +685,12 @@ export async function clearPublicCache(request) {
            :3116  /api/products?page=1&page_size=20&brief=1   ← 主列表
            :4300  /api/products?page_size=0&brief=1           ← 命令面板（不带 page）
          原来这里只删不带 `brief` 的两条键，等于没删到，用户会以为"没保存"。
-         注意：带 cid= / kw= 的过滤视图仍然是"最多 20 秒后才新"（键空间不可枚举，靠 max-age 兜）。 */
+      /* v7.22（LINK-04）：带 kw= / cid>0 / sub_cid>0 的过滤视图已改成【不进缓存】（products.js 那边 no-store，
+         不读不写 Cache API），所以不再靠这里兜"最多 20 秒后才新"。 */
       '/api/products?page=1&page_size=20&brief=1',
       '/api/products?page_size=0&brief=1',
-      /* v7.12（B-16 补齐）：实际会出现的其它分页/过滤视图（非白名单查询串最长 20 秒才更新）。
-         键空间不可枚举，这里只补已知的高频几种；剩下的靠 max-age 兜底（已知取舍，见上面注释）。 */
+      /* v7.12（B-16 补齐）：实际会出现的其它分页视图（键是可枚举的固定几条）。
+         v7.22（LINK-04）起过滤视图不再进缓存，这里只列不带过滤的分页写法。 */
       '/api/products?page=1&page_size=100',
       '/api/products?page=1&page_size=100&brief=1',
       '/api/products?page=1&page_size=50',

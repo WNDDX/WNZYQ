@@ -1553,6 +1553,8 @@ catStatusBtn.title = '点击切换为' + (c.is_hidden ? '显示' : '隐藏（资
 
 catStatusBtn.setAttribute('aria-label', catStatusBtn.title);
 catStatusBtn.setAttribute('data-tip', catStatusBtn.title);
+
+catStatusBtn.setAttribute('aria-pressed', c.is_hidden ? 'false' : 'true');
 if (window.__decorateBtn) window.__decorateBtn(catStatusBtn, c.is_hidden ? 'hide' : 'show', 2);
 catStatusBtn.addEventListener('click', function (e) {
 e.stopPropagation();
@@ -1566,6 +1568,7 @@ this.classList.remove('status-online', 'status-hidden'); this.classList.add(nowH
 this.title = '点击切换为' + (nowHidden ? '显示' : '隐藏（资源页不显示）');
 this.setAttribute('aria-label', this.title);
 this.setAttribute('data-tip', this.title);
+this.setAttribute('aria-pressed', nowHidden ? 'false' : 'true');
 api('admin/categories/' + c.id, { method: 'PUT', body: JSON.stringify({ is_hidden: nowHidden }) }).then(function (res) {
 
 if (window.__btnIdle) window.__btnIdle(catStatusBtn); else catStatusBtn.disabled = false;
@@ -2650,6 +2653,7 @@ b.classList.toggle('status-hidden', !on);
 b.title = '点击切换为' + (on ? '隐藏（资源页不显示）' : '显示');
 b.setAttribute('aria-label', b.title);
 b.setAttribute('data-tip', b.title);
+b.setAttribute('aria-pressed', on ? 'true' : 'false');
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 

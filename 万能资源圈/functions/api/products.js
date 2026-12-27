@@ -7,6 +7,7 @@
  * 分类/搜索过滤由前台完成
  * R303（09-30）：支持分页按页拉取（page + page_size），兼容旧口径（不传参=返回全部）
  * 带 20 秒边缘缓存（Cache API），管理员修改后自动失效
+ * v7.22（LINK-04）：过滤视图（kw / cid / sub_cid）与强刷（_t）不进缓存，统一 no-store
  */
 import { applySchedule, cleanProduct, cleanVariantPublic, ensureProductColumns, ensureSoftDelete, ensureThumbOk, ensureUpdatedBy, ensureVariantColumns, json, schedulePrecheck } from '../_utils.js';
 
@@ -31,9 +32,19 @@ export async function onRequestGet(context) {
   const cacheKey = new Request(normUrl.toString()); /* v633：去掉 request——带 Cookie/UA 的键与 clearPublicCache 删的裸 URL 键对不上，永远删不掉，后台改完前台迟迟不更新 */
   const cache = caches.default;
   const bypassCache = _cu.searchParams.has('_t');
+  /* v7.22（LINK-04）：过滤视图（kw / cid / sub_cid 任一有效）不进边缘缓存。
+     原来过滤视图与裸列表共用这 20 秒缓存，而 clearPublicCache 只删得掉白名单里那几条固定键，
+     带 kw= / cid= 的键空间不可枚举 —— 改了/删了资源，同一个过滤 URL 最长 20 秒仍返回旧数据（甚至已删的资源）。
+     现在过滤视图与 _t=（前端强刷）都不读不写 Cache API，响应头统一 no-store，
+     浏览器/CDN 那边也不会留着旧的过滤结果；不带过滤的列表/分页/brief 视图
+     仍然走原来的 20 秒缓存 + clearPublicCache 失效机制（键都是可枚举的固定几条）。 */
+  const isFiltered = String(_cu.searchParams.get('kw') || '').trim() !== ''
+    || Number(_cu.searchParams.get('cid') || 0) > 0
+    || Number(_cu.searchParams.get('sub_cid') || 0) > 0;
+  const noStore = isFiltered || bypassCache;
 
   // 1. 尝试读缓存
-  if (!bypassCache) {
+  if (!noStore) {
     const cached = await cache.match(cacheKey);
     if (cached) {
       const hit = new Response(cached.body, cached);
@@ -173,7 +184,7 @@ export async function onRequestGet(context) {
     return item;
   });
 
-  // 5. 写入缓存（20 秒，兼顾性能与后台改动快速生效）
+  // 5. 写入缓存（20 秒，兼顾性能与后台改动快速生效）——v7.22（LINK-04）：no-store 的请求不写（见文件末尾）
   const respBody = { ok: true, list };
   /* v336 条55：内容指纹——没变就只回 304，重复访问传输量从几十 KB 降到几十字节 */
   const etag = 'W/"' + (brief ? 'b.' : '') + total + '-' + list.length + '-' + (list[0] ? list[0].id : 0) + '"'; /* v336 条55 + v338 条40：指纹含瘦身标记 */
@@ -183,7 +194,9 @@ export async function onRequestGet(context) {
      因此不在这里顺手打开 ETag：指纹里没有 updated_at/title，一旦真的开始 304，
      改个标题就会长期发旧内容。要开就是另一件事，得先把指纹补齐。 */
 
-  if (request.headers.get('If-None-Match') === etag) {
+  /* v7.22（LINK-04）：no-store 的请求（过滤视图 / _t 强刷）连 304 都不回 ——
+     304 会让浏览器继续用本地那份旧的过滤结果，等于绕过刚生效的数据。 */
+  if (!noStore && request.headers.get('If-None-Match') === etag) {
     const notMod = new Response(null, { status: 304 });
     notMod.headers.set('ETag', etag);
     notMod.headers.set('Cache-Control', 'public, max-age=20');
@@ -195,15 +208,16 @@ export async function onRequestGet(context) {
     respBody.page_size = pageSize;
     respBody.total_pages = Math.ceil(total / pageSize);
   }
-  const response = new Response(JSON.stringify(respBody), {
-    headers: {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'public, max-age=20',
-      /* v7.12（B-09）：自建 Response 也要带防嗅探头（原来只有 json() 出来的接口有） */
-      'X-Content-Type-Options': 'nosniff',
-      'X-Pub-Cache': 'miss',
-    },
-  });
-  if (!bypassCache) context.waitUntil(cache.put(cacheKey, response.clone()));
+  /* v7.22（LINK-04）：过滤视图 / _t 强刷 → no-store，并且不写缓存；
+     其余视图维持 public, max-age=20 + X-Pub-Cache: miss（与命中时的 hit 对应）。 */
+  const respHeaders = {
+    'Content-Type': 'application/json',
+    'Cache-Control': noStore ? 'no-store' : 'public, max-age=20',
+    /* v7.12（B-09）：自建 Response 也要带防嗅探头（原来只有 json() 出来的接口有） */
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (!noStore) respHeaders['X-Pub-Cache'] = 'miss';
+  const response = new Response(JSON.stringify(respBody), { headers: respHeaders });
+  if (!noStore) context.waitUntil(cache.put(cacheKey, response.clone()));
   return response;
 }
