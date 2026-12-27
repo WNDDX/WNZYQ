@@ -12,13 +12,14 @@
 <meta property="og:site_name" content="万能资源圈">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:url" content="https://wnzyq.pages.dev/">
-<meta property="og:image" content="https://wnzyq.pages.dev/api/brand-icon">
+<meta property="og:image" content="https://wnzyq.pages.dev/api/brand-icon?fmt=png"><!-- v7.22（A11Y-04）：分享图用 512×512 位图（微信/QQ 抓 SVG 常常没有缩略图），尺寸与下面两行一致 -->
+<meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="512">
 <meta property="og:image:height" content="512">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="万能资源圈・导航">
 <meta name="twitter:description" content="优质资源聚合平台"> <!-- v295（用户 10-04 02:52）：分享描述统一→优质资源聚合平台 -->
-<meta name="twitter:image" content="https://wnzyq.pages.dev/api/brand-icon">
+<meta name="twitter:image" content="https://wnzyq.pages.dev/api/brand-icon?fmt=png">
  <link rel="stylesheet" href="/assets/ui-common.css">
  <script>/* v587 用户 11-08（错误页首帧闪深色）同一根因，四页统一：
  首帧主题只判一次，而纠正要等 motion.js 加载完——有些系统早期会把 prefers-color-scheme
@@ -258,34 +259,34 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
  <button class="btn-item btn-orange" onclick="openResource()">
  <!-- R232（用户 09-22 11:18）：条9 老板验收不通过，恢复原填充图标（v230 原文逐字符还原）；v327 用户拍板：恢复原四色按钮 -->
- <svg class="icon-svg" viewBox="0 0 24 24" fill="white" aria-hidden="true">
+ <svg class="icon-svg btn-ico" style="display:block" viewBox="0 0 24 24" fill="white" aria-hidden="true">
  <path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z" />
  </svg>
- <span class="btn-txt" data-contrast-skip="nav-brand-4color">获取资源<span class="btn-sub" id="subRes" data-contrast-skip="brand-orange"></span></span><!-- v400 条11：HTML 初始文案清空（v387 只做了 JS 侧），网慢时不再闪现【优质资源聚合平台】；SEO 描述保留在 og/twitter meta --><!-- v701：属性挂在本级 .btn-txt 上（扫描命中的是它），原来只挂在空的子 span #subRes 上，等于没挂 -->
+ <span class="btn-txt btn-lab" data-contrast-skip="nav-brand-4color">获取资源<span class="btn-sub" id="subRes" data-contrast-skip="brand-orange"></span></span><!-- v400 条11：HTML 初始文案清空（v387 只做了 JS 侧），网慢时不再闪现【优质资源聚合平台】；SEO 描述保留在 og/twitter meta --><!-- v701：属性挂在本级 .btn-txt 上（扫描命中的是它），原来只挂在空的子 span #subRes 上，等于没挂 -->
  </button>
 
  <button class="btn-item btn-green" id="btnService" onclick="openService()">
  <!-- R232（用户 09-22 11:18）：条9 老板验收不通过，恢复原填充图标（v230 原文逐字符还原） -->
- <svg class="icon-svg" viewBox="0 0 24 24" fill="white" aria-hidden="true">
+ <svg class="icon-svg btn-ico" style="display:block" viewBox="0 0 24 24" fill="white" aria-hidden="true">
  <path d="M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 01.213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.29.295a.326.326 0 00.167-.054l1.903-1.114a.864.864 0 01.717-.098 10.16 10.16 0 002.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348zM5.785 5.991c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 01-1.162 1.178A1.17 1.17 0 014.623 7.17c0-.651.52-1.18 1.162-1.18zm5.813 0c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 01-1.162 1.178 1.17 1.17 0 01-1.162-1.178c0-.651.52-1.18 1.162-1.18zm5.34 2.867c-1.797-.052-3.746.512-5.28 1.786-1.72 1.428-2.687 3.72-1.78 6.22.942 2.453 3.666 4.229 6.884 4.229.826 0 1.622-.12 2.361-.336a.722.722 0 01.598.082l1.584.926a.272.272 0 00.14.045c.134 0 .24-.111.24-.247 0-.06-.023-.12-.038-.177l-.327-1.233a.582.582 0 01-.023-.156.49.49 0 01.201-.398C23.024 18.48 24 16.82 24 14.98c0-3.21-2.931-5.837-7.062-6.122zm-2.036 2.87c.535 0 .969.44.969.982a.976.976 0 01-.969.983.976.976 0 01-.969-.983c0-.542.434-.983.97-.983zm4.844 0c.535 0 .969.44.969.982a.976.976 0 01-.969.983.976.976 0 01-.969-.983c0-.542.434-.983.969-.983z" />
  </svg>
- <span class="btn-txt" id="txtService" data-contrast-skip="nav-brand-4color">咨询客服</span>
+ <span class="btn-txt btn-lab" id="txtService" data-contrast-skip="nav-brand-4color">咨询客服</span>
  </button>
 
  <button class="btn-item btn-blue" id="btnGroup" onclick="openGroup()">
  <!-- R232（用户 09-22 11:18）：条9 老板验收不通过，恢复原填充图标（v230 原文逐字符还原） -->
- <svg class="icon-svg" viewBox="0 0 24 24" fill="white" aria-hidden="true">
+ <svg class="icon-svg btn-ico" style="display:block" viewBox="0 0 24 24" fill="white" aria-hidden="true">
  <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/>
  </svg>
- <span class="btn-txt" id="txtGroup">交流群聊</span>
+ <span class="btn-txt btn-lab" id="txtGroup">交流群聊</span>
  </button>
 
  <button class="btn-item btn-cyan" id="btnGzh" onclick="openGzh()">
  <!-- R232（用户 09-22 11:18）：条9 老板验收不通过，恢复原填充图标（v230 原文逐字符还原） -->
- <svg class="icon-svg" viewBox="0 0 24 24" fill="white" aria-hidden="true">
+ <svg class="icon-svg btn-ico" style="display:block" viewBox="0 0 24 24" fill="white" aria-hidden="true">
  <path d="M12 2A10 10 0 1 0 22 12 10 10 0 0 0 12 2zm0 18A8 8 0 1 1 20 12 8 8 0 0 1 12 20zm4.25-11.25a1 1 0 0 1-1.41 0l-1.84-1.84-1.84 1.84a1 1 0 0 1-1.41-1.41l1.84-1.84-1.84-1.84a1 1 0 0 1 1.41-1.41l1.84 1.84 1.84-1.84a1 1 0 0 1 1.41 1.41l-1.84 1.84 1.84 1.84a1 1 0 0 1 0 1.41z"/>
  </svg>
- <span class="btn-txt" id="txtGzh" data-contrast-skip="nav-brand-4color">公众号讯</span>
+ <span class="btn-txt btn-lab" id="txtGzh" data-contrast-skip="nav-brand-4color">公众号讯</span>
  </button>
 
  <!-- v297（用户 10-04 17:48）：撤回 v295 超范围改动→恢复三页无分享按钮 -->

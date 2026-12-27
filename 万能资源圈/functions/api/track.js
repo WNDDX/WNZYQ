@@ -77,7 +77,9 @@ export async function onRequestPost(context) {
      为什么归一：以前 track.js / cleanup.js / admin/errors.js / admin/vitals.js / admin/recycle.js
      五处各写一套，连「client_errors 按 created_at 还是 last_at」「web_vitals 留 90 天还是 60 天」都打架。 */
   const __cleanupJob = (async function () {
-    try { return await maybeDailyCleanup(env); }
+    /* v7.22（S-24）：把自己的 origin 一起传下去 —— 清理真删掉图仓对象时才能顺手失效边缘缓存
+       （后台定时任务没有 request，所以只能在调用方这里取 request.url 的 origin 传进去）。 */
+    try { return await maybeDailyCleanup(env, { request: request }); }
     catch (e) { console.error('每日清理失败（不影响埋点):', e && e.message); }
   })();
   if (context.waitUntil) context.waitUntil(__cleanupJob);

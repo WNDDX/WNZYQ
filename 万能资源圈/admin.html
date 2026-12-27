@@ -254,7 +254,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button class="time-btn" data-days="30">30 天</button>
  </div>
  <!-- R68：对比上期键独立于时间档组（1/7/30天三键一组不动），紧跟其后；复用应用键样式；文字随状态切换：关闭=对比上期 / 开启=显示本期 -->
- <button class="btn-blue btn-inline cmp-btn" id="cmpPrevBtn" title="开启后卡片小字、折线虚线、柱状浅色对比柱及悬浮数值显示与上期的对比；再次点击则仅显示本期">对比上期</button>
+ <!-- v7.22 C-19（规范 19.146）：它是二元状态开关，补 aria-pressed 让读屏能念出开/关（初始关闭=false），状态由 admin-data.js 的点击处理同步 -->
+ <button class="btn-blue btn-inline cmp-btn" id="cmpPrevBtn" aria-pressed="false" title="开启后卡片小字、折线虚线、柱状浅色对比柱及悬浮数值显示与上期的对比；再次点击则仅显示本期">对比上期</button>
  <div class="stat-head-label">
  <input type="text" readonly id="statStartDate" class="stat-date-input dt-field" data-dt="datetime" aria-label="统计开始日期" />
  <span>至</span>
@@ -487,33 +488,33 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn rte-color-btn" data-color-cmd="hiliteColor" data-editor="setAnnouncement" title="背景颜色"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 11L11 3 3.5 10.5a2 2 0 0 0 0 2.8l4.2 4.2a2 2 0 0 0 2.8 0L19 11z"/><line x1="11.5" y1="2.5" x2="8.5" y2="5.5"/><path d="M21 16s-2 2.2-2 3.5a2 2 0 0 0 4 0c0-1.3-2-3.5-2-3.5z"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn rte-emoji-btn" data-editor="setAnnouncement" title="插入表情"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.2 1.5 3.5 1.5 3.5-1.5 3.5-1.5"/><line x1="9" y1="9.5" x2="9.01" y2="9.5"/><line x1="15" y1="9.5" x2="15.01" y2="9.5"/></svg></button>
- <button type="button" class="rte-btn rte-quote-btn" data-editor="setAnnouncement" title="引用块"><span class="rte-glyph">【</span></button>
- <button type="button" class="rte-btn" data-cmd="insertHorizontalRule" data-target="setAnnouncement" title="插入分割线">—</button>
- <button type="button" class="rte-btn rte-table-btn" data-editor="setAnnouncement" title="插入表格"><span class="rte-glyph">▦</span></button>
+ <button type="button" class="rte-btn rte-quote-btn" data-editor="setAnnouncement" title="引用块"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-quote"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="insertHorizontalRule" data-target="setAnnouncement" title="插入分割线"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-hr"/></svg></button>
+ <button type="button" class="rte-btn rte-table-btn" data-editor="setAnnouncement" title="插入表格"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-table"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" id="announcementRteLink" title="插入超链接"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
  <button type="button" class="rte-btn" id="announcementRteImg" title="插入网络图片或上传本地图片"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
  <button type="button" class="rte-btn" id="announcementRteVideo" title="插入网络视频或上传本地视频"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
  <button type="button" class="rte-btn" id="announcementRteFile" title="插入文件"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>
  </span><span class="rte-group">
- <button type="button" class="rte-btn" data-cmd="bold" data-target="setAnnouncement" title="加粗"><b>B</b></button>
- <button type="button" class="rte-btn" data-cmd="italic" data-target="setAnnouncement" title="斜体"><i>I</i></button>
- <button type="button" class="rte-btn" data-cmd="underline" data-target="setAnnouncement" title="下划线"><u>U</u></button>
- <button type="button" class="rte-btn" data-cmd="strikeThrough" data-target="setAnnouncement" title="删除线"><s>S</s></button>
+ <button type="button" class="rte-btn" data-cmd="bold" data-target="setAnnouncement" title="加粗"><b class="rte-glyph">B</b></button>
+ <button type="button" class="rte-btn" data-cmd="italic" data-target="setAnnouncement" title="斜体"><i class="rte-glyph">I</i></button>
+ <button type="button" class="rte-btn" data-cmd="underline" data-target="setAnnouncement" title="下划线"><u class="rte-glyph">U</u></button>
+ <button type="button" class="rte-btn" data-cmd="strikeThrough" data-target="setAnnouncement" title="删除线"><s class="rte-glyph">S</s></button>
  </span><span class="rte-group">
- <button type="button" class="rte-btn" data-cmd="justifyLeft" data-target="setAnnouncement" title="左对齐">←</button>
- <button type="button" class="rte-btn" data-cmd="justifyCenter" data-target="setAnnouncement" title="居中">↔</button>
- <button type="button" class="rte-btn" data-cmd="justifyRight" data-target="setAnnouncement" title="右对齐">→</button>
+ <button type="button" class="rte-btn" data-cmd="justifyLeft" data-target="setAnnouncement" title="左对齐"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-align-l"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="justifyCenter" data-target="setAnnouncement" title="居中"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-align-c"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="justifyRight" data-target="setAnnouncement" title="右对齐"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-align-r"/></svg></button>
  </span><span class="rte-group">
- <button type="button" class="rte-btn" data-cmd="insertUnorderedList" data-target="setAnnouncement" title="无序列表">•</button>
- <button type="button" class="rte-btn" data-cmd="insertOrderedList" data-target="setAnnouncement" title="有序列表">1</button>
+ <button type="button" class="rte-btn" data-cmd="insertUnorderedList" data-target="setAnnouncement" title="无序列表"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-ul"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="insertOrderedList" data-target="setAnnouncement" title="有序列表"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-ol"/></svg></button>
  <button type="button" class="rte-btn rte-check-btn" data-editor="setAnnouncement" title="插入复选框"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" data-cmd="undo" data-target="setAnnouncement" title="撤销"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
  <button type="button" class="rte-btn" data-cmd="redo" data-target="setAnnouncement" title="重做"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" id="announcementFormatBrush" title="格式刷"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-1.2 1.72-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></button>
- <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="setAnnouncement" title="清除格式">✕</button>
+ <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="setAnnouncement" title="清除格式"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-x"/></svg></button>
  <button type="button" class="rte-btn rte-zoom" data-editor="setAnnouncement" title="放大编辑"><svg class="rte-zoom-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><!-- v341 条3：补描边属性，此前渲染成空按钮 --><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></button></span>
  <button type="button" class="rte-expand" title="展开或收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
@@ -756,33 +757,33 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn rte-color-btn" data-color-cmd="hiliteColor" data-editor="fDetail" title="背景颜色"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 11L11 3 3.5 10.5a2 2 0 0 0 0 2.8l4.2 4.2a2 2 0 0 0 2.8 0L19 11z"/><line x1="11.5" y1="2.5" x2="8.5" y2="5.5"/><path d="M21 16s-2 2.2-2 3.5a2 2 0 0 0 4 0c0-1.3-2-3.5-2-3.5z"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn rte-emoji-btn" data-editor="fDetail" title="插入表情"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.2 1.5 3.5 1.5 3.5-1.5 3.5-1.5"/><line x1="9" y1="9.5" x2="9.01" y2="9.5"/><line x1="15" y1="9.5" x2="15.01" y2="9.5"/></svg></button>
- <button type="button" class="rte-btn rte-quote-btn" data-editor="fDetail" title="引用块"><span class="rte-glyph">【</span></button>
- <button type="button" class="rte-btn" data-cmd="insertHorizontalRule" data-target="fDetail" title="插入分割线">—</button>
- <button type="button" class="rte-btn rte-table-btn" data-editor="fDetail" title="插入表格"><span class="rte-glyph">▦</span></button>
+ <button type="button" class="rte-btn rte-quote-btn" data-editor="fDetail" title="引用块"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-quote"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="insertHorizontalRule" data-target="fDetail" title="插入分割线"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-hr"/></svg></button>
+ <button type="button" class="rte-btn rte-table-btn" data-editor="fDetail" title="插入表格"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-table"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" id="detailRteLink" title="插入超链接"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
  <button type="button" class="rte-btn" id="detailRteImg" title="插入网络图片或上传本地图片"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
  <button type="button" class="rte-btn" id="detailRteVideo" title="插入网络视频或上传本地视频"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
  <button type="button" class="rte-btn" id="detailRteFile" title="插入文件"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>
  </span><span class="rte-group">
- <button type="button" class="rte-btn" data-cmd="bold" data-target="fDetail" title="加粗"><b>B</b></button>
- <button type="button" class="rte-btn" data-cmd="italic" data-target="fDetail" title="斜体"><i>I</i></button>
- <button type="button" class="rte-btn" data-cmd="underline" data-target="fDetail" title="下划线"><u>U</u></button>
- <button type="button" class="rte-btn" data-cmd="strikeThrough" data-target="fDetail" title="删除线"><s>S</s></button>
+ <button type="button" class="rte-btn" data-cmd="bold" data-target="fDetail" title="加粗"><b class="rte-glyph">B</b></button>
+ <button type="button" class="rte-btn" data-cmd="italic" data-target="fDetail" title="斜体"><i class="rte-glyph">I</i></button>
+ <button type="button" class="rte-btn" data-cmd="underline" data-target="fDetail" title="下划线"><u class="rte-glyph">U</u></button>
+ <button type="button" class="rte-btn" data-cmd="strikeThrough" data-target="fDetail" title="删除线"><s class="rte-glyph">S</s></button>
  </span><span class="rte-group">
- <button type="button" class="rte-btn" data-cmd="justifyLeft" data-target="fDetail" title="左对齐">←</button>
- <button type="button" class="rte-btn" data-cmd="justifyCenter" data-target="fDetail" title="居中">↔</button>
- <button type="button" class="rte-btn" data-cmd="justifyRight" data-target="fDetail" title="右对齐">→</button>
+ <button type="button" class="rte-btn" data-cmd="justifyLeft" data-target="fDetail" title="左对齐"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-align-l"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="justifyCenter" data-target="fDetail" title="居中"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-align-c"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="justifyRight" data-target="fDetail" title="右对齐"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-align-r"/></svg></button>
  </span><span class="rte-group">
- <button type="button" class="rte-btn" data-cmd="insertUnorderedList" data-target="fDetail" title="无序列表">•</button>
- <button type="button" class="rte-btn" data-cmd="insertOrderedList" data-target="fDetail" title="有序列表">1</button>
+ <button type="button" class="rte-btn" data-cmd="insertUnorderedList" data-target="fDetail" title="无序列表"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-ul"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="insertOrderedList" data-target="fDetail" title="有序列表"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-ol"/></svg></button>
  <button type="button" class="rte-btn rte-check-btn" data-editor="fDetail" title="插入复选框"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" data-cmd="undo" data-target="fDetail" title="撤销"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
  <button type="button" class="rte-btn" data-cmd="redo" data-target="fDetail" title="重做"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" id="detailFormatBrush" title="格式刷"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-1.2 1.72-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></button>
- <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="fDetail" title="清除格式">✕</button>
+ <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="fDetail" title="清除格式"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-x"/></svg></button>
  <button type="button" class="rte-btn rte-zoom" data-editor="fDetail" title="放大编辑"><svg class="rte-zoom-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></button></span>
  <button type="button" class="rte-expand" title="展开或收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
@@ -966,32 +967,32 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn rte-color-btn" data-color-cmd="hiliteColor" data-editor="vDescEditor" title="背景颜色"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 11L11 3 3.5 10.5a2 2 0 0 0 0 2.8l4.2 4.2a2 2 0 0 0 2.8 0L19 11z"/><line x1="11.5" y1="2.5" x2="8.5" y2="5.5"/><path d="M21 16s-2 2.2-2 3.5a2 2 0 0 0 4 0c0-1.3-2-3.5-2-3.5z"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn rte-emoji-btn" data-editor="vDescEditor" title="插入表情"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.2 1.5 3.5 1.5 3.5-1.5 3.5-1.5"/><line x1="9" y1="9.5" x2="9.01" y2="9.5"/><line x1="15" y1="9.5" x2="15.01" y2="9.5"/></svg></button>
- <button type="button" class="rte-btn rte-quote-btn" data-editor="vDescEditor" title="引用块"><span class="rte-glyph">【</span></button>
- <button type="button" class="rte-btn" data-cmd="insertHorizontalRule" data-target="vDescEditor" title="插入分割线">—</button>
- <button type="button" class="rte-btn rte-table-btn" data-editor="vDescEditor" title="插入表格"><span class="rte-glyph">▦</span></button>
+ <button type="button" class="rte-btn rte-quote-btn" data-editor="vDescEditor" title="引用块"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-quote"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="insertHorizontalRule" data-target="vDescEditor" title="插入分割线"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-hr"/></svg></button>
+ <button type="button" class="rte-btn rte-table-btn" data-editor="vDescEditor" title="插入表格"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-table"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" id="vDescRteLink" title="插入超链接"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
  <button type="button" class="rte-btn" id="vDescRteImg" title="插入网络图片或上传本地图片"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
  <button type="button" class="rte-btn" id="vDescRteVideo" title="插入网络视频或上传本地视频"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
  </span><span class="rte-group">
- <button type="button" class="rte-btn" data-cmd="bold" data-target="vDescEditor" title="加粗"><b>B</b></button>
- <button type="button" class="rte-btn" data-cmd="italic" data-target="vDescEditor" title="斜体"><i>I</i></button>
- <button type="button" class="rte-btn" data-cmd="underline" data-target="vDescEditor" title="下划线"><u>U</u></button>
- <button type="button" class="rte-btn" data-cmd="strikeThrough" data-target="vDescEditor" title="删除线"><s>S</s></button>
+ <button type="button" class="rte-btn" data-cmd="bold" data-target="vDescEditor" title="加粗"><b class="rte-glyph">B</b></button>
+ <button type="button" class="rte-btn" data-cmd="italic" data-target="vDescEditor" title="斜体"><i class="rte-glyph">I</i></button>
+ <button type="button" class="rte-btn" data-cmd="underline" data-target="vDescEditor" title="下划线"><u class="rte-glyph">U</u></button>
+ <button type="button" class="rte-btn" data-cmd="strikeThrough" data-target="vDescEditor" title="删除线"><s class="rte-glyph">S</s></button>
  </span><span class="rte-group">
- <button type="button" class="rte-btn" data-cmd="justifyLeft" data-target="vDescEditor" title="左对齐">←</button>
- <button type="button" class="rte-btn" data-cmd="justifyCenter" data-target="vDescEditor" title="居中">↔</button>
- <button type="button" class="rte-btn" data-cmd="justifyRight" data-target="vDescEditor" title="右对齐">→</button>
+ <button type="button" class="rte-btn" data-cmd="justifyLeft" data-target="vDescEditor" title="左对齐"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-align-l"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="justifyCenter" data-target="vDescEditor" title="居中"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-align-c"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="justifyRight" data-target="vDescEditor" title="右对齐"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-align-r"/></svg></button>
  </span><span class="rte-group">
- <button type="button" class="rte-btn" data-cmd="insertUnorderedList" data-target="vDescEditor" title="无序列表">•</button>
- <button type="button" class="rte-btn" data-cmd="insertOrderedList" data-target="vDescEditor" title="有序列表">1</button>
+ <button type="button" class="rte-btn" data-cmd="insertUnorderedList" data-target="vDescEditor" title="无序列表"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-ul"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="insertOrderedList" data-target="vDescEditor" title="有序列表"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-ol"/></svg></button>
  <button type="button" class="rte-btn rte-check-btn" data-editor="vDescEditor" title="插入复选框"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" data-cmd="undo" data-target="vDescEditor" title="撤销"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
  <button type="button" class="rte-btn" data-cmd="redo" data-target="vDescEditor" title="重做"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" id="vDescFormatBrush" title="格式刷"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-1.2 1.72-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></button>
- <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="vDescEditor" title="清除格式">✕</button>
+ <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="vDescEditor" title="清除格式"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-x"/></svg></button>
  <button type="button" class="rte-btn rte-zoom" data-editor="vDescEditor" title="放大编辑"><svg class="rte-zoom-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></button></span>
  <button type="button" class="rte-expand" title="展开或收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
@@ -1033,32 +1034,32 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn rte-color-btn" data-color-cmd="hiliteColor" data-editor="vContentEditor" title="背景颜色"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 11L11 3 3.5 10.5a2 2 0 0 0 0 2.8l4.2 4.2a2 2 0 0 0 2.8 0L19 11z"/><line x1="11.5" y1="2.5" x2="8.5" y2="5.5"/><path d="M21 16s-2 2.2-2 3.5a2 2 0 0 0 4 0c0-1.3-2-3.5-2-3.5z"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn rte-emoji-btn" data-editor="vContentEditor" title="插入表情"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.2 1.5 3.5 1.5 3.5-1.5 3.5-1.5"/><line x1="9" y1="9.5" x2="9.01" y2="9.5"/><line x1="15" y1="9.5" x2="15.01" y2="9.5"/></svg></button>
- <button type="button" class="rte-btn rte-quote-btn" data-editor="vContentEditor" title="引用块"><span class="rte-glyph">【</span></button>
- <button type="button" class="rte-btn" data-cmd="insertHorizontalRule" data-target="vContentEditor" title="插入分割线">—</button>
- <button type="button" class="rte-btn rte-table-btn" data-editor="vContentEditor" title="插入表格"><span class="rte-glyph">▦</span></button>
+ <button type="button" class="rte-btn rte-quote-btn" data-editor="vContentEditor" title="引用块"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-quote"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="insertHorizontalRule" data-target="vContentEditor" title="插入分割线"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-hr"/></svg></button>
+ <button type="button" class="rte-btn rte-table-btn" data-editor="vContentEditor" title="插入表格"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-table"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" id="vContentRteLink" title="插入超链接"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
  <button type="button" class="rte-btn" id="vContentRteImg" title="插入网络图片或上传本地图片"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
  <button type="button" class="rte-btn" id="vContentRteVideo" title="插入网络视频或上传本地视频"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
  </span><span class="rte-group">
- <button type="button" class="rte-btn" data-cmd="bold" data-target="vContentEditor" title="加粗"><b>B</b></button>
- <button type="button" class="rte-btn" data-cmd="italic" data-target="vContentEditor" title="斜体"><i>I</i></button>
- <button type="button" class="rte-btn" data-cmd="underline" data-target="vContentEditor" title="下划线"><u>U</u></button>
- <button type="button" class="rte-btn" data-cmd="strikeThrough" data-target="vContentEditor" title="删除线"><s>S</s></button>
+ <button type="button" class="rte-btn" data-cmd="bold" data-target="vContentEditor" title="加粗"><b class="rte-glyph">B</b></button>
+ <button type="button" class="rte-btn" data-cmd="italic" data-target="vContentEditor" title="斜体"><i class="rte-glyph">I</i></button>
+ <button type="button" class="rte-btn" data-cmd="underline" data-target="vContentEditor" title="下划线"><u class="rte-glyph">U</u></button>
+ <button type="button" class="rte-btn" data-cmd="strikeThrough" data-target="vContentEditor" title="删除线"><s class="rte-glyph">S</s></button>
  </span><span class="rte-group">
- <button type="button" class="rte-btn" data-cmd="justifyLeft" data-target="vContentEditor" title="左对齐">←</button>
- <button type="button" class="rte-btn" data-cmd="justifyCenter" data-target="vContentEditor" title="居中">↔</button>
- <button type="button" class="rte-btn" data-cmd="justifyRight" data-target="vContentEditor" title="右对齐">→</button>
+ <button type="button" class="rte-btn" data-cmd="justifyLeft" data-target="vContentEditor" title="左对齐"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-align-l"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="justifyCenter" data-target="vContentEditor" title="居中"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-align-c"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="justifyRight" data-target="vContentEditor" title="右对齐"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-align-r"/></svg></button>
  </span><span class="rte-group">
- <button type="button" class="rte-btn" data-cmd="insertUnorderedList" data-target="vContentEditor" title="无序列表">•</button>
- <button type="button" class="rte-btn" data-cmd="insertOrderedList" data-target="vContentEditor" title="有序列表">1</button>
+ <button type="button" class="rte-btn" data-cmd="insertUnorderedList" data-target="vContentEditor" title="无序列表"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-ul"/></svg></button>
+ <button type="button" class="rte-btn" data-cmd="insertOrderedList" data-target="vContentEditor" title="有序列表"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-ol"/></svg></button>
  <button type="button" class="rte-btn rte-check-btn" data-editor="vContentEditor" title="插入复选框"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" data-cmd="undo" data-target="vContentEditor" title="撤销"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
  <button type="button" class="rte-btn" data-cmd="redo" data-target="vContentEditor" title="重做"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" id="vContentFormatBrush" title="格式刷"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-1.2 1.72-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></button>
- <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="vContentEditor" title="清除格式">✕</button>
+ <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="vContentEditor" title="清除格式"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-x"/></svg></button>
  <button type="button" class="rte-btn rte-zoom" data-editor="vContentEditor" title="放大编辑"><svg class="rte-zoom-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></button></span>
  <button type="button" class="rte-expand" title="展开或收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>

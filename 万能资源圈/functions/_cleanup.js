@@ -263,6 +263,43 @@ function collectMediaKeys(sources) {
   return Array.from(keys);
 }
 
+/* ══════════════════════════════════════════════════════════════════════════════
+   v7.22（S-24）：删掉图仓对象后，顺手失效**边缘缓存**
+   ══════════════════════════════════════════════════════════════════════════════
+   为什么：`/img/<key>` 与 `/files/<key>` 两条路由都带「1 年 immutable」并把整份响应
+   `caches.default.put` 进了边缘缓存 —— 只 `bucket.delete(key)` 不会动缓存里那一份，
+   已经彻底删掉的图（含误传的敏感图）还能被继续取出来。
+   为什么这里用 **origin 字符串**而不是 request 对象：本文件的清理绝大多数是后台定时跑的
+   （`maybeDailyCleanup` ← /api/track、/api/admin/login；`runRetentionCleanup` ← /api/cleanup；
+   回收站到期 ← admin/recycle），它们**没有 request**。缓存键只要 origin + path，
+   所以由调用方传 `opts.origin`（拿不到就传空 → 本段自动跳过，主流程完全不受影响）。
+   ⚠ 与 `admin/global-cleanup.js` / `admin/cleanup-files.js` 里那两处**同一口径、同一限制**：
+     ① 只清当前节点；② 浏览器端那份 1 年缓存清不掉（要失效只能换 key）。
+   ⚠ 不计入 `meter`（不是 D1/R2 调用），也不抛错 —— 清缓存失败绝不影响删除计数与断点推进。 */
+
+/** 从 opts 里取缓存用的 origin：`opts.origin` 或 `opts.request.url`（拿不到返回 ''） */
+function cacheOriginOf(opts) {
+  const raw = (opts && (opts.origin || (opts.request && opts.request.url))) || '';
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  try { return new URL(s).origin; } catch (e) { return ''; }
+}
+
+/** 尽力删掉这几个 key 的边缘缓存（`/img/` 与 `/files/` 两条路由）；无 origin 直接返回。
+ *  入参容错：origin、完整 URL（如 `request.url`）、空值都收 —— 内部统一归一成 origin。 */
+async function purgeEdgeCache(origin, keys) {
+  const o = cacheOriginOf({ origin: origin });
+  if (!o || !Array.isArray(keys) || !keys.length) return;
+  try {
+    if (typeof caches === 'undefined' || !caches || !caches.default) return; /* 本地/测试环境无 Cache API */
+    for (const key of keys) {
+      for (const p of ['/img/', '/files/']) {
+        try { await caches.default.delete(o + p + key); } catch (e) { /* 单条失败不影响其余 */ }
+      }
+    }
+  } catch (e) { /* 缓存 API 不可用 → 静默跳过（对象已经删了就是删了） */ }
+}
+
 /**
  * 批量彻底删掉 N 条资源（products + 派生行 + 图仓文件）—— **全站唯一一份删除序列**。
  * `purgeOneProduct`（单条，回收站手动彻底删）就是它的 `ids=[id]` 薄包装。
@@ -275,9 +312,10 @@ function collectMediaKeys(sources) {
  * @param {object} env Workers 环境
  * @param {Array<number>} ids 资源 id 列表
  * @param {object|null} meter 调用次数预算（可空 = 不记账）
+ * @param {string} [origin] v7.22（S-24）：站点 origin —— 有它才会在删掉图仓对象后清边缘缓存（没有就跳过）
  * @returns {Promise<{ok:boolean, purged:number, errors:Array<string>}>}
  */
-async function purgeProductsBatch(env, ids, meter) {
+async function purgeProductsBatch(env, ids, meter, origin) {
   const out = { ok: false, purged: 0, errors: [] };
   const list = (Array.isArray(ids) ? ids : []).map((x) => Number(x)).filter((n) => Number.isInteger(n) && n > 0);
   if (!list.length) { out.ok = true; return out; }
@@ -347,14 +385,17 @@ async function purgeProductsBatch(env, ids, meter) {
         const bucket = env.IMAGE_BUCKET;
         if (bucket && typeof bucket.delete === 'function') {
           let deleted = 0;
+          const goneKeys = []; /* v7.22（S-24）：真删成功的 key，出循环后统一清边缘缓存 */
           for (const key of keys) {
             if (text.indexOf(key) !== -1) continue;   /* 还被别处引用：坚决不删 */
             if (deleted >= MEDIA_DELETE_MAX) break;   /* 预算内一次最多删这么多，剩下的留给孤儿清扫 */
             if (meter && meter.left() < 1) break;
             spend(1);
-            try { await bucket.delete(key); deleted++; }
+            try { await bucket.delete(key); deleted++; goneKeys.push(key); }
             catch (e5) { console.error('图仓删除失败 ' + key, e5 && e5.message); }
           }
+          /* v7.22（S-24）：这几个对象已经不在桶里了，缓存里那份还在等 1 年 TTL → 顺手失效 */
+          await purgeEdgeCache(origin, goneKeys);
         }
       }
     } catch (e6) { console.error('彻底删除资源：图仓清理异常（不影响删行）:', e6 && e6.message); }
@@ -368,14 +409,15 @@ async function purgeProductsBatch(env, ids, meter) {
  *
  * @param {object} env Workers 环境（要 env.DB）
  * @param {number|string} productId 资源 id
+ * @param {string} [origin] v7.22（S-24）：站点 origin —— 传了才会在删掉图仓对象后清边缘缓存
  * @returns {Promise<{ok:boolean, error:string}>} `ok:false` 时 `error` 是人话原因（调用方决定怎么报）
  */
-export async function purgeOneProduct(env, productId) {
+export async function purgeOneProduct(env, productId, origin) {
   const id = Number(productId);
   if (!env || !env.DB) return { ok: false, error: '没有数据库绑定' };
   if (!id) return { ok: false, error: '资源 id 无效' };
   try {
-    const r = await purgeProductsBatch(env, [id], null);
+    const r = await purgeProductsBatch(env, [id], null, origin);
     if (r.ok) return { ok: true, error: '' };
     return { ok: false, error: r.errors.join('；') || '未知错误' };
   } catch (e) {
@@ -1041,7 +1083,8 @@ async function sliceProducts(env, ctx) {
   if (!rows.length) return;
 
   const ids = rows.map((r) => r.id);
-  const r = await purgeProductsBatch(env, ids, meter);
+  /* v7.22（S-24）：把 ctx.origin 透传下去 —— 有它才会在删掉图仓对象后清边缘缓存 */
+  const r = await purgeProductsBatch(env, ids, meter, ctx.origin);
   acc.products += Number(r.purged || 0);
   if (r.errors && r.errors.length) {
     acc.errors.push.apply(acc.errors, r.errors);
@@ -1250,6 +1293,9 @@ async function sliceOrphans(env, ctx) {
     try {
       await batched(env, gone.map((k) => env.DB.prepare('DELETE FROM uploads WHERE key = ?').bind(k)), null);
     } catch (e) { console.error('孤儿清扫：台账删除失败（下次还会再扫到）:', e && e.message); }
+    /* v7.22（S-24）：这几个孤儿对象已经从桶里删掉了，边缘缓存里那份还在（1 年 immutable）→
+       有 origin 就顺手失效；没有（后台定时任务、拿不到 request）就跳过，主流程一字不变。 */
+    await purgeEdgeCache(ctx.origin, gone);
   }
   summary.orphans = { scanned: keys.length, deleted: gone.length };
   await saveCursor(env, 'orphan_sweep_cursor', next, meter);
@@ -1284,7 +1330,7 @@ const DAILY_SLICES = [
  * 剩下的到期条目由每日轮转下一轮继续清。
  *
  * @param {object} env Workers 环境（要 env.DB）
- * @param {{maxOps?:number}} [opts]
+ * @param {{maxOps?:number, origin?:string}} [opts] origin：v7.22（S-24）传了就会在删掉图仓对象后清边缘缓存
  * @returns {Promise<{products:number, categories:number, adminUsers:number, announcements:number, errors:string[]}>}
  */
 export async function purgeExpiredRecycle(env, opts) {
@@ -1292,7 +1338,8 @@ export async function purgeExpiredRecycle(env, opts) {
   if (!env || !env.DB) return out;
   const o = opts || {};
   const meter = createMeter(Math.max(2, Number(o.maxOps) || PURGE_STANDALONE_MAX_OPS));
-  const ctx = { meter: meter, summary: { recycled: out, errors: [], deleted: {} }, failed: false };
+  /* v7.22（S-24）：ctx.origin（没有就是 ''）—— 只有传了才清边缘缓存，行为与原来完全一致 */
+  const ctx = { meter: meter, summary: { recycled: out, errors: [], deleted: {} }, failed: false, origin: cacheOriginOf(o) };
   try { await sliceProducts(env, ctx); } catch (e) { console.error('到期清理：资源片异常:', e && e.message); }
   try { await sliceAccounts(env, ctx); } catch (e) { console.error('到期清理：账号片异常:', e && e.message); }
   try { await sliceCategories(env, ctx); } catch (e) { console.error('到期清理：分类片异常:', e && e.message); }
@@ -1308,7 +1355,8 @@ export async function purgeExpiredRecycle(env, opts) {
  * 手动入口（GET /api/cleanup）与每日任务都调这个函数。
  *
  * @param {object} env Workers 环境（要 env.DB）
- * @param {{daily?:boolean}} [opts] daily=true 时：今天已经完整清过就直接跳过
+ * @param {{daily?:boolean, origin?:string}} [opts] daily=true 时：今天已经完整清过就直接跳过；
+ *        origin（v7.22 · S-24）：站点 origin —— 传了才会在删掉图仓对象后失效边缘缓存，不传则一切照旧
  * @returns {Promise<{deleted:object, recycled:object|null, favSpaces:number, storage:object|null, guard:object|null,
  *   archived:number, orphans:object|null, errors:string[], slices:string[], ops:number, progress:number, done:boolean}>}
  */
@@ -1347,7 +1395,8 @@ export async function runRetentionCleanup(env, opts) {
 
   /* ② 在预算内跑尽量多的片：预算 = 总上限 − 断点读(已花 1) − 收尾写(≤2) */
   const meter = createMeter(Math.max(1, limit - CLEANUP_RESERVED_OPS));
-  const ctx = { meter: meter, summary: summary, failed: false };
+  /* v7.22（S-24）：ctx.origin 透传给 products / orphans 两片（只有它存在才清边缘缓存） */
+  const ctx = { meter: meter, summary: summary, failed: false, origin: cacheOriginOf(o) };
 
   for (; idx < DAILY_SLICES.length; idx++) {
     const sl = DAILY_SLICES[idx];
@@ -1408,15 +1457,20 @@ let __cleanupTryAt = 0;
  *        **只有整轮都成功才写 last_cleanup_date**（部分失败不算完成，下一笔触发接着重试）。
  *
  * @param {object} env Workers 环境（要 env.DB）
+ * @param {{origin?:string, request?:object}} [opts] v7.22（S-24）：调用方把自己的 origin 传进来
+ *        （`{origin}` 或直接给 `{request}`，本函数会取 `request.url` 的 origin）——
+ *        有它才会在删掉图仓对象后失效边缘缓存；不传则**完全退回原行为**（10 分钟节流/返回结构不变）
  * @returns {Promise<object>} 跳过时返回 `{skipped:'throttle'|'no-db'|'done-today'}`，否则返回 runRetentionCleanup 的结果
  */
-export async function maybeDailyCleanup(env) {
+export async function maybeDailyCleanup(env, opts) {
   if (Date.now() - __cleanupTryAt < 10 * 60 * 1000) return { skipped: 'throttle' };
   __cleanupTryAt = Date.now();
   if (!env || !env.DB) return { skipped: 'no-db' };
   try {
     /* v7.8：北京时间统一走 _utils.js 的 bjToday()（在 runRetentionCleanup 里用） */
-    return await runRetentionCleanup(env, { daily: true });
+    /* v7.22（S-24）：origin 只是"顺手清缓存"的输入，**不参与节流判定**，也不进返回结构 →
+       10 分钟节流、断点、计数口径与原来一字不差（同一 isolate 里第一次带/不带 origin 都只跑一次）。 */
+    return await runRetentionCleanup(env, { daily: true, origin: cacheOriginOf(opts) });
   } catch (e) {
     console.error('每日清理失败（不影响调用方):', e && e.message ? e.message : e);
     return { ok: false, msg: (e && e.message) || String(e) };

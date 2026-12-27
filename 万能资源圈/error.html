@@ -11,13 +11,14 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="万能资源圈">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:image" content="https://wnzyq.pages.dev/api/brand-icon">
+<meta property="og:image" content="https://wnzyq.pages.dev/api/brand-icon?fmt=png"><!-- v7.22（A11Y-04）：分享图用 512×512 位图（微信/QQ 抓 SVG 常常没有缩略图），尺寸与下面两行一致 -->
+<meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="512">
 <meta property="og:image:height" content="512">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="万能资源圈・错误">
 <meta name="twitter:description" content="优质资源聚合平台">
-<meta name="twitter:image" content="https://wnzyq.pages.dev/api/brand-icon">
+<meta name="twitter:image" content="https://wnzyq.pages.dev/api/brand-icon?fmt=png">
 <meta name="robots" content="noindex,nofollow">
 <!-- v712：manifest 改走接口（后端按当前【系统名称 / 系统图标】下发）。v7.23（Q10）：静态 manifest.json 已删除，旧链接 /manifest.json 由后端 301 到本接口 -->
 <link rel="manifest" href="/api/brand-manifest">
@@ -60,7 +61,13 @@
 <link rel="stylesheet" href="/assets/motion.css"> <!-- v392-1：错误页接入全站动效/深色轻量层（41KB，仍不加载 ui-common 170KB，v336 精简决策保留） -->
 <style>/* v336 条43：错误页精简（原引用 ui-common.js/css 已移除）（不再下载 170KB 公共层）
  v350 条7：本页用了 --card-bg/--avatar-shadow/--shadow-pop/--shadow-card 四个变量但本页从未定义（此前不引公共层）→ 整条声明失效，logo 白描边和悬停阴影一直没生效；现补上 */
-:root{--r-s:4px;--r-m:8px;--r-l:12px;--r-pill:999px;--ls-head:1.2px;--card-bg:#fff;--avatar-shadow:0 0 0 2px rgba(255,255,255,0.3),0 4px 14px rgba(30,80,140,0.22);--shadow-pop:0 4px 16px rgba(0,0,0,0.14);--shadow-card:0 1px 4px rgba(0,0,0,0.07);--text:#222;--text-light:#666;--text-faint:#767676;--bg-light:#f5f7fa;--border:#d0d0d0;--dur-switch:.2s;--dur-logo:.8s;--ease-out:cubic-bezier(.25,1,.5,1);--ease-press:cubic-bezier(.4,0,.2,1);--blue1:#1976D2;--blue2:#64B5F6;--blue3:#BBDEFB;--red-strong:#c62828;--green-strong:#2e7d32;--grad-brand:linear-gradient(180deg,var(--blue1,#1976D2) 0%,var(--blue2,#64B5F6) 48%,var(--blue3,#BBDEFB) 100%)}
+/* v7.22（C-14）：同名 token 与全站对齐——本页不加载 ui-common.css（只有 motion.css），
+   所以这里直接补成与 ui-common.css 同值，别再另立一套：--r-s 4→8px、--r-m 8→10px、
+   --text-faint #767676→#647079、--green-strong #2e7d32→#01c000。
+   motion.css 里 3 条 var(--r-s,8px)/var(--r-m,10px)/var(--green-strong,#01c000) 的 fallback 本来就是这个值，
+   此前被本页的旧值压住（例如错误页弹出的 toast ✓ 图标拿到的是深绿 #2e7d32）。
+   本页自身的规则一条都没引用这四个变量 → 文字/按钮/图标几何零变化（改前改后实测见 dev/_v722b_fe_err）。 */
+:root{--r-s:8px;--r-m:10px;--r-l:12px;--r-pill:999px;--ls-head:1.2px;--card-bg:#fff;--avatar-shadow:0 0 0 2px rgba(255,255,255,0.3),0 4px 14px rgba(30,80,140,0.22);--shadow-pop:0 4px 16px rgba(0,0,0,0.14);--shadow-card:0 1px 4px rgba(0,0,0,0.07);--text:#222;--text-light:#666;--text-faint:#647079;--bg-light:#f5f7fa;--border:#d0d0d0;--dur-switch:.2s;--dur-logo:.8s;--ease-out:cubic-bezier(.25,1,.5,1);--ease-press:cubic-bezier(.4,0,.2,1);--blue1:#1976D2;--blue2:#64B5F6;--blue3:#BBDEFB;--red-strong:#c62828;--green-strong:#01c000;--grad-brand:linear-gradient(180deg,var(--blue1,#1976D2) 0%,var(--blue2,#64B5F6) 48%,var(--blue3,#BBDEFB) 100%)}
 /* v400 条19：原两个 :root 块合并为一块（变量本就零重叠，非重复定义）
    v794：删掉 --dur-fast / --dur-mid / --dur-slow 三个覆写。本页 :root 排在 motion.css 之后，
    这三个值（100 / 180 / 300ms）会把公共层的 160 / 220 / 320ms 整段覆盖掉，让错误页上用到它们的
@@ -362,7 +369,9 @@ window.__pullRefresh = {};
     if (lg.getAttribute('alt') !== _altNext) lg.setAttribute('alt', _altNext);
    }
    var abs = logoUrl; try { abs = new URL(logoUrl, location.href).href; } catch (eU) { abs = logoUrl; }
-   var shareImg = custom ? abs : (String(location.origin || '') + DEF_LOGO); /* 与 ui-common ④ 同口径 */
+   /* v7.22（A11Y-04）：默认态用**位图**分享图（微信/QQ 抓 SVG 常拿不到缩略图）；自定义 logo 仍用原图。
+      只影响 og:image / twitter:image，favicon / 页面头像照旧走 DEF_LOGO 的 SVG。 */
+   var shareImg = custom ? abs : (String(location.origin || '') + DEF_LOGO + '?fmt=png'); /* 与 ui-common ④ 同口径 */
    var oims = document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"]');
    for (var k = 0; k < oims.length; k++) setAttr(oims[k], 'content', shareImg);
    /* 记一份品牌缓存（与 ui-common.js __applyBrand 同一个 key）：断网时本页拿不到 /api/settings 就靠它 */

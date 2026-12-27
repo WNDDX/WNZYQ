@@ -130,7 +130,8 @@ export async function onRequestPost(context) {
        last_cleanup_date 双重幂等，多触发几次也只是多跑几片预算内的小片）。 */
     try {
       const job = import('../../_cleanup.js')
-        .then(function (m) { return m.maybeDailyCleanup(env); })
+        /* v7.22（S-24）：把本次请求的 origin 传进去 —— 清理真删掉图仓对象时才能顺手失效边缘缓存 */
+        .then(function (m) { return m.maybeDailyCleanup(env, { request: request }); })
         .catch(function (e1) { console.error('登录触发每日清理失败（不影响登录）:', e1 && e1.message); });
       if (context.waitUntil) context.waitUntil(job);
     } catch (eC) { console.error('每日清理挂载失败（不影响登录）:', eC && eC.message); }

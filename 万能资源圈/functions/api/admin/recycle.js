@@ -29,7 +29,7 @@ export async function onRequestGet(context) {
   /* 满 60 天的回收站条目彻底清除 —— v7.7 起统一走 `functions/_cleanup.js` 的 purgeExpiredRecycle()
      （资源联动清类型/统计/绑定/发码/图仓文件；子账号先转归属再删；分类摘 cid 与 parent_id 后删；软删公告从 JSON 摘除）。
      这里不再自写 DELETE：保留期口径全站只有一份（老板 12-23 第 1 条）。清理失败不阻塞列表。 */
-  try { await purgeExpiredRecycle(env); } catch (e) { console.error('回收站到期清理失败（不阻塞列表）:', e && e.message); }
+  try { await purgeExpiredRecycle(env, { request: request }); } catch (e) { console.error('回收站到期清理失败（不阻塞列表）:', e && e.message); }
 
   let prows;
   if (scope) {
@@ -219,7 +219,7 @@ export async function onRequestPost(context) {
          手动彻底删会在图仓留下变体图的永久孤儿。现在统一按更全的那份口径。
          删除动作本身（删哪 5 张表 / 先删行后清图仓）都在 purgeOneProduct 里；本文件只留业务壳：
          失败如实报 500（不假装成功）+ 审计。 */
-      const pr = await purgeOneProduct(env, id);
+      const pr = await purgeOneProduct(env, id, request.url); /* v7.22（S-24）：带上 origin，删掉的图顺手失效边缘缓存 */
       if (!pr || !pr.ok) {
         const why = (pr && pr.error) || '未知错误';
         try { await audit(env, request, '回收站彻底删除资源失败', '#' + id + '（' + why + '）'); } catch (eA3) {}

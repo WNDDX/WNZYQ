@@ -58,7 +58,9 @@ export async function onRequestGet(context) {
                      web_vitals/client_errors/external_goods）
          + 回收站到期彻底清（资源/分类/账号/软删公告）
          + 空收藏空间回收 + 存储报告。 */
-    const summary = await runRetentionCleanup(env);
+    /* v7.22（S-24）：把 origin 传下去 —— 本次清理真删掉图仓对象（回收站到期 / 孤儿）时
+       才能顺手把这个站点已写进边缘缓存的那份也失效（否则 1 年 immutable 还挂着）。 */
+    const summary = await runRetentionCleanup(env, { origin: request.url });
 
     /* v7.22（S-03）：原第 4 步「R36 图仓孤儿清理」整块已删除 —— 它引用核对不全，会误删在用图片。
        孤儿文件清理只走 `functions/api/admin/global-cleanup.js`（同源引用核对 + uploads 24h 台账）。

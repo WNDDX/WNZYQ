@@ -1512,7 +1512,8 @@ toggleBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" style="width
 toggleBtn.style.transform = state.catExpanded[c.id] === false ? 'rotate(-90deg)' : 'rotate(0deg)';
 toggleBtn.title = '展开或收起';
 } else {
-toggleBtn.textContent = '•';
+
+toggleBtn.innerHTML = '<svg style="width:7px;height:7px;display:block" aria-hidden="true"><use href="#wn-ico-dot"/></svg>';
 toggleBtn.style.cursor = 'default';
 toggleBtn.style.color = 'var(--ink-disabled, #ccc)';
 }
@@ -2058,7 +2059,11 @@ var _cmpBtn = document.getElementById('cmpPrevBtn');
 if (_cmpBtn) _cmpBtn.addEventListener('click', function () {
 state.statsCmpPrev = !state.statsCmpPrev;
 this.classList.toggle('cmp-on', state.statsCmpPrev);
-this.textContent = state.statsCmpPrev ? '显示本期' : '对比上期';
+this.setAttribute('aria-pressed', state.statsCmpPrev ? 'true' : 'false');
+
+var _cmpLab = this.querySelector('.btn-lab');
+if (_cmpLab) _cmpLab.textContent = state.statsCmpPrev ? '显示本期' : '对比上期';
+else this.textContent = state.statsCmpPrev ? '显示本期' : '对比上期';
 var _ll = document.querySelector('.line-legend'); if (_ll) _ll.classList.toggle('show-prev', state.statsCmpPrev);
 
 if (state.statsOverview) renderStatCards(state.statsOverview, state.statsOverviewPrev || null);

@@ -58,6 +58,16 @@ box.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" st
 + '<symbol id="wn-ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>'
 + '<symbol id="wn-ico-xc" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="var(--sc-bg)"/><path d="M6.8 6.8l6.4 6.4M13.2 6.8l-6.4 6.4" fill="none" stroke="var(--sc-x)" stroke-width="1.7" stroke-linecap="round"/></symbol>'
 + '<symbol id="wn-ico-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>'
++ '<symbol id="wn-ico-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>'
++ '<symbol id="wn-ico-quote" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5v14"/><path d="M11 8h8"/><path d="M11 12h8"/><path d="M11 16h5"/></symbol>'
++ '<symbol id="wn-ico-hr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16"/></symbol>'
++ '<symbol id="wn-ico-table" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M9 10v10"/></symbol>'
++ '<symbol id="wn-ico-align-l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 10h10"/><path d="M4 14h16"/><path d="M4 18h10"/></symbol>'
++ '<symbol id="wn-ico-align-c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M7 10h10"/><path d="M4 14h16"/><path d="M7 18h10"/></symbol>'
++ '<symbol id="wn-ico-align-r" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M10 10h10"/><path d="M4 14h16"/><path d="M10 18h10"/></symbol>'
++ '<symbol id="wn-ico-ul" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><circle cx="4.6" cy="6" r="1.4"/><circle cx="4.6" cy="12" r="1.4"/><circle cx="4.6" cy="18" r="1.4"/></symbol>'
++ '<symbol id="wn-ico-ol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h11"/><path d="M10 12h11"/><path d="M10 18h11"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></symbol>'
++ '<symbol id="wn-ico-dot" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></symbol>'
 + '</svg>';
 host.insertBefore(box, host.firstChild);
 } catch (e) {}
@@ -4956,8 +4966,9 @@ var logo = __brandNormLogo(opts.logo);
 var customLogo = !__brandIsDefLogo(__brandTxt(opts.logo));
 var logoAbs = logo;
 try { logoAbs = new URL(logo, location.href).href; } catch (eU) { logoAbs = logo; }
-var originAbs = DEF_LOGO;
-try { originAbs = String(location.origin || '') + DEF_LOGO; } catch (eOr) { originAbs = DEF_LOGO; }
+var ogDef = DEF_LOGO + '?fmt=png';
+var originAbs = ogDef;
+try { originAbs = String(location.origin || '') + ogDef; } catch (eOr) { originAbs = ogDef; }
 var iconUrl = DEF_LOGO + '?v=' + __brandVer(logo);
 var shareImg = customLogo ? logoAbs : originAbs;
 var keepSsrTitle = false;
@@ -5090,7 +5101,8 @@ var add = pv.querySelector('.upfield-add');
 if (!add && !pv.querySelector('.upfield-empty')) {
 add = document.createElement('button');
 add.type = 'button'; add.className = 'upfield-op upfield-add';
-add.setAttribute('aria-label', '上传图片'); add.title = '上传图片'; add.textContent = '+';
+add.setAttribute('aria-label', '上传图片'); add.title = '上传图片';
+add.innerHTML = '<svg class="wn-ico" style="width:1em;height:1em" aria-hidden="true"><use href="#wn-ico-plus"/></svg>';
 pv.appendChild(add);
 }
 if (add && !add.__upfBound) {
@@ -5104,7 +5116,8 @@ if (b && !b.disabled) { try { b.click(); } catch (e0) {} }
 if (!pv.querySelector('.upfield-del:not(.info-qr-del)') && !pv.querySelector('.info-qr-del')) {
 var del = document.createElement('button');
 del.type = 'button'; del.className = 'upfield-op upfield-del';
-del.setAttribute('aria-label', '删除'); del.title = '删除'; del.textContent = '×';
+del.setAttribute('aria-label', '删除'); del.title = '删除';
+del.innerHTML = '<svg class="wn-ico" style="width:1em;height:1em" aria-hidden="true"><use href="#wn-ico-x"/></svg>';
 pv.appendChild(del);
 del.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); clearField(f); });
 }

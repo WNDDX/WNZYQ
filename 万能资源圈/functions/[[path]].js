@@ -56,6 +56,9 @@ async function serveError(context) {
         const origin = new URL(context.request.url).origin;
         let html = __absify(await res.text(), origin);
         html = __applyBrand(html, origin, brand);
+        /* v7.22（A11Y-04）：错误页的分享兜底图也换成位图（模板里已是 ?fmt=png；这句只补齐 og:image:type，
+           并兜住将来模板改回 SVG 的情况，幂等） */
+        html = __shareImgToPng(html, origin);
         /* v7.13：错误页标题统一「品牌名・错误」并确保有圆形品牌图标 */
         html = __repl(html, /<title>[\s\S]*?<\/title>/, '<title>' + __esc(errTitle) + '</title>');
         html = __ensureBrandIcon(html);
@@ -95,6 +98,8 @@ async function serveHome(context) {
       let html = __absify(await res.text(), origin);
       /* v7.12（三.5 品牌统一）：首页标题/描述/站点图标跟 settings 走（失败兜底默认） */
       html = __applyBrand(html, origin, await __brandOf(context.env));
+      /* v7.22（A11Y-04）：首页分享兜底图同样换位图（模板已是 ?fmt=png，这里补 og:image:type 并兜住回退） */
+      html = __shareImgToPng(html, origin);
       return new Response(html, { status: 200, headers: HTML_HEADERS });
     }
   } catch (e) {
@@ -116,8 +121,9 @@ async function servePage(context, file) {
            注意 admin.html 是后台壳，替换也不影响功能（只换文本与图片地址）。 */
         const brand = await __brandOf(context.env);
         html = __applyBrand(html, origin, brand);
-        /* v7.22（A11Y-04）：不带 pid/cid 的 /shop 列表页，模板里写死的兜底分享图（SVG）换成位图版 */
-        if (file === 'shop.html') html = __shareImgToPng(html, origin);
+        /* v7.22（A11Y-04）：这三个页面的分享兜底图统一用位图版（/shop、/index、/error ——
+           模板里已经改成 ?fmt=png，这里补齐 og:image:type 并兜住将来模板改回 SVG 的情况，幂等） */
+        if (file === 'shop.html' || file === 'index.html' || file === 'error.html') html = __shareImgToPng(html, origin);
         /* v7.13：错误页（/error）标题也统一「品牌名・错误」+ 圆形图标 */
         if (file === 'error.html') {
           html = __repl(html, /<title>[\s\S]*?<\/title>/, '<title>' + __esc(brand.name + '・错误') + '</title>');
