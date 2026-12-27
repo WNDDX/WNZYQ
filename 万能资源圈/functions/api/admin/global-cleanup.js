@@ -274,6 +274,24 @@ export async function onRequestPost(context) {
     else { deleted++; verified++; }
   }
 
+  /* v7.22（S-24）：**真删掉的对象，顺手把边缘缓存里那份也删掉**。
+     为什么必须做：`/img/<key>` 与 `/files/<key>` 两条路由都是「1 年 immutable + caches.default.put」，
+     只删存储里的对象（bucket.delete）不会动已写进边缘缓存的那份 —— 客户/访客还能继续取到
+     已经删掉的图（误传的敏感图同理）。这里对【确认删成功】的 key 做 best-effort 失效：
+     键就是路由用的那个 URL（cache.match/put 用的就是同一个 URL 字符串）。
+     全部包在 try/catch 里：缓存 API 不可用 / 删除失败都**绝不影响主流程**（对象已经删了就是删了）。
+     已知限制：① 浏览器端那份 1 年 immutable 缓存清不掉（只有换 key 或用户清缓存才会消失）；
+               ② 边缘缓存是节点级的，这里只删当前节点；其它节点靠 1 年 TTL 自然过期。 */
+  try {
+    const origin = new URL(request.url).origin;
+    for (const k of batch) {
+      if (failed.indexOf(k) !== -1) continue; /* 没删成功的不用清（对象还在） */
+      for (const p of ['/img/', '/files/']) {
+        try { await caches.default.delete(new URL(p + k, origin).toString()); } catch (eC) {}
+      }
+    }
+  } catch (eC) { /* 清缓存失败不影响清理结果 */ }
+
   /* 台账只清【确认删掉】的那些：失败的留着（下次还在 24h 保护/候选里，便于重试）。
      v7.22：合成一次 batch（原来每个 key 一次子请求）。 */
   try {

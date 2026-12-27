@@ -40,6 +40,28 @@ import { corsHeaders, ensureBindingsTable, ensureCodeIssuesTable, ensureSoftDele
 // 设备 Cookie 名与有效期（10 年，等效永久设备标识）
 const DEVICE_COOKIE = 'wnzyq_device';
 
+/* ===== v7.22（S-15）：无上限类型（bind_limit=0）的保护性硬顶 =====
+   背景：无上限类型按设计「不判已绑台数」，于是任何拿到一个有效码的人（码 60 天内可兑）都能
+   不断换 wnzyq_device cookie 把自己当新设备 → 每次 INSERT 一行 `resource_bindings`。
+   行是必要数据（客户设备台账），但**没有上限、没有过期、也不在对账清单里**就是风险：
+   一个脚本就能把它灌成几十万行，把库和后台绑定清单一起拖垮。
+   护栏（只加硬顶，不改任何业务规则）：同一类型最多保留 CAP 条绑定记录，到达上限后
+   **拒绝这台新设备的绑定**（已绑定的设备照旧放行 —— 它们在上面第 4 步的通行证分支就走了，
+   根本到不了这里；有上限类型的限流逻辑也完全没动）。
+   CAP 默认 5000，可用环境变量 `UNLIM_BIND_CAP` 覆盖（部署时可调大/调小，不必改代码）。
+   为什么是 5000：一个无上限类型的正常场景是"一码多机"（换手机、清缓存、多浏览器），
+   5000 条已经远超任何真实客户量级，同时把最坏情况下的行数钉死在一个可接受的量级；
+   真到了 5000，说明出事了，应该有人去看（运维可以把 UNLIM_BIND_CAP 调高后重试，
+   或者在后台删掉冗余绑定行）。 */
+const UNLIM_BIND_CAP_DEFAULT = 5000;
+
+/** 无上限类型的绑定硬顶（env 覆盖只在给出正整数时生效，乱填一律回落默认） */
+function unlimBindCap(env) {
+  const n = Number(env && env.UNLIM_BIND_CAP);
+  if (isFinite(n) && n >= 1) return Math.floor(n);
+  return UNLIM_BIND_CAP_DEFAULT;
+}
+
 /* v439 #98：资源码爆破防护——同设备连续输错 10 次 → 锁 15 分钟（输对立即清零；内存口径，重启清零可接受） */
 const __wrongStreak = new Map();
 function wrongGuard(device) {
@@ -267,6 +289,23 @@ export async function onRequestPost(context) {
   const unlimited = _blRaw === 0;
   const limit = unlimited ? 0 : (_blRaw >= 1 ? Math.floor(_blRaw) : Math.max(1, parseInt(await getSetting(env, 'resource_bind_limit', '1'), 10) || 1));
   const bindCode = String(issue.code);
+  /* v7.22（S-15）：无上限类型的保护性硬顶 —— 位置很关键，必须在**第 7 步绑定新设备之前**，
+     且在第 4 步通行证分支之后（已绑定设备早就 return 了，不受影响）。
+     只在【无上限类型】走这段：有上限类型的上限由第 7 步的条件插入原子判定，一行都不改。
+     统计失败（D1 抖动）不拦人：宁可放行也不能因为一次 COUNT 失败把正常客户堵在门外，
+     真正的兜底是下面的第 7 步 + 环境变量可调的 CAP。 */
+  if (unlimited) {
+    const cap = unlimBindCap(env);
+    let bindCount = 0;
+    try {
+      const cnt = await env.DB.prepare('SELECT COUNT(*) AS n FROM resource_bindings WHERE variant_id = ?').bind(variantId).first();
+      bindCount = Number(cnt && cnt.n) || 0;
+    } catch (e) { bindCount = 0; }
+    if (bindCount >= cap) {
+      /* 409 = 业务冲突（与【已满】同口径；响应体仍是 {ok:false,msg} 兼容前端） */
+      return json({ ok: false, msg: '该类型绑定设备数已达上限，请联系管理员' }, 409, extraHeaders);
+    }
+  }
   /* v643：这里原先还有一道【读快照计数 cnt → 判满 → 提前拒绝】，现已删除。
      它和下面第 7 步的条件插入是两个互不同步的判据：cnt 是第 5 步那条 SELECT 的快照，
      而同一设备并发时，那条子查询可能在【另一条同设备请求】的 INSERT 提交之后才求值（算出已满），

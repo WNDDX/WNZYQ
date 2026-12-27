@@ -46,10 +46,15 @@ export async function onRequestGet(context) {
     display: 'standalone',
     background_color: THEME_COLOR,
     theme_color: THEME_COLOR,
-    /* v7.13：圆形品牌图标（自定义 logo 由 /api/brand-icon 自己解析并裁圆；旧值/空按默认） */
+    /* v7.13：圆形品牌图标（自定义 logo 由 /api/brand-icon 自己解析并裁圆；旧值/空按默认）
+       v7.22（A11Y-16）：原来两条都指 SVG、`sizes` 却一条写 `any` 一条写 `512x512` ——
+       而那个 SVG 的 viewBox 只有 64×64，`512x512` 是假的（Chrome 装 PWA 时会觉得"给的尺寸不对"，
+       降低安装成功率）。现在按图片【真实的格式】登记：
+         · SVG 那条 `sizes` 写 `any`（矢量图本来就不该声明固定像素）；
+         · 512 那条指向位图版 `/api/brand-icon?fmt=png`（512×512 PNG，见 brand-icon.js 的 `?fmt=png`）。 */
     icons: [
       { src: FALLBACK_ICON, sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-      { src: FALLBACK_ICON, sizes: '512x512', type: 'image/svg+xml', purpose: 'any' }
+      { src: FALLBACK_ICON + '?fmt=png', sizes: '512x512', type: 'image/png', purpose: 'any' }
     ],
   };
 

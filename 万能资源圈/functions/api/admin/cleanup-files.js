@@ -32,6 +32,24 @@ import { audit, json, requireAuth, requirePerm, readJSON, buildContentText, veri
 const KEY_RE = /^(?:images|videos|files)\/\d{4}\/\d{2}\/[0-9a-fA-F-]{36}(?:_t)?\.[a-zA-Z0-9]+$/;
 const MAX_KEYS = 200;
 
+/* v7.22（S-24）：删掉存储对象之后，顺手把**边缘缓存**里那份也失效。
+   为什么：`/img/<key>`（和 `/files/<key>`）响应带「1 年 immutable」并用 `caches.default.put`
+   写进了边缘缓存 —— 只删 R2/KV 里的对象，缓存里那份还在，已经删掉的图（含误传的敏感图）
+   还能被继续取出来。cache 的键就是路由用的那个 URL，所以这里按 URL 删。
+   best-effort：整段 try/catch，缓存 API 不可用/删除失败都**不影响删除结果与响应**。
+   已知限制（写进规格）：浏览器端那份 1 年缓存清不掉（只能换 key）；只清当前节点。 */
+async function purgeObjectCache(keys, request) {
+  if (!keys || !keys.length) return;
+  try {
+    const origin = new URL(request.url).origin;
+    for (const key of keys) {
+      for (const p of ['/img/', '/files/']) {
+        try { await caches.default.delete(new URL(p + key, origin).toString()); } catch (e) {}
+      }
+    }
+  } catch (e) { /* 清缓存失败不影响主流程 */ }
+}
+
 /** 把 uploads 台账里这些 key 的记录读出来（表不存在/失败 → 空对象，自动通道会因此全部拒绝） */
 async function readLedger(env, keys) {
   const out = {};
@@ -107,10 +125,12 @@ export async function onRequestPost(context) {
       /* 核对失败绝不误删：明确报错（原来是 `break` 后照样回 ok:true deleted:0 = 假成功） */
       return json({ ok: false, msg: '引用核对失败，本次不动任何文件，请稍后重试' }, 500);
     }
+    const goneKeys = [];
     for (const key of keys) {
       if (contentText.indexOf(key) !== -1) continue; /* 仍被引用，坚决不删 */
-      try { await bucket.delete(key); deleted++; } catch (e) { /* 单个失败不影响其余 */ }
+      try { await bucket.delete(key); deleted++; goneKeys.push(key); } catch (e) { /* 单个失败不影响其余 */ }
     }
+    await purgeObjectCache(goneKeys, request); /* v7.22（S-24）：删掉的顺手清边缘缓存 */
     if (deleted > 0) {
       await audit(env, request, '清理文件', '删了 ' + deleted + ' 个未被引用的上传文件');
     }
@@ -142,9 +162,11 @@ export async function onRequestPost(context) {
     deletable.push(key);
   }
   let deleted = 0;
+  const goneKeys2 = [];
   for (const key of deletable) {
-    try { await bucket.delete(key); deleted++; } catch (e) { /* 单个失败不影响其余 */ }
+    try { await bucket.delete(key); deleted++; goneKeys2.push(key); } catch (e) { /* 单个失败不影响其余 */ }
   }
+  await purgeObjectCache(goneKeys2, request); /* v7.22（S-24）：删掉的顺手清边缘缓存 */
   if (deleted > 0) {
     await audit(env, request, '自动追删文件', '删了 ' + deleted + ' 个本次会话内已弃用的上传文件');
   }

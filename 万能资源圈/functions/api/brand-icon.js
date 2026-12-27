@@ -15,6 +15,11 @@
  *       - 任何失败（取不到/非图/过大/SSRF 拒绝/超时）→ 一律回落默认圆形徽标，绝不 500。
  *   · SVG 内不插入任何用户字符串（mime 走白名单正则、图片走 base64），无 XML 注入面。
  *   · `?v=` 仅用于缓存破坏，忽略其值。
+ *   · **v7.22（A11Y-04）`?fmt=png`**：同一接口的**位图版**（512×512 PNG，纯 JS 手写编码，见文件下方的
+ *     `pngBrandBytes()`）。给分享卡片用——微信/QQ 抓 SVG 常常拿不到缩略图。
+ *     这条分支不读 settings、不 fetch 任何东西：内容完全由代码决定 → ETag 是常量（`…-png` 维度），
+ *     与默认 SVG 那条互不干扰；`?v=` / `?img=1` 同样只是被忽略的查询参数。
+ *     不传 `fmt` 时一切照旧（默认/自定义 logo 的 SVG 行为一字未改）。
  *   · 缓存：public, max-age=300, must-revalidate + ETag（v7.22 · S-17/S-23）+ x-content-type-options: nosniff。
  *     v7.22：原来 `max-age=0, must-revalidate` 且**没有 ETag** → 每个页面加载（favicon/logo/preload 好几次）
  *     都回源读一次 D1，自定义 logo 还要再 fetch 一次（读放大）。
@@ -277,10 +282,255 @@ function notModified(etag) {
   return new Response(null, { status: 304, headers: headers });
 }
 
+/* ===== v7.22（A11Y-04）：512×512 PNG 分享兜底图（`?fmt=png`） =====
+   为什么要有：微信/QQ/微博抓分享卡片时对 SVG 的 og:image 支持很差（常常抓不到缩略图，
+   分享出去就是一条光秃秃的文字链）；而页面模板里的兜底分享图一直指向本接口的 SVG。
+   这里输出一张真正的位图给它们抓。
+
+   实现约束（都是硬要求）：
+     · **不引第三方库、不依赖 canvas、不依赖 CompressionStream**（各运行时支持不一）→
+       手写最小 PNG：8 字节签名 + IHDR + IDAT + IEND；zlib 用【无压缩 stored block】，
+       省掉熵编码器，Node 22 与 Cloudflare Workers 上行为完全一致（同步、纯计算）。
+     · 图像内容纯几何（品牌蓝渐变底 + 白色圆盘 + 蓝色人像剪影），**不读任何外部图片**、
+       也不依赖 settings（因此 ETag 可以是常量，`?fmt=png` 永远稳定、可长期命中缓存）。
+     · 尺寸恒为 512×512（与模板里写死的 og:image:width/height=512 对得上）。
+     · 抗锯齿用距离场 1px 线性覆盖（0.5 + (R - d)），边缘不毛糙、也不用超采样。 */
+const PNG_SIZE = 512;
+const PNG_SIG = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+/* 画法版本号进 ETag：以后改画面就改这里，旧缓存自然失效（ETag 含 fmt 维度，和 SVG 那条不冲突） */
+const PNG_ART_VERSION = 'brand-icon-png-512-avatar-1';
+let __pngBytes = null; /* 进程内缓存：一张 512×512 图（stored block 兜底 ~1MB / deflate 压缩后 ~12KB），每个 isolate 只算一次 */
+
+const PNG_CRC_TABLE = (function () {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+/** CRC32（PNG 每个 chunk 尾部的 4 字节校验，覆盖「类型 + 数据」） */
+function pngCrc32(buf, start, end) {
+  let c = 0xFFFFFFFF;
+  for (let i = start; i < end; i++) c = PNG_CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+/** Adler32（zlib 流尾部校验，覆盖解压后的原始字节） */
+function pngAdler32(bytes) {
+  const MOD = 65521;
+  let a = 1;
+  let b = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    a += bytes[i];
+    if (a >= MOD) a -= MOD;
+    b += a;
+    if (b >= MOD) b -= MOD;
+  }
+  return ((b << 16) | a) >>> 0;
+}
+
+/** zlib 容器 + 全 stored block（BTYPE=00）的 deflate 流：无压缩但完全合法，任何解码器都认 */
+function pngZlibStored(raw) {
+  const MAX = 65535;
+  const blocks = Math.max(1, Math.ceil(raw.length / MAX));
+  const out = new Uint8Array(2 + blocks * 5 + raw.length + 4);
+  let p = 0;
+  out[p++] = 0x78; /* CMF：deflate, 32K 窗口 */
+  out[p++] = 0x01; /* FLG：无预设字典，0x7801 % 31 === 0（校验合规） */
+  let off = 0;
+  for (let i = 0; i < blocks; i++) {
+    const len = Math.min(MAX, raw.length - off);
+    out[p++] = (i === blocks - 1) ? 1 : 0; /* BFINAL | BTYPE=00 */
+    out[p++] = len & 0xFF;
+    out[p++] = (len >>> 8) & 0xFF;
+    out[p++] = (~len) & 0xFF;
+    out[p++] = ((~len) >>> 8) & 0xFF;
+    out.set(raw.subarray(off, off + len), p);
+    p += len;
+    off += len;
+  }
+  const ad = pngAdler32(raw);
+  out[p++] = (ad >>> 24) & 0xFF;
+  out[p++] = (ad >>> 16) & 0xFF;
+  out[p++] = (ad >>> 8) & 0xFF;
+  out[p++] = ad & 0xFF;
+  return out;
+}
+
+/** 组装一个 PNG chunk：4 字节长度 + 4 字节类型 + 数据 + 4 字节 CRC */
+function pngChunk(type, data) {
+  const len = data.length;
+  const out = new Uint8Array(12 + len);
+  out[0] = (len >>> 24) & 0xFF;
+  out[1] = (len >>> 16) & 0xFF;
+  out[2] = (len >>> 8) & 0xFF;
+  out[3] = len & 0xFF;
+  for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i) & 0xFF;
+  out.set(data, 8);
+  const crc = pngCrc32(out, 4, 8 + len);
+  const p = 8 + len;
+  out[p] = (crc >>> 24) & 0xFF;
+  out[p + 1] = (crc >>> 16) & 0xFF;
+  out[p + 2] = (crc >>> 8) & 0xFF;
+  out[p + 3] = crc & 0xFF;
+  return out;
+}
+
+/** 0..1 覆盖度（1px 线性抗锯齿的核心） */
+function pngCov(v) { return v <= 0 ? 0 : (v >= 1 ? 1 : v); }
+/** 两色线性混合（t=0 取 a，t=1 取 b） */
+function pngMix(a, b, t) { return Math.round(a + (b - a) * t); }
+
+/** 生成 512×512 RGBA 扫描线（每行 1 字节过滤类型 0 + 4 字节/像素） */
+function pngBrandRaw() {
+  const S = PNG_SIZE;
+  const stride = S * 4 + 1;
+  const raw = new Uint8Array(stride * S);
+  const cx = S / 2;
+  const cy = S / 2;
+  /* 几何：白色圆盘 + 人像剪影（圆头 + 肩部圆），全部按像素中心坐标算距离场 */
+  const DISC_R = 200;
+  const HEAD_CX = cx;
+  const HEAD_CY = 214;
+  const HEAD_R = 58;
+  const BODY_CX = cx;
+  const BODY_CY = 400;
+  const BODY_R = 138;
+  /* 品牌蓝渐变：顶部主色 #1976D2 → 底部 #1565C0（同色系压暗一档，比纯色更有层次） */
+  const TOP_R = 25, TOP_G = 118, TOP_B = 210;
+  const BOT_R = 21, BOT_G = 101, BOT_B = 192;
+  for (let y = 0; y < S; y++) {
+    const row = y * stride;
+    raw[row] = 0; /* 过滤类型 0：None */
+    const t = y / (S - 1);
+    const bgR = Math.round(TOP_R + (BOT_R - TOP_R) * t);
+    const bgG = Math.round(TOP_G + (BOT_G - TOP_G) * t);
+    const bgB = Math.round(TOP_B + (BOT_B - TOP_B) * t);
+    const py = y + 0.5;
+    for (let x = 0; x < S; x++) {
+      const px = x + 0.5;
+      let r = bgR;
+      let g = bgG;
+      let b = bgB;
+      const dcx = px - cx;
+      const dcy = py - cy;
+      const dc = Math.sqrt(dcx * dcx + dcy * dcy);
+      if (dc <= DISC_R + 0.5) {
+        const disc = pngCov(DISC_R - dc + 0.5);
+        /* ① 白色圆盘 */
+        r = pngMix(r, 255, disc);
+        g = pngMix(g, 255, disc);
+        b = pngMix(b, 255, disc);
+        /* ② 圆头 */
+        const dhx = px - HEAD_CX;
+        const dhy = py - HEAD_CY;
+        let sil = pngCov(HEAD_R - Math.sqrt(dhx * dhx + dhy * dhy) + 0.5);
+        /* ③ 肩部（大圆，被圆盘边界自然裁成底座） */
+        const dbx = px - BODY_CX;
+        const dby = py - BODY_CY;
+        const body = pngCov(BODY_R - Math.sqrt(dbx * dbx + dby * dby) + 0.5);
+        if (body > sil) sil = body;
+        sil *= disc; /* 剪影只画在圆盘里 */
+        /* 剪影用当行品牌色 → 等于把白盘"挖"出人像，和后方的渐变蓝同色 */
+        r = pngMix(r, bgR, sil);
+        g = pngMix(g, bgG, sil);
+        b = pngMix(b, bgB, sil);
+      }
+      const p = row + 1 + x * 4;
+      raw[p] = r;
+      raw[p + 1] = g;
+      raw[p + 2] = b;
+      raw[p + 3] = 255;
+    }
+  }
+  return raw;
+}
+
+/** 组装完整 PNG 字节（结果缓存在 isolate 内存里，第二次起零成本） */
+async function pngBrandBytes() {
+  if (__pngBytes) return __pngBytes;
+  const S = PNG_SIZE;
+  const raw = pngBrandRaw();
+  const ihdr = new Uint8Array(13);
+  ihdr[0] = (S >>> 24) & 0xFF;
+  ihdr[1] = (S >>> 16) & 0xFF;
+  ihdr[2] = (S >>> 8) & 0xFF;
+  ihdr[3] = S & 0xFF;
+  ihdr[4] = (S >>> 24) & 0xFF;
+  ihdr[5] = (S >>> 16) & 0xFF;
+  ihdr[6] = (S >>> 8) & 0xFF;
+  ihdr[7] = S & 0xFF;
+  ihdr[8] = 8;  /* 位深 8 */
+  ihdr[9] = 6;  /* 颜色类型 6 = RGBA */
+  ihdr[10] = 0; /* 压缩方法 0（deflate） */
+  ihdr[11] = 0; /* 过滤方法 0 */
+  ihdr[12] = 0; /* 非隔行 */
+  const idatData = await pngZlib(raw);
+  const parts = [
+    PNG_SIG,
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', idatData),
+    pngChunk('IEND', new Uint8Array(0))
+  ];
+  let total = 0;
+  for (const part of parts) total += part.length;
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const part of parts) { out.set(part, off); off += part.length; }
+  __pngBytes = out;
+  return out;
+}
+
+/* IDAT 的 zlib 流：**优先用运行时的 deflate**（体积小一到两个数量级：1MB → 十几 KB），
+   运行时没有 CompressionStream（或它抛错）时退回自写的 stored block（见 pngZlibStored）——
+   两条路都是合法 zlib 流，PNG 解码器都认。
+   为什么还要留 stored 兜底：CompressionStream 在各运行时/版本上的可用性与行为不完全一致，
+   而这张图是分享卡片兜底图，宁可大一点也绝不能因为"压缩不可用"变成 500。 */
+async function pngZlib(raw) {
+  try {
+    if (typeof CompressionStream === 'function') {
+      const cs = new CompressionStream('deflate'); /* 'deflate' = zlib 容器（RFC1950），PNG 要的就是它 */
+      const writer = cs.writable.getWriter();
+      const pumping = writer.write(raw).then(function () { return writer.close(); });
+      const buf = await new Response(cs.readable).arrayBuffer();
+      await pumping;
+      const out = new Uint8Array(buf);
+      if (out.length > 2) return out;
+    }
+  } catch (e) { /* 压缩不可用 → 静默退回 stored block（绝不影响出图） */ }
+  return pngZlibStored(raw);
+}
+
+/** `?fmt=png` 的 ETag：内容由代码决定（不依赖 settings）→ 常量 + `-png` 维度，与 SVG 那条互不干扰 */
+const PNG_ETAG = 'W/"' + shortDigest(PNG_ART_VERSION) + '-png"';
+
+/** PNG 200 响应 */
+async function pngResponse(etag) {
+  const bytes = await pngBrandBytes();
+  const headers = {
+    'Content-Type': 'image/png',
+    'Cache-Control': CACHE_CONTROL,
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Length': String(bytes.length)
+  };
+  if (etag) headers['ETag'] = etag;
+  return new Response(bytes, { status: 200, headers });
+}
+
 export async function onRequestGet(context) {
   try {
     const { env, request } = context;
     const url = new URL(request.url);
+    /* v7.22（A11Y-04）：位图分支 —— 分享卡片抓取用（微信/QQ 对 SVG og:image 支持差）。
+       放在最前面、且**不读 settings**：内容与配置无关，越简单越不容易挂。
+       `?v=` / `?img=1` 之类参数一律忽略，行为与 SVG 分支一致。 */
+    if (String(url.searchParams.get('fmt') || '').toLowerCase() === 'png') {
+      if (etagHit(request, PNG_ETAG)) return notModified(PNG_ETAG);
+      return await pngResponse(PNG_ETAG);
+    }
     let logoRaw = '';
     let shopName = '';
     /* v7.22：一次查询把 shop_logo 与 shop_name 一起读出来（ETag 的输入就是这两个键） */

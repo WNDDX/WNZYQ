@@ -1923,8 +1923,26 @@ grid.style.setProperty('--nc-h', maxH.toFixed(1) + 'px');
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 window.__syncNoCoverHeight = __syncNoCoverHeight;
+function __syncGridFit(grid) {
+try {
+if (!grid || !grid.classList) return;
+var n = 0;
+var kids = grid.querySelectorAll('.product-card');
+for (var i = 0; i < kids.length; i++) {
+var c = kids[i];
+if (!c || !c.classList) continue;
+if (c.classList.contains('card-skeleton')) continue;
+n++;
+}
+for (var k = 1; k <= 4; k++) {
+try { grid.classList.toggle('cards-' + k, n === k); } catch (eC) { }
+}
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+window.__syncGridFit = __syncGridFit;
 function __ncSyncLater(grid) {
 __syncNoCoverHeight(grid);
+__syncGridFit(grid);
 try {
 requestAnimationFrame(function () {
 requestAnimationFrame(function () { __syncNoCoverHeight(grid); });
@@ -1941,7 +1959,7 @@ var kick = function () {
 clearTimeout(t);
 t = setTimeout(function () {
 var g = document.getElementById('productGrid');
-if (g) __syncNoCoverHeight(g);
+if (g) { __syncNoCoverHeight(g); __syncGridFit(g); }
 }, 160);
 };
 try {
@@ -2099,6 +2117,7 @@ if (oldPager) oldPager.parentNode.removeChild(oldPager);
 __uniPager = null;
 if (list.length === 0) {
 productGrid.innerHTML = '';
+__syncGridFit(productGrid);
 var emptyTitle = document.getElementById('emptyTitle');
 var kw = searchInput.value.trim();
 emptyTip.querySelectorAll('.empty-clear-btn, .empty-desc').forEach(function (n) { n.parentNode.removeChild(n); });
@@ -2208,6 +2227,7 @@ Array.prototype.slice.call(productGrid.children).forEach(function (n) {
 if (n.classList && n.classList.contains('card-shell') && !n.querySelector('.product-card')) { n.remove(); changed = true; }
 });
 productGrid.appendChild(frag);
+__syncGridFit(productGrid);
 var oldPager = document.getElementById('pager');
 if (oldPager) oldPager.parentNode.removeChild(oldPager);
 __uniPager = null;
@@ -5062,6 +5082,7 @@ return ps;
 }
 function renderSkeleton() {
 productGrid.innerHTML = '';
+__syncGridFit(productGrid);
 emptyTip.classList.remove('show');
 productGrid.classList.toggle('list-view', currentView === 'list');
 var _need = __skelCount();

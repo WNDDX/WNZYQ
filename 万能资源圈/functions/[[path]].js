@@ -116,6 +116,8 @@ async function servePage(context, file) {
            注意 admin.html 是后台壳，替换也不影响功能（只换文本与图片地址）。 */
         const brand = await __brandOf(context.env);
         html = __applyBrand(html, origin, brand);
+        /* v7.22（A11Y-04）：不带 pid/cid 的 /shop 列表页，模板里写死的兜底分享图（SVG）换成位图版 */
+        if (file === 'shop.html') html = __shareImgToPng(html, origin);
         /* v7.13：错误页（/error）标题也统一「品牌名・错误」+ 圆形图标 */
         if (file === 'error.html') {
           html = __repl(html, /<title>[\s\S]*?<\/title>/, '<title>' + __esc(brand.name + '・错误') + '</title>');
@@ -150,6 +152,11 @@ function __plain(s, max) {
    ========================================================================== */
 /* v7.13（老板 12-25）：包内不再携带任何图片，默认品牌图标统一指到后端圆形徽标接口 */
 const BRAND_DEFAULT = { name: '万能资源圈', logo: '/api/brand-icon' };
+/* v7.22（A11Y-04）：**分享卡片**的兜底图必须是位图 —— 微信/QQ/微博抓 og:image 时对 SVG 支持很差
+   （常见结果就是抓不到缩略图，分享出去只剩一行文字）。所以所有「没有封面」的分享图兜底
+   一律用 512×512 的 PNG 版品牌图标（同一个接口，加 `?fmt=png`，见 functions/api/brand-icon.js）。
+   注意：标签页 favicon / 页面头像仍然用 SVG（BRAND_DEFAULT.logo），清晰度更高，这里只管分享图。 */
+const BRAND_OG_FALLBACK = '/api/brand-icon?fmt=png';
 /* 历史遗留的静态 logo 值（旧库 settings / 旧 HTML 里可能仍引用）：一律归一成默认圆形图标。
    ⚠ 这些旧包内图片已在 v7.13 删除，这里**只做识别与替换**，绝不加载它们。
    路径字面量拆开拼装：部署前 grep 检查要求 functions/** 不再出现该资源路径（避免残留资源引用）。 */
@@ -225,11 +232,94 @@ function __applyBrand(html, origin, brand) {
 
 function __absImg(img, origin, fallbackLogo) {
   const s = String(img || '').trim();
-  if (!s) return origin + (fallbackLogo || BRAND_DEFAULT.logo);
+  /* v7.22（A11Y-04）：无封面时的兜底 = 位图 PNG（分享图不能用 SVG，见 BRAND_OG_FALLBACK） */
+  if (!s) return origin + (fallbackLogo || BRAND_OG_FALLBACK);
   /* 外链封面走我们自己的代理：微信抓取时不带 referrer，直连对方站容易被防盗链判死 */
   if (/^https?:\/\//i.test(s)) return origin + '/api/img-proxy?u=' + encodeURIComponent(s);
   if (s.charAt(0) === '/') return origin + s;
   return origin + '/' + s;
+}
+
+/* ===== v7.22（A11Y-04）：分享图兜底改成位图 + og:image 尺寸/类型提示与实际一致 =====
+   模板（shop.html）里写死的兜底分享图是 `/api/brand-icon`（SVG），第 15/21 行的 og:image /
+   twitter:image 都指向它；第 16-17 行还写死了 og:image:width/height=512。这里在 SSR 里做三件事：
+     ① 兜底图 URL 换成位图版 `…/api/brand-icon?fmt=png`（512×512，与那两行尺寸对得上）；
+     ② 确实输出的是这张 PNG 时，补一条 `og:image:type=image/png`（模板里没有这条）；
+     ③ 详情页有自定义封面时：宽高/类型我们无从得知 → **把写死的 512 与品牌图 type 摘掉**
+        （协议是「与实际一致或省略」，宁可不写也不写错）。
+   全部用函数式替换，且只动这几个 meta，模板其它内容一字不改。 */
+function __pngBrandUrl(v, origin) {
+  let p = String(v == null ? '' : v).trim();
+  if (!p) return null;
+  if (origin && p.indexOf(origin) === 0) p = p.slice(origin.length);
+  if (!/^\/api\/brand-icon(?:\?|$)/.test(p)) return null; /* 不是兜底图（如自定义封面）→ 不动 */
+  return (origin || '') + BRAND_OG_FALLBACK;              /* 幂等：本来就是 fmt=png 也返回同一个值 */
+}
+
+/** 把 og:image / twitter:image 里的 SVG 兜底图换成位图（其它 URL 一律不动） */
+function __shareImgToPng(html, origin) {
+  let out = String(html);
+  try {
+    const reOg = /(<meta\s+property="og:image"\s+content=")([^"]*)(")/i;
+    out = out.replace(reOg, function (m, a, v, c) {
+      const u = __pngBrandUrl(v, origin);
+      return u ? (a + u + c) : m;
+    });
+    const reTw = /(<meta\s+name="twitter:image"\s+content=")([^"]*)(")/i;
+    out = out.replace(reTw, function (m, a, v, c) {
+      const u = __pngBrandUrl(v, origin);
+      return u ? (a + u + c) : m;
+    });
+    const cur = /<meta\s+property="og:image"\s+content="([^"]*)"/i.exec(out);
+    if (cur && cur[1].indexOf(BRAND_OG_FALLBACK) !== -1) out = __ensureOgPngType(out);
+  } catch (e) { /* 替换失败就原样返回（宁可分享图还是 SVG，也不能让页面挂） */ }
+  return out;
+}
+
+/** 补/改 `og:image:type` = image/png（只给「确实是那张 512 PNG」的页面用） */
+function __ensureOgPngType(html) {
+  let out = String(html);
+  try {
+    if (/<meta\s+property="og:image:type"\s+content="[^"]*"/i.test(out)) {
+      return out.replace(/(<meta\s+property="og:image:type"\s+content=")[^"]*(")/i,
+        function (m, a, c) { return a + 'image/png' + c; });
+    }
+    /* 插在 og:image 那一行后面（模板里 og:image:width/height 紧跟其后，位置天然对） */
+    return out.replace(/(<meta\s+property="og:image"\s+content="[^"]*"\s*>)/i,
+      function (m) { return m + '\n <meta property="og:image:type" content="image/png">'; });
+  } catch (e) { return out; }
+}
+
+/** 有自定义封面时摘掉写死的 og:image:width/height/type（尺寸未知 —— 省略比写错好） */
+function __stripOgImgHints(html) {
+  return String(html).replace(/\s*<meta\s+property="og:image:(?:width|height|type)"\s+content="[^"]*"\s*>/gi, '');
+}
+
+/* ===== v7.22（A11Y-05 / LINK-06）：详情页 / 分类页的结构化数据（JSON-LD）=====
+   现状：shop.html 里只有一段静态的 WebSite + Organization，任何详情页、分类页都共用它 ——
+   搜索结果里既没有价格/在售状态（Product+Offer），也没有列表（ItemList）。
+   做法：SSR 里**追加**一段独立的 ld+json（追加而不是替换：全站 WebSite/Organization 永远保留，
+   首页与错误页那段静态块完全不动）。
+   ⚠ 安全：标题 / 简介是后台可填内容，里面若有 `</script>` 或 `<`，直接拼进 <script> 会把 HTML 截断。
+   所以 JSON.stringify 之后统一把 < > & 和行分隔符转成 \uXXXX 转义（JSON 合法 + HTML 安全），
+   并且用**函数式替换**插入（避免 B-05 那个 `$&` / `$'` 被当替换模式展开的老问题）。 */
+function __ldJson(obj) {
+  return JSON.stringify(obj)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+/** 追加一段 ld+json：紧跟页面已有的 ld+json 块之后；页面里没有就放在 </head> 前 */
+function __appendLdJson(html, obj) {
+  const tag = '<script type="application/ld+json">' + __ldJson(obj) + '</script>';
+  const out = String(html);
+  const re = /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/i;
+  if (re.test(out)) return out.replace(re, function (m) { return m + '\n' + tag; });
+  if (/<\/head>/i.test(out)) return out.replace(/<\/head>/i, function () { return tag + '</head>'; });
+  return out;
 }
 
 /* ===== v7.12（B-05 SSR 注入：String.replace 替换串里夹用户文本）=====
@@ -250,7 +340,8 @@ function __injectMeta(html, row, origin, selfUrl, brand) {
   const priceTxt = price > 0 ? ('（¥' + (price % 1 === 0 ? price : price.toFixed(2)) + '）') : '';
   /* v7.12：默认品牌名读 settings（原来写死「万能资源圈」） */
   const desc = (__plain(row.desc, 80) || ('在' + b.name + '查看【' + name + '】的详情')) + priceTxt;
-  const img = __absImg(row.img, origin, b.logo);
+  /* v7.22（A11Y-04）：无封面时兜底分享图 = 位图 PNG（不是 SVG，也不跟自定义 logo 走） */
+  const img = __absImg(row.img, origin, BRAND_OG_FALLBACK);
   const T = __esc(title), D = __esc(desc), I = __esc(img), U = __esc(selfUrl), N = __esc(b.name);
   let out = html;
   out = __repl(out, /<title>[\s\S]*?<\/title>/, '<title>' + T + '</title>');
@@ -268,6 +359,44 @@ function __injectMeta(html, row, origin, selfUrl, brand) {
   out = __repl(out, /(<meta name="twitter:title" content=")[^"]*(")/, '<meta name="twitter:title" content="' + T + '"');
   out = __repl(out, /(<meta name="twitter:description" content=")[^"]*(")/, '<meta name="twitter:description" content="' + D + '"');
   out = __repl(out, /(<meta name="twitter:image" content=")[^"]*(")/, '<meta name="twitter:image" content="' + I + '"');
+  /* v7.22（A11Y-04）：og:image 相关提示要与实际那张图一致 ——
+     · 有自定义封面：尺寸/类型都不可知，把模板里写死的 512 与品牌图 type 摘掉（省略优于写错）；
+     · 无封面：兜底图是 /api/brand-icon?fmt=png（512×512 PNG），模板的 512 两行正好对，
+       只补一条 og:image:type=image/png。 */
+  const hasCover = !!String(row.img == null ? '' : row.img).trim();
+  if (hasCover) out = __stripOgImgHints(out);
+  else out = __ensureOgPngType(out);
+
+  /* v7.22（A11Y-05 / LINK-06）：详情页结构化数据 —— Product（有价时带 Offer）
+     字段全部来自库里这一行的真实内容 + 页面真实可见的标题/简介/价格，不编造：
+       name / description / image / url / sku(=资源 id) / offers(price>0) / isAccessibleForFree(免费) */
+  const rid = Number(row.id) || 0;
+  const ldName = __plain(row.title, 200) || name;
+  const ldDesc = __plain(row.desc, 300);
+  const product = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: ldName,
+    image: [img],
+    url: selfUrl,
+    brand: { '@type': 'Brand', name: b.name }
+  };
+  if (ldDesc) product.description = ldDesc; /* 简介为空就整条省略（不给空字符串，那是不合法描述） */
+  if (rid > 0) { product.sku = String(rid); product.productID = String(rid); }
+  if (price > 0) {
+    product.offers = {
+      '@type': 'Offer',
+      price: (price % 1 === 0 ? price : Number(price.toFixed(2))),
+      priceCurrency: 'CNY',
+      availability: 'https://schema.org/InStock',
+      url: selfUrl
+    };
+  } else {
+    /* 免费资源：**绝不给 0 价 Offer**（会被判成错误报价），改标「可免费访问」 */
+    product.isAccessibleForFree = true;
+  }
+  out = __appendLdJson(out, product);
+
   /* v633：给不执行 JS 的爬虫一段同内容的纯文字摘要（放 noscript，有 JS 的访客看不到）。
      详情页正文本来全靠 JS 渲染，爬虫拿到的是一张空壳——只有 title/描述、没有正文，
      很容易被判【内容稀薄/软 404】。这里把标题、简介、价格写成静态文本，
@@ -287,14 +416,17 @@ function __injectMeta(html, row, origin, selfUrl, brand) {
 }
 /* v633：分类页的轻量版注入——只换 title / 描述 / canonical / og:url / og:title / og:description，
    封面继续用站点 logo。分类页正文是同一份列表页（客户端渲染），所以只用独立标题区分，
-   不硬造内容，避免被判重复内容作弊。 */
-function __injectCatMeta(html, catName, selfUrl, origin, brand) {
+   不硬造内容，避免被判重复内容作弊。
+   v7.22（A11Y-05 / LINK-06）：再补一段 CollectionPage + ItemList 结构化数据（`items` 由调用方
+   用**与公开列表同一套条件**查出来传进来：只放真在架的资源，没有就只出 CollectionPage）。 */
+function __injectCatMeta(html, catName, selfUrl, origin, brand, items) {
   const b = brand || BRAND_DEFAULT;
   const name = __plain(catName, 20);
   /* v7.13：分类页标签标题统一「分类名・资源」 */
   const title = name + '・资源';
   const desc = b.name + '【' + name + '】分类下的全部资源，实时更新。';
-  const logo = __absImg('', origin, b.logo);
+  /* v7.22（A11Y-04）：分类页没有封面，分享图用位图 PNG 兜底 */
+  const logo = __absImg('', origin, BRAND_OG_FALLBACK);
   const T = __esc(title), D = __esc(desc), U = __esc(selfUrl), N = __esc(b.name), I = __esc(logo);
   let out = html;
   out = __repl(out, /<title>[\s\S]*?<\/title>/, '<title>' + T + '</title>');
@@ -310,6 +442,34 @@ function __injectCatMeta(html, catName, selfUrl, origin, brand) {
   out = __repl(out, /(<meta name="twitter:title" content=")[^"]*(")/, '<meta name="twitter:title" content="' + T + '"');
   out = __repl(out, /(<meta name="twitter:description" content=")[^"]*(")/, '<meta name="twitter:description" content="' + D + '"');
   out = __repl(out, /(<meta name="twitter:image" content=")[^"]*(")/, '<meta name="twitter:image" content="' + I + '"');
+  /* v7.22（A11Y-04）：分类页分享图就是那张 512 PNG，补 og:image:type */
+  out = __ensureOgPngType(out);
+  /* v7.22（A11Y-05 / LINK-06）：CollectionPage（这个分类页本身）+ ItemList（本分类在架资源） */
+  const list = Array.isArray(items) ? items : [];
+  const graph = [{
+    '@type': 'CollectionPage',
+    '@id': selfUrl + '#page',
+    name: title,
+    description: desc,
+    url: selfUrl,
+    isPartOf: { '@type': 'WebSite', name: b.name, url: origin + '/' }
+  }];
+  if (list.length) {
+    graph.push({
+      '@type': 'ItemList',
+      '@id': selfUrl + '#list',
+      numberOfItems: list.length,
+      itemListElement: list.map(function (it, i) {
+        return {
+          '@type': 'ListItem',
+          position: i + 1,
+          url: origin + '/shop?pid=' + (Number(it.id) || 0),
+          name: __plain(it.title, 120)
+        };
+      })
+    });
+  }
+  out = __appendLdJson(out, { '@context': 'https://schema.org', '@graph': graph });
   return out;
 }
 
@@ -329,10 +489,14 @@ async function serveShopWithMeta(context) {
   /* v7.12（三.5 品牌统一）：取 settings 的品牌名/图标（失败兜底默认，不影响页面） */
   const brand = await __brandOf(context.env);
   html = __applyBrand(html, url.origin, brand);
+  /* v7.22（A11Y-04）：模板写死的兜底分享图（SVG）先整体换成位图版 —— 这样【死链 / 查库失败】
+     这些降级路径也拿到的是 PNG（下面按 pid/cid 的具体注入还会再覆盖一次，幂等）。 */
+  html = __shareImgToPng(html, url.origin);
   if (pid > 0) {
     try {
+      /* v7.22（LINK-06）：多取一个 id —— Product 结构化数据要用它当 sku/productID */
       const row = await context.env.DB.prepare(
-        'SELECT title, "desc", img, price FROM products WHERE id = ? AND is_online = 1 AND is_hidden = 0 AND deleted_at IS NULL'
+        'SELECT id, title, "desc", img, price FROM products WHERE id = ? AND is_online = 1 AND is_hidden = 0 AND deleted_at IS NULL'
       ).bind(pid).first();
       if (row && row.title) html = __injectMeta(html, row, url.origin, url.origin + '/shop?pid=' + pid, brand);
       else if (!row) gone = true;
@@ -344,8 +508,19 @@ async function serveShopWithMeta(context) {
       const c = await context.env.DB.prepare(
         'SELECT id, name FROM categories WHERE id = ? AND deleted_at IS NULL AND COALESCE(is_hidden,0) = 0'
       ).bind(cid).first();
-      if (c && c.name) html = __injectCatMeta(html, c.name, url.origin + '/shop?cid=' + cid, url.origin, brand);
-      else if (!c) gone = true;
+      if (c && c.name) {
+        /* v7.22（A11Y-05 / LINK-06）：ItemList 的数据源 —— 与 sitemap / 公开列表同一套可见性条件
+           （在架、未隐藏、未软删），排序沿用公开列表的 `ORDER BY sort ASC, id DESC`，最多 20 条。
+           查不到就当空（只出 CollectionPage，不出空 ItemList）；查库失败也不影响页面本身。 */
+        let items = [];
+        try {
+          const res = await context.env.DB.prepare(
+            'SELECT id, title FROM products WHERE is_online = 1 AND COALESCE(is_hidden,0) = 0 AND deleted_at IS NULL AND cid = ? ORDER BY sort ASC, id DESC LIMIT 20'
+          ).bind(cid).all();
+          items = (res && res.results) || [];
+        } catch (eI) { items = []; }
+        html = __injectCatMeta(html, c.name, url.origin + '/shop?cid=' + cid, url.origin, brand, items);
+      } else if (!c) gone = true;
     } catch (e) { /* 查库失败按原样返回 */ }
   }
   if (gone) {

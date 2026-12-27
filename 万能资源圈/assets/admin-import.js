@@ -870,6 +870,35 @@ rd.readAsArrayBuffer(f);
 }
 
 
+function __paintStorageLine(mask) {
+try {
+var el = mask && mask.querySelector ? mask.querySelector('#chkStor') : null;
+if (!el) return;
+var D1_TOTAL = 500 * 1024 * 1024;
+
+var mb = function (n) { var v = Number(n) || 0; return (v / 1048576).toFixed(1) + ' MB'; };
+var paint = function (txt, tone) {
+try { el.className = 'chk-stor' + (tone ? ' ' + tone : ''); el.textContent = txt; el.hidden = false; } catch (e0) {}
+};
+apiCall('admin/info').then(function (res) {
+if (!document.body || !document.body.contains(mask)) return;
+if (!res || res.ok === false) { try { el.hidden = true; } catch (e1) {} return; }
+var a = res.storage_alert || null;
+var r = res.storage_report || null;
+if (!a && !r) { paint('暂无存储报告（等下一次清理生成）', ''); return; }
+var d1 = (a && Number(a.d1Bytes)) || (r && Number(r.estBytes)) || 0;
+var pct = (a && isFinite(Number(a.pct))) ? Number(a.pct) : (Math.round(d1 / D1_TOTAL * 1000) / 10);
+var warn = (a && Number(a.warnBytes)) ? Math.round(Number(a.warnBytes) / D1_TOTAL * 100) : 70;
+var crit = (a && Number(a.critBytes)) ? Math.round(Number(a.critBytes) / D1_TOTAL * 100) : 85;
+var line = '存储水位：D1 估算 ' + pct + '%（' + mb(d1) + ' / 500MB）｜提醒 ' + warn + '% / 严重 ' + crit + '%';
+var lv = a && a.level;
+if (lv === 'warn' || lv === 'crit') line += ' ⚠ 存储提醒：已达' + (lv === 'crit' ? '严重线' : '提醒线');
+paint(line, lv === 'crit' ? 'is-crit' : (lv === 'warn' ? 'is-warn' : ''));
+}).catch(function () { try { el.hidden = true; } catch (e2) {} });
+} catch (e) { if (window.__silent) window.__silent(e); }
+}
+
+
 function sysCheck(silent) {
 return new Promise(function (resolve) {
 var products = (window.state && state.products) || [];
@@ -1210,8 +1239,11 @@ mask.className = 'modal-mask'; mask.id = 'sysCheckMask';
 mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="系统体检"><button class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16"><use href="#wn-ico-x"/></svg></button>' +
 '<h2 class="modal-title">系统体检</h2>' +
 '<div class="chk-sum">' + chips + '</div>' +
+
+'<div class="chk-stor" id="chkStor" hidden></div>' +
 '<div class="chk-scroll">' + body + '</div></div>';
 document.body.appendChild(mask);
+__paintStorageLine(mask);
 requestAnimationFrame(function () {
 mask.classList.add('open');
 try { var xb = mask.querySelector('[data-x]'); if (xb) xb.focus({ preventScroll: true }); } catch (eF) {}
@@ -2050,7 +2082,7 @@ RC.ready = true;
 var _rowHtml = function (it) {
 var left = _daysLeft(it.t);
 return '<div class="rc-row">' +
-'<input type="checkbox" class="rc-ck" data-kind="' + it.kind + '" data-id="' + esc(String(it.id)) + '" aria-label="选中" style="width:16px;height:16px;flex:0 0 16px;margin:0;accent-color:var(--blue1);cursor:pointer">' +
+'<input type="checkbox" class="rc-ck" data-kind="' + it.kind + '" data-id="' + esc(String(it.id)) + '" aria-label="选中" style="width:20px;height:20px;flex:0 0 20px;margin:0;accent-color:var(--blue1);cursor:pointer">' +
 '<span class="rc-name">' + esc(it.name) + '<span class="rc-meta">' + fmtDelTime(it.t) + ' 删除' +
 (left <= 7 ? '<i class="rc-warn">还剩 ' + left + ' 天</i>' : '') +
 (it.kind === 'product' ? '<i class="rc-fav">收藏 ' + (it.fav || 0) + '</i>' : '') +
