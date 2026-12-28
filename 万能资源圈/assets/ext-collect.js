@@ -210,7 +210,14 @@ if (pn.dataset && pn.dataset.pickerId && pn.dataset.pickerId.indexOf('rtesp-') =
 function open() {
 var __st = window.__maskStash ? window.__maskStash.take('extcMask') : null;
 if (__st) { S.mask = __st; window.__maskStash.reopen(__st); return; }
-if (S.mask) close();
+if (S.mask) {
+if (S.mask.parentNode && S.mask.classList && S.mask.classList.contains('open')) {
+try { if (window.__layer) window.__layer.scan(); } catch (eL0) { if (window.__silent) window.__silent(eL0); }
+try { if (window.__raiseMask) window.__raiseMask(S.mask); } catch (eR0) { if (window.__silent) window.__silent(eR0); }
+return;
+}
+S.mask = null;
+}
 S.cats = (window.state && window.state.categories) || [];
 var m = document.createElement('div');
 m.className = 'modal-mask'; m.id = 'extcMask';
@@ -229,6 +236,7 @@ m.innerHTML = '<div class="modal-box extc-box" role="dialog" aria-modal="true">'
 '<button type="button" class="extc-tab on" data-tab="goods">采集到的资源 <i id="extcNGoods">0</i></button>' +
 '<button type="button" class="extc-tab" data-tab="pf">平台台账 <i id="extcNPf">0</i></button>' +
 '<button type="button" class="extc-tab" data-tab="runs">采集记录 <i id="extcNRuns2">0</i></button>' +
+'<button type="button" class="row-btn extc-addpf" id="extcCronHelp" title="自动采集怎么跑、今天采没采">自动采集说明</button>' +
 '<button type="button" class="row-btn extc-addpf" id="extcAddPf" title="添加一个平台档案">添加平台</button>' +
 '</div>' +
 '<div class="batch-bar extc-batch" id="extcBatch"></div>' +
@@ -252,7 +260,7 @@ try { if (window.__autoDecorate) window.__autoDecorate(m); } catch (eAD) { if (w
 if (window.syncBodyLock) window.syncBodyLock();
 m.addEventListener('click', function (e) {
 if (e.target === m || (e.target.closest && e.target.closest('[data-x]'))) {
-var __drop = !!(e.target.closest && e.target.closest('[data-x]'));
+var __drop = !!(e.target.closest && e.target.closest('[data-x]')) && !window.__draftKeep;
 if (window.__maskStash) { window.__maskStash.closeOrStash(m, __drop, '采集面板'); S.mask = null; }
 else close();
 }
@@ -271,6 +279,7 @@ m.querySelector('#extcOpenPf').addEventListener('click', openPlatform);
 m.querySelector('#extcRun').addEventListener('click', runCollect);
 m.querySelector('#extcPaste').addEventListener('click', pasteForm);
 m.querySelector('#extcAddPf').addEventListener('click', function () { platformForm(null); });
+m.querySelector('#extcCronHelp').addEventListener('click', function () { if (window.openCronHelp) window.openCronHelp(); });
 Array.prototype.forEach.call(m.querySelectorAll('.extc-tab'), function (b) {
 b.addEventListener('click', function () {
 S.tab = b.getAttribute('data-tab');
@@ -315,14 +324,18 @@ if (!S.platforms.length) S.hint = '请点击右上角【+ 添加平台】，填�
 else if (S.curPf && !S.platforms.some(function (p) { return Number(p.id) === Number(S.curPf); })) S.curPf = 0;
 }
 applyGoods(r[1]);
-render();
+paint();
 });
 }
 function loadGoods() {
 return api('admin/external', { method: 'POST', body: goodsQuery() }).then(function (r) {
 applyGoods(r);
-render();
+paint();
 });
+}
+function paint() {
+if (window.__softRefresh && S.mask) window.__softRefresh(S.mask, render);
+else render();
 }
 function filtered() { return S.goods || []; }
 function render() {
@@ -410,7 +423,7 @@ bar.innerHTML = '已选 <span class="batch-count">' + n + '</span> 个' +
 '<button type="button" class="batch-btn" data-act="batchuse">上架选中</button>' +
 '<button type="button" class="batch-btn" data-act="selpage">选中本页</button>' +
 '<button type="button" class="batch-btn danger" data-act="delbatch">批量删除</button>' +
-'<button type="button" class="batch-btn" data-act="delunused">清理未上架</button>' +
+'<button type="button" class="batch-btn" data-act="delunused">删未上架</button>' +
 '<button type="button" class="batch-btn" data-act="selnone">取消选中</button>' +
 '</div>';
 try {
@@ -480,7 +493,7 @@ return '<div class="extc-card' + (on ? ' on' : '') + (used ? ' is-used' : '') + 
 : '') +
 '<div class="extc-m">' + esc(g.platform || '未归平台') + '</div>' +
 '<div class="extc-ops">' +
-'<button type="button" class="row-btn primary" data-act="use">' + (used ? '再次上架' : '上架') + '</button>' +
+(used ? '' : '<button type="button" class="row-btn primary" data-act="use">上架</button>') +
 '<button type="button" class="row-btn" data-act="edit">编辑</button>' +
 '<button type="button" class="row-btn" data-act="see">查看</button>' +
 '<button type="button" class="row-btn danger" data-act="del">删除</button>' +
@@ -525,7 +538,6 @@ var cnt = (_bp[String(p.id)] != null) ? Number(_bp[String(p.id)]) : S.goods.filt
 var last = S.runs.filter(function (x) { return Number(x.pid) === Number(p.id); })[0];
 var meta = [];
 if (Number(p.auto_collect) === 1) meta.push('<i class="extc-auto">每天自动</i>');
-else if (Number(p.auto_hide) === 1) meta.push('<i class="extc-auto">每天检查</i>');
 if (p.last_auto_at) meta.push('<span>上次自动：' + esc(bjShort(p.last_auto_at)) + '</span>');
 if (last) {
 var _rs = last.ok ? null : reasonOf(last.msg);
@@ -614,9 +626,9 @@ if (act === 'delunused') {
 api('admin/external', { method: 'POST', body: { op: 'goods.list' } }).then(function (all0) {
 var all = (all0 && all0.ok && all0.goods) || [];
 var unused = all.filter(function (g) { return g.status !== 'used'; });
-if (!unused.length) { toast('没有可清理的资源', 'info'); return; }
+if (!unused.length) { toast('没有可删的未上架记录', 'info'); return; }
 if (!window.showConfirm) { toast(window.T('needRefresh'), 'error'); return; }
-window.showConfirm('清理未上架',
+window.showConfirm('删未上架',
 '将删除 ' + unused.length + ' 条【还没上架】的采集记录。已上架的 ' + (all.length - unused.length) + ' 条不会动，源站也不受影响。',
 function (done) {
 done();
@@ -625,7 +637,7 @@ Promise.all(uids.map(function (x) { return api('admin/external', { method: 'POST
 .then(function () {
 S.sel = {};
 loadGoods();
-toast('已清理 ' + uids.length + ' 条未上架记录', 'success');
+toast('已删 ' + uids.length + ' 条未上架记录', 'success');
 });
 });
 }).catch(function () { toast(window.T('netFail'), 'error'); });
@@ -819,12 +831,8 @@ try { window.__openEdit(payload); } catch (eOE) { toast('打不开新增资源�
 window.__extReturnAfterEdit = true;
 setTimeout(function () {
 var em = document.getElementById('editMask');
-if (em && em.classList.contains('open')) {
-close();
-toast('补上分类和价格即可', 'info');
-} else {
-toast('再点一次试试', 'error');
-}
+if (em && em.classList.contains('open')) toast('补上分类和价格即可', 'info');
+else toast('再点一次试试', 'error');
 }, 260);
 window.__extPendingGoods = Number(g.id) || 0;
 }
@@ -851,8 +859,10 @@ goEdit(g, html);
 function useBatch(ids) {
 ids = (ids || []).filter(Boolean);
 if (!ids.length) { toast('请先选择资源', 'error'); return; }
-if (ids.length > 1) toast('批量会逐条打开', 'info');
-var g = goodById(Number(ids[0]));
+var todo = ids.filter(function (x) { var g0 = goodById(Number(x)); return !!g0 && g0.status !== 'used'; });
+if (!todo.length) { toast('所选均已上架', 'info'); return; }
+if (todo.length > 1) toast('批量会逐条打开', 'info');
+var g = goodById(Number(todo[0]));
 if (g) useGoods(Number(g.id));
 }
 function pasteForm() {
@@ -1058,8 +1068,14 @@ if (!m) return;
 var uniq = seeImgList(g);
 var form = m.querySelector('.form');
 var foot = m.querySelector('.modal-footer');
+if (window.__softRefresh) window.__softRefresh(m, function () {
 if (form) form.innerHTML = seeBodyHtml(g, uniq);
 if (foot) foot.innerHTML = seeFootHtml(g, uniq);
+});
+else {
+if (form) form.innerHTML = seeBodyHtml(g, uniq);
+if (foot) foot.innerHTML = seeFootHtml(g, uniq);
+}
 try { if (window.bindLightbox && form) window.bindLightbox(form); } catch (eLb0) {}
 bindSeeCopy(m);
 bindSeeFetch(m, g);
@@ -1229,7 +1245,7 @@ S.platforms.push({ id: r.id, name: body.name, mall_url: body.mall_url, login_url
 S.curPf = r.id;
 }
 closeM(m);
-render();
+paint();
 loadAll();
 } else {
 toast((r && r.msg) || '保存失败', 'error');
@@ -1275,7 +1291,7 @@ window.__extPendingGoods = 0;
 api('admin/external', { method: 'POST', body: { op: 'goods.use', id: gid, product_id: Number(productId) || 0 } }).then(function () {
 (S.goods || []).forEach(function (x) { if (Number(x.id) === gid) { x.status = 'used'; x.used_product_id = Number(productId) || 0; } });
 if (S.byId && S.byId[gid]) { S.byId[gid].status = 'used'; S.byId[gid].used_product_id = Number(productId) || 0; }
-if (S.mask) render();
+if (S.mask) { if (window.__softRefresh) window.__softRefresh(S.mask, render); else render(); }
 });
 };
 document.addEventListener('click', function (e) {
@@ -1299,6 +1315,12 @@ body.style.maxHeight = on ? (body.scrollHeight + 8 + 'px') : '0px';
 window.__extAfterEditClose = function () {
 if (!window.__extReturnAfterEdit) return;
 window.__extReturnAfterEdit = false;
+if (S.mask && S.mask.parentNode && S.mask.classList && S.mask.classList.contains('open')) {
+try { if (window.__layer) window.__layer.scan(); } catch (eL1) { if (window.__silent) window.__silent(eL1); }
+try { if (window.__raiseMask) window.__raiseMask(S.mask); } catch (eR1) { if (window.__silent) window.__silent(eR1); }
+return;
+}
+S.mask = null;
 try { if (typeof window.__extOpenCollect === 'function') window.__extOpenCollect(); } catch (e) {}
 };
 window.__extOpenCollect = open;

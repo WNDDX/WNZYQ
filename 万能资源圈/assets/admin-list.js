@@ -571,13 +571,13 @@ info.appendChild(s);
 var curStatus = (p.is_online && !p.is_hidden) ? 'online' : 'offline';
 var statusBtn = document.createElement('button');
 statusBtn.className = 'row-btn status-btn status-' + (curStatus === 'online' ? 'online' : 'hidden');
-statusBtn.textContent = curStatus === 'online' ? '显示' : '隐藏';
+statusBtn.textContent = curStatus === 'online' ? '上架' : '下架';
 statusBtn.setAttribute('data-perm', 'products.online');
-statusBtn.title = '点击切换为' + (curStatus === 'online' ? '隐藏（资源页不显示）' : '显示');
+statusBtn.title = '点击切换为' + (curStatus === 'online' ? '下架（资源页不显示）' : '上架（资源页可见）');
 statusBtn.setAttribute('aria-label', statusBtn.title);
 statusBtn.setAttribute('data-tip', statusBtn.title);
 statusBtn.setAttribute('aria-pressed', curStatus === 'online' ? 'true' : 'false');
-if (window.__decorateBtn) window.__decorateBtn(statusBtn, curStatus === 'online' ? 'show' : 'hide', 2);
+if (window.__decorateBtn) window.__decorateBtn(statusBtn, curStatus === 'online' ? 'up' : 'hide', 2);
 statusBtn.addEventListener('click', function (e) {
 e.stopPropagation();
 if (window.__catToggleBusy) return;
@@ -818,7 +818,7 @@ updateBatchBar();
 if (window.__btnFit) { window.__btnFit(); setTimeout(function () { try { window.__btnFit(); } catch (e) { if (window.__silent) window.__silent(e); } }, 130); }
 }
 function copyProduct(p) {
-showConfirm('复制资源', '复制出一条相同内容，状态设为隐藏', function (closeConfirm) {
+showConfirm('复制资源', '复制出一条相同内容，状态设为下架', function (closeConfirm) {
 var newProduct = {
 cid: p.cid,
 title: p.title || '未命名',
@@ -869,7 +869,7 @@ sort: newProduct.sort || 0, variants: (_vs || []).map(function (v) { return Obje
 renderProducts(); refreshCatCnts(); silentSyncProducts();
 if (_fail) toast('资源已复制，但有 ' + _fail + ' 个类型复制失败，请检查新资源的类型列表', 'error');
 }).catch(function () { clearCache(); silentSyncProducts(); });
-toast('已复制，默认隐藏', 'success');
+toast('已复制，默认下架', 'success');
 } else {
 toast(res.msg || '复制失败', 'error');
 }
@@ -962,10 +962,10 @@ if (__inflight[action]) return; __inflight[action] = true;
 var __preSnapshot = JSON.stringify(state.products || []);
 if (action === 'clearSel') { state.prodSelected = {}; document.querySelectorAll('.row-check').forEach(function (cb) { cb.checked = false; }); var _sa = document.getElementById('selectAll'); if (_sa) _sa.checked = false; updateBatchBar(); __bDone(action); return; } var ids = Array.from(document.querySelectorAll('.row-check:checked')).map(function (cb) { return Number(cb.dataset.id); });
 if (ids.length === 0) { __bDone(action); return; }
-var actionNames = { online: '批量显示', offline: '批量隐藏', delete: '批量删除', changeCat: '批量修改分类', changePrice: '批量修改价格' };
+var actionNames = { online: '批量上架', offline: '批量下架', delete: '批量删除', changeCat: '批量修改分类', changePrice: '批量修改价格' };
 var msgs = {
-online: '共 ' + ids.length + ' 个资源，显示后重新出现',
-offline: '共 ' + ids.length + ' 个资源，隐藏后不再显示',
+online: '共 ' + ids.length + ' 个资源，上架后重新出现',
+offline: '共 ' + ids.length + ' 个资源，下架后不再显示',
 delete: '确定删除选中的 ' + ids.length + ' 个资源？其类型和统计数据也会一并删除；删除后进【回收站点】保留 60 天，可恢复。'
 };
 if (action === 'changeCat') {
@@ -1269,7 +1269,7 @@ __productStatusBusy = true;
 var prevOnline = target.is_online, prevHidden = target.is_hidden;
 target.is_online = (status === 'online');
 target.is_hidden = false;
-window.__skipRenderOnce = true; var _sr = document.querySelector('#productList [data-id="' + id + '"]'); if (_sr) { var _sb = _sr.querySelector('.status-btn'); if (_sb) { var _slab = _sb.querySelector('.btn-lab'); if (_slab) _slab.textContent = status === 'online' ? '显示' : '隐藏'; else _sb.textContent = status === 'online' ? '显示' : '隐藏'; _sb.classList.remove('status-online', 'status-hidden'); _sb.classList.add(status === 'online' ? 'status-online' : 'status-hidden'); _sb.title = '点击切换为' + (status === 'online' ? '隐藏（资源页不显示）' : '显示'); _sb.setAttribute('aria-label', _sb.title); _sb.setAttribute('data-tip', _sb.title); _sb.setAttribute('aria-pressed', status === 'online' ? 'true' : 'false'); } }
+window.__skipRenderOnce = true; var _sr = document.querySelector('#productList [data-id="' + id + '"]'); if (_sr) { var _sb = _sr.querySelector('.status-btn'); if (_sb) { var _slab = _sb.querySelector('.btn-lab'); if (_slab) _slab.textContent = status === 'online' ? '上架' : '下架'; else _sb.textContent = status === 'online' ? '上架' : '下架'; _sb.classList.remove('status-online', 'status-hidden'); _sb.classList.add(status === 'online' ? 'status-online' : 'status-hidden'); _sb.title = '点击切换为' + (status === 'online' ? '下架（资源页不显示）' : '上架（资源页可见）'); _sb.setAttribute('aria-label', _sb.title); _sb.setAttribute('data-tip', _sb.title); _sb.setAttribute('aria-pressed', status === 'online' ? 'true' : 'false'); } }
 renderProducts();
 var data = {
 cid: target.cid, title: target.title, desc: target.desc, detail: target.detail,

@@ -65,13 +65,6 @@ window.addEventListener('resize', function () { window.__centerSweep(); });
 document.addEventListener('keydown', function (e) {
 if (e.key === 'Enter') { var ae = document.activeElement; if (ae && (ae.id === 'loginUser' || ae.id === 'loginPass') && !window.__loginDirect && typeof doLogin === 'function') { try { doLogin(); } catch (err) { if (window.__silent) window.__silent(err); } } }
 
-if (e.key === 'Escape') {
-var _open = document.querySelectorAll('.modal-mask.open');
-if (!_open.length) return;
-var _top = _open[_open.length - 1];
-var _x = _top.querySelector('.modal-close-x[data-close], .modal-close[data-close]');
-if (_x) { try { _x.click(); } catch (err) { if (window.__silent) window.__silent(err); } }
-}
 });
 
 var RTE_SVG_MAX = '<svg class="rte-zoom-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>';
@@ -649,7 +642,11 @@ else { confirmCallback = null; confirmCancelCallback = null; }
 }
 });
 
-(function () { window.__syncBodyLock = function () {}; window.__syncBodyLock(); })();
+
+(function () {
+window.__syncBodyLock = function () { try { if (window.syncBodyLock) window.syncBodyLock(); } catch (e) { if (window.__silent) window.__silent(e); } };
+window.__syncBodyLock();
+})();
 (function () {
 function _r(){ document.querySelectorAll('.rte-editor.rte-large').forEach(function(e){ e.classList.remove('rte-large'); e.style.top=''; e.style.height=''; }); document.querySelectorAll('.rte-toolbar-large').forEach(function(e){ e.classList.remove('rte-toolbar-large'); }); document.querySelectorAll('.rte-zoom-on').forEach(function(e){ e.classList.remove('rte-zoom-on'); e.innerHTML=RTE_SVG_MAX; }); document.body.classList.remove('rte-zooming'); if(window.__rteRO&&window.__rteRO.disconnect){ try{ window.__rteRO.disconnect(); }catch (e) { if (window.__silent) window.__silent(e); } } }
 window.__resetRteAll=_r;
@@ -1276,7 +1273,7 @@ updateBatchBar();
 document.querySelectorAll('.batch-btn').forEach(function (btn) {
 
 
-var __ic = { online: 'show', offline: 'hide', changeCat: 'cat', changePrice: 'price', delete: 'del', clearSel: 'close' }[btn.dataset.action];
+var __ic = { online: 'up', offline: 'hide', changeCat: 'cat', changePrice: 'price', delete: 'del', clearSel: 'close' }[btn.dataset.action];
 if (__ic && window.__decorateBtn) window.__decorateBtn(btn, __ic, btn.dataset.pri || 5);
 btn.addEventListener('click', function () { batchAction(this.dataset.action); });
 });
@@ -1409,18 +1406,18 @@ window.__denyMsg = '该功能未开放';
 
 window.__permLabel = {
 'products.view': '查看资源', 'products.add': '新增资源', 'products.edit': '编辑资源',
-'products.price': '修改价格', 'products.online': '显示/隐藏', 'products.del': '删除资源',
+'products.price': '修改价格', 'products.online': '上架/下架', 'products.del': '删除资源',
 'products.restore': '恢复资源', 'products.purge': '彻底删除', 'products.moveCat': '移动分类',
 
 'products.code': '资源码与发码', 'products.bind': '绑定设备', 'cats.sort': '拖动排序',
 'external.probe': '试采地址', 'external.platform': '平台设置',
 'cats.view': '查看分类', 'cats.add': '新增分类', 'cats.edit': '编辑分类', 'cats.del': '删除分类',
 'ann.view': '查看公告', 'ann.add': '新增公告', 'ann.edit': '编辑公告', 'ann.del': '删除公告',
-'batch.import': '批量导入', 'batch.price': '批量修改价格', 'batch.online': '批量显示与隐藏', 'batch.del': '批量删除',
+'batch.import': '批量导入', 'batch.price': '批量修改价格', 'batch.online': '批量上架/下架', 'batch.del': '批量删除',
 'data.stats': '查看统计', 'data.detail': '查看明细', 'data.ip': '查看访客 IP', 'data.export': '导出数据',
 'info.view': '查看联系方式', 'users': '账号管理',
 'external.view': '打开采集', 'external.add': '添加资源', 'external.edit': '编辑资源与平台',
-'external.del': '删除资源与平台', 'external.fetch': '采集与发布', 'external.export': '导出采集',
+'external.del': '删除资源与平台', 'external.fetch': '采集与上架', 'external.export': '导出采集',
 'external.probe': '试采地址', 'external.platform': '平台设置',
 
 'account.view': '查看下级账号', 'account.add': '新增下级账号', 'account.edit': '修改下级权限',
@@ -1776,7 +1773,7 @@ if (!t.length && st.statsTrendAll && st.statsTrendAll.length) t = st.statsTrendA
 return t || [];
 }
 
-var STAT_FIELD = { '资源总数': 'products', '显示资源': 'online', '总浏览': 'views', '收藏': 'favorites', '咨询': 'contacts', '解锁': 'resource_unlocks' };
+var STAT_FIELD = { '资源总数': 'products', '上架资源': 'online', '总浏览': 'views', '收藏': 'favorites', '咨询': 'contacts', '解锁': 'resource_unlocks' };
 var STAT_TREND_FIELD = { '总浏览': 'views', '收藏': 'favorites', '咨询': 'contacts', '解锁': 'resource_unlocks' };
 function cardLabelOf(card) {
 var l = card.querySelector('.label');
@@ -1853,7 +1850,7 @@ function exportStatsCsv() {
 var ov = (window.state && window.state.statsOverview) || {};
 var rows = [['指标', '数值'], ['统计区间', statsRangeText()]];
 rows.push(['资源总数', Number(ov.products || 0)]);
-rows.push(['显示资源', Number(ov.online || 0)]);
+rows.push(['上架资源', Number(ov.online || 0)]);
 rows.push(['总浏览', Number(ov.views || 0)]);
 rows.push(['收藏', Number(ov.favorites || 0)]);
 rows.push(['咨询', Number(ov.contacts || 0)]);
@@ -2819,7 +2816,7 @@ return t ? String(t.getAttribute('title') || t.textContent || '').trim() : '';
 return [
 { label: '采到资源', fn: function () {
 var b = card.querySelector('[data-act="use"]');
-if (!b) { tk('这张卡没有发布键', 'info'); return; }
+if (!b) { tk('这张卡没有上架键', 'info'); return; }
 b.click();
 } },
 

@@ -63,8 +63,10 @@ async function lockFresh(env) {
    自动隐藏/恢复改了 products.is_hidden 后要清公开缓存，清缓存需要站点 origin。
    v7.30（老板 12-28：线上大量过期商品没被处理）：
      · 抓不到列表（list 为空）**不再直接返回**：照常走一轮盘点（本轮没见到的 missing+1 →
-       未上架的清出池、已上架的按 auto_hide 自动隐藏），只把 ok 置 false + msg 说明「本次没抓到」；
-     · 只开【源站下架时自动隐藏】没开【每天自动采集】的平台：noNew=true → 只核对/更新已有条目，不新增。 */
+       未上架的清出池、已上架的按 auto_hide 自动隐藏），只把 ok 置 false + msg 说明「本次没抓到」。
+   v7.31（老板 12-28：检查算在每天自动采集里面，不开自动就不检查）：
+     · 每日任务只服务 auto_collect=1 的平台 → 这里不再有「只核对不新增」的分支，
+       原 `noNew: !Number(p.auto_collect)` 传参已去掉（ingestGoodsList 的 noNew 分支保留给别的调用方用）。 */
 export async function collectOne(env, p, origin) {
   const mall = String(p.mall_url || '').trim();
   if (!mall) return { id: p.id, name: p.name, ok: false, msg: '未填写商城地址' };
@@ -98,8 +100,8 @@ export async function collectOne(env, p, origin) {
   const ing = await ingestGoodsList(env, { id: p.id, name: p.name }, list, {
     username: 'auto', via: via, html: pageHtml, declaredTotal: via === 'api' ? declaredTotal : 0,
     cap: CAP, source: 'autocollect',
-    origin: String(origin || ''), /* v7.22（S-18）：自动隐藏/恢复/内容同步后清公开缓存 */
-    noNew: !Number(p.auto_collect) /* v7.30：没开「每天自动采集」的平台只核对已有条目，不新增 */
+    origin: String(origin || '') /* v7.22（S-18）：自动隐藏/恢复/内容同步后清公开缓存 */
+    /* v7.31：不再传 noNew —— 本函数只对开了【每天自动采集】的平台调用（见 listAutoPlatforms） */
   });
 
   try { await env.DB.prepare("UPDATE external_platforms SET last_auto_at = datetime('now') WHERE id=?").bind(p.id).run(); } catch (e) {}
@@ -118,14 +120,15 @@ export async function collectOne(env, p, origin) {
 }
 
 /**
- * 每天要检查的平台：开了【每天自动采集】**或**【源站下架时自动隐藏】的（且填了商城地址）。
- * v7.30（老板 12-28：平台 2/3/4 只开自动隐藏 → 从不自动检查，213 条一直不动）：
- *   原来只认 auto_collect=1；只开自动隐藏的平台永远不进每日任务，过期条目永远不会被隐藏。
- *   `auto_day` 把 last_auto_at（UTC）换算成北京时间日期，用来判断「今天是否已检查过」。
+ * 每天要采集的平台：开了【每天自动采集】的（且填了商城地址）。
+ * v7.31（老板 12-28：检查算在每天自动采集里面，不开自动就不检查）：
+ *   撤掉 v7.30 的「或 auto_hide = 1」——只开【源站下架时自动隐藏】的平台不再进每日任务
+ *   （auto_hide 只在真去采的时候生效：源站下架 → 本店同款自动隐藏）。
+ *   `auto_day` 把 last_auto_at（UTC）换算成北京时间日期，用来判断「今天是否已采集过」。
  */
 export async function listAutoPlatforms(env) {
   try {
-    const r = await env.DB.prepare("SELECT id, name, mall_url, auto_collect, auto_hide, last_auto_at, date(last_auto_at, '+8 hours') AS auto_day FROM external_platforms WHERE (auto_collect = 1 OR auto_hide = 1) AND COALESCE(mall_url,'') <> '' ORDER BY sort ASC, id ASC").all();
+    const r = await env.DB.prepare("SELECT id, name, mall_url, auto_collect, auto_hide, last_auto_at, date(last_auto_at, '+8 hours') AS auto_day FROM external_platforms WHERE auto_collect = 1 AND COALESCE(mall_url,'') <> '' ORDER BY sort ASC, id ASC").all();
     return (r && r.results) || [];
   } catch (e) { return []; }
 }
@@ -207,14 +210,15 @@ export async function maybeAutoCollect(context, opt) {
 
   /* 最常见路径：今天已经全采完 → 只多这一条 SELECT 就返回。
      v7.30：但「已完成」之后如果又新增/新开了自动开关的平台（今天还没检查过），照样要采 ——
-     否则老板刚开的平台当天永远不检查。pending 数一条 SQL 就能问出来（索引友好，成本可忽略）。 */
+     否则老板刚开的平台当天永远不检查。pending 数一条 SQL 就能问出来（索引友好，成本可忽略）。
+     v7.31：pending 只数 auto_collect = 1 的平台（与 listAutoPlatforms 同一口径：不开自动就不检查）。 */
   if (st.day === day && st.done) {
     let pending = 0;
     if (opt.force) pending = 1;
     else {
       try {
         const rp = await env.DB.prepare(
-          "SELECT COUNT(*) AS n FROM external_platforms WHERE (auto_collect = 1 OR auto_hide = 1)"
+          "SELECT COUNT(*) AS n FROM external_platforms WHERE auto_collect = 1"
           + " AND COALESCE(mall_url,'') <> '' AND COALESCE(date(last_auto_at, '+8 hours'), '') <> ?"
         ).bind(day).first();
         pending = Number((rp && rp.n) || 0);

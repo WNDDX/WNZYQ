@@ -40,7 +40,7 @@ export async function onRequestPost(context) {
   if (action === 'hide' || action === 'show') {
     return json({
       ok: false,
-      msg: '批量' + (action === 'hide' ? '隐藏' : '显示') + '动作已废弃，请改用 ' + (action === 'hide' ? 'offline（批量下架）' : 'online（批量显示）'),
+      msg: '批量' + (action === 'hide' ? '隐藏' : '显示') + '动作已废弃，请改用 ' + (action === 'hide' ? 'offline（批量下架）' : 'online（批量上架）'),
       deprecated: action,
       useInstead: action === 'hide' ? 'offline' : 'online',
     }, 400);

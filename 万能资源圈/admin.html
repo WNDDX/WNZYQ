@@ -181,8 +181,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  即【显示什么 = 值是什么】永远由 JS 保证，静态 HTML 不再替用户下结论。 -->
  <select id="filterStatus">
  <option value="">全部状态</option>
- <option value="online">显示</option>
- <option value="hidden">隐藏</option>
+ <option value="online">上架</option>
+ <option value="hidden">下架</option>
  </select>
  </div>
  <div class="tb-group g-search">
@@ -200,9 +200,9 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  title 保留，供收起成纯图标后仍能看见全名。 -->
  <div class="batch-bar btn-fit-group" id="batchBar">
  已选 <span class="batch-count" id="batchCount" aria-live="polite" aria-atomic="true">0</span> 项
- <div class="batch-group"><!-- v371 条5：批量按键=同一组，组内不拆散；v371b：显示优先序=取消选中>批量删除>改分类>改价格>批量显示>批量隐藏（放不下先藏后面的） -->
- <button class="batch-btn" data-action="online" data-pri="5" title="批量显示" data-perm="batch.online">批量显示</button>
- <button class="batch-btn" data-action="offline" data-pri="6" title="批量隐藏" data-perm="batch.online">批量隐藏</button>
+ <div class="batch-group"><!-- v371 条5：批量按键=同一组，组内不拆散；v371b：显示优先序=取消选中>批量删除>改分类>改价格>批量上架>批量下架（放不下先藏后面的） -->
+ <button class="batch-btn" data-action="online" data-pri="5" title="批量上架" data-perm="batch.online">批量上架</button>
+ <button class="batch-btn" data-action="offline" data-pri="6" title="批量下架" data-perm="batch.online">批量下架</button>
  <button class="batch-btn" data-action="changeCat" data-pri="3" title="修改分类" data-perm="products.moveCat">修改分类</button>
  <button class="batch-btn" data-action="changePrice" data-pri="4" title="修改价格" data-perm="batch.price">修改价格</button>
  <button class="batch-btn danger" data-action="delete" data-pri="2" title="批量删除" data-perm="batch.del">批量删除</button>
@@ -818,7 +818,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <input type="hidden" id="fContactQr" />
  <label for="fSort">排序 </label><input id="fSort" type="number" step="any" value="0" inputmode="numeric" />
- <label class="extc-sw"><input type="checkbox" id="fOnline" checked /><i><b></b></i><span>显示</span></label>
+ <label class="extc-sw"><input type="checkbox" id="fOnline" checked /><i><b></b></i><span>上架</span></label>
  <div class="sch-row">
  <div class="sch-col">
  <label for="fScheduleOn">定时显示 </label>
@@ -1206,13 +1206,11 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div role="dialog" aria-modal="true" aria-label="公告预览" class="modal-box ann-pv-shell" style="padding:0;">
  <iframe class="ann-pv-frame" id="annPreviewFrame" title="前台真实公告预览" src="about:blank"></iframe>
  <div class="preview-skel" id="annPreviewSkel" aria-hidden="true"><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span></div>
- <!-- ⚠ v799b 两条不变式（software-engineer-11 复核 C9 + lead 口径，都要求钉死在这里）：
-      ① #annPreviewMask 必须保持【文档里最后一个 .modal-mask】—— admin-shell.js 的文档级 Esc 取
-         querySelectorAll('.modal-mask.open') 的最后一个当"顶层"；把新弹窗插到它后面，Esc 就会去关别人。
-      ② 这颗 × 【不许】挂 data-close —— 一旦挂上，admin-shell 的 Esc 会走它的点击分支（等于由别人代按）。
-      另外：这颗 × 只在加载期 / 兜底期可见（见 #ann-preview-css 里那条 :not()），卡片出来后由
-      iframe 里前台弹窗自己的 × 接管，避免两颗圆钮叠在卡片右上角。 -->
- <button type="button" aria-label="关闭" class="modal-close-x ann-pv-close" id="annPreviewCloseX"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
+ <!-- v7.31（老板 12-28 第 6 条）：v799b 的两条不变式【作废】—— 顶层判据已从"文档顺序"换成 ui-common 的
+      __layer 栈（打开顺序），这层不再需要霸占"文档最后一个 .modal-mask"；这颗 × 也补上 data-x，
+      这样全局 Esc / 点遮罩空白走 __closeMaskTop 时能正常命中它（admin-media.js 同时把它登记进 __closers 兜底）。
+      仍然只在加载期 / 兜底期可见（卡片出来后由 iframe 里前台弹窗自己的 × 接管，避免两颗圆钮叠一起）。 -->
+ <button type="button" aria-label="关闭" class="modal-close-x ann-pv-close" id="annPreviewCloseX" data-x="1"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
  </div>
  </div>
 </div><!-- /mainView（v582 补齐：这个容器从第 73 行开始一直没闭合，靠浏览器在 body 末尾自动容错，

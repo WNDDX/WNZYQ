@@ -674,7 +674,7 @@ function renderStatCards(ov, ovp) {
 
 var cards = [
 { label: '资源总数', num: ov.products || 0 },
-{ label: '显示资源', num: ov.online || 0 },
+{ label: '上架资源', num: ov.online || 0 },
 { label: '总浏览', num: ov.views || 0, prev: ovp ? (ovp.views || 0) : null },
 { label: '收藏', num: ov.favorites || 0, prev: ovp ? (ovp.favorites || 0) : null },
 { label: '咨询', num: ov.contacts || 0, prev: ovp ? (ovp.contacts || 0) : null },
@@ -1018,7 +1018,7 @@ key: 'product', tbodyId: 'statRows', pagerId: 'statPagerProduct', wrapId: 'statW
 list: state.statByProduct || [],
 row: function (r) {
 var tr = document.createElement('tr');
-var status = (r.is_online && !r.is_hidden) ? '显示' : '隐藏';
+var status = (r.is_online && !r.is_hidden) ? '上架' : '下架';
 tr.innerHTML = '<td>' + __escCell(r.title || '（无标题）') + '</td><td>' + status + '</td><td>' + F2(r.views) + '</td><td>' + F2(r.contacts) + '</td><td>' + F2(r.resource_unlocks) + '</td><td>' + F2(r.favorites) + '</td><td>' + F2(r.bindings) + '</td>';
 return tr;
 }
@@ -2646,11 +2646,11 @@ var row = __prodRow(p.id); if (!row) return;
 var b = row.querySelector('.status-btn'); if (!b) return;
 var on = __isOnline(p);
 var lab = b.querySelector('.btn-lab');
-if (lab) lab.textContent = on ? '显示' : '隐藏';
-else b.textContent = on ? '显示' : '隐藏';
+if (lab) lab.textContent = on ? '上架' : '下架';
+else b.textContent = on ? '上架' : '下架';
 b.classList.toggle('status-online', on);
 b.classList.toggle('status-hidden', !on);
-b.title = '点击切换为' + (on ? '隐藏（资源页不显示）' : '显示');
+b.title = '点击切换为' + (on ? '下架（资源页不显示）' : '上架（资源页可见）');
 b.setAttribute('aria-label', b.title);
 b.setAttribute('data-tip', b.title);
 b.setAttribute('aria-pressed', on ? 'true' : 'false');

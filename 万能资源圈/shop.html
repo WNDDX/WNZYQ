@@ -237,7 +237,10 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
 
  <!-- ============ 详情弹窗 ============ -->
- <div class="modal-mask" id="modalMask">
+ <!-- v7.31（老板 12-28 第 6 条）：补 data-stash-node —— 详情弹窗的「点遮罩空白」要按【暂存】口径收尾
+      （closeModalStash：存资源码草稿 + 停视频 + 还焦点）。没有这个标记时，全局那条"点遮罩＝关"会抢先
+      走 __closeMaskTop 的兜底（只摘 open 类），上面这些收尾全被跳过。 -->
+ <div class="modal-mask" id="modalMask" data-stash-node="1">
  <div class="modal-wrap">
  <!-- R10 资源分享键（左上角，与×成对角）：转发样式图标，淡蓝底蓝图标，悬停蓝底白图标 -->
  <div class="modal-box" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="modalTitle">

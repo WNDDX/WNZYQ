@@ -1510,9 +1510,10 @@ if (x) x.addEventListener('click', function (e) { e.preventDefault(); e.stopProp
 
 m.addEventListener('click', function (e) { if (e.target === m) __annPvClose(); });
 
-document.addEventListener('keydown', function (e) {
-if ((e.key === 'Escape' || e.keyCode === 27) && m.classList.contains('open')) __annPvClose();
-});
+try {
+window.__closers = window.__closers || {};
+window.__closers.annPreviewMask = function () { __annPvClose(); };
+} catch (eCl0) { if (window.__silent) window.__silent(eCl0); }
 
 fr.addEventListener('load', function () {
 if (!m.classList.contains('open')) return;
@@ -2735,6 +2736,18 @@ if (window.__modalKit) window.__modalKit.register(linkDialogMask, {
 discard: function () { try { document.getElementById('linkDialogUrl').value = ''; document.getElementById('linkDialogText').value = ''; } catch (e) { if (window.__silent) window.__silent(e); } __linkStashOn = false; linkDialogMask.classList.remove('open'); },
 stash: function () { __linkStashOn = true; linkDialogMask.classList.remove('open'); }
 });
+
+try {
+window.__closers = window.__closers || {};
+window.__closers.linkDialogMask = function () {
+if (window.__draftKeep) { __linkStashOn = true; }
+else {
+try { document.getElementById('linkDialogUrl').value = ''; document.getElementById('linkDialogText').value = ''; } catch (e0) { if (window.__silent) window.__silent(e0); }
+__linkStashOn = false;
+}
+linkDialogMask.classList.remove('open');
+};
+} catch (eCl1) { if (window.__silent) window.__silent(eCl1); }
 linkDialogMask.addEventListener('click', function (e) {
 if (e.target === linkDialogMask) { __linkStashOn = true; linkDialogMask.classList.remove('open'); }
 });

@@ -2088,7 +2088,17 @@ body.appendChild(prow);
 }
 card.appendChild(img);
 card.appendChild(body);
-if (!__isOffline) card.addEventListener('click', function () { if (Date.now() - (window.__ctxShownAt || 0) < 300) return; openModal(p); });
+if (!__isOffline) card.addEventListener('click', function () { if (Date.now() - (window.__ctxShownAt || 0) < 300) return;
+try {
+var __fm = document.getElementById('favModal');
+if (__fm && __fm.classList.contains('open') && window.closeFavModal) window.closeFavModal();
+else {
+var __fl = document.getElementById('favLanding');
+if (__fl && __fl.classList.contains('open') && window.__favLandingClose) window.__favLandingClose();
+}
+} catch (eFC) { if (window.__silent) window.__silent(eFC); }
+openModal(p);
+});
 var shell = document.createElement('div');
 shell.className = 'card-shell';
 shell.appendChild(card);
@@ -2834,9 +2844,6 @@ __favLabelAddInit = 1;
 if (tgBox) tgBox.addEventListener('click', function (ev) { ev.preventDefault(); __favRowFold('box', !tgBox.classList.contains('open')); });
 var tgSub = mask.querySelector('#favToggleSub');
 if (tgSub) tgSub.addEventListener('click', function (ev) { ev.preventDefault(); __favRowFold('sub', !tgSub.classList.contains('open')); });
-document.addEventListener('keydown', function (ev) {
-if (ev.key === 'Escape' && mask.classList.contains('open')) { ev.preventDefault(); closeFavModal(); }
-});
 __favModalBuilt = true;
 return mask;
 }
@@ -3007,7 +3014,6 @@ navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.
 }).catch(function () { if (window.showToast) window.showToast('复制失败，请长按保存', 'info'); });
 } catch (e) { if (window.showToast) window.showToast('复制失败，请长按保存', 'info'); }
 });
-document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && mask.classList.contains('open')) { ev.preventDefault(); close(); } });
 } catch (e) { if (window.__silent) window.__silent(e); }
 }
 function __favBoxMenu(box) {
@@ -3294,7 +3300,7 @@ m.innerHTML = '<div class="modal-box fav-box fav-qr-box">'
 document.body.appendChild(m);
 m.addEventListener('click', function (ev) { if (ev.target === m) __closeFavQrModal(); });
 var cx = m.querySelector('#favQrCloseX'); if (cx) cx.addEventListener('click', function (ev) { ev.preventDefault(); __closeFavQrModal(); });
-document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && m.classList.contains('open')) { ev.preventDefault(); __closeFavQrModal(); } });
+try { window.__closers = window.__closers || {}; window.__closers.favQrModal = function () { __closeFavQrModal(); }; } catch (eCl2) { if (window.__silent) window.__silent(eCl2); }
 return m;
 }
 function __closeFavQrModal() { var m = document.getElementById('favQrModal'); if (m) m.classList.remove('open'); }
@@ -4334,6 +4340,10 @@ else __codeDraft = null;
 closeModal();
 }
 function closeModalDiscard() { __codeDraft = null; closeModal(); }
+try {
+window.__closers = window.__closers || {};
+window.__closers.modalMask = function () { if (window.__draftKeep) closeModalStash(); else closeModalDiscard(); };
+} catch (eCl3) { if (window.__silent) window.__silent(eCl3); }
 window.__modalGo = function (d) {
 var s = window.__modalSeq; if (!s || !s.ids.length) return;
 var ni = s.i + d;

@@ -1654,18 +1654,20 @@ ed.style.height = 'calc(100dvh - ' + (_b + 12) + 'px)';
 }, 30);
 });
 
-document.addEventListener('keydown', function (e) {
+window.addEventListener('keydown', function (e) {
 if (e.key === 'Escape') {
 var bigEd = document.querySelector('.rte-editor.rte-large');
 if (bigEd) {
 e.__escPre = true;
+
+try { e.stopPropagation(); e.preventDefault(); } catch (eSt) {}
 bigEd.classList.remove('rte-large'); bigEd.style.top = ''; bigEd.style.height = ''; var _tb = bigEd.previousElementSibling; if (_tb && _tb.classList && _tb.classList.contains('rte-toolbar-large')) _tb.classList.remove('rte-toolbar-large');
 document.querySelectorAll('.rte-zoom.rte-zoom-on').forEach(function (b) { b.classList.remove('rte-zoom-on'); b.innerHTML = RTE_SVG_MAX; }); window.__syncBodyLock && window.__syncBodyLock();
 var _ex = document.getElementById('rteExitZoom'); if (_ex) _ex.style.display = 'none';
 document.body.classList.remove('rte-zooming');
 }
 }
-});
+}, true);
 
 
 function bindRteBar(barEl, editorEl) {
