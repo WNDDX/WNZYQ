@@ -1018,6 +1018,8 @@ key: 'product', tbodyId: 'statRows', pagerId: 'statPagerProduct', wrapId: 'statW
 list: state.statByProduct || [],
 row: function (r) {
 var tr = document.createElement('tr');
+
+if (r && r.id != null && r.id !== '') tr.setAttribute('data-pid', String(r.id));
 var status = (r.is_online && !r.is_hidden) ? '上架' : '下架';
 tr.innerHTML = '<td>' + __escCell(r.title || '（无标题）') + '</td><td>' + status + '</td><td>' + F2(r.views) + '</td><td>' + F2(r.contacts) + '</td><td>' + F2(r.resource_unlocks) + '</td><td>' + F2(r.favorites) + '</td><td>' + F2(r.bindings) + '</td>';
 return tr;
@@ -1864,6 +1866,9 @@ _revertSort();
 toast('排序没保存，已还原', 'error');
 });
 }
+
+
+try { window.__reorderCategories = reorderCategories; } catch (eRCx) { if (window.__silent) window.__silent(eRCx); }
 
 var catSaving = false;
 var catDraftPending = false;
@@ -2970,7 +2975,20 @@ return false;
 }
 var items = [];
 
-items.push({ label: '编辑资源', fn: function () { if (!hit(['编辑'])) row.click(); } });
+function __moveProd(dir) {
+if (typeof window.__reorderProducts !== 'function') { if (window.toast) window.toast('排序功能还没就绪', 'info'); return; }
+var prop = dir < 0 ? 'previousElementSibling' : 'nextElementSibling';
+var sib = row[prop];
+while (sib && !(sib.classList && sib.classList.contains('product-row'))) sib = sib[prop];
+if (!sib || sib.classList.contains('skel')) { if (window.toast) window.toast(dir < 0 ? '已经是第一条' : '已经是最后一条', 'info'); return; }
+var nid = Number(sib.getAttribute('data-id') || 0);
+if (!nid) { if (window.toast) window.toast(dir < 0 ? '已经是第一条' : '已经是最后一条', 'info'); return; }
+
+if (dir < 0) window.__reorderProducts(pid, nid);
+else window.__reorderProducts(nid, pid);
+}
+
+items.push({ label: '编辑资源', need: 'products.edit', fn: function () { if (!hit(['编辑'])) row.click(); } });
 items.push({ label: '前台预览', fn: function () {
 
 var isOff = !(p.is_online && !p.is_hidden);
@@ -3058,13 +3076,18 @@ try { p.cid = Number(c.id); if (window.renderProducts) window.renderProducts(); 
 }
 };
 });
-items.push({ label: '移动分类', children: _kids.length ? _kids : [{ label: '暂无分类', disabled: true }] });
+items.push({ label: '移动分类', need: 'products.moveCat', children: _kids.length ? _kids : [{ label: '暂无分类', disabled: true }] });
 })();
-items.push({ label: '上架资源', fn: function () { __applyOnlineFn(p, 1, false); } });
-items.push({ label: '下架资源', fn: function () { __applyOnlineFn(p, 0, false); } });
+items.push({ label: '上架资源', need: 'products.online', fn: function () { __applyOnlineFn(p, 1, false); } });
+items.push({ label: '下架资源', need: 'products.online', fn: function () { __applyOnlineFn(p, 0, false); } });
 
-items.push({ label: '修改价格', fn: function () { __editPriceFn(p); } });
-items.push({ label: '切换状态', fn: function () { __toggleOnlineFn(p); } });
+items.push({ label: '复制资源', need: 'products.add', fn: function () {
+if (typeof window.__openCopyProduct === 'function') { window.__openCopyProduct(p); return; }
+if (window.toast) window.toast('复制功能还没就绪', 'info');
+} });
+
+items.push({ label: '修改价格', need: 'products.price', fn: function () { __editPriceFn(p); } });
+items.push({ label: '切换状态', need: 'products.online', fn: function () { __toggleOnlineFn(p); } });
 items.push({ sep: true });
 items.push({ label: '复制标题', fn: function () { __cp(p.title || '', '标题已复制'); } });
 items.push({ label: '复制链接', fn: function () { __cp(location.origin + '/shop?pid=' + p.id, '链接已复制'); } });
@@ -3074,18 +3097,22 @@ items.push({ label: '复制分享', fn: function () {
 var _t = String(p.title || '').trim() || ('资源 #' + p.id);
 __cp('【' + _t + '】\n' + __makeAdminShareUrl(p.id), '分享文案已复制');
 } });
-items.push({ label: '保存码图', fn: __saveQrAdminFn(pid) });
+items.push({ label: '保存码图', need: 'products.code', fn: __saveQrAdminFn(pid) });
 
 items.push({ label: '复制全文', fn: function () { __copyAllFn(p); } });
 
 items.push({ sep: true });
 
 
+items.push({ label: '上移一位', need: 'products.edit', fn: function () { __moveProd(-1); } });
+items.push({ label: '下移一位', need: 'products.edit', fn: function () { __moveProd(1); } });
+items.push({ sep: true });
+
 items.push({ label: '批量勾选', fn: function () { __batchSel(pid); } });
 items.push({ label: '批量操作', fn: function () { __batchWatch(); __batchOn(); } });
 items.push({ sep: true });
 
-items.push({ label: '删除资源', fn: function () {
+items.push({ label: '删除资源', danger: true, need: 'products.del', fn: function () {
 var __t = String(p.title || '').trim() || ('资源 #' + p.id);
 var __doDel = function () { hit(['删除']); };
 
@@ -3098,6 +3125,30 @@ __doDel();
 return items;
 });
 }
+
+cm.bind(document, '.cat-picker-panel[data-picker-id^="cp-"] .cp-item', function (el) {
+var v = el && el.__variant;
+if (!v) return [];
+if (typeof window.__ctxBuild !== 'function') return [];
+var nm = String(v.name || '').trim();
+return window.__ctxBuild([
+[ { label: '重新发码', need: 'products.code', fn: function () {
+if (typeof window.__rotateVariantCode === 'function') { window.__rotateVariantCode(v); return; }
+if (window.toast) window.toast('发码功能还没就绪', 'info');
+} } ],
+[ { label: '复制码值', need: 'products.code', fn: function () {
+var cd = String(v.resourceCode || '').trim();
+if (!cd) { if (window.toast) window.toast('这个类型还没有资源码', 'info'); return; }
+if (cd === '●●●●') { if (window.toast) window.toast('这个类型看不到资源码', 'info'); return; }
+if (typeof window.__copyVariantCode === 'function') { window.__copyVariantCode(v); return; }
+__cp(cd, '资源码已复制');
+} },
+{ label: '复制名称', fn: function () {
+if (nm) __cp(nm, '名称已复制');
+else if (window.toast) window.toast('这个类型还没有名称', 'info');
+} } ]
+]);
+});
 
 if (editMask) { cm.bind(editMask, 'img, .cg-item', imgItemsAdmin); }
 if (previewMask) { cm.bind(previewMask, 'img', imgItemsAdmin); }

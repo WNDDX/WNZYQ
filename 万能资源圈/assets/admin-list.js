@@ -640,6 +640,7 @@ return;
 variants.forEach(function (v) {
 var item = document.createElement('div');
 item.className = 'cp-item';
+item.__variant = v;
 var nm = document.createElement('span');
 nm.className = 'cp-name';
 nm.textContent = v.name || '（未命名）';
@@ -929,6 +930,7 @@ Promise.resolve(__syncProductsNow()).then(function () { _unlock(); }).catch(func
 } catch (eS) { if (window.__silent) window.__silent(eS); _unlock(true); }
 }).catch(function () { window.__reorderBusy = false; });
 }
+try { window.__reorderProducts = reorderProducts; } catch (eRP) { if (window.__silent) window.__silent(eRP); }
 function updateBatchBar() {
 var checks = document.querySelectorAll('.row-check:checked');
 var count = checks.length;

@@ -590,6 +590,32 @@ window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage,
  { label: '预览大图', fn: function () { if (window.openLightbox) window.openLightbox(src); } }
  ];
  });
+ /* v7.32（老板 Q9「纯文字行能加就加」+ I11 门户入口）：首页四颗 .btn-item 右键【复制链接】——
+    只有这一入口确实有可复制地址才出菜单（没有就 return []，不拦事件、交回兜底菜单）；
+    用 Q7-B 的 window.__ctxBuild 拼（单组 1 项，4 字 label）。地址与点击跳转同源：
+    获取资源=CONFIG.resourceUrl（转成绝对地址）、咨询客服=CONFIG.serviceWeixinUrl、
+    交流群聊=CONFIG.groupWeixinUrl、公众号讯=CONFIG.gzhWeixinUrl（留空则不出）。 */
+ function portalEntryUrl(el) {
+ try {
+  if (!el || !el.classList || !el.classList.contains('btn-item')) return '';
+  if (el.id === 'btnService') return String(CONFIG.serviceWeixinUrl || '').trim();
+  if (el.id === 'btnGroup') return String(CONFIG.groupWeixinUrl || '').trim();
+  if (el.id === 'btnGzh') return String(CONFIG.gzhWeixinUrl || '').trim();
+  if (el.classList.contains('btn-orange')) { /* 获取资源：无 id，按主色类认 */
+   var r = String(CONFIG.resourceUrl || '').trim();
+   if (!r) return '';
+   try { return new URL(r, location.href).href; } catch (eU) { return r; }
+  }
+ } catch (eP) {}
+ return '';
+ }
+ if (typeof window.__ctxBuild === 'function') {
+ cm.bind(document.body, '.btn-item', function (el) {
+  var u = portalEntryUrl(el);
+  if (!u) return [];
+  return window.__ctxBuild([[{ label: '复制链接', fn: function () { cp(u, '链接已复制'); } }]]);
+ }, 5); /* 优先级 5 > 兜底 0（§17.32 v757 去重口径） */
+ }
  });
 })();
 </script>

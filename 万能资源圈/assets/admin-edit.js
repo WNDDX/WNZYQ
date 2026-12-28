@@ -37,15 +37,19 @@ return root.innerHTML;
 document.getElementById('addProductBtn').addEventListener('click', function () { openEdit(null); });
 
 function openEdit(p) {
-state.editingId = p ? p.id : null;
+
+var __isNew = !(p && p.id);
+state.editingId = __isNew ? null : p.id;
 state.editingProduct = p;
-editTitle.textContent = p ? '编辑资源' : '新增资源';
+editTitle.textContent = __isNew ? '新增资源' : '编辑资源';
 
 try { if (typeof loadCategories === 'function') loadCategories(true); } catch (eLC) {}
 fillCidSelect(p ? p.cid : 0);
 fillProductForm(p);
 try {
-var dd = __editDrafts[p ? p.id : 'new'];
+
+if (__isNew && p && p.__fromCopy) { try { delete __editDrafts['new']; } catch (eCD) { if (window.__silent) window.__silent(eCD); } }
+var dd = __editDrafts[__isNew ? 'new' : p.id];
 if (dd) {
 
 fTitle.value = dd.title || ''; fDesc.value = dd.desc || ''; fDetail.innerHTML = window.__linkify(sanitizeHTML(dd.detail || ''));
@@ -61,11 +65,72 @@ try { if (window.__edContactLock) window.__edContactLock(); } catch (eLK2) { if 
 updateImgPreview();
 editMask.classList.add('open');
 
-if (window.__modalScroll) __modalScroll.open(editMask, p ? p.id : 'new');
-state.variants = (p && p.id && Array.isArray(p.variants)) ? p.variants.slice() : [];
+if (window.__modalScroll) __modalScroll.open(editMask, __isNew ? 'new' : p.id);
+
+state.variants = (p && Array.isArray(p.variants)) ? p.variants.slice() : [];
 renderVariants();
 if (p && p.id && !Array.isArray(p.variants)) loadVariants(p.id);
 }
+
+
+function __buildCopyProductPayload(src) {
+if (!src) return null;
+var arr = function (v) { return Array.isArray(v) ? v.slice() : []; };
+
+var __canCode = !(window.__permCan && !window.__permCan('products.code'));
+var variants = (Array.isArray(src.variants) ? src.variants : []).map(function (v) {
+v = v || {};
+var bl = (v.bindLimit === 0 || v.bindLimit === '0') ? 0 : (v.bindLimit ? Number(v.bindLimit) : 1);
+return {
+name: v.name || '',
+title: v.title || '',
+desc: v.desc || '',
+img: v.img || '',
+video: v.video || '',
+contactUrl: v.contactUrl || '',
+price: Number(v.price) || 0,
+sort: Number(v.sort) || 0,
+resourceCode: __canCode ? (v.resourceCode || '') : '',
+resourceContent: __canCode ? (v.resourceContent || '') : '',
+isHidden: v.isHidden ? 1 : 0,
+bindLimit: isFinite(bl) && bl >= 0 ? bl : 1
+};
+});
+return {
+title: src.title || '',
+desc: src.desc || '',
+detail: src.detail || '',
+img: src.img || '',
+coverImages: arr(src.coverImages),
+contactUrl: src.contactUrl || '',
+contactQr: src.contactQr || '',
+contactCustom: Number(src.contactCustom) === 1 ? 1 : 0,
+contactTitle: src.contactTitle || '',
+contactSub: src.contactSub || '',
+contactBtn: src.contactBtn || '',
+price: Number(src.price) || 0,
+sort: Number(src.sort) || 0,
+cid: Number(src.cid) || 0,
+schedule_on: src.schedule_on || '',
+schedule_off: src.schedule_off || '',
+is_online: src.is_online ? 1 : 0,
+variants: variants,
+__fromCopy: true
+};
+}
+window.__openCopyProduct = function (p) {
+if (!p) return;
+if (Array.isArray(p.variants)) { openEdit(__buildCopyProductPayload(p)); return; }
+
+if (p.id) {
+api('admin/variants?product_id=' + p.id).then(function (res) {
+var src = Object.assign({}, p, { variants: (res && res.ok && res.list) ? res.list : [] });
+openEdit(__buildCopyProductPayload(src));
+}).catch(function () { openEdit(__buildCopyProductPayload(p)); });
+} else {
+openEdit(__buildCopyProductPayload(p));
+}
+};
 
 
 try { window.__openEdit = openEdit; } catch (eOE) {}
@@ -961,7 +1026,9 @@ try { window.showToast('请选择分类', 'info'); } catch (e) {}
 
 
 try {
-if (!window.__dupConfirmed) {
+
+var __skipDup = !state.editingId && !!(state.editingProduct && state.editingProduct.__fromCopy);
+if (!window.__dupConfirmed && !__skipDup) {
 var _dup = (state.products || []).filter(function (p) {
 return String(p.title || '').trim() === data.title && Number(p.id) !== Number(state.editingId || 0);
 });

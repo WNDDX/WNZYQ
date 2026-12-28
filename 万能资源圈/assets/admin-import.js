@@ -1831,7 +1831,7 @@ RC.items.sort(function (a, b) { return (a.kind === 'account' ? 0 : 1) - (b.kind 
 RC.ready = true;
 var _rowHtml = function (it) {
 var left = _daysLeft(it.t);
-return '<div class="rc-row">' +
+return '<div class="rc-row" data-kind="' + esc(String(it.kind || '')) + '">' +
 '<input type="checkbox" class="rc-ck" data-kind="' + it.kind + '" data-id="' + esc(String(it.id)) + '" aria-label="选中" style="width:20px;height:20px;flex:0 0 20px;margin:0;accent-color:var(--blue1);cursor:pointer">' +
 '<span class="rc-name">' + esc(it.name) + '<span class="rc-meta">' + fmtDelTime(it.t) + ' 删除' +
 (left <= 7 ? '<i class="rc-warn">还剩 ' + left + ' 天</i>' : '') +
@@ -1999,15 +1999,9 @@ function openCronHelp() {
 var old = document.getElementById('cronHelpMask'); if (old && window.__reuseIfOpen && window.__reuseIfOpen(old)) return; if (old) old.remove();
 var mask = document.createElement('div');
 mask.className = 'modal-mask'; mask.id = 'cronHelpMask';
-mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="自动采集">' +
+mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="采集说明">' +
 '<button type="button" class="modal-close-x" aria-label="关闭" data-x="1"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
-'<div class="modal-title">自动采集</div>' +
-'<p class="imp-lead">只检查开启了【每天自动采集】的平台</p>' +
-'<div class="cron-step"><b>1</b><span>每天首次访问时，自动采集已开启的平台</span></div>' +
-'<div class="cron-step"><b>2</b><span>单次最多 15 秒，没采完下次接着采</span></div>' +
-'<div class="cron-step"><b>3</b><span>同一平台每天只采一次，重名自动跳过</span></div>' +
-'<div class="cron-step"><b>4</b><span>本轮没见到的算源站下架：未上架的清出池，已上架的按开关自动隐藏</span></div>' +
-'<div class="cron-step"><b>5</b><span>只取列表信息，详情图在查看时补抓</span></div>' +
+'<div class="modal-title">采集说明</div>' +
 '<div class="cron-status" id="cronStatus" aria-busy="true"><div class="skel" aria-hidden="true"><div class="sk-line" style="height:13px;width:62%;margin:9px 0"></div><div class="sk-line" style="height:13px;width:45%;margin:9px 0"></div></div></div>' +
 '<div class="modal-footer"><button type="button" class="btn-blue btn-inline-pd" id="cronRunNow">现在采一次</button>' +
 '<button type="button" class="modal-close" data-x="1">关闭</button></div>' +
@@ -2028,14 +2022,22 @@ var paint = function (st) {
 if (!host) return;
 if (!st) { host.innerHTML = '<span class="cs-bad">状态读取失败，关掉重开试试</span>'; return; }
 var line = [];
-line.push('<div class="cs-row"><span>会自动采的平台</span><b>' + (st.autoOn || 0) + ' 个</b></div>');
+var autoOn = Number(st.autoOn || 0);
+var pfN = Number(st.platforms || 0);
+line.push('<div class="cs-row"><span>会自动采的平台</span><b>' + autoOn + ' 个</b></div>');
+if (pfN > 0) line.push('<div class="cs-row"><span>平台总数</span><b>' + pfN + ' 个</b></div>');
+if (autoOn === 0) {
+line.push('<div class="cs-row"><span>今天</span><b>没有平台开启自动采集</b></div>');
+} else {
 line.push('<div class="cs-row"><span>今天</span><b class="' + (st.todayDone ? 'cs-ok' : '') + '">' +
 (st.todayDone ? '已自动采完' : '还没采（下次有人访问就会跑）') + '</b></div>');
+}
 if (st.progress && st.progress.total) {
 line.push('<div class="cs-row"><span>今天进度</span><b>' + (st.progress.idx || 0) + ' / ' + st.progress.total + '</b></div>');
 }
 if (st.last && st.last.at) {
-var extra = '新增 ' + (st.last.added || 0) + ' 个资源';
+var extra = (st.last.platforms != null ? ('跑了 ' + (Number(st.last.platforms) || 0) + ' 个平台，') : '');
+extra += '新增 ' + (st.last.added || 0) + ' 个资源';
 if (st.last.fails && st.last.fails.length) extra += '，' + st.last.fails.length + ' 个没抓到（' + st.last.fails.join('、') + '）';
 line.push('<div class="cs-row"><span>上次自动</span><b>' + st.last.at + '，' + extra + '</b></div>');
 } else if (st.lastAutoAt) {
@@ -2835,5 +2837,46 @@ if (window.__syscheckAlertChanged) window.__syscheckAlertChanged();
 return;
 }
 setTimeout(wait, 300);
+})();
+(function () {
+if (!window.__ctxMenu) return;
+var cm = window.__ctxMenu;
+function chkCopy(t) {
+t = String(t || '');
+if (!t) return;
+function fb() {
+try {
+var ta = document.createElement('textarea');
+ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+document.body.removeChild(ta);
+if (window.showToast) window.showToast('链接已复制', 'success');
+} catch (e) {}
+}
+try {
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(t).then(function () { if (window.showToast) window.showToast('链接已复制', 'success'); }).catch(fb);
+} else fb();
+} catch (e) { fb(); }
+}
+var __urlRe = /^(https?:\/\/|\/\/|\/)[^\s]+$/i;
+function urlOf(row) {
+var s = row.querySelector('.chk-sub');
+var t = s ? String(s.textContent || '').trim() : '';
+if (__urlRe.test(t)) return t;
+var im = row.querySelector('img.chk-thumb');
+var u = im ? String(im.getAttribute('src') || '').trim() : '';
+return __urlRe.test(u) ? u : '';
+}
+cm.bind(document, '.chk-row', function (row) {
+if (typeof window.__ctxBuild !== 'function') return [];
+var items = [];
+var go = row.querySelector('[data-goto-pid]');
+if (go) items.push({ label: '定位资源', fn: function () { go.click(); } });
+var u = urlOf(row);
+if (u) items.push({ label: '复制链接', fn: function () { chkCopy(u); } });
+if (!items.length) return [];
+return window.__ctxBuild([items]);
+}, 10);
 })();
 })();

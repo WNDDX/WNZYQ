@@ -236,7 +236,7 @@ m.innerHTML = '<div class="modal-box extc-box" role="dialog" aria-modal="true">'
 '<button type="button" class="extc-tab on" data-tab="goods">采集到的资源 <i id="extcNGoods">0</i></button>' +
 '<button type="button" class="extc-tab" data-tab="pf">平台台账 <i id="extcNPf">0</i></button>' +
 '<button type="button" class="extc-tab" data-tab="runs">采集记录 <i id="extcNRuns2">0</i></button>' +
-'<button type="button" class="row-btn extc-addpf" id="extcCronHelp" title="自动采集怎么跑、今天采没采">自动采集说明</button>' +
+'<button type="button" class="row-btn extc-addpf" id="extcCronHelp" title="采集情况：今天采没采、上次采到几条">采集说明</button>' +
 '<button type="button" class="row-btn extc-addpf" id="extcAddPf" title="添加一个平台档案">添加平台</button>' +
 '</div>' +
 '<div class="batch-bar extc-batch" id="extcBatch"></div>' +
@@ -1330,4 +1330,75 @@ var g0 = (typeof goodById === 'function') ? goodById(gid) : null;
 if (g0) return String(g0.src_url || g0.buy_url || '').trim();
 return '';
 };
+(function () {
+var cm = window.__ctxMenu; if (!cm) return;
+function copyText(t, okMsg, emptyMsg) {
+t = String(t || '');
+if (!t) { toast(emptyMsg, 'info'); return; }
+function fb() {
+try {
+var ta = document.createElement('textarea');
+ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+document.body.removeChild(ta); toast(okMsg, 'success');
+} catch (e) { toast(emptyMsg, 'error'); }
+}
+try {
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(t).then(function () { toast(okMsg, 'success'); }).catch(fb);
+} else fb();
+} catch (e) { fb(); }
+}
+function clickAct(row, act) {
+var b = row.querySelector('[data-act="' + act + '"]');
+if (b) b.click();
+}
+cm.bind(document, '.extc-prow', function (row) {
+if (typeof window.__ctxBuild !== 'function') return [];
+return window.__ctxBuild([
+[
+{ label: '编辑平台', need: 'external.platform', fn: function () { clickAct(row, 'editpf'); } },
+{ label: '采集一次', need: 'external.fetch', fn: function () { clickAct(row, 'runpf'); } },
+{ label: '打开平台', fn: function () { clickAct(row, 'gopf'); } }
+],
+[
+{ label: '复制名称', fn: function () {
+var b = row.querySelector('.extc-pmain b');
+var nm = '';
+if (b) {
+for (var i = 0; i < b.childNodes.length; i++) {
+var nd = b.childNodes[i];
+if (nd && nd.nodeType === 3) nm += nd.nodeValue;
+}
+nm = nm.replace(/\s+/g, ' ').trim();
+}
+copyText(nm, '已复制名称', '这一行没有名称');
+} },
+{ label: '复制链接', fn: function () {
+var el = row.querySelector('.extc-plink');
+var u = el ? String(el.textContent || '').trim() : '';
+if (!u || /^（/.test(u)) { toast('这个平台没填商城链接', 'info'); return; }
+copyText(u, '已复制链接', '这个平台没填商城链接');
+} }
+],
+[
+{ label: '删除平台', danger: true, need: 'external.platform', fn: function () { clickAct(row, 'delpf'); } }
+]
+]);
+}, 10);
+cm.bind(document, '.extc-runs .log-row', function (row) {
+if (typeof window.__ctxBuild !== 'function') return [];
+return window.__ctxBuild([
+[
+{ label: '复制内容', fn: function () {
+copyText(String(row.innerText || row.textContent || '').replace(/\s+/g, ' ').trim(), '已复制内容', '这一行没有文字');
+} },
+{ label: '复制时间', fn: function () {
+var t = row.querySelector('.log-t');
+copyText(t ? String(t.textContent || '').trim() : '', '已复制时间', '这一行没有时间');
+} }
+]
+]);
+}, 10);
+})();
 })();

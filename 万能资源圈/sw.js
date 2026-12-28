@@ -27,7 +27,7 @@
    v788：导航请求不再拦截（修热加载 transferSize 涨 2~7 倍），putCache 补 return（缓存写入以前是假的）。
    v712：导航网络失败 → 回落站内 /error.html（离线兜底，老板 2026-12-24 拍板）；install 只预缓存离线错误页最小集合。
    v7.13：品牌图标统一 /api/brand-icon，离线预缓存去掉包内 logo.png 两项（包内图片已下线）。 */
-const CACHE_NAME = 'wnzyq-1798472174210';
+const CACHE_NAME = 'wnzyq-1798477268809';
 
 /* v7.22（S-16）：缓存上限 —— 单条响应体积上限 / 缓存条目总数上限。
    单条 1MB：JS/CSS（最大 shop.js 约 580KB 未压缩）能进缓存，而视频/大附件这类几十 MB 的绝进不来
