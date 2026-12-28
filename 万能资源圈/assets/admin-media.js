@@ -421,7 +421,8 @@ var isFolder = node.ftype === 'folder';
 if (!isFolder) {
 return '<div class="file-folder-item' + (node.oversize ? ' oversize' : '') + '" data-key="' + escapeHtml(node.key || '') + '" data-size="' + (node.size || 0) + '">' +
 fcFileIconSvg(node.name) +
-'<span class="fname">' + escapeHtml(node.name || '') + '</span>' +
+
+'<span class="fname" data-action="rename" title="点击以重命名">' + escapeHtml(node.name || '') + '</span>' +
 '<span class="fsize">' + (node.oversize ? '超 25MB 没传上' : fmtFileSize(node.size || 0)) + '</span>' +
 '<span class="fc-admin-only">' +
 '<button type="button" class="fc-btn" data-action="copy-item" title="复制链接">复制</button>' +
@@ -482,9 +483,36 @@ return { n: n, total: total };
 }
 
 
+
+function fcFixCardEditable(root) {
+if (!root || !root.querySelectorAll) return 0;
+var cards = root.querySelectorAll('.file-card-wrap');
+var n = 0;
+for (var i = 0; i < cards.length; i++) {
+if (cards[i].getAttribute('contenteditable') === 'false') continue;
+try { cards[i].setAttribute('contenteditable', 'false'); n++; } catch (e0) { if (window.__silent) window.__silent(e0); }
+}
+return n;
+}
 function bindFileCardManagement(editor) {
 if (!editor || editor.__fileBound) return;
 editor.__fileBound = true;
+fcFixCardEditable(editor);
+try {
+if (typeof MutationObserver === 'function') {
+
+var _fcFixT = null;
+var _fcMo = new MutationObserver(function () {
+if (_fcFixT) return;
+_fcFixT = setTimeout(function () {
+_fcFixT = null;
+if (!editor.querySelector('.file-card-wrap')) return;
+fcFixCardEditable(editor);
+}, 60);
+});
+_fcMo.observe(editor, { childList: true, subtree: true });
+}
+} catch (eMo) { if (window.__silent) window.__silent(eMo); }
 editor.addEventListener('click', function (e) {
 var target = e.target;
 var card, row, list;
@@ -545,6 +573,11 @@ e.preventDefault(); e.stopPropagation();
 return;
 }
 var nameEl = target.closest('[data-action="rename"]');
+
+if (!nameEl) {
+var _fnName = target.closest('.fname');
+if (_fnName && _fnName.closest('.file-folder-item')) nameEl = _fnName;
+}
 if (nameEl && !nameEl.querySelector('input')) {
 fcStartRename(nameEl);
 e.preventDefault(); e.stopPropagation();
@@ -746,7 +779,8 @@ var oversize = f.size > 25 * 1024 * 1024;
 var row = document.createElement('div');
 row.className = 'file-folder-item' + (oversize ? ' oversize' : '');
 row.innerHTML = fcFileIconSvg(finalName) +
-'<span class="fname">' + escapeHtml(finalName) + '</span>' +
+
+'<span class="fname" data-action="rename" title="点击以重命名">' + escapeHtml(finalName) + '</span>' +
 '<span class="fsize">' + (oversize ? '超 25MB 没传上' : '上传中') + '</span>' +
 '<span class="fc-admin-only">' +
 '<button type="button" class="fc-btn" data-action="copy-item" title="复制链接">复制</button>' +
@@ -1596,6 +1630,32 @@ list.splice(to > idx ? to - 1 : to, 0, moved);
 list.forEach(function (v, k) { v.sort = k + 1; });
 try { renderAnnList(); } catch (e0) { if (window.__silent) window.__silent(e0); }
 return { ok: true };
+};
+
+
+window.__annMove = function (id, dir) {
+var step = Number(dir) < 0 ? -1 : 1;
+var key = String(id == null ? '' : id);
+var list = (stateAnn && stateAnn.list) || [];
+var idx = -1;
+for (var i = 0; i < list.length; i++) { if (String(list[i].id) === key) { idx = i; break; } }
+if (idx < 0) return { ok: false, msg: '列表里找不到这条公告' };
+if (Number(list[idx].level) === 1) return { ok: false, msg: '默认公告不能移动' };
+
+var j = idx + step;
+while (j >= 0 && j < list.length && Number(list[j].level) === 1) { j += step; }
+if (j < 0 || j >= list.length) return { ok: false, msg: step < 0 ? '已经是第一条' : '已经是最后一条' };
+
+var tmp = list[idx];
+list[idx] = list[j];
+list[j] = tmp;
+list.forEach(function (v, k) { v.sort = k + 1; });
+
+var _al = document.getElementById('annList');
+var _flip = (_al && window.__motion && window.__motion.flipSnap) ? window.__motion.flipSnap(_al, '.ann-item') : null;
+try { renderAnnList(); } catch (e1) { if (window.__silent) window.__silent(e1); }
+try { if (_flip) _flip(); } catch (e2) { if (window.__silent) window.__silent(e2); }
+return { ok: true, sort: list.map(function (v) { return v.sort; }) };
 };
 
 function renderAnnList() {

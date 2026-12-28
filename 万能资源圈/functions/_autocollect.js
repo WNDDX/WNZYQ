@@ -262,10 +262,12 @@ export async function autoCollectStatus(env) {
     const raw = await readSetting(env, LAST_KEY);
     if (raw) last = JSON.parse(raw);
   } catch (e) {}
-  let platforms = 0, autoOn = 0, lastAuto = '';
+  /* v7.33（老板：信息要做全、别用逗号堆成一句）——多回一个真实字段 autoHide：
+     平台台账里【源站下架时自动隐藏】这个开关开着的有几个。与 autoOn 同一句 SQL 里取，不多查一次库。 */
+  let platforms = 0, autoOn = 0, autoHide = 0, lastAuto = '';
   try {
-    const r = await env.DB.prepare("SELECT COUNT(*) AS n, SUM(CASE WHEN auto_collect=1 THEN 1 ELSE 0 END) AS a, MAX(last_auto_at) AS t FROM external_platforms").first();
-    if (r) { platforms = Number(r.n) || 0; autoOn = Number(r.a) || 0; lastAuto = String(r.t || ''); }
+    const r = await env.DB.prepare("SELECT COUNT(*) AS n, SUM(CASE WHEN auto_collect=1 THEN 1 ELSE 0 END) AS a, SUM(CASE WHEN auto_hide=1 THEN 1 ELSE 0 END) AS h, MAX(last_auto_at) AS t FROM external_platforms").first();
+    if (r) { platforms = Number(r.n) || 0; autoOn = Number(r.a) || 0; autoHide = Number(r.h) || 0; lastAuto = String(r.t || ''); }
   } catch (e) {}
   return {
     day: day,
@@ -274,6 +276,7 @@ export async function autoCollectStatus(env) {
     lastAutoAt: lastAuto,
     last: last,
     platforms: platforms,
-    autoOn: autoOn
+    autoOn: autoOn,
+    autoHide: autoHide
   };
 }

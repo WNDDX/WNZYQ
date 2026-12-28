@@ -2003,7 +2003,7 @@ mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-la
 '<button type="button" class="modal-close-x" aria-label="关闭" data-x="1"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
 '<div class="modal-title">采集说明</div>' +
 '<div class="cron-status" id="cronStatus" aria-busy="true"><div class="skel" aria-hidden="true"><div class="sk-line" style="height:13px;width:62%;margin:9px 0"></div><div class="sk-line" style="height:13px;width:45%;margin:9px 0"></div></div></div>' +
-'<div class="modal-footer"><button type="button" class="btn-blue btn-inline-pd" id="cronRunNow">现在采一次</button>' +
+'<div class="modal-footer"><button type="button" class="btn-blue btn-inline-pd" id="cronRunNow">采集</button>' +
 '<button type="button" class="modal-close" data-x="1">关闭</button></div>' +
 '</div>';
 document.body.appendChild(mask);
@@ -2021,30 +2021,34 @@ var host = mask.querySelector('#cronStatus');
 var paint = function (st) {
 if (!host) return;
 if (!st) { host.innerHTML = '<span class="cs-bad">状态读取失败，关掉重开试试</span>'; return; }
+var row = function (k, v, cls) {
+return '<div class="cs-row"><span>' + k + '</span><b' + (cls ? ' class="' + cls + '"' : '') + '>' + v + '</b></div>';
+};
 var line = [];
-var autoOn = Number(st.autoOn || 0);
 var pfN = Number(st.platforms || 0);
-line.push('<div class="cs-row"><span>会自动采的平台</span><b>' + autoOn + ' 个</b></div>');
-if (pfN > 0) line.push('<div class="cs-row"><span>平台总数</span><b>' + pfN + ' 个</b></div>');
-if (autoOn === 0) {
-line.push('<div class="cs-row"><span>今天</span><b>没有平台开启自动采集</b></div>');
-} else {
-line.push('<div class="cs-row"><span>今天</span><b class="' + (st.todayDone ? 'cs-ok' : '') + '">' +
-(st.todayDone ? '已自动采完' : '还没采（下次有人访问就会跑）') + '</b></div>');
-}
+var autoOn = Number(st.autoOn || 0);
+var autoHide = Number(st.autoHide || 0);
+line.push(row('平台总数', pfN + ' 个'));
+line.push(row('会自动采的平台', autoOn + ' 个'));
+line.push(row('会自动隐藏的平台', autoHide + ' 个'));
+if (autoOn === 0) line.push(row('今天', '未开启自动采集'));
+else line.push(row('今天', st.todayDone ? '已自动采完' : '还没采', st.todayDone ? 'cs-ok' : ''));
 if (st.progress && st.progress.total) {
-line.push('<div class="cs-row"><span>今天进度</span><b>' + (st.progress.idx || 0) + ' / ' + st.progress.total + '</b></div>');
+line.push(row('今天进度', (Number(st.progress.idx) || 0) + ' / ' + st.progress.total));
 }
-if (st.last && st.last.at) {
-var extra = (st.last.platforms != null ? ('跑了 ' + (Number(st.last.platforms) || 0) + ' 个平台，') : '');
-extra += '新增 ' + (st.last.added || 0) + ' 个资源';
-if (st.last.fails && st.last.fails.length) extra += '，' + st.last.fails.length + ' 个没抓到（' + st.last.fails.join('、') + '）';
-line.push('<div class="cs-row"><span>上次自动</span><b>' + st.last.at + '，' + extra + '</b></div>');
-} else if (st.lastAutoAt) {
+var lastAt = '';
+if (st.last && st.last.at) lastAt = String(st.last.at);
+else if (st.lastAutoAt) {
 var dT = new Date(String(st.lastAutoAt).replace(' ', 'T') + 'Z');
-var txt = isNaN(dT.getTime()) ? String(st.lastAutoAt).slice(5, 16)
-: window.bjFromMs(dT.getTime()).slice(5, 16);
-line.push('<div class="cs-row"><span>上次自动</span><b>' + txt + '</b></div>');
+lastAt = isNaN(dT.getTime()) ? String(st.lastAutoAt).slice(0, 16) : window.bjFromMs(dT.getTime()).slice(0, 16);
+}
+if (lastAt) line.push(row('上次自动', lastAt));
+if (st.last) {
+line.push(row('上次平台', (Number(st.last.platforms) || 0) + ' 个'));
+line.push(row('上次新增', (Number(st.last.added) || 0) + ' 个'));
+var fails = (st.last.fails instanceof Array) ? st.last.fails : [];
+line.push(row('上次失败', fails.length + ' 个'));
+if (fails.length) line.push(row('失败平台', fails.join('、')));
 }
 host.innerHTML = line.join('');
 };
@@ -2058,12 +2062,11 @@ load();
 var btn = mask.querySelector('#cronRunNow');
 btn.addEventListener('click', function () {
 if (window.__btnBusy) window.__btnBusy(btn);
-if (host) host.innerHTML = '<span class="cs-bad">正在采，平台多的要十几秒</span>';
+if (host) host.innerHTML = '<span class="cs-bad">正在采集</span>';
 fetch('/api/cron/collect', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' })
 .then(function (r) { return r.json(); })
 .then(function (r) {
 if (window.__btnIdle) window.__btnIdle(btn);
-if (r && r.ok) { var _lab1 = btn.querySelector('.btn-lab'); if (_lab1) _lab1.textContent = '再采一次'; else btn.textContent = '再采一次'; }
 if (window.showToast) window.showToast(r && r.ok ? ('采完了，新增 ' + ((r && r.added) || 0) + ' 个资源') : ((r && r.msg) || '采集失败'), r && r.ok ? 'success' : 'error');
 load();
 })

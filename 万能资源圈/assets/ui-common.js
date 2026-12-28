@@ -3516,7 +3516,7 @@ VIDEO: ['src','controls','autoplay','loop','muted','poster','style','width','hei
 SOURCE: ['src','type'],
 SPAN: ['style','color','data-action'],
 FONT: ['color','size','face'],
-DIV: ['style','data-file-id','data-file-type','data-action','data-folder-list','data-key','data-size','data-ftype'],
+DIV: ['style','data-file-id','data-file-type','data-action','data-folder-list','data-key','data-size','data-ftype','contenteditable'],
 P: ['style'],
 H1: ['style'], H2: ['style'], H3: ['style'], H4: ['style'], H5: ['style'], H6: ['style'],
 LI: ['style'], UL: ['style'], OL: ['style'],

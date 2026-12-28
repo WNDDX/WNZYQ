@@ -2217,6 +2217,15 @@ if (/预览/.test(String(bs[i].textContent || ''))) return bs[i];
 }
 return null;
 }
+
+function annMove(dir) {
+var aid = Number(row.dataset.id) || 0;
+if (!aid) { tk('这条公告还没保存，先点确定', 'info'); return; }
+if (typeof window.__annMove !== 'function') { tk('公告列表还没加载好，请重开公告', 'info'); return; }
+var r = window.__annMove(aid, dir);
+if (r && r.ok) { tk(dir < 0 ? '已上移，点确定后生效' : '已下移，点确定后生效', 'success'); return; }
+tk((r && r.msg) || '移动失败', 'info');
+}
 return [
 { label: '编辑公告', need: 'ann.edit', fn: function () {
 var ti2 = row.querySelector('.ann-title-input');
@@ -2262,6 +2271,8 @@ if (pb) { pb.click(); return; }
 tk('这条公告没有预览键', 'info');
 } },
 
+{ sep: true },
+
 { label: '置顶公告', need: 'ann.edit', fn: function () {
 if (isDefault) { tk('默认公告本来就在最前', 'info'); return; }
 if (typeof window.__annPinTop !== 'function') { tk('公告列表还没加载好，请重开公告', 'info'); return; }
@@ -2269,6 +2280,9 @@ var r = window.__annPinTop(t);
 if (r && r.ok) { tk('已置顶【' + lbl + '】，点确定保存', 'success'); }
 else { tk((r && r.msg) || '置顶失败', 'info'); }
 } },
+
+{ label: '上移一位', need: 'ann.edit', fn: function () { annMove(-1); } },
+{ label: '下移一位', need: 'ann.edit', fn: function () { annMove(1); } },
 { sep: true },
 { label: '删除公告', danger: true, need: 'ann.del', fn: function () {
 var b = row.querySelector('.row-btn.danger');
@@ -3257,10 +3271,8 @@ tk('这个文件没有复制键', 'info');
 } },
 { label: '修改名称', fn: function () {
 if (!fnameEl) { tk('这个条目没有名称', 'info'); return; }
-var had = fnameEl.hasAttribute('data-action');
-if (!had) fnameEl.setAttribute('data-action', 'rename');
-try { fnameEl.click(); } catch (e1) {}
-if (!had) { try { fnameEl.removeAttribute('data-action'); } catch (e2) {} }
+
+fnameEl.click();
 } }
 ],
 [
