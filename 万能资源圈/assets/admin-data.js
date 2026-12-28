@@ -3128,7 +3128,12 @@ return items;
 
 cm.bind(document, '.cat-picker-panel[data-picker-id^="cp-"] .cp-item', function (el) {
 var v = el && el.__variant;
-if (!v) return [];
+
+if (!v) {
+var __opt = String((el && (el.innerText || el.textContent)) || '').replace(/\s+/g, ' ').trim();
+if (!__opt || typeof window.__ctxBuild !== 'function') return [];
+return window.__ctxBuild([[{ label: '复制名称', fn: function () { __cp(__opt, '名称已复制'); } }]]);
+}
 if (typeof window.__ctxBuild !== 'function') return [];
 var nm = String(v.name || '').trim();
 return window.__ctxBuild([
