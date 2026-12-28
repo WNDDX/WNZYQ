@@ -60,7 +60,11 @@ async function lockFresh(env) {
 
 /* 采一个平台：接口优先 → 页面解析 → 入库 + 盘点（与手动采集走同一套 ingestGoodsList，避免两套规则漂移）
    v7.22（S-18）：增加第 3 个参数 origin（来自触发这次自动采集的请求）——
-   自动隐藏/恢复改了 products.is_hidden 后要清公开缓存，清缓存需要站点 origin。 */
+   自动隐藏/恢复改了 products.is_hidden 后要清公开缓存，清缓存需要站点 origin。
+   v7.30（老板 12-28：线上大量过期商品没被处理）：
+     · 抓不到列表（list 为空）**不再直接返回**：照常走一轮盘点（本轮没见到的 missing+1 →
+       未上架的清出池、已上架的按 auto_hide 自动隐藏），只把 ok 置 false + msg 说明「本次没抓到」；
+     · 只开【源站下架时自动隐藏】没开【每天自动采集】的平台：noNew=true → 只核对/更新已有条目，不新增。 */
 export async function collectOne(env, p, origin) {
   const mall = String(p.mall_url || '').trim();
   if (!mall) return { id: p.id, name: p.name, ok: false, msg: '未填写商城地址' };
@@ -86,77 +90,94 @@ export async function collectOne(env, p, origin) {
       }
     } catch (e) {}
   }
-  if (!list.length) {
-    /* 抓不到（超时/被拦/空响应）≠ 对方下架：直接返回，不做任何盘点判定 */
-    try { await env.DB.prepare("UPDATE external_platforms SET last_auto_at = datetime('now') WHERE id=?").bind(p.id).run(); } catch (e) {}
-    return { id: p.id, name: p.name, ok: false, msg: '本次未采集到资源（源站改版或访问被拦截）', found: 0 };
-  }
 
-  /* v79c：原来这里只「新增」（按标题判重），既不刷新已存在条目，也不做 missing 盘点/自动隐藏——
-     手动采集会盘点、后台自动采集不会，同一套规则两样结果。现在统一走 ingestGoodsList：
-     先按归一化链接再按标题认人、新行写 last_seen_at、连续 2 轮没采到才自动隐藏、再出现自动恢复。 */
+  /* v79c：不再「只新增」——统一走 ingestGoodsList（按归一化链接再按标题认人、刷新已有条目、
+     盘点 missing、自动隐藏/恢复、并把已上架资源的内容同步回 products）。
+     v7.30：空列表同样进这个函数 —— 抓不到 ≠ 什么都不用判（旧实现在这里 return，
+     等于给池里所有过时条目发了免死金牌：missing 永远是 0/1，从不失效也从不清理）。 */
   const ing = await ingestGoodsList(env, { id: p.id, name: p.name }, list, {
     username: 'auto', via: via, html: pageHtml, declaredTotal: via === 'api' ? declaredTotal : 0,
     cap: CAP, source: 'autocollect',
-    origin: String(origin || '') /* v7.22（S-18）：自动隐藏/恢复后清公开缓存 */
+    origin: String(origin || ''), /* v7.22（S-18）：自动隐藏/恢复/内容同步后清公开缓存 */
+    noNew: !Number(p.auto_collect) /* v7.30：没开「每天自动采集」的平台只核对已有条目，不新增 */
   });
 
   try { await env.DB.prepare("UPDATE external_platforms SET last_auto_at = datetime('now') WHERE id=?").bind(p.id).run(); } catch (e) {}
   const sc = (ing.sync_errors || []);
+  const empty = !list.length;
   return {
-    id: p.id, name: p.name, ok: true, found: list.length, added: ing.added, dup: ing.dup, via: via,
+    id: p.id, name: p.name, ok: !empty, found: list.length, added: ing.added, dup: ing.dup, via: via,
     missing_marked: ing.missing_marked, auto_hidden: ing.auto_hidden, restored: ing.restored,
+    patched: ing.patched || 0, skipped_new: ing.skipped_new || 0,
     pool_cleaned: ing.cleaned || 0,
     partial: ing.partial, partial_reason: ing.partial_reason || '',
+    msg: empty ? '本次未采集到资源（源站改版或访问被拦截）' : '',
     sync_failed: sc.length, sync_errors: sc.slice(0, 5),
     warn: sc.length ? ('采集完成，但有 ' + sc.length + ' 处自动上下架没同步成功，下次采集会自动重试') : ''
   };
 }
 
+/**
+ * 每天要检查的平台：开了【每天自动采集】**或**【源站下架时自动隐藏】的（且填了商城地址）。
+ * v7.30（老板 12-28：平台 2/3/4 只开自动隐藏 → 从不自动检查，213 条一直不动）：
+ *   原来只认 auto_collect=1；只开自动隐藏的平台永远不进每日任务，过期条目永远不会被隐藏。
+ *   `auto_day` 把 last_auto_at（UTC）换算成北京时间日期，用来判断「今天是否已检查过」。
+ */
 export async function listAutoPlatforms(env) {
   try {
-    /* v7.15（老板 12-26 00:14 实测：关掉【每天自动采集】仍显示每天自动、仍每天自动采 → 开关失效）：
-       严格按平台自己的 auto_collect 开关决定要不要自动采；关了就绝不再纳入每日自动任务。 */
-    const r = await env.DB.prepare("SELECT id, name, mall_url FROM external_platforms WHERE auto_collect=1 AND COALESCE(mall_url,'')<>'' ORDER BY sort ASC, id ASC").all();
+    const r = await env.DB.prepare("SELECT id, name, mall_url, auto_collect, auto_hide, last_auto_at, date(last_auto_at, '+8 hours') AS auto_day FROM external_platforms WHERE (auto_collect = 1 OR auto_hide = 1) AND COALESCE(mall_url,'') <> '' ORDER BY sort ASC, id ASC").all();
     return (r && r.results) || [];
   } catch (e) { return []; }
 }
 
 /**
- * 真正干活：从 idx 开始采，最多跑 budget 毫秒，进度写回 state。
- * 返回 { day, done, idx, total, added, detail }
+ * 真正干活：按「今天还没检查过」挑平台，最多跑 budget 毫秒，进度写回 state。
+ * v7.30：不再靠 state.idx 续跑（那个下标是按平台顺序记的，平台一增删就串位），
+ *   改成看每个平台自己的 last_auto_at（北京时间日期 ≠ 今天 = 今天还没检查过）——
+ *   每个平台每天保证被检查一次，采完的当天不再重复；预算用完的下次访问接着采剩下的。
+ * @param {object} env Workers 环境
+ * @param {object} opt { budget?, origin?, force? }
+ * @returns {Promise<{day:string,done:boolean,idx:number,total:number,added:number,detail:Array}>}
  */
 export async function runAutoCollect(env, opt) {
   opt = opt || {};
   const budget = Number(opt.budget) > 0 ? Number(opt.budget) : BUDGET_MS;
   const origin = String(opt.origin || ''); /* v7.22（S-18）：透传给 collectOne → 清公开缓存用 */
   const day = bjToday();
-  const prev = await readState(env);
-  const startIdx = (prev.day === day) ? Math.max(0, Math.min(prev.idx || 0, 1e9)) : 0;
+  const force = !!opt.force;
 
   await ensureCollect(env);
-  const rows = await listAutoPlatforms(env);
+  const all = await listAutoPlatforms(env);
+  const checkedToday = all.filter(function (r) { return String(r.auto_day || '') === day; }).length;
+  /* 待采 = 今天还没检查过的（force 时忽略「今天采过」，全部重跑一遍） */
+  const rows = force ? all : all.filter(function (r) { return String(r.auto_day || '') !== day; });
 
   if (!rows.length) {
-    await writeSetting(env, STATE_KEY, JSON.stringify({ day: day, idx: 0, total: 0, done: true }));
-    return { day: day, done: true, idx: 0, total: 0, added: 0, detail: [] };
+    await writeSetting(env, STATE_KEY, JSON.stringify({ day: day, idx: all.length, total: all.length, done: true }));
+    return { day: day, done: true, idx: all.length, total: all.length, added: 0, detail: [] };
   }
 
-  const from = Math.min(startIdx, rows.length);
   const t0 = Date.now();
   const detail = [];
-  let i = from;
+  let i = 0;
   while (i < rows.length) {
     /* 至少采一个，之后按预算收手，剩下的下次访问接着来 */
-    if (i > from && Date.now() - t0 > budget) break;
-    try { detail.push(await collectOne(env, rows[i], origin)); }
-    catch (e) { detail.push({ id: rows[i].id, name: rows[i].name, ok: false, msg: '采集失败：' + ((e && e.message) || '') }); }
+    if (i > 0 && Date.now() - t0 > budget) break;
+    const p = rows[i];
+    try { detail.push(await collectOne(env, p, origin)); }
+    catch (e) {
+      /* v7.30：异常也要落 last_auto_at —— 否则这个平台今天会被反复重试，把预算全吃掉 */
+      try { await env.DB.prepare("UPDATE external_platforms SET last_auto_at = datetime('now') WHERE id=?").bind(p.id).run(); } catch (eU) {}
+      detail.push({ id: p.id, name: p.name, ok: false, msg: '采集失败：' + ((e && e.message) || '') });
+    }
     i++;
   }
 
   const added = detail.reduce(function (a, x) { return a + (x.added || 0); }, 0);
-  const done = i >= rows.length;
-  await writeSetting(env, STATE_KEY, JSON.stringify({ day: day, idx: i, total: rows.length, done: done }));
+  const left = rows.length - i;
+  const done = left <= 0;
+  const idxNow = Math.min(all.length, checkedToday + i);
+  await writeSetting(env, STATE_KEY, JSON.stringify({ day: day, idx: idxNow, total: all.length, done: done }));
 
   /* 上次结果摘要（界面用）：只留必要字段，别把 detail 全塞进去 */
   try {
@@ -167,7 +188,7 @@ export async function runAutoCollect(env, opt) {
     }));
   } catch (e) {}
 
-  return { day: day, done: done, idx: i, total: rows.length, added: added, detail: detail };
+  return { day: day, done: done, idx: idxNow, total: all.length, added: added, detail: detail };
 }
 
 /**
@@ -184,8 +205,23 @@ export async function maybeAutoCollect(context, opt) {
   const day = out.day;
   const st = opt.force ? { day: '', idx: 0, total: 0, done: false } : await readState(env);
 
-  /* 最常见路径：今天已经全采完 → 只多这一条 SELECT 就返回 */
-  if (st.day === day && st.done) { out.done = true; out.idx = st.idx; out.total = st.total; return out; }
+  /* 最常见路径：今天已经全采完 → 只多这一条 SELECT 就返回。
+     v7.30：但「已完成」之后如果又新增/新开了自动开关的平台（今天还没检查过），照样要采 ——
+     否则老板刚开的平台当天永远不检查。pending 数一条 SQL 就能问出来（索引友好，成本可忽略）。 */
+  if (st.day === day && st.done) {
+    let pending = 0;
+    if (opt.force) pending = 1;
+    else {
+      try {
+        const rp = await env.DB.prepare(
+          "SELECT COUNT(*) AS n FROM external_platforms WHERE (auto_collect = 1 OR auto_hide = 1)"
+          + " AND COALESCE(mall_url,'') <> '' AND COALESCE(date(last_auto_at, '+8 hours'), '') <> ?"
+        ).bind(day).first();
+        pending = Number((rp && rp.n) || 0);
+      } catch (e) { pending = 0; }
+    }
+    if (!pending) { out.done = true; out.idx = st.idx; out.total = st.total; return out; }
+  }
 
   if (!opt.force && await lockFresh(env)) { out.idx = st.idx; out.total = st.total; return out; }
 
@@ -196,7 +232,7 @@ export async function maybeAutoCollect(context, opt) {
 
   const job = async function () {
     try {
-      const r = await runAutoCollect(env, { budget: opt.budget, origin: opt.origin || _origin });
+      const r = await runAutoCollect(env, { budget: opt.budget, origin: opt.origin || _origin, force: !!opt.force });
       out.done = r.done; out.idx = r.idx; out.total = r.total; out.added = r.added;
     } catch (e) {
       console.error('自动采集失败（不影响访问):', e && e.message);

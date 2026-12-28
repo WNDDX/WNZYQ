@@ -94,7 +94,8 @@ try { if (window.__edContactReset) window.__edContactReset(); } catch (eRC2) { i
 try { if (window.__edContactLock) window.__edContactLock(); } catch (eLK) { if (window.__silent) window.__silent(eLK); }
 fPrice.value = p ? (p.price || '') : '';
 fSort.value = p ? (p.sort || 0) : 0;
-fOnline.checked = p ? !!(p.is_online && !p.is_hidden) : true;
+fOnline.checked = p ? !!p.is_online : true;
+
 
 fScheduleOn.value = p ? String(p.schedule_on || '').replace('T', ' ') : '';
 fScheduleOff.value = p ? String(p.schedule_off || '').replace('T', ' ') : '';
@@ -944,7 +945,7 @@ contactBtn: fContactBtnText.value.trim(),
 price: Number(fPrice.value) || 0,
 sort: Number(fSort.value) || 0,
 is_online: fOnline.checked,
-is_hidden: false,
+
 schedule_on: fScheduleOn.value || '',
 schedule_off: fScheduleOff.value || '',
 updated_at: (state.editingProduct && state.editingProduct.updated_at) || ''
@@ -1012,7 +1013,7 @@ _sp.img = data.img; _sp.contactUrl = data.contactUrl; _sp.contactQr = data.conta
 
 _sp.contactCustom = data.contactCustom ? 1 : 0; _sp.contactTitle = data.contactTitle || '';
 _sp.contactSub = data.contactSub || ''; _sp.contactBtn = data.contactBtn || '';
-_sp.is_online = data.is_online ? 1 : 0; _sp.is_hidden = data.is_hidden ? 1 : 0;
+_sp.is_online = data.is_online ? 1 : 0;
 _sp.schedule_on = data.schedule_on || ''; _sp.schedule_off = data.schedule_off || ''; _sp.sort = data.sort;
 _sp.variants = (state.variants || []).slice();
 try { _sp.coverImages = JSON.parse(data.cover_images || '[]'); } catch(e) { _sp.coverImages = []; }
@@ -1021,7 +1022,7 @@ state.products.push({ id: res.id, cid: data.cid, title: data.title, desc: data.d
 img: data.img, detailImages: [], detailVideos: [], contactUrl: data.contactUrl, contactQr: data.contactQr || '', price: data.price,
 contactCustom: data.contactCustom ? 1 : 0, contactTitle: data.contactTitle || '',
 contactSub: data.contactSub || '', contactBtn: data.contactBtn || '',
-is_online: data.is_online ? 1 : 0, is_hidden: data.is_hidden ? 1 : 0,
+is_online: data.is_online ? 1 : 0, is_hidden: 0,
 schedule_on: data.schedule_on || '', schedule_off: data.schedule_off || '', sort: data.sort,
 coverImages: (function(){ try { return JSON.parse(data.cover_images || '[]'); } catch(e){ return []; } })(),
 variants: (state.variants || []).slice() });

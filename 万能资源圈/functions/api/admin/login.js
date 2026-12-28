@@ -135,6 +135,16 @@ export async function onRequestPost(context) {
         .catch(function (e1) { console.error('登录触发每日清理失败（不影响登录）:', e1 && e1.message); });
       if (context.waitUntil) context.waitUntil(job);
     } catch (eC) { console.error('每日清理挂载失败（不影响登录）:', eC && eC.message); }
+    /* v7.30（老板 12-28：平台 2/3/4 从没被自动检查过）：
+       **自动采集的触发冗余** —— 原来只有前台 /api/track 会调 maybeAutoCollect，
+       站点没访客、只有管理员用后台时，每天根本没人触发「源站下架自动隐藏」。
+       登录成功也顺手挂一次（waitUntil 后台跑、失败绝不影响登录；今天全检查过时只多一条 SELECT）。 */
+    try {
+      const jobA = import('../../_autocollect.js')
+        .then(function (m) { return m.maybeAutoCollect(context); })
+        .catch(function (eA) { console.error('登录触发自动采集失败（不影响登录）:', eA && eA.message); });
+      if (context.waitUntil) context.waitUntil(jobA);
+    } catch (eAC) { console.error('自动采集挂载失败（不影响登录）:', eAC && eAC.message); }
     return json({ ok: true, username: row.username }, 200, { 'Set-Cookie': cookie });
   } catch (e) {
     // R27：错误细节只进服务端日志，对外返回通用提示（与 _middleware.js 全局错误策略对齐，避免泄露内部信息）

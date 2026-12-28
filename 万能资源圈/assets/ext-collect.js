@@ -407,10 +407,10 @@ if (!bar) return;
 var n = selIds().length;
 bar.innerHTML = '已选 <span class="batch-count">' + n + '</span> 个' +
 '<div class="batch-group">' +
-'<button type="button" class="batch-btn" data-act="batchuse">发布选中</button>' +
+'<button type="button" class="batch-btn" data-act="batchuse">上架选中</button>' +
 '<button type="button" class="batch-btn" data-act="selpage">选中本页</button>' +
 '<button type="button" class="batch-btn danger" data-act="delbatch">批量删除</button>' +
-'<button type="button" class="batch-btn" data-act="delunused">清理未发布</button>' +
+'<button type="button" class="batch-btn" data-act="delunused">清理未上架</button>' +
 '<button type="button" class="batch-btn" data-act="selnone">取消选中</button>' +
 '</div>';
 try {
@@ -451,8 +451,8 @@ var head = '<div class="extc-tools">' +
 '<input id="extcQ" class="input extc-search" type="text" data-wn-search autocomplete="off" placeholder="搜索标题、平台或链接" value="' + esc(S.q) + '">' +
 '<select id="extcSt" class="extc-sel-input">' +
 '<option value="">全部状态</option>' +
-'<option value="new"' + (S.status === 'new' ? ' selected' : '') + '>未发布</option>' +
-'<option value="used"' + (S.status === 'used' ? ' selected' : '') + '>已发布</option>' +
+'<option value="new"' + (S.status === 'new' ? ' selected' : '') + '>未上架</option>' +
+'<option value="used"' + (S.status === 'used' ? ' selected' : '') + '>已上架</option>' +
 '</select>' +
 '<span class="extc-cnt">' + totalShown() + ' 个' + (n ? '，已选 <b>' + n + '</b>' : '') + '</span>' +
 '</div>';
@@ -471,16 +471,16 @@ var used = g.status === 'used';
 return '<div class="extc-card' + (on ? ' on' : '') + (used ? ' is-used' : '') + '" data-id="' + g.id + '">' +
 '<div class="extc-thumb" data-act="pick">' +
 (g.cover ? '<img data-src="' + esc(window.__imgSrcProxy ? window.__imgSrcProxy(g.cover) : g.cover) + '" alt="' + esc(g.title || '资源封面') + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add(\'noimg\');this.remove()">' : '<span class="extc-noimg">无图</span>') +
-(used ? '<span class="extc-used">已发布</span>' : '') +
+(used ? '<span class="extc-used">已上架</span>' : '') +
 '<span class="extc-ck">' + (on ? '✓' : '') + '</span>' +
 '</div>' +
 '<div class="extc-t" title="' + esc(g.title) + '">' + esc(g.title) + '</div>' +
-(Number(g.missing || 0) >= 2
-? '<div class="extc-gone">⚠ 源站已移除' + (Number(g.auto_hidden) ? '（本店已自动隐藏）' : '') + '</div>'
+(Number(g.missing || 0) >= 1
+? '<div class="extc-gone">⚠ 源站已下架/失效' + (Number(g.auto_hidden) ? '（本店已自动隐藏）' : '') + '</div>'
 : '') +
 '<div class="extc-m">' + esc(g.platform || '未归平台') + '</div>' +
 '<div class="extc-ops">' +
-'<button type="button" class="row-btn primary" data-act="use">' + (used ? '再次发布' : '发布') + '</button>' +
+'<button type="button" class="row-btn primary" data-act="use">' + (used ? '再次上架' : '上架') + '</button>' +
 '<button type="button" class="row-btn" data-act="edit">编辑</button>' +
 '<button type="button" class="row-btn" data-act="see">查看</button>' +
 '<button type="button" class="row-btn danger" data-act="del">删除</button>' +
@@ -525,6 +525,7 @@ var cnt = (_bp[String(p.id)] != null) ? Number(_bp[String(p.id)]) : S.goods.filt
 var last = S.runs.filter(function (x) { return Number(x.pid) === Number(p.id); })[0];
 var meta = [];
 if (Number(p.auto_collect) === 1) meta.push('<i class="extc-auto">每天自动</i>');
+else if (Number(p.auto_hide) === 1) meta.push('<i class="extc-auto">每天检查</i>');
 if (p.last_auto_at) meta.push('<span>上次自动：' + esc(bjShort(p.last_auto_at)) + '</span>');
 if (last) {
 var _rs = last.ok ? null : reasonOf(last.msg);
@@ -615,8 +616,8 @@ var all = (all0 && all0.ok && all0.goods) || [];
 var unused = all.filter(function (g) { return g.status !== 'used'; });
 if (!unused.length) { toast('没有可清理的资源', 'info'); return; }
 if (!window.showConfirm) { toast(window.T('needRefresh'), 'error'); return; }
-window.showConfirm('清理未发布',
-'将删除 ' + unused.length + ' 条【还没发布】的采集记录。已发布的 ' + (all.length - unused.length) + ' 条不会动，源站也不受影响。',
+window.showConfirm('清理未上架',
+'将删除 ' + unused.length + ' 条【还没上架】的采集记录。已上架的 ' + (all.length - unused.length) + ' 条不会动，源站也不受影响。',
 function (done) {
 done();
 var uids = unused.map(function (g) { return Number(g.id); });
@@ -624,7 +625,7 @@ Promise.all(uids.map(function (x) { return api('admin/external', { method: 'POST
 .then(function () {
 S.sel = {};
 loadGoods();
-toast('已清理 ' + uids.length + ' 条未发布记录', 'success');
+toast('已清理 ' + uids.length + ' 条未上架记录', 'success');
 });
 });
 }).catch(function () { toast(window.T('netFail'), 'error'); });
@@ -720,9 +721,17 @@ api('admin/external', { method: 'POST', body: { op: 'collect', platform_id: p.id
 S.busy = false; clearInterval(__tick);
 if (btn) { if (window.__btnIdle) window.__btnIdle(btn); }
 if (r && r.ok) {
+if (!Number(r.found) && r.msg) {
+S.hint = String(r.msg)
++ (r.pool_cleaned ? '，清出 ' + r.pool_cleaned + ' 条' : '')
++ (r.auto_hidden ? '，自动隐藏 ' + r.auto_hidden + ' 条' : '');
+} else {
 S.hint = '抓到 ' + r.found + ' 条，新入库 ' + r.added + ' 条' + (r.dup ? '，已有 ' + r.dup + ' 条' : '')
 + (r.via === 'api' ? '（走商城接口，标题/封面/描述/详情/下单链接都拿到了）' : '（走页面解析）')
-+ (r.fixed_addr ? '（地址已自动换成 ' + r.fixed_addr + '）' : '');
++ (r.fixed_addr ? '（地址已自动换成 ' + r.fixed_addr + '）' : '')
++ (r.pool_cleaned ? '，清出 ' + r.pool_cleaned + ' 条' : '')
++ (r.auto_hidden ? '，自动隐藏 ' + r.auto_hidden + ' 条' : '');
+}
 S.runs.unshift({ at: nowStr(), pid: p.id, name: p.name, ok: true, msg: S.hint + (r.samples && r.samples.length ? '（例：' + r.samples.slice(0, 2).join('、') + '）' : '') });
 if (r.fixed_addr) p.mall_url = r.fixed_addr;
 var __cwarn = String((r && r.warn) || '').trim();
@@ -996,11 +1005,9 @@ var _kv = Object.keys(_ex).filter(function (k) { return k !== 'raw' && _ex[k] !=
 var _rawText = String(_ex.raw || '');
 var _buy = String(g.buy_url || g.src_url || '');
 var _missN = Number(g.missing || 0);
-var _badge = _missN >= 2
-? '<span class="extc-badge bad">源站已移除</span>'
-: (_missN === 1
-? '<span class="extc-badge">本轮未见到（下轮复核）</span>'
-: (g.status === 'used' ? '<span class="extc-badge ok">已发布</span>' : '<span class="extc-badge">未发布</span>'));
+var _badge = _missN >= 1
+? '<span class="extc-badge bad">源站已下架/失效' + (Number(g.auto_hidden) ? '（本店已自动隐藏）' : '') + '</span>'
+: (g.status === 'used' ? '<span class="extc-badge ok">已上架</span>' : '<span class="extc-badge">未上架</span>');
 var _meta = [esc(g.platform || '未归平台'), g.collected_at ? ('采集于 ' + esc(String(g.collected_at))) : ''].filter(Boolean).join('，');
 var NAMES = { price: '价格', pid: '源站编号（pid）', k: '店铺参数（k）', title: '原标题', shop: '店铺名', uid: '分销号（uid）' };
 var _kvHtml = _kv.map(function (k) {
@@ -1109,10 +1116,10 @@ var m = mkModal('extcEditMask', '编辑资源', '',
 '<label>标题</label><input class="input" id="edTitle" maxlength="90" value="' + esc(g.title || '') + '">' +
 '<label>封面图地址</label><input class="input" id="edCover" value="' + esc(g.cover || '') + '">' +
 (g.cover ? '<div class="extc-coverpreview"><img src="' + esc(window.__imgSrcProxy ? window.__imgSrcProxy(g.cover) : g.cover) + '" referrerpolicy="no-referrer" onerror="this.remove()"></div>' : '') +
-'<label>描述（发布时自动带进【简介】）</label><input class="input" id="edDescr" maxlength="300" value="' + esc(g.descr || '') + '">' +
-'<label>下单链接（发布时自动带进【跳转链接】）</label><input class="input" id="edBuy" value="' + esc(g.buy_url || '') + '">' +
-'<label>原页面地址（发布时拿它抓详情图）</label><input class="input" id="edUrl" value="' + esc(g.src_url || '') + '">' +
-'<div class="extc-formhint">发布时会自动抓详情图</div>',
+'<label>描述（上架时自动带进【简介】）</label><input class="input" id="edDescr" maxlength="300" value="' + esc(g.descr || '') + '">' +
+'<label>下单链接（上架时自动带进【跳转链接】）</label><input class="input" id="edBuy" value="' + esc(g.buy_url || '') + '">' +
+'<label>原页面地址（上架时拿它抓详情图）</label><input class="input" id="edUrl" value="' + esc(g.src_url || '') + '">' +
+'<div class="extc-formhint">上架时会自动抓详情图</div>',
 '<button class="modal-inner-btn" id="edSave">确定</button><button class="modal-close" data-x="1">关闭</button>');
 try { if (window.bindLightbox) window.bindLightbox(m); } catch (eLb2) {}
 m.querySelector('#edSave').addEventListener('click', function () {

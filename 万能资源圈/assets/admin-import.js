@@ -2254,7 +2254,7 @@ mask.className = 'modal-mask'; mask.id = 'cronHelpMask';
 mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="自动采集">' +
 '<button type="button" class="modal-close-x" aria-label="关闭" data-x="1"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
 '<div class="modal-title">自动采集</div>' +
-'<p class="imp-lead">只采开启了【每天自动采集】的平台（在平台编辑里单独开关）</p>' +
+'<p class="imp-lead">检查开启了【每天自动采集】或【源站下架时自动隐藏】的平台（后者只核对已有条目、不新增）</p>' +
 '<div class="cron-step"><b>1</b><span>每天首次访问时，自动采集已开启的平台</span></div>' +
 '<div class="cron-step"><b>2</b><span>单次最多 15 秒，没采完下次接着采</span></div>' +
 '<div class="cron-step"><b>3</b><span>同一平台每天只采一次，重名自动跳过</span></div>' +

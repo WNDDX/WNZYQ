@@ -580,15 +580,31 @@ export async function onRequestPost(context) {
       /* v546u：同域探测已提前到解析完之后（少于 5 条就试），这里只留失败判定。 */
       if (!list.length) {
         const shell = pg.text.length < 4000 || /<!-- 商品将通过JS动态加载|id="productList"\s*>\s*</i.test(pg.text);
+        const _zeroMsg = shell
+          ? '这个地址是首页壳（资源要靠浏览器里的 JS 才加载出来，服务端抓不到），同域的常见列表页也没探到。两个办法：①请前往源站找到真正的资源列表页，替换地址后重新采集 ②用【粘贴】一条条加'
+          : '页面能打开（' + pg.text.length + ' 字节），但这种排版我没见过，解析不出。用【粘贴】兜底，或把商城地址发我，我针对它调规则。';
+        const _zeroTip = !haokaCodes(mall).length
+          ? '这个地址不带渠道码（店铺首页）：把它换成分享出来的 /s/xxxx 那种链接再采，接口即可返回数据'
+          : (shell ? '首页壳 → 换列表页地址或用粘贴' : '排版没见过 → 用粘贴兜底');
+        /* v7.30（老板 12-28：线上大量过期商品没被处理）：**抓不到列表 ≠ 什么都不用判**。
+           空列表照样走一轮盘点：本轮没见到的条目 missing+1 → 按新阈值（1）生效：
+           未上架的清出采集池、已上架的按平台 auto_hide 开关自动隐藏（再采到时照旧自动恢复）。 */
+        const _ing0 = await ingestGoodsList(env, { id: pid, name: p.name, auto_hide: p.auto_hide }, [], {
+          username: auth0.username, via: via, html: pg.text, declaredTotal: 0,
+          cap: 120, source: 'collect',
+          origin: (function () { try { return new URL(request.url).origin; } catch (eO0) { return ''; } })()
+        });
+        const _zeroErr = _ing0.sync_errors || [];
         return json({
-          ok: false, zero: true, shell: shell,
-          bytes: pg.text.length,
-          msg: shell
-            ? '这个地址是首页壳（资源要靠浏览器里的 JS 才加载出来，服务端抓不到），同域的常见列表页也没探到。两个办法：①请前往源站找到真正的资源列表页，替换地址后重新采集 ②用【粘贴】一条条加'
-            : '页面能打开（' + pg.text.length + ' 字节），但这种排版我没见过，解析不出。用【粘贴】兜底，或把商城地址发我，我针对它调规则。',
-          tip: !haokaCodes(mall).length
-            ? '这个地址不带渠道码（店铺首页）：把它换成分享出来的 /s/xxxx 那种链接再采，接口即可返回数据'
-            : (shell ? '首页壳 → 换列表页地址或用粘贴' : '排版没见过 → 用粘贴兜底')
+          ok: true, zero: true, shell: shell, bytes: pg.text.length,
+          msg: _zeroMsg, tip: _zeroTip,
+          found: 0, added: 0, dup: 0, saved: 0, alive: _ing0.alive, matched: _ing0.matched,
+          missing_marked: _ing0.missing_marked, auto_hidden: _ing0.auto_hidden, restored: _ing0.restored,
+          patched: _ing0.patched || 0,
+          pool_cleaned: _ing0.cleaned || 0,
+          partial: _ing0.partial, partial_reason: _ing0.partial_reason || '',
+          sync_failed: _zeroErr.length, sync_errors: _zeroErr.slice(0, 5),
+          via: via, samples: []
         }, 200);
       }
       /* v546w（老板：采到的商品必须是我店铺的，不是平台公共商品）：
@@ -651,6 +667,7 @@ export async function onRequestPost(context) {
         ok: true, found: list.length, added, dup, saved: cap, bytes: pg.text.length,
         missing_marked: _ing.missing_marked, auto_hidden: _ing.auto_hidden, partial: _ing.partial,
         partial_reason: _ing.partial_reason || '', restored: _ing.restored,
+        patched: _ing.patched || 0, skipped_new: _ing.skipped_new || 0,
         pool_cleaned: _ing.cleaned || 0,
         alive: _ing.alive, matched: _ing.matched,
         /* v781：同步失败如实上报。**刻意不用 ok:false**——采集本身是成功的（商品已入库），
@@ -904,11 +921,12 @@ export async function ensureCollect(env) {
      另外补完整性保护（不只看「60%」那一条）：本轮条数 < 上次在架一半、命中旧条目不足 6 成、
    或页面/接口声明总数大于本轮解析条数 → 本轮视为「没抓全」，不记缺失、不隐藏。
    所有判定可自愈：下次采到 → missing=0 / auto_hidden=0 / products.is_hidden=0。 */
-export const MISSING_HIDE_THRESHOLD = 2;   /* 连续 2 轮没采到才自动隐藏 */
-/* v7.10（问题13）：采集池不堆积 —— 未发布（used_product_id=0 且非 used）条目连续 3 轮没见到自动清理。
-   missing=1 本轮未见到、missing=2 源站已移除（后台提示），到 3 才认定已下架很久、清出池子。
-   已发布/已使用条目绝不删；partial（没抓全）轮次不清理。 */
-export const MISSING_CLEANUP_THRESHOLD = 3;
+export const MISSING_HIDE_THRESHOLD = 1;   /* 一轮采不到（本轮没见到）就自动隐藏——老板 12-28 拍板「下架/失效要一轮即生效」 */
+/* v7.30（老板 12-28：线上大量过期商品没被处理）：采集池不堆积 —— 未上架（used_product_id=0 且非 used）
+   条目一轮没见到就清出池子；已上架/已使用条目绝不删，只标记 missing 并按 auto_hide 开关隐藏。
+   注意：partial（没抓全）不再阻断任何动作（见 reconcilePlatform）——旧逻辑用 partial 拦下计数/清理/隐藏，
+   导致绝大多数过时条目 missing 永远是 0/1、永远不生效（线上 279 条全是 status=new 就是这个后果）。 */
+export const MISSING_CLEANUP_THRESHOLD = 1;
 const MISSING_CAP = 99;                     /* missing 上限，防无限累加 */
 const TRACK_PARAM_RE = /^(?:utm_[a-z0-9_]*|gclid|fbclid|msclkid|spm|scm|from|share|share_from|source|ref|refer|referrer|_t|ts|timestamp|scene|clicktime|sdclkid|isappinstalled|_openid)$/i;
 
@@ -965,12 +983,69 @@ export function declaredTotalFromHtml(html, listLen) {
 }
 
 /**
+ * 拼出与前端【采集 → 上架】预填同一形状的详情 HTML（唯一口径，别在别处再拼一遍）。
+ * 对齐 assets/ext-collect.js 的 goEdit：
+ *   1) detail_html（详情图组成的 <p><img></p>）
+ *   2) 套餐资料全文（extra.raw 长 > 20 且正文里没出现过 → <h3>套餐资料</h3><p>…</p>，尖括号转义）
+ *   3) 下单链接（正文里没有这条链接 → <p><a href="…" target="_blank" rel="noopener">…</a></p>）
+ * @param {string} dHtml 详情图拼出的 HTML
+ * @param {string} raw extra.raw（套餐资料全文）
+ * @param {string} buy 下单链接
+ * @returns {string} 拼好的详情 HTML（三样都没有时是空串）
+ */
+function buildProductDetail(dHtml, raw, buy) {
+  const html = String(dHtml || '');
+  const rawTxt = String(raw || '');
+  let rawBlock = '';
+  if (rawTxt.length > 20 && html.indexOf(rawTxt.slice(0, 20)) < 0) {
+    rawBlock = '<h3>套餐资料</h3><p>' + rawTxt.slice(0, 1500).replace(/</g, '&lt;') + '</p>';
+  }
+  const buyTxt = String(buy || '').trim();
+  let buyLine = '';
+  if (buyTxt && html.indexOf(buyTxt) < 0) {
+    buyLine = '<p><a href="' + buyTxt + '" target="_blank" rel="noopener">' + buyTxt + '</a></p>';
+  }
+  return html + rawBlock + buyLine;
+}
+
+/**
+ * v7.30：把本轮采到的新内容同步回它上架出来的那条资源（products）。
+ * **只动内容字段**（title / "desc" / img / cover_images / detail），而且每一项都是「新值非空才覆盖」。
+ * 绝不碰 is_online / is_hidden / price / cid / sort / schedule_* / contact_* / variants / updated_at
+ * —— 上架还是下架、显示还是隐藏由自动上下架逻辑（setAutoHidden）说了算，采集更新不能顺手把状态冲掉。
+ * @param {object} env Workers 环境（要 env.DB）
+ * @param {number} productId products.id
+ * @param {{title?:string,desc?:string,cover?:string,detail?:string}} f 新内容
+ * @returns {Promise<number>} 实际改到的行数（0 = 资源已被删或没有可写的字段，不算失败）
+ */
+async function syncProductFromGoods(env, productId, f) {
+  const prodId = Number(productId) || 0;
+  if (!prodId) return 0;
+  const title = String((f && f.title) || '').trim().slice(0, 90);
+  const desc = String((f && f.desc) || '').slice(0, 1200);
+  const cover = String((f && f.cover) || '').trim().slice(0, 800);
+  const detail = String((f && f.detail) || '');
+  const sets = [], binds = [];
+  if (title) { sets.push('title=?'); binds.push(title); }
+  if (desc) { sets.push('"desc"=?'); binds.push(desc); }
+  if (cover) {
+    sets.push('img=?'); binds.push(cover);
+    sets.push('cover_images=?'); binds.push(JSON.stringify([cover]));
+  }
+  if (detail) { sets.push('detail=?'); binds.push(detail); }
+  if (!sets.length) return 0;
+  binds.push(prodId);
+  const r = await env.DB.prepare('UPDATE products SET ' + sets.join(', ') + ' WHERE id=?').bind(...binds).run();
+  return Number((r && r.meta && r.meta.changes) || 0);
+}
+
+/**
  * 本轮看到的商品列表 → 入库 / 刷新 + 盘点（缺失、自动隐藏、恢复）。
  * @param {object} env Workers 环境（要 env.DB）
  * @param {object} pf 平台档案（至少 { id, name }；auto_hide 未传时从库里读）
- * @param {Array} list 本轮解析出的商品数组（title/link/cover/desc/buy/detail/extra/gone）
- * @param {object} opt { username, via, html, declaredTotal, cap, source }
- * @returns {Promise<object>} 统计（added/dup/seen/missing_marked/auto_hidden/restored/partial/sync_errors…）
+ * @param {Array} list 本轮解析出的商品数组（title/link/cover/desc/buy/detail/extra/gone）——可以为空数组（空列表照常盘点）
+ * @param {object} opt { username, via, html, declaredTotal, cap, source, origin, noNew }
+ * @returns {Promise<object>} 统计（added/dup/patched/skipped_new/seen/missing_marked/auto_hidden/restored/partial/sync_errors…）
  */
 export async function ingestGoodsList(env, pf, list, opt) {
   opt = opt || {};
@@ -978,9 +1053,13 @@ export async function ingestGoodsList(env, pf, list, opt) {
   const items = Array.isArray(list) ? list : [];
   const out = {
     added: 0, capped: 0, dup: 0, seen: 0, missing_marked: 0, auto_hidden: 0, restored: 0,
+    patched: 0, skipped_new: 0,
     partial: false, partial_reason: '', sync_errors: [], alive: 0, matched: 0, via: String(opt.via || '')
   };
-  if (!pid || !items.length) return out;
+  /* v7.30：空列表（抓不到 / 一条都没解析出来）**不再直接返回** —— 照常走完下面的盘点：
+     本轮没见到的条目 missing+1 → 按新阈值（1）生效：未上架的清出池、已上架的按 auto_hide 自动隐藏。
+     抓不到 ≠ 什么都不用判（旧实现在这里 return，等于给过时条目发了免死金牌）。 */
+  if (!pid) return out;
 
   /* 平台名 + 是否开启「对方下架时自动隐藏我们这边」（auto_hide 列由 ensureCollect 保证存在） */
   let pfName = String((pf && pf.name) || '');
@@ -1071,11 +1150,36 @@ export async function ingestGoodsList(env, pf, list, opt) {
       }
       if (byUrl) { hit.title = newTitle; }
       if (key) { hit.src_key = key; hit.src_url = srcUrl; }
+      /* v7.30（老板 12-28：采到更新的内容要同步到对应资源，不管它上架 / 下架 / 被隐藏）：
+         这条已经上架过（used_product_id>0）→ 把本轮新内容写回 products（只写内容字段，
+         上架状态/价格/分类/排序/客服/类型一律不碰）。没上架的只更新采集池。 */
+      const _upid = Number(hit.used_product_id || 0) || 0;
+      if (_upid > 0) {
+        try {
+          let _rawEx = '';
+          try {
+            const _ej = JSON.parse(extra || '{}');
+            if (_ej && _ej.raw) _rawEx = String(_ej.raw);
+          } catch (eJ) { _rawEx = ''; }
+          const _n = await syncProductFromGoods(env, _upid, {
+            title: newTitle,
+            desc: descr,
+            cover: cover,
+            detail: buildProductDetail(dHtml, _rawEx, buy)
+          });
+          if (_n > 0) out.patched++;
+        } catch (eSy) {
+          out.sync_errors.push('同步资源#' + _upid + '内容失败：' + ((eSy && eSy.message) || '未知错误'));
+        }
+      }
       continue;
     }
 
     /* 新增：页面自己写着已下架的（新采到就是下架状态）不入库 */
     if (g.gone) continue;
+    /* v7.30：只开了【源站下架时自动隐藏】、没开【每天自动采集】的平台，每天仍会被检查
+       （已有条目的更新 / 盘点 / 恢复 / 隐藏照常），但不往池子里新增商品。 */
+    if (opt.noNew) { out.skipped_new++; continue; }
     if (out.added >= MAX_ADD || out.added >= __roomP) { out.capped++; continue; }
     let nid = 0;
     const insertSql = 'INSERT INTO external_goods (platform_id, platform, src_url, '
@@ -1127,6 +1231,11 @@ export async function ingestGoodsList(env, pf, list, opt) {
   out.alive = rec.alive || 0;
   out.matched = rec.matched || 0;
   (rec.sync_errors || []).forEach(function (m) { out.sync_errors.push(m); });
+  /* v7.30：本轮同步过已上架资源的内容 → 公开缓存同样要失效
+     （reconcilePlatform 已对 restored/auto_hidden 清过一次，这里只在「只同步了内容」时补一次）。 */
+  if (out.patched && opt.origin && !(out.restored || out.auto_hidden)) {
+    try { await clearPublicCache(opt.origin); } catch (eCP) { /* 清缓存失败不影响采集结果 */ }
+  }
   return out;
 }
 
@@ -1173,7 +1282,10 @@ export async function reconcilePlatform(env, pid, seenIds, opt) {
      全是这种条目时不能判成「没抓全」，否则这些条目永远攒不到 missing 阈值。 */
   const explicitGone = Number(opt.explicitGone) || 0;
 
-  /* 完整性保护（证据不足就不判缺失）：四条任一命中 → 本轮只当「没抓全」 */
+  /* 完整性提示（v7.30 起**只作信息展示，不再阻止任何动作**）：
+     旧实现拿 partial 拦下 missing+1 / 清理 / 自动隐藏——本轮「看起来没抓全」时整轮什么都不做。
+     线上后果：绝大多数过时条目的 missing 永远停在 0 或 1，既不清理也不隐藏（279 条一直躺在池里）。
+     现在四条照算（partial / partial_reason 仍返回，界面上想看还能看），但计数 / 清理 / 隐藏一律照常执行。 */
   let partial = false, why = '';
   if (!seen.size && !explicitGone) { partial = true; why = '本轮没有任何匹配到的条目'; }
   else if (declaredTotal > 0 && listLen < declaredTotal) { partial = true; why = '页面/接口声明共 ' + declaredTotal + ' 条，本轮只解析到 ' + listLen + ' 条（像只采了第一页）'; }
@@ -1184,7 +1296,7 @@ export async function reconcilePlatform(env, pid, seenIds, opt) {
   const plan = rows.map(function (r) {
     const old = Number(r.missing || 0) || 0;
     const isSeen = seen.has(r.id);
-    const next = isSeen ? 0 : (partial ? old : Math.min(MISSING_CAP, old + 1));
+    const next = isSeen ? 0 : Math.min(MISSING_CAP, old + 1);
     return {
       id: r.id, old: old, next: next, seen: isSeen,
       autoHidden: Number(r.auto_hidden || 0) || 0,
@@ -1194,10 +1306,8 @@ export async function reconcilePlatform(env, pid, seenIds, opt) {
   });
 
   const stmts = [];
-  if (!partial) {
-    /* 先全平台 +1（missing<99 才加），随后把本轮见到的清零 —— 两条都在同一个 batch 里，原子 */
-    stmts.push(env.DB.prepare('UPDATE external_goods SET missing = missing + 1 WHERE platform_id = ? AND missing < ' + MISSING_CAP).bind(pidN));
-  }
+  /* 先全平台 +1（missing<99 才加），随后把本轮见到的清零 —— 两条都在同一个 batch 里，原子 */
+  stmts.push(env.DB.prepare('UPDATE external_goods SET missing = missing + 1 WHERE platform_id = ? AND missing < ' + MISSING_CAP).bind(pidN));
   const seenArr = Array.from(seen);
   for (let i = 0; i < seenArr.length; i += 80) {
     const chunk = seenArr.slice(i, i + 80);
@@ -1212,10 +1322,10 @@ export async function reconcilePlatform(env, pid, seenIds, opt) {
   }
   out.missing_marked = plan.filter(function (x) { return x.next > x.old; }).length;
 
-  /* v7.10（问题13）：采集池不堆积 —— 未发布且未使用、连续多轮（默认 ≥3）没见到的条目自动清理。
-     严格条件：本轮不是 partial（没抓全绝不误删）、next 达清理阈值、used_product_id=0 且 status≠used。
-     SQL 里再写一遍同样的保护条件（防内存判断与库不一致时误删已发布条目）。 */
-  if (!partial) {
+  /* v7.10（问题13）+ v7.30：采集池不堆积 —— 未上架且未使用、达到清理阈值（现为 1 轮）没见到的条目自动清理。
+     严格条件：next 达清理阈值、used_product_id=0 且 status≠used（已上架/已使用绝不删，只标记+按开关隐藏）。
+     SQL 里再写一遍同样的保护条件（防内存判断与库不一致时误删已上架条目）。 */
+  {
     const _cleanIds = plan
       .filter(function (x) { return !x.used && x.next >= MISSING_CLEANUP_THRESHOLD; })
       .map(function (x) { return x.id; });
@@ -1230,13 +1340,13 @@ export async function reconcilePlatform(env, pid, seenIds, opt) {
           out.pool_cleaned += Number((dr && dr.meta && dr.meta.changes) || 0);
         }
       } catch (eC) {
-        out.sync_errors.push('清理未发布采集条目失败：' + ((eC && eC.message) || '未知错误'));
+        out.sync_errors.push('清理未上架采集条目失败：' + ((eC && eC.message) || '未知错误'));
       }
     }
   }
 
   /* 恢复：本轮【确实见到】（missing 归零）且历史上被系统自动藏过 → 放出来。
-     只认 x.seen：partial 轮没见到的条目不能凭旧 missing=0 误恢复（上次恢复失败留下的残留态）。 */
+     只认 x.seen：本轮没见到的条目不能凭旧 missing=0 误恢复（上次恢复失败留下的残留态）。 */
   for (const x of plan) {
     if (x.seen && x.next === 0 && x.autoHidden === 1) {
       try {
@@ -1249,9 +1359,10 @@ export async function reconcilePlatform(env, pid, seenIds, opt) {
       } catch (eR) { out.sync_errors.push('放开采集#' + x.id + '：' + ((eR && eR.message) || '未知错误')); }
     }
   }
-  /* 隐藏：平台开了 auto_hide + 本轮不是「没抓全」+ 连续缺失达到阈值 + 已上架 + 之前不是自动藏。
-     1 轮缺失只记 missing=1（后台卡片上能看到「源站已移除」提醒），达到 2 轮才动前台可见性。 */
-  if (autoHide && !partial) {
+  /* 隐藏：平台开了 auto_hide + 达到隐藏阈值（现为 1 轮）+ 已上架 + 之前不是自动藏。
+     v7.30 起不再看 partial（「没抓全」也照常隐藏）——否则源站改版/只抓第一页时，
+     过时条目永远不会被自动隐藏。 */
+  if (autoHide) {
     for (const x of plan) {
       if (x.next >= MISSING_HIDE_THRESHOLD && x.usedPid > 0 && x.autoHidden === 0) {
         try {
