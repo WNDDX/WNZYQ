@@ -3150,6 +3150,13 @@ else if (window.toast) window.toast('这个类型还没有名称', 'info');
 ]);
 });
 
+cm.bind(document, '.cat-picker-panel[data-picker-id^="sp-"] .cp-item', function (el) {
+var t = String((el && (el.innerText || el.textContent)) || '').replace(/\s+/g, ' ').trim();
+if (!t) return [];
+if (typeof window.__ctxBuild !== 'function') return [];
+return window.__ctxBuild([[{ label: '复制名称', fn: function () { __cp(t, '名称已复制'); } }]]);
+});
+
 if (editMask) { cm.bind(editMask, 'img, .cg-item', imgItemsAdmin); }
 if (previewMask) { cm.bind(previewMask, 'img', imgItemsAdmin); }
 if (editMask) {
