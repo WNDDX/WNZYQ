@@ -10,6 +10,22 @@ import { clearPublicCache, ensureAdminUsers, json, readJSON, requireAuth, requir
 import { parsePerms } from '../../_perms.js';
 import { checkHttpUrl } from '../../_validate.js';
 
+/* v7.22（S-10 收尾）：长期容量护栏 —— external_goods 单行详情 HTML 上限 8,000 字（原 60,000）、
+   每平台最多 3,000 条（env.EXT_GOODS_PER_PLATFORM 可覆盖）；入库前检查，满了不再新增（更新已有不受限）。
+   与「60 天清理 external_goods」「全库水位 70%/85% 报警」一起构成长期不膨胀的三道防线。 */
+const EXT_DETAIL_HTML_MAX = 8000;
+const EXT_GOODS_PER_PLATFORM = 3000;
+function extGoodsCap(env) {
+  const n = Number(env && env.EXT_GOODS_PER_PLATFORM);
+  return (Number.isFinite(n) && n > 0) ? Math.floor(n) : EXT_GOODS_PER_PLATFORM;
+}
+async function extGoodsCount(env, pid) {
+  try {
+    const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM external_goods WHERE platform_id=?').bind(pid).first();
+    return Number(r && r.n) || 0;
+  } catch (e) { return 0; }
+}
+
 /* ===== v781 数据安全：两张表的状态必须同进同退 =====
    `external_goods.auto_hidden`（采集池：这条是不是被系统自动藏的）和 `products.is_hidden`
    （上架后的资源：前台是否可见）是同一件事的两个投影。原实现是两条 UPDATE 各自 try-catch、失败只吞掉：
@@ -673,7 +689,7 @@ export async function onRequestPost(context) {
       const cover = String(b.cover || '').trim().slice(0, 800);
       const srcUrl = String(b.src_url || '').trim().slice(0, 1200);
       const media = Array.isArray(b.media) ? b.media.slice(0, 30).map(function (u) { return String(u).slice(0, 800); }) : [];
-      const detailHtml = String(b.detail_html || '').slice(0, 60000)
+      const detailHtml = String(b.detail_html || '').slice(0, EXT_DETAIL_HTML_MAX)
         || media.map(function (u) { return '<p><img src="' + u + '"></p>'; }).join('');
       const reqId2 = String(b.reqId || '').slice(0, 60);
       if (reqId2) {
@@ -686,6 +702,11 @@ export async function onRequestPost(context) {
         ? await env.DB.prepare('SELECT id FROM external_goods WHERE platform_id=? AND title=?').bind(pid, title).first()
         : await env.DB.prepare('SELECT id FROM external_goods WHERE title=? AND src_url=?').bind(title, srcUrl).first();
       if (dup1) return json({ ok: true, id: dup1.id, dup: true, msg: '该商品已存在于商品池' });
+      /* v7.22（S-10 收尾）：每平台商品池硬上限（默认 3000 条）——满了不再新增（改已有不受限） */
+      const __capAdd = extGoodsCap(env);
+      if (pid && (await extGoodsCount(env, pid)) >= __capAdd) {
+        return json({ ok: false, msg: '该平台商品池已满（上限 ' + __capAdd + ' 条），请先清理旧商品' }, 409);
+      }
       const descrAdd = String(b.descr || '').slice(0, 1200);
       const buyAdd = String(b.buy_url || '').slice(0, 1200);
       try {
@@ -707,7 +728,7 @@ export async function onRequestPost(context) {
       if (b.title != null) { sets.push('title=?'); binds.push(String(b.title).trim().slice(0, 90)); }
       if (b.cover != null) { sets.push('cover=?'); binds.push(String(b.cover).trim().slice(0, 800)); }
       if (b.src_url != null) { sets.push('src_url=?'); binds.push(String(b.src_url).trim().slice(0, 1200)); }
-      if (b.detail_html != null) { sets.push('detail_html=?'); binds.push(String(b.detail_html).slice(0, 60000)); }
+      if (b.detail_html != null) { sets.push('detail_html=?'); binds.push(String(b.detail_html).slice(0, EXT_DETAIL_HTML_MAX)); }
       if (b.descr != null) { sets.push('descr=?'); binds.push(String(b.descr).slice(0, 1200)); }
       if (b.buy_url != null) { sets.push('buy_url=?'); binds.push(String(b.buy_url).slice(0, 1200)); }
       if (Array.isArray(b.media)) {
@@ -732,7 +753,9 @@ export async function onRequestPost(context) {
       }
       const rows = Array.isArray(b.rows) ? b.rows.slice(0, 500) : [];
       if (!rows.length) return json({ ok: false, msg: '没有可导入的行' }, 400);
-      let added = 0, dup = 0, bad = 0;
+      let added = 0, dup = 0, bad = 0, capped = 0;
+      /* v7.22（S-10 收尾）：每平台上限（默认 3000 条）——超出部分计入 capped、不再新增 */
+      let __roomImp = pid ? Math.max(0, extGoodsCap(env) - (await extGoodsCount(env, pid))) : 1e9;
       for (const r0 of rows) {
         const title = String((r0 && r0.title) || '').trim().slice(0, 90);
         if (!title) { bad++; continue; }
@@ -757,12 +780,13 @@ export async function onRequestPost(context) {
             } catch (eU) {}
             continue;
           }
+          if (__roomImp <= 0) { capped++; continue; }
           await env.DB.prepare('INSERT INTO external_goods (platform_id, platform, src_url, title, cover, created_by) VALUES (?,?,?,?,?,?)')
             .bind(pid, pfName, srcUrl, title, cover, auth0.username).run();
-          added++;
+          added++; __roomImp--;
         } catch (e) { bad++; }
       }
-      return json({ ok: true, added, dup, bad, total: rows.length });
+      return json({ ok: true, added, dup, bad, capped, total: rows.length });
     }
 
     if (op === 'goods.del') {
@@ -953,7 +977,7 @@ export async function ingestGoodsList(env, pf, list, opt) {
   const pid = Number(pf && pf.id) || 0;
   const items = Array.isArray(list) ? list : [];
   const out = {
-    added: 0, dup: 0, seen: 0, missing_marked: 0, auto_hidden: 0, restored: 0,
+    added: 0, capped: 0, dup: 0, seen: 0, missing_marked: 0, auto_hidden: 0, restored: 0,
     partial: false, partial_reason: '', sync_errors: [], alive: 0, matched: 0, via: String(opt.via || '')
   };
   if (!pid || !items.length) return out;
@@ -996,6 +1020,7 @@ export async function ingestGoodsList(env, pf, list, opt) {
   let goneSeen = 0;   /* 本轮「明确标了已下架/已售出」的已存在条目数（盘点时也算有效证据，不当成「没抓全」） */
   const MAX_SCAN = 200;                                        /* 与解析器上限一致 */
   const MAX_ADD = Number(opt.cap) > 0 ? Number(opt.cap) : 120; /* 单轮最多新增条数（沿用原 120 上限） */
+  const __roomP = Math.max(0, extGoodsCap(env) - rows.length); /* v7.22（S-10 收尾）：本平台商品池总余量（上限 3000 条，已满则本轮只更新不新增） */
   const scan = items.slice(0, MAX_SCAN);
 
   for (let i = 0; i < scan.length; i++) {
@@ -1010,7 +1035,7 @@ export async function ingestGoodsList(env, pf, list, opt) {
     const hit = urlRow || titleRow || null;
     const byUrl = !!(urlRow && urlRow === hit);
     const detail = Array.isArray(g.detail) ? g.detail : [];
-    const dHtml = detail.length ? detail.map(function (u) { return '<p><img src="' + u + '"></p>'; }).join('') : '';
+    const dHtml = detail.length ? (detail.map(function (u) { return '<p><img src="' + u + '"></p>'; }).join('').slice(0, EXT_DETAIL_HTML_MAX)) : '';
 
     if (hit) {
       out.dup++;
@@ -1051,7 +1076,7 @@ export async function ingestGoodsList(env, pf, list, opt) {
 
     /* 新增：页面自己写着已下架的（新采到就是下架状态）不入库 */
     if (g.gone) continue;
-    if (out.added >= MAX_ADD) continue;
+    if (out.added >= MAX_ADD || out.added >= __roomP) { out.capped++; continue; }
     let nid = 0;
     const insertSql = 'INSERT INTO external_goods (platform_id, platform, src_url, '
       + (hasSrcKey ? 'src_key, ' : '')

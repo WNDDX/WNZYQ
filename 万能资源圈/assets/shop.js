@@ -421,9 +421,18 @@ var set = function (sel, val) { var m = document.querySelector(sel); if (m && va
 var __ogTitle = p.title ? (String(p.title).trim() + '・资源') : ((DATA.shopName || '万能资源圈') + '・资源');
 set('meta[property="og:title"]', __ogTitle);
 set('meta[name="twitter:title"]', __ogTitle);
-set('meta[name="description"]', p.desc || '');
-set('meta[property="og:description"]', p.desc || '');
-set('meta[name="twitter:description"]', p.desc || '');
+var __ogDesc = '';
+if (p.desc) {
+var __dd = String(p.desc).replace(/\s+/g, ' ').trim().slice(0, 80);
+var __dp = Number(window.__cardPrice ? window.__cardPrice(p) : 0) || 0;
+var __dpt = __dp > 0 ? ('（¥' + (__dp % 1 === 0 ? __dp : __dp.toFixed(2)) + '）') : '';
+__ogDesc = __dd + __dpt;
+}
+if (__ogDesc) {
+set('meta[name="description"]', __ogDesc);
+set('meta[property="og:description"]', __ogDesc);
+set('meta[name="twitter:description"]', __ogDesc);
+}
 var cover = __productCovers(p)[0] || '';
 if (cover) {
 var __absCover = cover;
