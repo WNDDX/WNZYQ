@@ -3448,7 +3448,7 @@ try {
 
 
 try {
-['wnzyq_admin_tab', 'wnzyq_admin_modals', 'wnzyq_extc_state', 'wnzyq_edit_state', 'wnzyq_bind_state', 'wnzyq_stats_ui', 'wnzyq_filter_mem', 'wnzyq_admin_scroll_y'].forEach(function (k) { sessionStorage.removeItem(k); });
+['wnzyq_admin_tab', 'wnzyq_admin_modals', 'wnzyq_extc_state', 'wnzyq_edit_state', 'wnzyq_bind_state', 'wnzyq_stats_ui', 'wnzyq_filter_mem', 'wnzyq_admin_scroll_y', 'wnzyq_modal_ui'].forEach(function (k) { sessionStorage.removeItem(k); });
 ['wnzyq_admin_filter', 'wnzyq_editing_draft', 'wnzyq_variant_draft', 'wnzyq_import_hist'].forEach(function (k) { localStorage.removeItem(k); });
 } catch (eVS) {}
 
