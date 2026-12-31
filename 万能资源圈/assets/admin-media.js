@@ -494,6 +494,30 @@ try { cards[i].setAttribute('contenteditable', 'false'); n++; } catch (e0) { if 
 }
 return n;
 }
+
+function fcCopyLinkText(u) {
+var okMsg = (window.T && window.T('copied')) || '链接已复制';
+var failMsg = '复制失败，请手动复制';
+function done(ok) { toast(ok ? okMsg : failMsg, ok ? 'success' : 'error'); }
+if (typeof window.__copyText === 'function') {
+try { window.__copyText(u).then(done, function () { done(false); }); return; } catch (e0) {}
+}
+function fb() {
+var ok = false;
+try {
+var ta = document.createElement('textarea');
+ta.value = u; ta.style.position = 'fixed'; ta.style.opacity = '0';
+document.body.appendChild(ta); ta.select(); ok = !!document.execCommand('copy');
+document.body.removeChild(ta);
+} catch (e) { ok = false; }
+done(ok);
+}
+try {
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(u).then(function () { done(true); }).catch(fb);
+} else fb();
+} catch (e) { fb(); }
+}
 function bindFileCardManagement(editor) {
 if (!editor || editor.__fileBound) return;
 editor.__fileBound = true;
@@ -535,8 +559,9 @@ if (target.closest('[data-action="copy-link"]')) {
 card = target.closest('.file-card-wrap');
 var a0 = card ? card.querySelector('a[data-dl]') : null;
 var u0 = a0 ? a0.getAttribute('href') : '';
-if (u0 && window.__shareCopyText) window.__shareCopyText(location.origin + u0, '') || window.__shareCopyText(u0, '');
-if (u0) toast(window.T('copied'), 'success'); else toast('文件还没上传', 'info');
+
+if (!u0) toast('这个文件没有地址', 'info');
+else fcCopyLinkText(location.origin + u0);
 e.preventDefault(); e.stopPropagation();
 return;
 }
@@ -608,8 +633,9 @@ return;
 if (target.closest('[data-action="copy-item"]')) {
 row = target.closest('.file-folder-item');
 var key = row ? (row.getAttribute('data-key') || '') : '';
-if (key && window.__shareCopyText) window.__shareCopyText(location.origin + '/files/' + key, '');
-if (key) toast(window.T('copied'), 'success'); else toast('文件还没上传', 'info');
+
+if (!key) toast('这个文件没有地址', 'info');
+else fcCopyLinkText(location.origin + '/files/' + key);
 e.preventDefault(); e.stopPropagation();
 return;
 }

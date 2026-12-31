@@ -1,3 +1,5 @@
+try { window.__wnBooted = true; } catch (eB0) {}
+
 var __C_FAV = '#9C27B0';
 window.__fillHourly = function (raw) {
 
@@ -21,9 +23,9 @@ if (res && res.ok && res.map) { __bindingsCache = res.map; __saveBindingsCache()
 });
 }
 var _bindingsPage = 1;
-function openBindings(v) {
+function openBindings(v, keepPage) {
 _bindingsVariant = v;
-_bindingsPage = 1;
+_bindingsPage = Math.max(1, Number(keepPage) || 1);
 document.getElementById('bindingsTitle').textContent = '资源码详情（' + (v.name || '（未命名）') + '）';
 document.getElementById('bindingsMask').classList.add('open');
 
@@ -152,8 +154,10 @@ tdCode.textContent = m.issue.code;
 tdCode.title = '点击复制该资源码';
 tdCode.onclick = function (ev) {
 if (ev && ev.stopPropagation) ev.stopPropagation();
+
+if (window.__copyCodeValue) { window.__copyCodeValue(m.issue.code); return; }
 var _okc = window.__shareCopyText ? window.__shareCopyText(m.issue.code) : false;
-toast(_okc ? '已复制资源码 ' + m.issue.code : '复制失败', _okc ? 'success' : 'error');
+toast(_okc ? '已复制资源码 ' + m.issue.code : '复制失败，请手动复制', _okc ? 'success' : 'error');
 };
 } else {
 tdCode.style.cssText = 'color:var(--text-faint);font-size:12px;';
@@ -242,7 +246,15 @@ if (_bm && _bm.classList.contains('open')) __syncBindingsHint();
 function refreshBindings(variantId) {
 api('admin/bindings?variant_id=' + variantId).then(function (res) {
 if (!res || !res.ok) {
-if (!__bindingsCache[variantId]) document.getElementById('bindingsRows').innerHTML = '<tr><td colspan="7" style="color:var(--text-faint);">网络没连上，稍后再试</td></tr>';
+if (!__bindingsCache[variantId]) {
+
+var _bb = document.getElementById('bindingsRows');
+if (_bb) {
+_bb.innerHTML = '<tr><td colspan="7" style="color:var(--text-faint);text-align:center;padding:16px 0">网络没连上，稍后再试 <button type="button" class="row-btn" data-bindretry="1">重试</button></td></tr>';
+var _br = _bb.querySelector('[data-bindretry]');
+if (_br) _br.addEventListener('click', function () { refreshBindings(variantId); });
+}
+}
 return;
 }
 __bindingsCache[variantId] = res;
@@ -251,6 +263,42 @@ var _open = document.getElementById('bindingsMask').classList.contains('open');
 if (_open && _bindingsVariant && _bindingsVariant.id === variantId) renderBindings(res);
 });
 }
+
+window.__bindingsSnapshot = function () {
+try {
+var _bm = document.getElementById('bindingsMask');
+if (_bm && _bm.classList && _bm.classList.contains('open') && _bindingsVariant && _bindingsVariant.id) {
+sessionStorage.setItem('wnzyq_bind_state', JSON.stringify({ vid: _bindingsVariant.id, page: _bindingsPage || 1 }));
+} else {
+sessionStorage.removeItem('wnzyq_bind_state');
+}
+} catch (eBS) {}
+};
+window.__bindingsRestore = function () {
+var _rst = null; try { _rst = sessionStorage.getItem('wnzyq_bind_state'); } catch (eB0) {}
+if (!_rst) return false;
+var st = null; try { st = JSON.parse(_rst) || null; } catch (eB1) { st = null; }
+if (!st || !st.vid) { try { sessionStorage.removeItem('wnzyq_bind_state'); } catch (eB2) {} return false; }
+var vid = st.vid, pg = Math.max(1, Number(st.page) || 1), found = null;
+var scan = function () {
+if (found) return;
+try {
+(state.products || []).forEach(function (p) { (p.variants || []).forEach(function (v) { if (v && Number(v.id) === Number(vid)) found = v; }); });
+if (!found && Array.isArray(state.variants)) state.variants.forEach(function (v) { if (v && Number(v.id) === Number(vid)) found = v; });
+} catch (eB3) {}
+};
+scan();
+if (found) { openBindings(found, pg); return true; }
+
+var tries = 0;
+(function waitB() {
+scan();
+if (found) { openBindings(found, Math.max(1, Number(st.page) || 1)); return; }
+if (++tries > 80) { try { sessionStorage.removeItem('wnzyq_bind_state'); } catch (eB4) {} return; }
+setTimeout(waitB, 180);
+})();
+return true;
+};
 
 window.__dropBindingsCache = function (variantId) {
 try {
@@ -763,6 +811,11 @@ if (res && res.ok) __statsCache[d] = { end: _end, res: res };
 });
 }
 function loadStats(startDate, endDate, force, silent) {
+
+try {
+if (!startDate && !endDate && window.__statsCustomPending) { startDate = window.__statsCustomPending.s; endDate = window.__statsCustomPending.e; window.__statsCustomPending = null; }
+if (startDate || endDate) window.__statsLastRange = { s: startDate, e: endDate };
+} catch (eSL) {}
 if (!startDate && !endDate) {
 var _r0 = __statsRangeDays(state.statsDays || 1);
 startDate = _r0.start; endDate = _r0.end;
@@ -800,9 +853,20 @@ _ref = n;
 });
 }
 }
-if (!res.ok) {
+if (!res || !res.ok) {
 __clearAdminSkel(document.getElementById('statRows')); __clearAdminSkel(document.getElementById('statCatRows')); __clearAdminSkel(document.getElementById('statRecentRows'));
-toast(res.msg || '网络没连上，稍后再试', 'error'); return; }
+
+var __sMsg = String((res && res.msg) || '');
+var __sPerm = __sMsg === '该功能未开放' || !!(res && (res._status === 403 || res.code === 'FORBIDDEN'));
+if (!__sPerm) {
+['statRows', 'statCatRows', 'statRecentRows'].forEach(function (__tid) {
+var __tb = document.getElementById(__tid); if (!__tb) return;
+__tb.innerHTML = '<tr><td colspan="9" style="color:var(--text-faint);text-align:center;padding:18px 0">加载失败 <button type="button" class="row-btn" data-statretry="1">重试</button></td></tr>';
+var __rb = __tb.querySelector('[data-statretry]');
+if (__rb) __rb.addEventListener('click', function () { var __rg = window.__statsLastRange || {}; loadStats(__rg.s, __rg.e, 1); });
+});
+}
+toast((res && res.msg) || '网络没连上，稍后再试', 'error'); return; }
 
 window.__statsDetailDenied = (res.detail === false);
 window.__lastFetchTime = Date.now();
@@ -2063,9 +2127,46 @@ bindFieldClear(vName);
 bindFieldClear(vTitle);
 
 state.statsCmpPrev = false;
+
+window.__statsUiSave = function () {
+try {
+var cu = document.getElementById('statCustomBtn');
+var isCustom = !!(cu && cu.classList && cu.classList.contains('active'));
+var o = { cmp: !!state.statsCmpPrev, custom: isCustom };
+if (isCustom) { o.s = (document.getElementById('statStartDate') || {}).value || ''; o.e = (document.getElementById('statEndDate') || {}).value || ''; }
+sessionStorage.setItem('wnzyq_stats_ui', JSON.stringify(o));
+} catch (eSS) {}
+};
+window.__statsUiRestore = function () {
+var s0 = null; try { s0 = sessionStorage.getItem('wnzyq_stats_ui'); } catch (e0) {}
+if (!s0) return;
+var o = null; try { o = JSON.parse(s0) || null; } catch (e1) {}
+if (!o) return;
+if (o.cmp) {
+state.statsCmpPrev = true;
+var cb = document.getElementById('cmpPrevBtn');
+if (cb) {
+cb.classList.add('cmp-on');
+cb.setAttribute('aria-pressed', 'true');
+var lab = cb.querySelector('.btn-lab');
+if (lab) lab.textContent = '显示本期'; else cb.textContent = '显示本期';
+}
+var ll = document.querySelector('.line-legend'); if (ll) ll.classList.add('show-prev');
+}
+if (o.custom && o.s && o.e) {
+var si = document.getElementById('statStartDate'), ei = document.getElementById('statEndDate');
+if (si && ei) {
+si.value = o.s; ei.value = o.e;
+document.querySelectorAll('.time-btn').forEach(function (b) { b.classList.remove('active'); });
+var cu = document.getElementById('statCustomBtn'); if (cu) cu.classList.add('active');
+window.__statsCustomPending = { s: o.s, e: o.e };
+}
+}
+};
 var _cmpBtn = document.getElementById('cmpPrevBtn');
 if (_cmpBtn) _cmpBtn.addEventListener('click', function () {
 state.statsCmpPrev = !state.statsCmpPrev;
+try { if (window.__statsUiSave) window.__statsUiSave(); } catch (eU1) {}
 this.classList.toggle('cmp-on', state.statsCmpPrev);
 this.setAttribute('aria-pressed', state.statsCmpPrev ? 'true' : 'false');
 
@@ -2095,6 +2196,7 @@ this.classList.add('active');
 state.statsDays = Number(this.dataset.days) || 7;
 document.getElementById('statStartDate').value = '';
 document.getElementById('statEndDate').value = '';
+window.__statsCustomPending = null; try { if (window.__statsUiSave) window.__statsUiSave(); } catch (eU2) {}
 
 var _d = state.statsDays;
 var _r = _d === 1 ? (function () { var _td = __bjToday(); return { start: _td, end: _td }; })() : __statsRangeDays(_d);
@@ -2130,6 +2232,7 @@ s = maxStartStr + ' 00:00';
 document.querySelectorAll('.time-btn').forEach(function (b) { b.classList.remove('active'); });
 this.classList.add('active');
 loadStats(s, e);
+window.__statsCustomPending = null; try { if (window.__statsUiSave) window.__statsUiSave(); } catch (eU3) {}
 });
 
 document.getElementById('exportBtn').addEventListener('click', exportAllData);
@@ -2564,8 +2667,15 @@ kit.register(__bc, { discard: __bcClose, stash: __bcClose });
 (function () {
 var cm = window.__ctxMenu; if (!cm) return;
 function __cp(text, msg) {
-if (window.__shareCopyText && window.__shareCopyText(text)) { if (typeof toast === 'function') toast(msg, 'success'); var el = window.__ctxMenuLastHit; if (el && el.classList) { el.classList.add('copy-ok-text'); setTimeout(function(){ el.classList.remove('copy-ok-text'); }, 1500); } }
-else { if (typeof toast === 'function') toast('复制失败', 'error'); }
+
+var t = (text == null) ? '' : String(text);
+if (!t || !t.trim()) { if (typeof toast === 'function') toast('没有可复制的内容', 'info'); return; }
+var done = function (ok) {
+if (ok) { if (typeof toast === 'function') toast(msg, 'success'); var el = window.__ctxMenuLastHit; if (el && el.classList) { el.classList.add('copy-ok-text'); setTimeout(function () { el.classList.remove('copy-ok-text'); }, 1500); } }
+else { if (typeof toast === 'function') toast('复制失败，请手动复制', 'error'); }
+};
+try { if (window.__copyText) { window.__copyText(t).then(done, function () { done(false); }); return; } } catch (e0) { if (window.__silent) window.__silent(e0); }
+done(window.__shareCopyText ? window.__shareCopyText(t) : false);
 }
 function __makeAdminShareUrl(pid) {
 return window.location.origin + '/shop?pid=' + pid;
@@ -2847,7 +2957,7 @@ var leadEl = mask.querySelector('#wnHisLead');
 var __unbusy = function () {
 try { listEl.removeAttribute('aria-busy'); listEl.removeAttribute('aria-hidden'); } catch (eU) {}
 };
-fetch('/api/admin/logs?page=1&size=0&days=30&q=' + encodeURIComponent(kw), { credentials: 'same-origin', cache: 'no-cache' })
+fetch('/api/admin/logs?page=1&size=0&days=30&q=' + encodeURIComponent(kw), { credentials: 'same-origin' })
 .then(function (r) { return r.json(); })
 .then(function (d) {
 if (!d || !d.ok) throw new Error((d && d.msg) || '读取失败');
@@ -3089,7 +3199,7 @@ if (window.toast) window.toast('复制功能还没就绪', 'info');
 items.push({ label: '修改价格', need: 'products.price', fn: function () { __editPriceFn(p); } });
 items.push({ label: '切换状态', need: 'products.online', fn: function () { __toggleOnlineFn(p); } });
 items.push({ sep: true });
-items.push({ label: '复制标题', fn: function () { __cp(p.title || '', '标题已复制'); } });
+items.push({ label: '复制标题', fn: function () { var _tl = String(p.title || '').trim(); if (!_tl) { if (window.toast) window.toast('这条资源没有标题', 'info'); return; } __cp(_tl, '标题已复制'); } });
 items.push({ label: '复制链接', fn: function () { __cp(location.origin + '/shop?pid=' + p.id, '链接已复制'); } });
 
 
@@ -3142,6 +3252,8 @@ if (typeof window.__rotateVariantCode === 'function') { window.__rotateVariantCo
 if (window.toast) window.toast('发码功能还没就绪', 'info');
 } } ],
 [ { label: '复制码值', need: 'products.code', fn: function () {
+
+if (typeof window.__copyCodeValue === 'function') { window.__copyCodeValue(v.resourceCode); return; }
 var cd = String(v.resourceCode || '').trim();
 if (!cd) { if (window.toast) window.toast('这个类型还没有资源码', 'info'); return; }
 if (cd === '●●●●') { if (window.toast) window.toast('这个类型看不到资源码', 'info'); return; }
@@ -3210,6 +3322,36 @@ else if (val.length < 8) { __pvLast = ''; }
 
 (function () {
 var KEY = 'wnzyq_admin_scroll_y';
+
+try {
+var __isReloadPage = false;
+try { var __ns = performance.getEntriesByType && performance.getEntriesByType('navigation'); __isReloadPage = !!(__ns && __ns[0] && __ns[0].type === 'reload'); } catch (eN0) {}
+if (__isReloadPage) {
+window.addEventListener('wnzyq:main-shown', function () {
+var __sy = 0; try { __sy = parseInt(sessionStorage.getItem(KEY) || '0', 10) || 0; } catch (eS0) {}
+if (__sy <= 0) return;
+var __tries = 0;
+var __tryScroll = function () {
+try {
+var __act = document.querySelector('.tab.active');
+var __nm = __act && __act.dataset && __act.dataset.tab;
+var __pn = __nm && document.getElementById('panel-' + __nm);
+var __ready = false;
+if (__pn) {
+var __rows = __pn.querySelectorAll('.product-row:not(.skel), .cat-row:not(.admin-skel), .stat-table tbody tr:not(.admin-skel), .setting-group').length;
+var __skels = __pn.querySelectorAll('.product-row.skel, .cat-row.admin-skel, .stat-table tr.admin-skel, .stat-table tr.skel').length;
+__ready = __rows > 0 && __skels === 0;
+}
+if (__ready) { window.scrollTo(0, __sy); return; }
+if (++__tries > 10) return;
+} catch (eSC) { return; }
+setTimeout(__tryScroll, 120);
+};
+
+setTimeout(__tryScroll, 420);
+});
+}
+} catch (eSR) {}
 var t = null;
 window.addEventListener('scroll', function () {
 if (t) clearTimeout(t);
@@ -3304,7 +3446,13 @@ showLogin();
 window.__adminResetSessionData = function () {
 try {
 
-try { ['wnzyq_admin_tab', 'wnzyq_admin_modals', 'wnzyq_extc_state', 'wnzyq_edit_state'].forEach(function (k) { sessionStorage.removeItem(k); }); } catch (eVS) {}
+
+try {
+['wnzyq_admin_tab', 'wnzyq_admin_modals', 'wnzyq_extc_state', 'wnzyq_edit_state', 'wnzyq_bind_state', 'wnzyq_stats_ui', 'wnzyq_filter_mem', 'wnzyq_admin_scroll_y'].forEach(function (k) { sessionStorage.removeItem(k); });
+['wnzyq_admin_filter', 'wnzyq_editing_draft', 'wnzyq_variant_draft', 'wnzyq_import_hist'].forEach(function (k) { localStorage.removeItem(k); });
+} catch (eVS) {}
+
+try { if (window.__apiCacheClear) window.__apiCacheClear(); window.dispatchEvent(new CustomEvent('wnzyq:api-cache-clear')); } catch (eAC2) {}
 state.products = []; state.categories = [];
 state.statsOverview = null; state.statsOverviewPrev = null;
 state.statsTrend = null; state.statsTrendPrev = null;
@@ -3383,7 +3531,17 @@ if (window.__exitPageEntryMode) window.__exitPageEntryMode();
 window.__adminEntryDone = true;
 if (window.__exitPageEntryMode) window.__exitPageEntryMode();
 });
-try { switchTab('products'); } catch (e) { }
+
+var __initTab = 'products';
+try {
+var __navT = ''; try { var __ne = performance.getEntriesByType && performance.getEntriesByType('navigation'); __navT = (__ne && __ne[0] && __ne[0].type) || ''; } catch (eNT) {}
+if (__navT === 'reload') {
+var __stTab = sessionStorage.getItem('wnzyq_admin_tab');
+if (__stTab === 'products' || __stTab === 'stats' || __stTab === 'categories' || __stTab === 'settings') __initTab = __stTab;
+if (window.__statsUiRestore) { try { window.__statsUiRestore(); } catch (eSU) {} }
+}
+} catch (eIT) {}
+try { switchTab(__initTab); } catch (e) { }
 
 try { window.dispatchEvent(new CustomEvent('wnzyq:main-shown')); } catch (eMS) {}
 }

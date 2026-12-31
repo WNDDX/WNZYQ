@@ -385,9 +385,10 @@ function __btnText(o, k) { var v = __hasKey(o, k) ? __txt(o[k]) : ''; return v |
    三张二维码的出厂值都是空串，所以「还没加载」和「明确没配」在 CONFIG 里长得一模一样 ——
    只能靠这个旗标分开，弹窗才不会把「还没加载」当成「明确没配」直接删掉二维码区（QA 实测：晚到永久消失）。 */
 var __settingsLoaded = false;
-function applySettings(s) {
+/* v7.37（F4）：导航页三键用到的设置字段——落地逻辑只此一份（applySettings 与"首帧先套上次缓存"共用，避免两套口径） */
+var __NAV_SETTING_KEYS = ['contact_url', 'group_url', 'gzh_url', 'contact_qr', 'group_qr', 'gzh_qr', 'group_title', 'gzh_title', 'contact_sub', 'group_sub', 'gzh_sub', 'contact_btn', 'group_btn', 'gzh_btn'];
+function __applyNavFields(s) {
  if (!s) return;
- __settingsLoaded = true; /* v820：设置已落地（从这里开始，空串才算「明确没配」） */
  /* 链接：有键就覆盖（含空串=不跳转） */
  if (__hasKey(s, 'contact_url')) CONFIG.serviceWeixinUrl = __txt(s.contact_url);
  if (__hasKey(s, 'group_url')) CONFIG.groupWeixinUrl = __txt(s.group_url);
@@ -409,6 +410,18 @@ function applySettings(s) {
  CONFIG.btnGroup = __btnText(s, 'group_btn');
  CONFIG.btnGzh = __btnText(s, 'gzh_btn');
  window.__contactQr = CONFIG.serviceQrImg; window.__groupQr = CONFIG.groupQrImg; window.__gzhQr = CONFIG.gzhImg;
+}
+function applySettings(s) {
+ if (!s) return;
+ __settingsLoaded = true; /* v820：设置已落地（从这里开始，空串才算「明确没配」） */
+ __applyNavFields(s);
+ /* v7.37（F4）：把导航页用到的设置字段存一份到 localStorage['wn_nav_settings']（只存上面这 14 个名词/开关字段，不存品牌名/图标等）；
+    下次进页面首帧 applyNavSettings() 之前先按 __applyNavFields 套一遍（不闪出厂名、不闪本该隐藏的键），接口回来再用最新值覆盖并刷新缓存。 */
+ try {
+  var __np = {}, __ni, __nk;
+  for (__ni = 0; __ni < __NAV_SETTING_KEYS.length; __ni++) { __nk = __NAV_SETTING_KEYS[__ni]; if (__hasKey(s, __nk)) __np[__nk] = s[__nk]; }
+  localStorage.setItem('wn_nav_settings', JSON.stringify(__np));
+ } catch (eNS) { if (window.__silent) window.__silent(eNS); }
  /* v712（老板 2026-12-24）：系统名称 + 系统图标——全站唯一入口 window.__applyBrand（ui-common.js）。
     标题 / og / twitter / JSON-LD / 标签页图标 / 首页 logo / h1 全部由它统一改（后缀按 pathname 自动补「・导航」）；
     默认（没配 / 空串）时保持出厂不动。CONFIG.logoImg 同步一份，下拉刷新重拉 logo 也跟着用新图标。 */
@@ -482,7 +495,14 @@ function applyNavSettings() {
  /* ui-common 的客服弹窗默认副标题也跟着设置走（资源页/管理页的客服弹窗都消费这一句） */
  window.__contactSub = CONFIG.tipService;
 }
-applyNavSettings(); /* 先用出厂值刷一次（此时三键文案与 HTML 一致，显隐均为显示） */
+/* v7.37（F4）：首帧先用上次缓存下来的导航设置套一遍（与 applySettings 同一份 __applyNavFields）——
+   后台改过三键名称 / 把某键整键留空时，首帧不再闪出厂名、不再闪出本该隐藏的键；设置接口回来后再用最新值覆盖。
+   读不到/解析失败就按现在行为（出厂值）。 */
+try {
+ var __navCachedRaw = localStorage.getItem('wn_nav_settings');
+ if (__navCachedRaw) { var __navCachedObj = JSON.parse(__navCachedRaw); if (__navCachedObj && typeof __navCachedObj === 'object') __applyNavFields(__navCachedObj); }
+} catch (eNavC) {}
+applyNavSettings(); /* 先刷一次（此时三键文案与 HTML 一致，显隐均为显示；有首帧缓存时已按缓存值） */
 
 // v383：启动拉公开设置，覆盖客服/群聊/公众号讯的名称、副标题、链接与三张二维码（后台【设置信息】改完全站统一生效）
 try {
@@ -564,30 +584,43 @@ window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage,
     （"已复制到剪贴板" / "图片保存失败"）全部静默，用户以为复制没成功。
     两个修点：① ui-common.js 现已挂牌 window.__shareToast；② 本页优先用全站统一 toast 队列
     window.uiToast（ui-common.js 挂牌，位置按顶栏算），再退回 showToast / __shareToast。 */
- function tip(m) {
- if (typeof window.uiToast === 'function') { try { window.uiToast(m, 'info'); return; } catch (e0) {} }
- if (typeof window.showToast === 'function') { window.showToast(m); return; }
+ function tip(m, ty) {
+ if (typeof window.uiToast === 'function') { try { window.uiToast(m, ty || 'info'); return; } catch (e0) {} }
+ if (typeof window.showToast === 'function') { window.showToast(m, ty || 'info'); return; }
  if (window.__shareToast) { try { window.__shareToast(m); } catch (e) {} }
  }
- function cp(t, m) { if (window.__shareCopyText) { try { window.__shareCopyText(t); } catch (e) {} } tip(m || '已复制到剪贴板'); }
- function saveImg(src) {
+ /* v7.37（E6）：公共层"真实结果版"复制 window.__copyText（Promise<boolean>）——原来调 __shareCopyText 但返回值被忽略、
+    恒提示成功（失败当成功）。现等真实结果：成功给 m；失败「复制失败，请手动复制」；空串不复制只给提示。 */
+ function cp(t, m) {
+ var s = String(t == null ? '' : t);
+ if (!s) { tip('没有可复制的内容'); return; }
+ var done = function (ok) { if (ok) tip(m || '已复制到剪贴板'); else tip('复制失败，请手动复制', 'error'); };
  try {
- fetch(src).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) {
- if (!b) { tip('图片保存失败'); return; }
- var u = URL.createObjectURL(b); var a = document.createElement('a');
- a.href = u; a.download = (String(src).split('/').pop() || 'image').split('?')[0] || 'image';
- document.body.appendChild(a); a.click(); a.remove();
- setTimeout(function () { URL.revokeObjectURL(u); }, 3000);
- }).catch(function () { tip('图片保存失败'); });
- } catch (e) { tip('图片保存失败'); }
+  if (typeof window.__copyText === 'function') { window.__copyText(s).then(done, function () { done(false); }); return; }
+  if (window.__shareCopyText) { try { window.__shareCopyText(s); } catch (e) {} }
+  done(true);
+ } catch (e) { done(false); }
+ }
+ /* v7.37（E7）：本地 saveImg 判据比公共 __saveImage 少两道（不看 content-type、不看 blob.size）——
+    删本地实现，统一调公共存图；失败文案随公共层（「图片已失效，保存失败」/「图片保存失败」）。 */
+ function saveImg(src) {
+ if (typeof window.__saveImage === 'function') { window.__saveImage(src); return; }
+ tip('图片保存失败', 'error');
  }
  cm.bind(document.body, 'img', function (img) {
+ /* v7.37（E5）：二维码图（客服/群/公众号二维码）不在这里接管——交给 ui-common 兜底二维码分支（保存码图/复制码图/复制链接/预览大图）；
+    判据与公共层同一份 window.__isQrImg（类名带 qr / alt·title 带"二维码" / 近正方形 data:image/png），没挂牌时退回本地的同口径判断。 */
+ try {
+  if (window.__isQrImg && window.__isQrImg(img)) return [];
+  if (!window.__isQrImg) { var _qc = (typeof img.className === 'string') ? img.className : ''; if (/(^|[\s_-])qr/i.test(_qc) || /qr/i.test(String(img.id || '')) || /二维码/.test(String(img.getAttribute('alt') || '') + String(img.getAttribute('title') || ''))) return []; }
+ } catch (eQ) {}
  var src = img.currentSrc || img.src || '';
  if (!src) return [];
+ /* 顺序与文案对齐全站（shop / ui-common 兜底）：预览大图 / 复制链接（成功「图片地址已复制」）/ 保存图片 */
  return [
- { label: '保存图片', fn: function () { saveImg(src); } },
- { label: '复制链接', fn: function () { cp(src, '图片链接已复制'); } },
- { label: '预览大图', fn: function () { if (window.openLightbox) window.openLightbox(src); } }
+ { label: '预览大图', fn: function () { if (window.openLightbox) window.openLightbox(src); else window.open(src, '_blank'); } },
+ { label: '复制链接', fn: function () { cp(src, '图片地址已复制'); } },
+ { label: '保存图片', fn: function () { saveImg(src); } }
  ];
  });
  /* v7.32（老板 Q9「纯文字行能加就加」+ I11 门户入口）：首页四颗 .btn-item 右键【复制链接】——

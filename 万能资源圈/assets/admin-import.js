@@ -11,6 +11,12 @@ rows += '<div class="sk-line" style="height:13px;width:' + w + ';margin:9px 0"><
 return '<div class="' + (cls || 'extc-loading') + '" aria-busy="true"><div class="skel" aria-hidden="true">' + rows + '</div></div>';
 }
 var esc = window.escapeHtml || function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); };
+function __failRetryHTML(msg) {
+return '<div class="imp-err">' + esc(msg) + ' <button type="button" class="row-btn" data-retry="1" style="margin-left:8px">重试</button></div>';
+}
+function __bindRetry(box, fn) {
+try { var b = box && box.querySelector('[data-retry="1"]'); if (b) b.addEventListener('click', fn); } catch (e) {}
+}
 function catOptions() {
 var cats = (window.state && state.categories) || [];
 return cats.map(function (c) { return c.name; });
@@ -1252,7 +1258,7 @@ try { window.__usReload = renderUsersList; } catch (eReloadUs) {}
 function renderUsersList() {
 var body = document.getElementById('usBody'); if (!body) return;
 fetch('/api/admin/users', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (x) {
-if (!x || !x.ok) { body.innerHTML = '<div class="imp-err">' + esc((x && x.msg) || '加载失败') + '</div>'; return; }
+if (!x || !x.ok) { body.innerHTML = __failRetryHTML((x && x.msg) || '加载失败'); __bindRetry(body, function () { renderUsersList(); }); return; }
 var me = x.me || {}; window.__usMe = me; window.__usList = x.list || [];
 var isSuper = me.role === 'super';
 var list = window.__usList;
@@ -1479,7 +1485,8 @@ else if (ua === 'del') usersDel(u, Number(this.getAttribute('data-n') || 0), Num
 });
 });
 }).catch(function () {
-body.innerHTML = '<div class="imp-err">网络没连上，稍后再试</div>';
+body.innerHTML = __failRetryHTML('网络没连上，稍后再试');
+__bindRetry(body, function () { renderUsersList(); });
 });
 }
 var PM_GROUPS = [
@@ -1813,9 +1820,15 @@ RC.q = String(this.value || '').trim();
 RC.page = 1;
 if (RC.render) RC.render();
 });
+function __rcFail(bodyEl, msg) {
+if (!bodyEl) return;
+bodyEl.innerHTML = __failRetryHTML(msg);
+__bindRetry(bodyEl, function () { if (window.__recycleReload) window.__recycleReload(); else __rcFetch(); });
+if (window.__setBatchDisabled) window.__setBatchDisabled(mask.querySelector('#rcBar'), true);
+}
 function __rcApply(x) {
 var body = mask.querySelector('#rcBody'); if (!body) return;
-if (!x || !x.ok) { body.innerHTML = '<div class="imp-err">服务器忙，稍后再试</div>'; if (window.__setBatchDisabled) window.__setBatchDisabled(mask.querySelector('#rcBar'), true); return; }
+if (!x || !x.ok) { __rcFail(body, '服务器忙，稍后再试'); return; }
 var _kindName = { product: '资源', category: '分类', ann: '公告', account: '账号' };
 var _daysLeft = function (t) {
 var d = new Date(String(t || '').replace('T', ' ').replace('Z', '').replace(' ', 'T') + 'Z');
@@ -1984,7 +1997,7 @@ function __rcFetch(onDone) {
 return fetch('/api/admin/recycle', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (x) {
 __rcApply(x);
 try { if (typeof onDone === 'function') onDone(); } catch (eD) { if (window.__silent) window.__silent(eD); }
-}).catch(function () { var body = mask.querySelector('#rcBody'); if (body) body.innerHTML = '<div class="imp-err">服务器忙，稍后再试</div>'; });
+}).catch(function () { __rcFail(mask.querySelector('#rcBody'), window.T ? window.T('netFail') : '网络没连上，稍后再试'); });
 }
 window.__recycleReload = function () {
 var mm = document.getElementById('recycleMask');
@@ -2164,12 +2177,16 @@ html += '</table>';
 }
 body.innerHTML = html;
 }
+function __vitalsFail(days0) {
+body.innerHTML = __failRetryHTML('读取失败，请稍后再试。');
+__bindRetry(body, function () { load(days0); });
+}
 function load(days) {
 body.innerHTML = __phSkel(6);
 fetch('/api/admin/vitals?days=' + days, { credentials: 'same-origin' })
 .then(function (r) { return r.json(); })
-.then(function (d) { paint(d); })
-.catch(function () { body.innerHTML = '<div class="logs-d-empty">读取失败，请稍后再试。</div>'; });
+.then(function (d) { if (!d || !d.ok) { __vitalsFail(days); return; } paint(d); })
+.catch(function () { __vitalsFail(days); });
 }
 mask.querySelector('#vitalsRange').addEventListener('click', function (e) {
 var b = e.target.closest && e.target.closest('.logs-rbtn');
@@ -2273,14 +2290,21 @@ onPage: function (p) { page = p; load(); }
 });
 } else { _errPager.innerHTML = ''; }
 }
+function errFail(msg) {
+var eb = mask.querySelector('#errBody'); if (!eb) return;
+var sb = mask.querySelector('#errSum'); if (sb) sb.innerHTML = '';
+var ep = mask.querySelector('#errPager'); if (ep) ep.innerHTML = '';
+eb.innerHTML = __failRetryHTML(msg);
+__bindRetry(eb, function () { load(); });
+}
 function load() {
 fetch('/api/admin/errors?days=' + days + '&page=' + page + '&q=' + encodeURIComponent(q), { credentials: 'include' })
 .then(function (r) { return r.json(); })
 .then(function (d) {
-if (!d || !d.ok) { mask.querySelector('#errBody').innerHTML = '<div class="logs-d-empty">读取失败（可能没权限）</div>'; return; }
+if (!d || !d.ok) { errFail('读取失败（可能没权限）'); return; }
 paintSum(d); paint(d);
 })
-.catch(function () { mask.querySelector('#errBody').innerHTML = '<div class="logs-d-empty">网络异常，读取失败</div>'; });
+.catch(function () { errFail('网络异常，读取失败'); });
 }
 mask.querySelector('#errRange').addEventListener('click', function (e) {
 var b = e.target.closest('.logs-rbtn'); if (!b) return;
@@ -2500,10 +2524,13 @@ if (_p0 && window.__logsPagerH > 0) _p0.style.minHeight = window.__logsPagerH + 
 } catch (eRS) { if (window.__silent) window.__silent(eRS); }
 fetch('/api/admin/logs?page=' + page + '&size=20&days=' + days
 + '&q=' + encodeURIComponent(q) + '&who=' + encodeURIComponent(who),
-{ credentials: 'same-origin', cache: 'no-cache' })
+{ credentials: 'same-origin' })
 .then(function (r) { return r.json(); })
 .then(function (d) { if (!d || !d.ok) throw new Error((d && d.msg) || '读取失败'); paint(d); })
-.catch(function (e) { body.innerHTML = '<div class="imp-err">' + esc(e.message || '读取失败，请重试') + '</div>'; });
+.catch(function (e) {
+body.innerHTML = __failRetryHTML(e.message || '读取失败，请重试');
+__bindRetry(body, function () { load(); });
+});
 }
 var rangeEl = mask.querySelector('#logsRange');
 if (rangeEl) rangeEl.addEventListener('click', function (e) {
@@ -2534,7 +2561,7 @@ if (window.__btnBusy) window.__btnBusy(expBtn);
 var back = function () { if (window.__btnIdle) window.__btnIdle(expBtn); };
 fetch('/api/admin/logs?page=1&size=0&days=' + days
 + '&q=' + encodeURIComponent(q) + '&who=' + encodeURIComponent(who),
-{ credentials: 'same-origin', cache: 'no-cache' })
+{ credentials: 'same-origin' })
 .then(function (r) { return r.json(); })
 .then(function (d) {
 if (!d || !d.ok) throw new Error((d && d.msg) || '读取失败');
@@ -2847,18 +2874,25 @@ var cm = window.__ctxMenu;
 function chkCopy(t) {
 t = String(t || '');
 if (!t) return;
+var okMsg = (window.T ? window.T('copied') : '链接已复制');
+var failMsg = '复制失败，请手动复制';
+function done(ok) { if (window.showToast) window.showToast(ok ? okMsg : failMsg, ok ? 'success' : 'error'); }
+if (typeof window.__copyText === 'function') {
+try { window.__copyText(t).then(done, function () { done(false); }); return; } catch (e0) {}
+}
 function fb() {
+var ok = false;
 try {
 var ta = document.createElement('textarea');
 ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
-document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+document.body.appendChild(ta); ta.select(); ok = !!document.execCommand('copy');
 document.body.removeChild(ta);
-if (window.showToast) window.showToast('链接已复制', 'success');
-} catch (e) {}
+} catch (e) { ok = false; }
+done(ok);
 }
 try {
 if (navigator.clipboard && navigator.clipboard.writeText) {
-navigator.clipboard.writeText(t).then(function () { if (window.showToast) window.showToast('链接已复制', 'success'); }).catch(fb);
+navigator.clipboard.writeText(t).then(function () { done(true); }).catch(fb);
 } else fb();
 } catch (e) { fb(); }
 }

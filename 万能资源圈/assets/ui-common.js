@@ -6,7 +6,9 @@ var cache = new Map(); var MAX = 160;
 function clear() { try { cache.clear(); } catch (e) {} }
 window.__apiCacheClear = clear;
 function parseUrl(input) { try { return new URL(typeof input === 'string' ? input : (input && input.url) || '', location.href); } catch (e) { return null; } }
-function skipPath(p) {
+function skipPath(u, method) {
+var p = u.pathname;
+if (p === '/api/cron/collect' && method === 'GET' && u.searchParams.get('op') === 'status') return false;
 return /^\/api\/(health|install|vitals|track)(\/|$)/.test(p)
 || /^\/api\/brand-icon/.test(p)
 || /^\/api\/cron(\/|$)/.test(p)
@@ -22,8 +24,11 @@ if (isApi && method === 'POST' && u.pathname === '/api/admin/external' && init &
 var mm = /"op"\s*:\s*"([^"]+)"/.exec(init.body);
 if (mm && mm[1] === 'goods.list') readPost = String(init.body).replace(/,?"reqId"\s*:\s*"[^"]*"/g, '');
 }
-if (isApi && method !== 'GET' && method !== 'HEAD' && !readPost) { clear(); return orig(input, init); }
-if (!isApi || (method !== 'GET' && !readPost) || skipPath(u.pathname)) return orig(input, init);
+if (isApi && method !== 'GET' && method !== 'HEAD' && !readPost) {
+if (!/^\/api\/(track|vitals|health)(\/|$)/.test(u.pathname)) clear();
+return orig(input, init);
+}
+if (!isApi || (method !== 'GET' && !readPost) || skipPath(u, method)) return orig(input, init);
 if (init && (init.signal || init.cache === 'no-store' || init.cache === 'no-cache' || init.cache === 'reload')) return orig(input, init);
 var key = u.pathname + u.search + (readPost ? '|' + readPost : '');
 if (cache.has(key)) {
@@ -800,6 +805,16 @@ return true;
 return __fallbackCopyText(text);
 }
 window.__shareCopyText = __shareCopy;
+window.__copyText = function (text) {
+text = (text == null) ? '' : String(text);
+function fb() { try { return !!__fallbackCopyText(text); } catch (e) { if (window.__silent) window.__silent(e); return false; } }
+try {
+if (navigator.clipboard && navigator.clipboard.writeText) {
+return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fb(); });
+}
+} catch (e0) { if (window.__silent) window.__silent(e0); }
+return Promise.resolve(fb());
+};
 function __shareToast(msg) {
 try {
 if (typeof window.showToast === 'function') { window.showToast(msg, 'info'); return; }
@@ -2159,16 +2174,30 @@ var items = [];
 if (tag === 'IMG') {
 var src = el.currentSrc || el.src || '';
 if (window.__isQrImg ? window.__isQrImg(el) : !!(el.classList && el.classList.contains('fav-qr-img'))) {
-items.push({ label: '保存码图', fn: function () { var a = document.createElement('a'); a.href = src; a.download = 'qrcode.png'; a.click(); } });
+items.push({ label: '保存码图', fn: function () {
+var done = function (ok) { if (window.showToast) window.showToast(ok ? '图片已保存' : '图片已失效，保存失败', ok ? 'success' : 'error'); };
+try {
+if (!src) { done(false); return; }
+if (/^data:image\//i.test(src)) {
+var a0 = document.createElement('a'); a0.href = src; a0.download = 'qrcode.png'; document.body.appendChild(a0); a0.click(); a0.remove(); done(true); return;
+}
+fetch(src).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); }).then(function (b) {
+if (!b || !b.size) throw new Error('empty'); var u = URL.createObjectURL(b);
+var a1 = document.createElement('a'); a1.href = u; a1.download = 'qrcode.png'; document.body.appendChild(a1); a1.click(); a1.remove();
+setTimeout(function () { URL.revokeObjectURL(u); }, 3000); done(true);
+}).catch(function () { done(false); });
+} catch (e) { done(false); }
+} });
 items.push({ label: '复制码图', fn: function () {
 try {
+if (typeof window.__copyQrImg === 'function') { window.__copyQrImg(src); return; }
 fetch(src).then(function (r) { return r.blob(); }).then(function (b) {
 if (navigator.clipboard && window.ClipboardItem) {
 var o = {}; o[b.type] = b;
 navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.showToast) window.showToast('二维码已复制', 'success'); })
 .catch(function () { if (window.showToast) window.showToast('请长按保存图片', 'info'); });
 } else if (window.showToast) { window.showToast('请长按保存图片', 'info'); }
-}).catch(function () {});
+}).catch(function () { if (window.showToast) window.showToast('复制失败，请长按保存', 'info'); });
 } catch (e) {}
 } });
 items.push({ label: '复制链接', fn: function () {

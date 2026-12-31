@@ -102,7 +102,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <link rel="stylesheet" href="/assets/admin.css">
 <!-- v348 条1：此处原为第二份首屏样式（顶栏另一颜色+60px、底色 #eef3f9），与上方 critical-css 互相覆盖；已合并删除，首屏样式只剩一处 -->
 <style id="auth-pending-css">/* v7.36（老板：刷新时不该闪登录页）会话检查回来前先藏两屏，避免已登录用户刷新时先闪一下登录页 */html.auth-pending #loginView,html.auth-pending #mainView{display:none!important}html.auth-pending body{background:var(--bg,#eef3f9)}</style>
-<script>/* 兜底：主脚本万一没跑起来，4 秒后也把两屏放出来（正常情况 showLogin/showMain 会立即摘掉 auth-pending） */setTimeout(function(){try{document.documentElement.classList.remove("auth-pending");}catch(e){}},4000);</script>
+<script>/* v7.37（A2b）：兜底只在「主脚本确实没启动」时才放出两屏——页面资源已全部加载完（readyState=complete）或卡超过 15 秒，且 window.__wnBooted 仍为假；脚本还在下载/会话检查还在途中时绝不放行，避免先闪登录页。已启动则交 showLogin/showMain 与 admin-data 的 6 秒兜底 */(function(){var t0=Date.now(),done=false;function rv(){if(done||window.__wnBooted)return;try{if(document.readyState==='complete'||Date.now()-t0>15000){done=true;document.documentElement.classList.remove('auth-pending');}}catch(e){}}setTimeout(rv,4000);var iv=setInterval(function(){rv();if(done||window.__wnBooted)clearInterval(iv);},1000);})();</script>
 </head>
 <body><a class="skip-link" href="#mainContent">跳到主要内容</a>
  <!-- ============ 登录视图 ============ -->

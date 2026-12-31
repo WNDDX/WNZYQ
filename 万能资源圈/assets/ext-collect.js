@@ -7,7 +7,8 @@ q: '', status: '', page: 1, pageSize: (window.LIST_PAGE_SIZE || 20),
 pfPage: 1, runsPage: 1,
 runs: [], cats: [],
 goodsTotal: 0, goodsTrunc: false, goodsLimit: 0,
-goodsTotalPages: 1, byPlatform: {}, byId: {}
+goodsTotalPages: 1, byPlatform: {}, byId: {},
+goodsFail: false, pfFail: false
 };
 var esc = window.escapeHtml || function (s) {
 return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -28,6 +29,29 @@ return fetch('/api/' + path, o)
 .catch(function () { return { ok: false, msg: '网络超时或中断，请重试' }; });
 }
 function toast(m, t) { if (window.showToast) window.showToast(m, t || 'info'); }
+function copyToClipboard(t, okMsg) {
+t = String(t == null ? '' : t);
+var failMsg = '复制失败，请手动复制';
+function done(ok) { toast(ok ? okMsg : failMsg, ok ? 'success' : 'error'); }
+if (typeof window.__copyText === 'function') {
+try { window.__copyText(t).then(done, function () { done(false); }); return; } catch (e0) {}
+}
+function fb() {
+var ok = false;
+try {
+var ta = document.createElement('textarea');
+ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+document.body.appendChild(ta); ta.select(); ok = !!document.execCommand('copy');
+document.body.removeChild(ta);
+} catch (e) { ok = false; }
+done(ok);
+}
+try {
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(t).then(function () { done(true); }).catch(fb);
+} else fb();
+} catch (e) { fb(); }
+}
 function bjShort(v) {
 var s = String(v == null ? '' : v); if (!s) return '';
 var d = new Date(s.replace(' ', 'T') + 'Z');
@@ -44,6 +68,10 @@ try { if (window.__syncSelectDisplay) window.__syncSelectDisplay(sel); } catch (
 function empty(title, hint) {
 if (window.__adminEmpty) return window.__adminEmpty(title);
 return '<div class="extc-empty">' + esc(title) + '</div>';
+}
+function failBox() {
+return '<div class="imp-err">' + esc(window.T ? window.T('netFail') : '网络没连上，稍后再试')
++ ' <button type="button" class="row-btn" data-act="reload" style="margin-left:8px">重试</button></div>';
 }
 function phSkel(n) {
 var cnt = n || 4;
@@ -317,18 +345,21 @@ return Promise.all([
 api('admin/external').catch(function () { return { ok: false }; }),
 api('admin/external', { method: 'POST', body: goodsQuery() }).catch(function () { return { ok: false }; })
 ]).then(function (r) {
-if (r[0] && r[0].ok) {
+var okPf = !!(r[0] && r[0].ok), okGoods = !!(r[1] && r[1].ok);
+S.pfFail = !okPf; S.goodsFail = !okGoods;
+if (okPf) {
 S.platforms = r[0].platforms || [];
 S.me = r[0].me || null;
 if (!S.platforms.length) S.hint = '请点击右上角【+ 添加平台】，填写平台名称与商城地址';
 else if (S.curPf && !S.platforms.some(function (p) { return Number(p.id) === Number(S.curPf); })) S.curPf = 0;
 }
-applyGoods(r[1]);
+if (okGoods) applyGoods(r[1]);
 paint();
 });
 }
 function loadGoods() {
 return api('admin/external', { method: 'POST', body: goodsQuery() }).then(function (r) {
+S.goodsFail = !(r && r.ok);
 applyGoods(r);
 paint();
 });
@@ -474,6 +505,7 @@ var truncNote = S.goodsTrunc
 : '';
 var hasFilter = !!(String(S.q || '').trim() || S.status || Number(S.curPf) || 0);
 if (!list.length) {
+if (S.goodsFail) return failBox();
 if (!hasFilter) return empty('该列表暂无采集到的资源', '选一个平台点【采集】一次抓一批；抓不到的点【粘贴】，粘链接或整页内容一条条加');
 return pfNote + head + truncNote + empty('暂无符合条件的资源', '请更换平台、清空关键词，或将状态切回【全部】后重试');
 }
@@ -528,6 +560,7 @@ return '<div class="log-row">' +
 }
 function renderPlatforms() {
 if (!S.platforms.length) {
+if (S.pfFail) return failBox();
 return empty('该列表暂无平台', '点右上【+ 添加平台】，填写平台名称与商城地址（源站查看资源列表的页面）');
 }
 var stp = window.__slicePage(S.platforms, S.pfPage, window.LIST_PAGE_SIZE || 20);
@@ -562,6 +595,7 @@ function onBodyClick(e) {
 var b = e.target.closest ? e.target.closest('[data-act]') : null;
 if (!b) return;
 var act = b.getAttribute('data-act');
+if (act === 'reload') { S.goodsFail = false; S.pfFail = false; loadAll(); return; }
 var card = b.closest('.extc-card');
 var id = card ? Number(card.getAttribute('data-id')) : 0;
 if (act === 'pick') {
@@ -1058,8 +1092,8 @@ var cp = m.querySelector('[data-copy]');
 if (!cp) return;
 cp.addEventListener('click', function () {
 var t = this.getAttribute('data-copy');
-try { navigator.clipboard.writeText(t); toast('链接已经复制', 'success'); }
-catch (e) { try { var i = document.createElement('textarea'); i.value = t; document.body.appendChild(i); i.select(); document.execCommand('copy'); i.remove(); toast('链接已经复制', 'success'); } catch (e2) { toast('复制失败，手动选中吧', 'error'); } }
+if (!t) return;
+copyToClipboard(t, window.T ? window.T('copied') : '链接已复制');
 });
 }
 function paintSee(g) {
@@ -1363,19 +1397,7 @@ var cm = window.__ctxMenu; if (!cm) return;
 function copyText(t, okMsg, emptyMsg) {
 t = String(t || '');
 if (!t) { toast(emptyMsg, 'info'); return; }
-function fb() {
-try {
-var ta = document.createElement('textarea');
-ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
-document.body.appendChild(ta); ta.select(); document.execCommand('copy');
-document.body.removeChild(ta); toast(okMsg, 'success');
-} catch (e) { toast(emptyMsg, 'error'); }
-}
-try {
-if (navigator.clipboard && navigator.clipboard.writeText) {
-navigator.clipboard.writeText(t).then(function () { toast(okMsg, 'success'); }).catch(fb);
-} else fb();
-} catch (e) { fb(); }
+copyToClipboard(t, okMsg);
 }
 function clickAct(row, act) {
 var b = row.querySelector('[data-act="' + act + '"]');
