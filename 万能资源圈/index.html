@@ -104,8 +104,8 @@ body{
  border-radius: 50%;
  margin: 0 auto;
  position: relative;
- overflow: hidden;
- opacity: 0; /* 进场前整体隐藏：边框/背景/图片同步进场 */
+  overflow: hidden;
+  opacity: 1; /* v7.38（F6）：首帧就显示容器底色（上面 background:var(--bg-light) 的圆）当占位——原来 opacity:0 要等图片 onload/onerror 才显形，图慢/失败时左上角空白最长约 3 秒；图片到位时 logo-enter 进场动画照旧播 */
  /* v333 修：此处原本用 JS 的 // 注释，CSS 遇到 // 会一直丢弃到下一个分号，把下面那行 transition 一起吞掉（logo 按压/悬浮不再有过渡动画）。改成标准 CSS 注释后恢复正常 */
  /* v310（用户 10-05 14:25）：差异→统一口径。A1 logo 边框统一走 var(--card-bg) */
  border: 3px solid var(--card-bg); box-sizing: border-box; box-shadow: var(--avatar-shadow), 0 0 36px rgba(255,255,255,0.16);
@@ -262,7 +262,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
  <svg class="icon-svg btn-ico" style="display:block" viewBox="0 0 24 24" fill="white" aria-hidden="true">
  <path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z" />
  </svg>
- <span class="btn-txt btn-lab" data-contrast-skip="nav-brand-4color">获取资源<span class="btn-sub" id="subRes" data-contrast-skip="brand-orange"></span></span><!-- v400 条11：HTML 初始文案清空（v387 只做了 JS 侧），网慢时不再闪现【优质资源聚合平台】；SEO 描述保留在 og/twitter meta --><!-- v701：属性挂在本级 .btn-txt 上（扫描命中的是它），原来只挂在空的子 span #subRes 上，等于没挂 -->
+ <span class="btn-txt btn-lab" data-contrast-skip="nav-brand-4color">获取资源<span class="btn-sub" id="subRes" data-contrast-skip="brand-orange" style="visibility:visible">共 <span id="resTotal" data-contrast-skip="brand-orange"></span> 个资源</span></span><!-- v400 条11：HTML 初始文案清空（v387 只做了 JS 侧），网慢时不再闪现【优质资源聚合平台】；SEO 描述保留在 og/twitter meta --><!-- v7.38（F5）：整句「共 个资源」写进初始 HTML（数字位留空）并首帧可见——原来空着等脚本执行后才整句冒出，键宽/行会跳一下；现在脚本只填数字 --><!-- v701：属性挂在本级 .btn-txt 上（扫描命中的是它），原来只挂在空的子 span #subRes 上，等于没挂 -->
  </button>
 
  <button class="btn-item btn-green" id="btnService" onclick="openService()">
@@ -330,8 +330,8 @@ const CONFIG = {
  btnService: BTN_DEFAULTS.contact_btn,
  btnGroup: BTN_DEFAULTS.group_btn,
  btnGzh: BTN_DEFAULTS.gzh_btn,
- maxRetry: 3,
- retryDelay: 1000
+  maxRetry: 2, /* v7.38（F6）：3 次×1000ms → 2 次×600ms：图片失败/极慢时最快 ~1 秒落到感叹号占位（不再最坏 ~3 秒空白）；不改图、不改尺寸 */
+  retryDelay: 600
 };
 const dom = {
  logoImage: document.getElementById('logoImage'),
@@ -672,12 +672,10 @@ window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage,
  失败/超时→留空（v387 用户指令：去掉【优质资源聚合平台】加载文案）；6 秒超时兜底保留 -->
  <script>
  (function () {
- function setSubHtml(html) {
- var el = document.getElementById('subRes');
- if (el) { el.innerHTML = html; el.style.visibility = 'visible'; } /* v416 条5：填充后显示 */
- }
- /* v436b（老板拍板）：【共 个资源】四字跟【获取资源】键文字同帧出现（数字留位），数字等接口回来再填——不再是接口回来才整句冒出 */
- setSubHtml('共 <span id="resTotal" data-contrast-skip="brand-orange"></span> 个资源');
+ /* v7.38（F5）：「共 N 个资源」整句已在初始 HTML 里写好（数字位 #resTotal 留空、首帧即显示）——
+    这里不再整句重写（原来 setSubHtml('共 <span id="resTotal"></span> 个资源') 是脚本跑到这里才把整句塞进去，
+    首帧之后突然冒出整句 → 键宽/行高跳一下）；只保证可见，等接口回来填数字（countUp 动效保留）。 */
+ try { var __subEl = document.getElementById('subRes'); if (__subEl) __subEl.style.visibility = 'visible'; } catch (eSub) {}
  function fetchTotal() {
  try {
  var ctrl = ('AbortController' in window) ? new AbortController() : null;

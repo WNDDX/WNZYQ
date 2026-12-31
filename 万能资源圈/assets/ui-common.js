@@ -19,10 +19,10 @@ var u = parseUrl(input);
 if (!u || u.origin !== location.origin) return orig(input, init);
 var method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
 var isApi = /^\/api\//.test(u.pathname);
-var readPost = '';
+var readPost = '', readOp = '';
 if (isApi && method === 'POST' && u.pathname === '/api/admin/external' && init && typeof init.body === 'string') {
 var mm = /"op"\s*:\s*"([^"]+)"/.exec(init.body);
-if (mm && mm[1] === 'goods.list') readPost = String(init.body).replace(/,?"reqId"\s*:\s*"[^"]*"/g, '');
+if (mm && (mm[1] === 'goods.list' || mm[1] === 'find.one')) { readOp = mm[1]; readPost = String(init.body).replace(/,?"reqId"\s*:\s*"[^"]*"/g, ''); }
 }
 if (isApi && method !== 'GET' && method !== 'HEAD' && !readPost) {
 var noClear = /^\/api\/(track|vitals|health|error)(\/|$)/.test(u.pathname) || u.pathname === '/api/fav/space/init';
@@ -43,6 +43,7 @@ var ct = (res.headers && res.headers.get('content-type')) || '';
 if (ct.indexOf('json') === -1) return res;
 var meta = { status: res.status, statusText: res.statusText, headers: Array.from(res.headers.entries()) };
 return res.clone().text().then(function (txt) {
+if (readOp === 'find.one' && /^\s*\{\s*"ok"\s*:\s*false/.test(txt)) return new Response(txt, { status: meta.status, statusText: meta.statusText, headers: new Headers(meta.headers) });
 if (cache.size >= MAX) { var k0 = cache.keys().next().value; cache.delete(k0); }
 cache.set(key, { body: txt, status: meta.status, statusText: meta.statusText, headers: meta.headers });
 return new Response(txt, { status: meta.status, statusText: meta.statusText, headers: new Headers(meta.headers) });
@@ -131,6 +132,7 @@ box.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" st
 + '<symbol id="wn-ico-ol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h11"/><path d="M10 12h11"/><path d="M10 18h11"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></symbol>'
 + '<symbol id="wn-ico-dot" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/></symbol>'
 + '</svg>';
+try { Array.prototype.slice.call(box.querySelectorAll('symbol')).forEach(function (s) { if (document.getElementById(s.id)) s.parentNode.removeChild(s); }); } catch (eS) {}
 host.insertBefore(box, host.firstChild);
 } catch (e) {}
 })();

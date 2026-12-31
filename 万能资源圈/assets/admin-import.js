@@ -1272,6 +1272,28 @@ scopes.push('— 资源码：' + (p.codeScope === 'all' ? '全部可见' : '授�
 return { n: items.length, items: items, scopes: scopes };
 }
 try { window.__usReload = renderUsersList; } catch (eReloadUs) {}
+window.__usTagsOpen = window.__usTagsOpen || {};
+function __usUiLoad() {
+if (window.__usUiLoaded) return;
+window.__usUiLoaded = true;
+try {
+var seg = __modalUiGet('users') || {};
+window.__usCollapsed = window.__usCollapsed || {};
+if (Array.isArray(seg.expanded)) seg.expanded.forEach(function (x) { var n = Number(x); if (!isNaN(n)) window.__usCollapsed[n] = false; });
+if (Array.isArray(seg.tagsOpen)) seg.tagsOpen.forEach(function (x) { var n = Number(x); if (!isNaN(n)) window.__usTagsOpen[n] = 1; });
+if (seg.page) window.__usPage = Math.max(1, Number(seg.page) || 1);
+} catch (e) {}
+}
+function __usUiPersist() {
+try {
+var ex = [], tg = [];
+var col = window.__usCollapsed || {};
+Object.keys(col).forEach(function (k) { if (col[k] === false) ex.push(Number(k)); });
+var tops = window.__usTagsOpen || {};
+Object.keys(tops).forEach(function (k) { if (tops[k]) tg.push(Number(k)); });
+__modalUiSave('users', { expanded: ex, tagsOpen: tg, page: Math.max(1, Number(window.__usPage) || 1) });
+} catch (e) {}
+}
 function renderUsersList() {
 var body = document.getElementById('usBody'); if (!body) return;
 fetch('/api/admin/users', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (x) {
@@ -1306,6 +1328,7 @@ walk(u.id, depth + 1);
 })(0, 0);
 list.forEach(function (u) { if (!seen[u.id]) { seen[u.id] = 1; order.push({ u: u, depth: 0 }); } });
 window.__usCollapsed = window.__usCollapsed || {};
+__usUiLoad();
 var __usPage = 1, __usPages = 1, __usTotal = order.length;
 var __usSize = window.LIST_PAGE_SIZE || 20;
 var __shown = order;
@@ -1407,7 +1430,7 @@ var pg = document.getElementById('usPager');
 if (pg && window.buildUniPager) {
 window.buildUniPager(pg, {
 page: __usPage, totalPages: __usPages, total: __usTotal, unit: '个',
-onPage: function (p8) { window.__usPage = p8; renderUsersList(); }
+onPage: function (p8) { window.__usPage = p8; __usUiPersist(); renderUsersList(); }
 });
 }
 })();
@@ -1446,7 +1469,7 @@ body.querySelectorAll('[data-fold]').forEach(function (b) {
 b.addEventListener('click', function () {
 var id = Number(this.getAttribute('data-fold'));
 var wasCollapsed = window.__usCollapsed[id] !== false;
-window.__usCollapsed[id] = !wasCollapsed;
+window.__usCollapsed[id] = !wasCollapsed; __usUiPersist();
 this.classList.toggle('collapsed', !wasCollapsed);
 this.setAttribute('aria-expanded', wasCollapsed ? 'true' : 'false');
 applyFold();
@@ -1460,6 +1483,12 @@ bx.classList.remove('is-clipped');
 var f0 = bx.querySelector('.u-tagfold');
 if (f0) f0.classList.add('is-leaf');
 }
+var _tbId = Number(bx.getAttribute('data-tagbox'));
+if (_tbId && window.__usTagsOpen[_tbId]) {
+bx.classList.remove('is-clipped');
+var f1 = bx.querySelector('.u-tagfold');
+if (f1) { f1.classList.add('open'); f1.setAttribute('aria-expanded', 'true'); }
+}
 });
 body.querySelectorAll('[data-tagfold]').forEach(function (b) {
 b.addEventListener('click', function (ev) {
@@ -1469,6 +1498,7 @@ var tg = box ? box.querySelector('.u-tags') : null;
 var clipped = !(box && box.classList.contains('is-clipped'));
 this.classList.toggle('open', !clipped);
 this.setAttribute('aria-expanded', clipped ? 'false' : 'true');
+try { var _tgId = Number(this.getAttribute('data-tagfold')); if (!isNaN(_tgId)) { if (!clipped) window.__usTagsOpen[_tgId] = 1; else delete window.__usTagsOpen[_tgId]; __usUiPersist(); } } catch (eTG) {}
 if (tg && window.__foldAnim) {
 var _tagCloseH = 0;
 try {

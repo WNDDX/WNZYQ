@@ -82,7 +82,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
 <!-- v348 条1：此处原为第二份首屏样式（顶栏另一颜色+60px、底色 #eef3f9），与上方 critical-css 互相覆盖；已合并删除，首屏样式只剩一处 -->
 </head>
 
-<body><a class="skip-link" href="#productGrid">跳到主要内容</a><!-- v346 条70：跳到主内容区（本页主内容是资源网格 #productGrid） -->
+<body><svg id="wn-sprite-pre" xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false"><symbol id="wn-ico-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="wn-ico-xc" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="var(--sc-bg)"/><path d="M6.8 6.8l6.4 6.4M13.2 6.8l-6.4 6.4" fill="none" stroke="var(--sc-x)" stroke-width="1.7" stroke-linecap="round"/></symbol><symbol id="wn-ico-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol></svg><!-- v7.38（F2）：首帧要用的 3 个图标 symbol 内联（内容与 ui-common.js 图标符号库逐字一致）——不再等 ui-common.js defer 注入后图标才出现。⚠ 需 ui-common 的雪碧图注入跳过"页面里已存在的同名 symbol"（见报告），否则会出现同名 id 两份 --><a class="skip-link" href="#productGrid">跳到主要内容</a><!-- v346 条70：跳到主内容区（本页主内容是资源网格 #productGrid） -->
 
  <!-- v392-4：下拉刷新 DOM 已删——手势与胶囊 UI 收归 motion.js 四页唯一源 -->
  <!-- ============ 顶部栏 ============ -->
@@ -207,8 +207,9 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <!-- R255：首屏骨架内嵌 HTML，页面一打开立即显示，JS 数据到达后逐条渐变成真卡 -->
  <main class="product-grid" id="productGrid">
  <script>/* v758（老板：列表模式下骨架还是网格）：首屏静态骨架也要跟随上次的视图模式。
-   这一行必须在骨架渲染之前执行，否则用户会先看到网格骨架、JS 到位后才跳成列表。 */
- try{if((localStorage.getItem("wnzyq_shop_view")||"list")==="list")document.getElementById("productGrid").classList.add("list-view");}catch(e){}
+   这一行必须在骨架渲染之前执行，否则用户会先看到网格骨架、JS 到位后才跳成列表。
+   v7.38（A6）：URL ?view= 优先（与 shop.js 的 currentView 初值同口径）。 */
+ try{var _vqP=(new URLSearchParams(location.search)).get("view");if((_vqP||localStorage.getItem("wnzyq_shop_view")||"list")==="list")document.getElementById("productGrid").classList.add("list-view");}catch(e){}
  </script>
  <div class="product-card card-skeleton" aria-hidden="true"><div class="sk-img"></div><div class="card-body"><div class="sk-line w70"></div><div class="sk-line w95"></div></div></div>
  <div class="product-card card-skeleton" aria-hidden="true"><div class="sk-img"></div><div class="card-body"><div class="sk-line w70"></div><div class="sk-line w95"></div></div></div>
@@ -231,6 +232,24 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="product-card card-skeleton" aria-hidden="true"><div class="sk-img"></div><div class="card-body"><div class="sk-line w70"></div><div class="sk-line w95"></div></div></div>
  <div class="product-card card-skeleton" aria-hidden="true"><div class="sk-img"></div><div class="card-body"><div class="sk-line w70"></div><div class="sk-line w95"></div></div></div>
  </main>
+ <script>/* v7.38（F1）：首帧静态骨架条数贴近真实——本段必须放在 20 张静态骨架【之后】（放前面时骨架还没解析出来，摘不掉；实测踩到）。
+ 刷新时按"骨架提示"（wnzyq_skel_hint，与 shop.js __skelCount 第④级同一份数据、同一个 ctx 算法 cat:0:kw）把多出来的静态骨架卡先摘掉
+ （只减不增；无提示 / ctx 不匹配 / 带深链参数时不猜、保持 20 张原样）。defer 的 shop.js 到位后 renderSkeleton() 仍按 __skelCount()
+ 重画，两边条数一致 → 不再出现"先 20 张、数据到了缩成 15 条"的高度跳变。 */
+ (function(){try{
+  if (/[?&](cid|sub|kw|pid|fav|favcode)=/.test(location.search||'')) return;
+  var _nv=performance.getEntriesByType&&performance.getEntriesByType('navigation');
+  if(!(_nv&&_nv[0]&&_nv[0].type==='reload')) return;
+  var _cat=Number(localStorage.getItem('wnzyq_shop_category')||0)||0;
+  var _kw=String(localStorage.getItem('wnzyq_shop_search')||'').trim();
+  var _h=JSON.parse(localStorage.getItem('wnzyq_skel_hint')||'null');
+  if(!_h||_h.k!==(_cat+':0:'+_kw)||!(_h.t>0)||(Date.now()-(_h.at||0))>=604800000) return;
+  var _want=Math.min(20,Number(_h.t)||20);
+  var _g=document.getElementById('productGrid'); if(!_g) return;
+  var _sk=_g.querySelectorAll('.card-skeleton');
+  for(var _i=_want;_i<_sk.length;_i++){ if(_sk[_i].parentNode) _sk[_i].parentNode.removeChild(_sk[_i]); }
+ }catch(e){}})();
+ </script>
  <div class="empty-tip" id="emptyTip">
  <div class="empty-icon"><svg viewBox="0 0 24 24" width="48" height="48" fill="currentColor" aria-hidden="true"><path d="M12 2 3 6.8v10.4L12 22l9-4.8V6.8L12 2zm7.5 5.3L12 10.9 4.5 7.3 12 3.3l7.5 4zM5 9l6.2 3.3v8.1L5 17.1V9zm8.8 11.4v-8.1L20 9v8.1l-6.2 3.3z"/></svg></div> <!-- R285 条18：文字表情换固定 SVG -->
  <div class="empty-title" id="emptyTitle">该分类暂无资源</div>

@@ -961,15 +961,21 @@ var _m = (res && res.msg) || '';
 if (!silent && _m !== '该功能未开放') toast(_m || window.T('netFail'), 'error');
 return;
 }
+
+var __prevProdSig = (window.__plCachePainted && state.products && state.products.length && typeof __adminDataSig === 'function') ? __adminDataSig(state.products) : '';
+var __prevCatSig = (window.__catCachePainted && state.categories && state.categories.length && typeof __adminCatSig === 'function') ? __adminCatSig(state.categories) : '';
+var __skipProdRender = false, __skipCatRender = false;
 if (res.products) {
 state.products = res.products.list || [];
 state.totalProducts = res.products.total || 0;
 state.totalProductPages = res.products.total_pages || 1;
 state.currentProductPage = res.products.page || 1;
 state._backendPaged = true;
+__skipProdRender = !!(__prevProdSig && __adminDataSig(state.products) === __prevProdSig);
 }
 if (res.categories) {
 state.categories = res.categories;
+__skipCatRender = !!(__prevCatSig && typeof __adminCatSig === 'function' && __adminCatSig(state.categories) === __prevCatSig);
 }
 if (res.settings) {
 state.settings = res.settings;
@@ -1010,8 +1016,8 @@ renderStatCards(state.statsOverview, state.statsCmpPrev ? state.statsOverviewPre
 }
 state._homeVersion = res.version || '';
 __saveAdminState();
-renderProducts();
-renderCategories(state.categories);
+if (!__skipProdRender) renderProducts();
+if (!__skipCatRender) renderCategories(state.categories);
 refreshCatCnts();
 if (state.settings) {
 _safe(function () { if (window.__infoApply) window.__infoApply(state.settings); document.getElementById('annMode').value = state.settings.announcement_mode || 'always'; syncSelectDisplay(document.getElementById('annMode')); if (window.__annModeHint) window.__annModeHint(); });
@@ -1403,9 +1409,55 @@ if (c.parent_id !== 0 && !out.find(function (x) { return x.id === c.id; })) out.
 });
 return out;
 }
+
+var __CAT_OPEN_KEY = 'wnzyq_cat_open', __CAT_SEL_KEY = 'wnzyq_cat_sel';
+window.__catUiRestored = false;
+function __catUiRestore() {
+if (window.__catUiRestored) return;
+var cats = state.categories || [];
+if (!cats.length) return;
+try {
+var raw = sessionStorage.getItem(__CAT_OPEN_KEY);
+if (raw !== null) {
+var arr = JSON.parse(raw);
+if (Array.isArray(arr)) {
+var openMap = {};
+arr.forEach(function (x) { var n = Number(x); if (!isNaN(n)) openMap[n] = 1; });
+cats.forEach(function (c) { if (Number(c.parent_id) === 0 && Number(c.id) !== 0) state.catExpanded[c.id] = !!openMap[Number(c.id)]; });
+}
+}
+var raw2 = sessionStorage.getItem(__CAT_SEL_KEY);
+if (raw2 !== null) {
+var arr2 = JSON.parse(raw2);
+if (Array.isArray(arr2)) {
+state.catSelected = {};
+arr2.forEach(function (x) { var n = Number(x); if (!isNaN(n)) state.catSelected[n] = true; });
+}
+}
+} catch (e) {}
+window.__catUiRestored = true;
+}
+function __catOpenSave() {
+try {
+var arr = [];
+(state.categories || []).forEach(function (c) {
+if (Number(c.parent_id) === 0 && Number(c.id) !== 0 && state.catExpanded[c.id] !== false) arr.push(Number(c.id));
+});
+sessionStorage.setItem(__CAT_OPEN_KEY, JSON.stringify(arr));
+} catch (e) {}
+}
+function __catSelSave() {
+try {
+var arr = [];
+var m = state.catSelected || {};
+Object.keys(m).forEach(function (k) { if (m[k]) arr.push(Number(k)); });
+sessionStorage.setItem(__CAT_SEL_KEY, JSON.stringify(arr));
+} catch (e) {}
+}
 function renderCategories(list) {
 
 list = list || state.categories || [];
+__catUiRestore();
 
 var box = document.getElementById('catList'); var _minH = box.offsetHeight; if (_minH > 0) box.style.minHeight = _minH + 'px';
 
@@ -1551,7 +1603,7 @@ cb.className = 'cat-check';
 cb.setAttribute('aria-label', '选择分类：' + String(c.name || ''));
 cb.dataset.id = c.id;
 cb.style.cssText = 'width:20px;height:20px;cursor:pointer;flex-shrink:0;accent-color:var(--blue1);';
-cb.checked = !!state.catSelected[c.id]; cb.addEventListener('change', function () { state.catSelected[c.id] = this.checked; updateCatBatchBar(); });
+cb.checked = !!state.catSelected[c.id]; cb.addEventListener('change', function () { state.catSelected[c.id] = this.checked; updateCatBatchBar(); __catSelSave(); });
 row.appendChild(cb); } else { var _cbp = document.createElement('span'); _cbp.style.cssText = 'width:20px;flex-shrink:0;'; _cbp.setAttribute('aria-hidden', 'true'); row.appendChild(_cbp); }
 }
 
@@ -1587,7 +1639,7 @@ toggleBtn.addEventListener('click', function (e) {
 e.stopPropagation();
 if (!hasChildren) return;
 state.catExpanded[c.id] = state.catExpanded[c.id] === false ? true : false;
-var subRows = box.querySelectorAll('.cat-row[data-parent-id="' + c.id + '"]'); subRows.forEach(function (sr) { sr.style.display = state.catExpanded[c.id] ? '' : 'none'; }); toggleBtn.style.transform = state.catExpanded[c.id] === false ? 'rotate(-90deg)' : 'rotate(0deg)'; toggleBtn.title = '展开或收起';
+var subRows = box.querySelectorAll('.cat-row[data-parent-id="' + c.id + '"]'); subRows.forEach(function (sr) { sr.style.display = state.catExpanded[c.id] ? '' : 'none'; }); toggleBtn.style.transform = state.catExpanded[c.id] === false ? 'rotate(-90deg)' : 'rotate(0deg)'; toggleBtn.title = '展开或收起'; __catOpenSave();
 });
 row.appendChild(toggleBtn);
 }
@@ -1747,10 +1799,11 @@ onPage: function (p6) { window.__catPage = p6; renderCategories(list); }
 });
 }
 }
-}
 
+try { if (Object.keys(state.catSelected || {}).some(function (k) { return state.catSelected[k]; })) updateCatBatchBar(); } catch (eCB0) {}
+}
 setTimeout(function () { var _cb = document.getElementById('catList'); if (_cb) { _cb.classList.remove('prod-fade'); void _cb.offsetWidth; _cb.classList.add('prod-fade'); } }, 10);
-document.getElementById('addCatBtn').addEventListener('click', function () { openCatEdit(null); }); document.getElementById('catSelectAll').addEventListener('change', function () { var on = this.checked; document.querySelectorAll('.cat-check').forEach(function (cb) { cb.checked = on; state.catSelected[Number(cb.dataset.id)] = on; }); updateCatBatchBar(); });
+document.getElementById('addCatBtn').addEventListener('click', function () { openCatEdit(null); }); document.getElementById('catSelectAll').addEventListener('change', function () { var on = this.checked; document.querySelectorAll('.cat-check').forEach(function (cb) { cb.checked = on; state.catSelected[Number(cb.dataset.id)] = on; }); updateCatBatchBar(); __catSelSave(); });
 
 function updateCatBatchBar() {
 var checks = document.querySelectorAll('.cat-check:checked');
@@ -1774,7 +1827,7 @@ if (!cb) { say('这条分类没有勾选框', 'info'); return false; }
 if (!cb.checked) {
 cb.checked = true;
 try { cb.dispatchEvent(new Event('change', { bubbles: true })); }
-catch (e0) { try { state.catSelected[id] = true; updateCatBatchBar(); } catch (e1) { if (window.__silent) window.__silent(e1); } }
+catch (e0) { try { state.catSelected[id] = true; updateCatBatchBar(); __catSelSave(); } catch (e1) { if (window.__silent) window.__silent(e1); } }
 } else {
 updateCatBatchBar();
 }
@@ -1803,7 +1856,7 @@ batchCatAction(ids, 'delete', closeConfirm);
 });
 });
 document.getElementById('catBatchCancel').addEventListener('click', function () {
-document.querySelectorAll('.cat-check:checked').forEach(function (cb) { cb.checked = false; state.catSelected[Number(cb.dataset.id)] = false; });
+document.querySelectorAll('.cat-check:checked').forEach(function (cb) { cb.checked = false; state.catSelected[Number(cb.dataset.id)] = false; }); __catSelSave();
 updateCatBatchBar();
 });
 function batchCatAction(ids, action, closeConfirm) {
@@ -3448,12 +3501,12 @@ try {
 
 
 try {
-['wnzyq_admin_tab', 'wnzyq_admin_modals', 'wnzyq_extc_state', 'wnzyq_edit_state', 'wnzyq_bind_state', 'wnzyq_stats_ui', 'wnzyq_filter_mem', 'wnzyq_admin_scroll_y', 'wnzyq_modal_ui'].forEach(function (k) { sessionStorage.removeItem(k); });
+['wnzyq_admin_tab', 'wnzyq_admin_modals', 'wnzyq_extc_state', 'wnzyq_edit_state', 'wnzyq_bind_state', 'wnzyq_stats_ui', 'wnzyq_filter_mem', 'wnzyq_admin_scroll_y', 'wnzyq_modal_ui', 'wnzyq_cat_open', 'wnzyq_cat_sel'].forEach(function (k) { sessionStorage.removeItem(k); });
 ['wnzyq_admin_filter', 'wnzyq_editing_draft', 'wnzyq_variant_draft', 'wnzyq_import_hist'].forEach(function (k) { localStorage.removeItem(k); });
 } catch (eVS) {}
 
 try { if (window.__apiCacheClear) window.__apiCacheClear(); window.dispatchEvent(new CustomEvent('wnzyq:api-cache-clear')); } catch (eAC2) {}
-state.products = []; state.categories = [];
+state.products = []; state.categories = []; state.catExpanded = {}; state.catSelected = {}; try { window.__catUiRestored = false; window.__usUiLoaded = false; window.__usTagsOpen = {}; window.__usPage = 1; window.__usCollapsed = {}; } catch (eCU0) {}
 state.statsOverview = null; state.statsOverviewPrev = null;
 state.statsTrend = null; state.statsTrendPrev = null;
 state.statByProduct = null; state.statByCategory = null; state.statRecent = null;
@@ -3517,8 +3570,8 @@ state._backendPaged = true;
 var _sd = state.statsDays || 1;
 __statsCache[_sd] = { end: __bjToday(), res: { ok: true, overview: state.statsOverview, overview_prev: state.statsOverviewPrev, trend: state.statsTrend, trend_prev: state.statsTrendPrev, byProduct: state.statByProduct, byCategory: state.statByCategory, recent: state.statRecent } };
 __loadBindingsCache();
-_safe(function () { renderProducts(); });
-_safe(function () { renderCategories(state.categories); });
+_safe(function () { renderProducts(); window.__plCachePainted = document.querySelectorAll('#productList .product-row:not(.skel)').length > 0; });
+_safe(function () { renderCategories(state.categories); window.__catCachePainted = document.querySelectorAll('#catList .cat-row:not(.admin-skel)').length > 0; });
 _safe(function () { if (state.statsOverview) { __updateStatTitles(); renderStatCards(state.statsOverview, state.statsOverviewPrev); renderLineChart(state.statsTrend, state.statsCmpPrev ? state.statsTrendPrev : null);renderStatTables(); } });
 _safe(function () { if (state.settings) { if (window.__infoApply) window.__infoApply(state.settings); document.getElementById('annMode').value = state.settings.announcement_mode || 'always'; syncSelectDisplay(document.getElementById('annMode')); if (window.__annModeHint) window.__annModeHint(); } });
 }

@@ -1223,6 +1223,21 @@ switchTab(tabs[ni].dataset.tab);
 isActive: function () { return !document.querySelector('.modal-mask.open'); }
 });
 
+
+function __plSetErrHide() { try { var b0 = document.getElementById('plSetErr'); if (b0 && b0.parentNode) b0.parentNode.removeChild(b0); } catch (e) {} }
+function __plSetErrShow(msg) {
+try {
+var pn = document.getElementById('panel-settings'); if (!pn) return;
+var box = document.getElementById('plSetErr');
+if (!box) { box = document.createElement('div'); box.id = 'plSetErr'; box.className = 'imp-err'; pn.insertBefore(box, pn.firstChild); }
+box.textContent = String(msg || '');
+box.appendChild(document.createTextNode(' '));
+var b = document.createElement('button');
+b.type = 'button'; b.className = 'row-btn'; b.setAttribute('data-retry', '1'); b.style.marginLeft = '8px'; b.textContent = '重试';
+b.addEventListener('click', function () { __plSetErrHide(); loadSettings(); });
+box.appendChild(b);
+} catch (e) {}
+}
 function loadSettings() {
 return api('admin/settings').then(function (res) {
 
@@ -1230,9 +1245,11 @@ if (!res || !res.ok) {
 var _m0 = (res && res.msg) || '';
 if (_m0 === '该功能未开放' || (res && (res._status === 403 || res.code === 'FORBIDDEN'))) return;
 toast(_m0 || '网络没连上，稍后再试', 'error');
+try { __plSetErrShow(_m0 || '网络没连上，稍后再试'); } catch (ePE0) {}
 return;
 }
 var s = res.settings || {};
+try { __plSetErrHide(); } catch (ePE1) {}
 window.__plSet = 1; if (window.__infoApply) window.__infoApply(s);
 if (typeof stateAnn !== 'undefined' && stateAnn) {
 var _annMaskOpen = document.getElementById('annMask').classList.contains('open');

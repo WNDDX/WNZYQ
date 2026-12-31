@@ -521,9 +521,9 @@ return '<div class="extc-card' + (on ? ' on' : '') + (used ? ' is-used' : '') + 
 '</div>' +
 '<div class="extc-t" title="' + esc(g.title) + '">' + esc(g.title) + '</div>' +
 (Number(g.missing || 0) >= 1
-? '<div class="extc-gone">⚠ 源站已下架/失效' + (Number(g.auto_hidden) ? '（本店已自动隐藏）' : '') + '</div>'
+? '<div class="extc-gone" title="' + esc('⚠ 源站已下架/失效' + (Number(g.auto_hidden) ? '（本店已自动隐藏）' : '')) + '">⚠ 源站已下架/失效' + (Number(g.auto_hidden) ? '（本店已自动隐藏）' : '') + '</div>'
 : '') +
-'<div class="extc-m">' + esc(g.platform || '未归平台') + '</div>' +
+'<div class="extc-m" title="' + esc(g.platform || '未归平台') + '">' + esc(g.platform || '未归平台') + '</div>' +
 '<div class="extc-ops">' +
 (used ? '' : '<button type="button" class="row-btn primary" data-act="use">上架</button>') +
 '<button type="button" class="row-btn" data-act="edit">编辑</button>' +
@@ -570,17 +570,19 @@ var _bp = S.byPlatform || {};
 var cnt = (_bp[String(p.id)] != null) ? Number(_bp[String(p.id)]) : S.goods.filter(function (g) { return Number(g.platform_id) === Number(p.id); }).length;
 var last = S.runs.filter(function (x) { return Number(x.pid) === Number(p.id); })[0];
 var meta = [];
-if (Number(p.auto_collect) === 1) meta.push('<i class="extc-auto">每天自动</i>');
-if (p.last_auto_at) meta.push('<span>上次自动：' + esc(bjShort(p.last_auto_at)) + '</span>');
+var metaT = [];
+if (Number(p.auto_collect) === 1) { meta.push('<i class="extc-auto">每天自动</i>'); metaT.push('每天自动'); }
+if (p.last_auto_at) { meta.push('<span>上次自动：' + esc(bjShort(p.last_auto_at)) + '</span>'); metaT.push('上次自动：' + bjShort(p.last_auto_at)); }
 if (last) {
 var _rs = last.ok ? null : reasonOf(last.msg);
+metaT.push('上次手动：' + String(last.at).slice(5, 16) + (_rs ? '，' + _rs.t + '（' + _rs.tip + '）' : '，' + String(last.msg || '').slice(0, 46)));
 meta.push('<span class="' + (last.ok ? 'is-ok' : 'is-bad') + '">上次手动：' + esc(String(last.at).slice(5, 16))
 + (_rs ? '，' + _rs.t + '（' + _rs.tip + '）' : '，' + esc(String(last.msg || '').slice(0, 46))) + '</span>');
 }
 return '<div class="extc-prow" data-pid="' + p.id + '">' +
-'<div class="extc-pmain"><b>' + esc(p.name) + ' <i class="extc-cnt">' + cnt + ' 个资源</i></b>' +
+'<div class="extc-pmain"><b title="' + esc(p.name) + '">' + esc(p.name) + ' <i class="extc-cnt">' + cnt + ' 个资源</i></b>' +
 '<span class="extc-plink">' + esc(p.mall_url || '（未填写商城地址，无法采集）') + '</span>' +
-(meta.length ? '<span class="extc-pmeta">' + meta.join('') + '</span>' : '') +
+(meta.length ? '<span class="extc-pmeta" title="' + esc(metaT.join(' ')) + '">' + meta.join('') + '</span>' : '') +
 '</div>' +
 '<div class="extc-pops">' +
 '<button type="button" class="row-btn" data-act="runpf">采集</button>' +
