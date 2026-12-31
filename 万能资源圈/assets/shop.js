@@ -6283,6 +6283,7 @@ setTimeout(step, 60);
 }
 window.__shopRestoreModals = restoreOnce;
 window.__shopModalsHook = function () { if (window.__shopModalsHooked) return; window.__shopModalsHooked = 1; restoreOnce(); };
+try { window.__shopModalsHook(); } catch (eMH0) {}
 })();
 (function () {
 var grid = document.getElementById('productGrid');

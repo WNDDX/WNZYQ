@@ -25,7 +25,8 @@ var mm = /"op"\s*:\s*"([^"]+)"/.exec(init.body);
 if (mm && mm[1] === 'goods.list') readPost = String(init.body).replace(/,?"reqId"\s*:\s*"[^"]*"/g, '');
 }
 if (isApi && method !== 'GET' && method !== 'HEAD' && !readPost) {
-if (!/^\/api\/(track|vitals|health)(\/|$)/.test(u.pathname)) clear();
+var noClear = /^\/api\/(track|vitals|health|error)(\/|$)/.test(u.pathname) || u.pathname === '/api/fav/space/init';
+if (!noClear) clear();
 return orig(input, init);
 }
 if (!isApi || (method !== 'GET' && !readPost) || skipPath(u, method)) return orig(input, init);
