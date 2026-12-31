@@ -3378,6 +3378,13 @@ step(i + 1);
 };
 setTimeout(function () { step(0); }, 450);
 }
-window.addEventListener('wnzyq:main-shown', function () { setTimeout(restore, 80); });
+function isReloadNav() { try { var n = performance.getEntriesByType && performance.getEntriesByType('navigation'); if (n && n[0] && n[0].type) return n[0].type === 'reload'; } catch (eN) {} return false; }
+window.addEventListener('wnzyq:main-shown', function () {
+if (!isReloadNav()) {
+try { ['wnzyq_admin_modals', 'wnzyq_extc_state', 'wnzyq_edit_state'].forEach(function (k) { sessionStorage.removeItem(k); }); sessionStorage.removeItem('wnzyq_admin_tab'); } catch (eC) {}
+armed = true; tick(); return;
+}
+setTimeout(restore, 80);
+});
 setTimeout(function () { if (!armed) { armed = true; tick(); } }, 1800);
 })();

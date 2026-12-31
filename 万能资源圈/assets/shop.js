@@ -5053,7 +5053,10 @@ function renderAll() {
 if (!window.__shopRestoreOnce) {
 window.__shopRestoreOnce = 1;
 try {
-var _rsRaw = sessionStorage.getItem('wnzyq_shop_detail');
+var __isReloadShop = false;
+try { var __navE = performance.getEntriesByType && performance.getEntriesByType('navigation'); if (__navE && __navE[0] && __navE[0].type) __isReloadShop = (__navE[0].type === 'reload'); } catch (eNR) {}
+var _rsRaw = __isReloadShop ? sessionStorage.getItem('wnzyq_shop_detail') : null;
+if (!__isReloadShop) { try { sessionStorage.removeItem('wnzyq_shop_detail'); } catch (eNR2) {} }
 if (_rsRaw) {
 var _rs = JSON.parse(_rsRaw) || {};
 if (_rs.pid) {
