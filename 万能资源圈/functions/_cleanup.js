@@ -195,7 +195,7 @@ export async function transferOwnedToSuper(env, username, meter) {
     out.to = r && r.username ? String(r.username) : '';
   } catch (e) {
     out.to = '';
-    out.reason = '读取超级管理员失败：' + ((e && e.message) || '未知错误');
+    out.reason = '读取超级管理员失败：' + ((e && e.message) || '操作异常');
     return out;
   }
   /* 取不到超级管理员（admins 表是空的 / 读不出来）→ 不能转，也不能删：
@@ -215,7 +215,7 @@ export async function transferOwnedToSuper(env, username, meter) {
     /* 一次 batch = 一个隐式事务：要么 (products, categories) 都转成功，要么都不转。
        绝不允许「资源转了、分类没转」这种半截状态。 */
     out.ok = false;
-    out.reason = '转移归属失败：' + ((e && e.message) || '未知错误');
+    out.reason = '转移归属失败：' + ((e && e.message) || '操作异常');
     console.error('彻底删除账号：转移归属失败，已中止删除:', out.reason);
   }
   return out;
@@ -414,14 +414,14 @@ async function purgeProductsBatch(env, ids, meter, origin) {
  */
 export async function purgeOneProduct(env, productId, origin) {
   const id = Number(productId);
-  if (!env || !env.DB) return { ok: false, error: '没有数据库绑定' };
-  if (!id) return { ok: false, error: '资源 id 无效' };
+  if (!env || !env.DB) return { ok: false, error: '操作异常' };
+  if (!id) return { ok: false, error: '数据失效' };
   try {
     const r = await purgeProductsBatch(env, [id], null, origin);
     if (r.ok) return { ok: true, error: '' };
-    return { ok: false, error: r.errors.join('；') || '未知错误' };
+    return { ok: false, error: r.errors.join('；') || '操作异常' };
   } catch (e) {
-    return { ok: false, error: (e && e.message) || '未知错误' };
+    return { ok: false, error: (e && e.message) || '操作异常' };
   }
 }
 

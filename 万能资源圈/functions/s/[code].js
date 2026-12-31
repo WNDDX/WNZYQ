@@ -88,7 +88,7 @@ export async function onRequest(context) {
   const { request } = context;
   const method = String((request && request.method) || 'GET').toUpperCase();
   if (method !== 'GET' && method !== 'HEAD') {
-    return new Response(JSON.stringify({ ok: false, msg: '不支持的请求方式' }), {
+    return new Response(JSON.stringify({ ok: false, msg: '操作异常' }), {
       status: 405,
       headers: {
         'content-type': 'application/json; charset=utf-8',

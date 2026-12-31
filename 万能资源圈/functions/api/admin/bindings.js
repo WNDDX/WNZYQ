@@ -174,19 +174,19 @@ export async function onRequestGet(context) {
     return json({ ok: true, map });
   }
 
-  if (!variantId) return json({ ok: false, msg: '缺少类型 ID' }, 400);
+  if (!variantId) return json({ ok: false, msg: '数据失效' }, 400);
   /* #116：范围锁——只能看授权范围内类型的绑定明细 */
   try {
     const _vrow = await env.DB.prepare('SELECT product_id FROM product_variants WHERE id = ?').bind(variantId).first();
-    if (!_vrow) return json({ ok: false, msg: '类型不存在' }, 404);
+    if (!_vrow) return json({ ok: false, msg: '数据失效' }, 404);
     const _prow = await env.DB.prepare('SELECT cid, created_by FROM products WHERE id = ? AND deleted_at IS NULL').bind(_vrow.product_id).first();
-    if (!_prow) return json({ ok: false, msg: '资源不存在或已下架' }, 404);
+    if (!_prow) return json({ ok: false, msg: '数据失效' }, 404);
     if (auth.role !== 'super') {
       const { catAllowed } = await import('../../_perms.js');
       if (!catAllowed(Number(_prow.cid) || 0, auth.role, perms)) return json({ ok: false, msg: '该功能未开放' }, 403);
       var _curCid = Number(_prow.cid) || 0; var _curOwner = _prow.created_by || '';
     } else { var _curCid = Number(_prow.cid) || 0; var _curOwner = _prow.created_by || ''; }
-  } catch (eS) { return json({ ok: false, msg: '查询失败' }, 500); }
+  } catch (eS) { return json({ ok: false, msg: '加载异常' }, 500); }
   await ensureBindingsTable(env);
   await ensureVariantColumns(env);
   await ensureCodeIssuesTable(env);

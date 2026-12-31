@@ -14,6 +14,6 @@ export async function onRequestPost(context) {
     return json({ ok: true });
   } catch (e) {
     console.error('clear cache error:', e);
-    return json({ ok: false, msg: '清除缓存失败' });
+    return json({ ok: false, msg: '清空失败' });
   }
 }

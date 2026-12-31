@@ -98,7 +98,7 @@ var b = document.createElement('button');
 b.type = 'button';
 b.className = opts.className || 'wn-fold';
 if (opts.id) b.id = opts.id;
-b.setAttribute('aria-label', opts.label || '展开或收起');
+b.setAttribute('aria-label', opts.label || '展开收起');
 b.setAttribute('aria-expanded', 'false');
 b.innerHTML = '<svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>';
 var target = opts.target || null;
@@ -170,7 +170,7 @@ window.__wnFieldSet = __wnFieldSet;
 
 var FS = {
 contact: {
-title: { id: 'contactTitle', placeholder: '咨询客服', maxlength: 12, locked: true, note: '咨询客服名称固定不可修改' },
+title: { id: 'contactTitle', placeholder: '咨询客服', maxlength: 12, locked: true, note: '名称固定' },
 qr: { imgId: 'infoQrImgContact', alt: '咨询客服二维码', delId: 'infoQrDelContact', addId: 'infoQrAddContact', fileId: 'infoQrFileContact' },
 net: { id: 'infoNetContact', placeholder: '二维码图片地址', maxlength: 500 },
 sub: { id: 'contactSub', placeholder: '留空则不显示', maxlength: 24 },

@@ -64,7 +64,7 @@ export async function setAutoHidden(env, goodsId, productId, flag) {
   const f = flag ? 1 : 0;
   const gid = Number(goodsId) || 0;
   const pid = Number(productId) || 0;
-  if (!gid) throw new Error('缺少采集记录 ID');
+  if (!gid) throw new Error('数据失效');
   const stmts = [
     env.DB.prepare('UPDATE external_goods SET auto_hidden = ? WHERE id = ?').bind(f, gid)
   ];
@@ -208,7 +208,7 @@ export async function onRequestGet(context) {
       me: { username: auth.username, role: auth.role, perms }
     });
   } catch (e) {
-    return json({ ok: false, msg: '读取失败：' + (e && e.message || '未知错误') }, 500);
+    return json({ ok: false, msg: '加载异常' }, 500);
   }
 }
 
@@ -241,14 +241,14 @@ export async function onRequestPost(context) {
           if (dup) return json({ ok: true, id: dup.id, dup: true });
         }
         const name = String(b.name || '').trim().slice(0, 40);
-        if (!name) return json({ ok: false, msg: '平台名不能为空' }, 400);
+        if (!name) return json({ ok: false, msg: '请先填写' }, 400);
         const domain = String(b.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').slice(0, 80);
         const mallUrl = String(b.mall_url || '').trim().slice(0, 600);
         /* v7.12（A-08）：商城地址非空必须是 http/https 的完整网址（原来是任意串都存）。
            采集/跳转都会拿它去 fetch，填 `abc` 或 `javascript:` 只会得到一条永远失败的记录。 */
         if (mallUrl) {
           const _mu = checkHttpUrl(mallUrl);
-          if (!_mu.ok) return json({ ok: false, msg: '商城地址：' + _mu.msg, key: 'mall_url' }, 400);
+          if (!_mu.ok) return json({ ok: false, msg: _mu.msg, key: 'mall_url' }, 400);
         }
         const loginUrl = String(b.login_url || '').trim().slice(0, 500);
         const note = String(b.note || '').slice(0, 2000);
@@ -287,7 +287,7 @@ export async function onRequestPost(context) {
       }
       if (op === 'platform.del') {
         const id = Number(b.id || 0) || 0;
-        if (!id) return json({ ok: false, msg: '缺少平台 ID' }, 400);
+        if (!id) return json({ ok: false, msg: '数据失效' }, 400);
         await env.DB.prepare('DELETE FROM external_platforms WHERE id=?').bind(id).run();
         try { await audit(env, request, '删除采集平台', '#' + id); } catch (eA3) {}
         /* v476：删平台时，它采来的商品会变成【孤儿】——platform_id 指向不存在的平台，
@@ -300,7 +300,7 @@ export async function onRequestPost(context) {
         } catch (e) {}
         return json({ ok: true, orphan: orphan });
       }
-      return json({ ok: false, msg: '未知操作：' + op }, 400);
+      return json({ ok: false, msg: '操作异常' }, 400);
     }
 
     /* probe（只探不写）显式映射到 external.probe，其余采集操作沿用 external.edit 兜底 */
@@ -316,7 +316,7 @@ export async function onRequestPost(context) {
       const authP = await requirePerm(env, request, 'external.probe');
       if (authP instanceof Response) return authP;
       const one = String(b.url || '').trim().slice(0, 1200);
-      if (!/^https?:\/\//i.test(one)) return json({ ok: false, msg: '请填写完整网址' }, 400);
+      if (!/^https?:\/\//i.test(one)) return json({ ok: false, msg: '请先填写' }, 400);
       const out = { ok: true, url: one, via: '', count: 0, samples: [], bytes: 0 };
       let ha = null;
       try { ha = await tryHaokaWeb(one); } catch (eH) {}
@@ -327,7 +327,7 @@ export async function onRequestPost(context) {
       }
       const pg = await fetchPage(one, 15000);
       out.bytes = (pg.text || '').length;
-      if (!pg.ok) return json({ ok: false, msg: '无法访问（HTTP ' + pg.status + '）', url: one, bytes: out.bytes }, 200);
+      if (!pg.ok) return json({ ok: false, msg: '采集失败', url: one, bytes: out.bytes }, 200);
       const list = parseGoodsList(pg.text, one);
       out.via = 'html'; out.count = list.length;
       out.gone = list.filter(function (x) { return x.gone; }).length;
@@ -344,9 +344,9 @@ export async function onRequestPost(context) {
       if (op === 'find.one') {
         /* 粘一条商品链接来解析（抓不到列表的站用这个兜底） */
         const one = String(b.url || '').trim().slice(0, 1200);
-        if (!/^https?:\/\//i.test(one)) return json({ ok: false, msg: '请填写完整网址' }, 400);
+        if (!/^https?:\/\//i.test(one)) return json({ ok: false, msg: '请先填写' }, 400);
         const pg = await fetchPage(one, 15000);
-        if (!pg.ok) return json({ ok: false, msg: '无法访问该链接（HTTP ' + pg.status + '）' }, 400);
+        if (!pg.ok) return json({ ok: false, msg: '采集失败' }, 400);
         let title = plainText((pg.text.match(/<title[^>]*>([\s\S]{0,300}?)<\/title>/i) || [])[1] || '');
         /* 有些站 title 是【加载中】或站点名，退一步用正文里像商品的标题 */
         if (!title || title.length < 5 || /^(加载中|首页|商城|号卡|登录)$/.test(title)) {
@@ -458,29 +458,29 @@ export async function onRequestPost(context) {
         try { _path = new URL(one).pathname || '/'; } catch (e0) {}
         const isSiteRoot = (_path === '/' || _path === '' || /^\/(index|home)\.(html?|php|aspx?)$/i.test(_path));
         if (isSiteRoot) {
-          return json({ ok: false, home: true, msg: '请进入商品详情页后再复制链接' }, 200);
+          return json({ ok: false, home: true, msg: '采集失败' }, 200);
         }
         const junkTitle = /(Sina Visitor System|访客系统|安全验证|滑动验证|人机验证|访问验证|验证码|无法查看|已下架|商品不存在|宝贝不存在|页面不存在|创作你的创作)/i.test(title)
           || new RegExp('^(' + SITE_RE + ')\s*(?:[-－|｜:：,，]|\s|$)', 'i').test(String(title).trim());
         if (junkTitle) {
-          return json({ ok: false, junk: true, msg: '未抓取到内容，请粘贴完整页面' }, 200);
+          return json({ ok: false, junk: true, msg: '采集失败' }, 200);
         }
         if (!imgs.length && (!desc || desc.length < 40)) {
-          return json({ ok: false, weak: true, msg: '仅抓取到标题，请粘贴完整页面' }, 200);
+          return json({ ok: false, weak: true, msg: '采集失败' }, 200);
         }
         return json({ ok: true, title: title.slice(0, 90), cover: imgs[0] || '', media: imgs, desc: desc.slice(0, 1000), buy_url: buyHref, weak: weak });
       }
 
       const pid = Number(b.platform_id || 0) || 0;
       const p = await env.DB.prepare('SELECT * FROM external_platforms WHERE id=?').bind(pid).first();
-      if (!p) return json({ ok: false, msg: '请先选择平台' }, 400);
+      if (!p) return json({ ok: false, msg: '请先选择' }, 400);
       const mall = String(b.url || p.mall_url || '').trim();
-      if (!mall) return json({ ok: false, msg: '该平台尚未填写【商城地址】' }, 400);
-      if (!/^https?:\/\//i.test(mall)) return json({ ok: false, msg: '请填写完整的商城网址' }, 400);
+      if (!mall) return json({ ok: false, msg: '请先填写' }, 400);
+      if (!/^https?:\/\//i.test(mall)) return json({ ok: false, msg: '数据失效' }, 400);
 
       let pg;
       try { pg = await fetchPage(mall, 15000); }
-      catch (e) { return json({ ok: false, msg: '抓取超时，请稍后再试' }, 200); }
+      catch (e) { return json({ ok: false, msg: '采集失败' }, 200); }
       if (!pg.ok) {
         return json({ ok: false, msg: pg.status >= 500
           ? '源站拒绝了服务器抓取（HTTP ' + pg.status + '）——这类站常按机房 IP 拦，只能开浏览器点【打开平台】看，或用【粘贴】'
@@ -580,12 +580,8 @@ export async function onRequestPost(context) {
       /* v546u：同域探测已提前到解析完之后（少于 5 条就试），这里只留失败判定。 */
       if (!list.length) {
         const shell = pg.text.length < 4000 || /<!-- 商品将通过JS动态加载|id="productList"\s*>\s*</i.test(pg.text);
-        const _zeroMsg = shell
-          ? '这个地址是首页壳（资源要靠浏览器里的 JS 才加载出来，服务端抓不到），同域的常见列表页也没探到。两个办法：①请前往源站找到真正的资源列表页，替换地址后重新采集 ②用【粘贴】一条条加'
-          : '页面能打开（' + pg.text.length + ' 字节），但这种排版我没见过，解析不出。用【粘贴】兜底，或把商城地址发我，我针对它调规则。';
-        const _zeroTip = !haokaCodes(mall).length
-          ? '这个地址不带渠道码（店铺首页）：把它换成分享出来的 /s/xxxx 那种链接再采，接口即可返回数据'
-          : (shell ? '首页壳 → 换列表页地址或用粘贴' : '排版没见过 → 用粘贴兜底');
+        const _zeroMsg = '采集失败';
+        const _zeroTip = '';
         /* v7.30（老板 12-28：线上大量过期商品没被处理）：**抓不到列表 ≠ 什么都不用判**。
            空列表照样走一轮盘点：本轮没见到的条目 missing+1 → 按新阈值（1）生效：
            未上架的清出采集池、已上架的按平台 auto_hide 开关自动隐藏（再采到时照旧自动恢复）。 */
@@ -675,9 +671,7 @@ export async function onRequestPost(context) {
            这里给 warn 是为了让这条错误在界面上有地方露出来（前端读 d.warn 就显示提示）。 */
         sync_failed: _syncErr.length,
         sync_errors: _syncErr.slice(0, 5),
-        warn: _syncErr.length
-          ? ('已采集 ' + added + ' 条，但有 ' + _syncErr.length + ' 处自动上下架没同步成功（两表已整体回滚，不会出现一边上架一边看不到）；下次采集会自动重试')
-          : '',
+        warn: _syncErr.length ? '部分失败' : '',
         via: via, fixed_addr: fixedAddr, own_params: _ownN, own_links: _ownList,
         samples: list.slice(0, 5).map(function (x) { return x.title; })
       });
@@ -696,7 +690,7 @@ export async function onRequestPost(context) {
       const authA = await requirePerm(env, request, 'external.add');
       if (authA instanceof Response) return authA;
       const title = String(b.title || '').trim().slice(0, 90);
-      if (!title) return json({ ok: false, msg: '标题不能为空' }, 400);
+      if (!title) return json({ ok: false, msg: '请先填写' }, 400);
       const pid = Number(b.platform_id || 0) || 0;
       let pfName = '';
       if (pid) {
@@ -718,11 +712,11 @@ export async function onRequestPost(context) {
       const dup1 = pid
         ? await env.DB.prepare('SELECT id FROM external_goods WHERE platform_id=? AND title=?').bind(pid, title).first()
         : await env.DB.prepare('SELECT id FROM external_goods WHERE title=? AND src_url=?').bind(title, srcUrl).first();
-      if (dup1) return json({ ok: true, id: dup1.id, dup: true, msg: '该商品已存在于商品池' });
+      if (dup1) return json({ ok: true, id: dup1.id, dup: true, msg: '数据未变' });
       /* v7.22（S-10 收尾）：每平台商品池硬上限（默认 3000 条）——满了不再新增（改已有不受限） */
       const __capAdd = extGoodsCap(env);
       if (pid && (await extGoodsCount(env, pid)) >= __capAdd) {
-        return json({ ok: false, msg: '该平台商品池已满（上限 ' + __capAdd + ' 条），请先清理旧商品' }, 409);
+        return json({ ok: false, msg: '超出限制' }, 409);
       }
       const descrAdd = String(b.descr || '').slice(0, 1200);
       const buyAdd = String(b.buy_url || '').slice(0, 1200);
@@ -731,7 +725,7 @@ export async function onRequestPost(context) {
           .bind(pid, pfName, srcUrl, title, cover, descrAdd, buyAdd || srcUrl, detailHtml, JSON.stringify(media), auth0.username, reqId2).run();
         return json({ ok: true, id: (r.meta && r.meta.last_row_id) || 0 });
       } catch (eAdd) {
-        return json({ ok: false, msg: '保存失败：' + (eAdd && eAdd.message || '') }, 500);
+        return json({ ok: false, msg: '保存失败' }, 500);
       }
     }
 
@@ -740,7 +734,7 @@ export async function onRequestPost(context) {
       const authUp = await requirePerm(env, request, 'external.edit');
       if (authUp instanceof Response) return authUp;
       const id = Number(b.id || 0) || 0;
-      if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
+      if (!id) return json({ ok: false, msg: '数据失效' }, 400);
       const sets = [], binds = [];
       if (b.title != null) { sets.push('title=?'); binds.push(String(b.title).trim().slice(0, 90)); }
       if (b.cover != null) { sets.push('cover=?'); binds.push(String(b.cover).trim().slice(0, 800)); }
@@ -752,7 +746,7 @@ export async function onRequestPost(context) {
         sets.push('detail_media=?');
         binds.push(JSON.stringify(b.media.slice(0, 30).map(function (u) { return String(u).slice(0, 800); })));
       }
-      if (!sets.length) return json({ ok: false, msg: '未提供需修改的字段' }, 400);
+      if (!sets.length) return json({ ok: false, msg: '数据失效' }, 400);
       binds.push(id);
       await env.DB.prepare('UPDATE external_goods SET ' + sets.join(', ') + ' WHERE id=?').bind(...binds).run();
       return json({ ok: true });
@@ -769,7 +763,7 @@ export async function onRequestPost(context) {
         pfName = (pf && pf.name) || pfName;
       }
       const rows = Array.isArray(b.rows) ? b.rows.slice(0, 500) : [];
-      if (!rows.length) return json({ ok: false, msg: '没有可导入的行' }, 400);
+      if (!rows.length) return json({ ok: false, msg: '暂无内容' }, 400);
       let added = 0, dup = 0, bad = 0, capped = 0;
       /* v7.22（S-10 收尾）：每平台上限（默认 3000 条）——超出部分计入 capped、不再新增 */
       let __roomImp = pid ? Math.max(0, extGoodsCap(env) - (await extGoodsCount(env, pid))) : 1e9;
@@ -810,11 +804,11 @@ export async function onRequestPost(context) {
       const authD = await requirePerm(env, request, 'external.del');
       if (authD instanceof Response) return authD;
       const id = Number(b.id || 0) || 0;
-      if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
+      if (!id) return json({ ok: false, msg: '数据失效' }, 400);
       /* v7.12（B-13）：看 changes —— 删不存在的 id 不再回 200 假成功，按 404 明确告知 */
       const _dr = await env.DB.prepare('DELETE FROM external_goods WHERE id=?').bind(id).run();
       const _dchg = Number((_dr && _dr.meta && _dr.meta.changes) || 0);
-      if (!_dchg) return json({ ok: false, msg: '记录不存在或已删除' }, 404);
+      if (!_dchg) return json({ ok: false, msg: '数据失效' }, 404);
       try { await audit(env, request, '删除采集资源', '#' + id); } catch (eA4) {}
       return json({ ok: true, deleted: _dchg });
     }
@@ -838,14 +832,14 @@ export async function onRequestPost(context) {
       if (authU instanceof Response) return authU;
       const id = Number(b.id || 0) || 0;
       const pitemId = Number(b.product_id || 0) || 0;
-      if (!id) return json({ ok: false, msg: '缺少 ID' }, 400);
+      if (!id) return json({ ok: false, msg: '数据失效' }, 400);
       await env.DB.prepare("UPDATE external_goods SET status='used', used_product_id=? WHERE id=?").bind(pitemId, id).run();
       return json({ ok: true });
     }
 
-    return json({ ok: false, msg: '未知操作：' + op }, 400);
+    return json({ ok: false, msg: '操作异常' }, 400);
   } catch (e) {
-    return json({ ok: false, msg: '操作失败：' + (e && e.message || '未知错误') }, 500);
+    return json({ ok: false, msg: '操作异常' }, 500);
   }
 }
 
@@ -1083,7 +1077,7 @@ export async function ingestGoodsList(env, pf, list, opt) {
       const r2 = await env.DB.prepare("SELECT id, title, src_url, '' AS src_key, last_seen_at, missing, auto_hidden, used_product_id, status FROM external_goods WHERE platform_id=?").bind(pid).all();
       rows = (r2 && r2.results) || [];
     } catch (e2) {
-      out.sync_errors.push('读取采集池失败：' + ((e2 && e2.message) || '未知错误'));
+      out.sync_errors.push('读取采集池失败：' + ((e2 && e2.message) || '操作异常'));
       return out;
     }
   }
@@ -1169,7 +1163,7 @@ export async function ingestGoodsList(env, pf, list, opt) {
           });
           if (_n > 0) out.patched++;
         } catch (eSy) {
-          out.sync_errors.push('同步资源#' + _upid + '内容失败：' + ((eSy && eSy.message) || '未知错误'));
+          out.sync_errors.push('同步资源#' + _upid + '内容失败：' + ((eSy && eSy.message) || '操作异常'));
         }
       }
       continue;
@@ -1193,7 +1187,7 @@ export async function ingestGoodsList(env, pf, list, opt) {
       const r = await env.DB.prepare(insertSql).bind(...insBinds).run();
       nid = Number((r && r.meta && r.meta.last_row_id) || 0) || 0;
     } catch (eIns) {
-      out.sync_errors.push('新增采集「' + title.slice(0, 20) + '」失败：' + ((eIns && eIns.message) || '未知错误'));
+      out.sync_errors.push('新增采集「' + title.slice(0, 20) + '」失败：' + ((eIns && eIns.message) || '操作异常'));
     }
     if (!nid) {
       /* 极端情况拿不到 last_row_id：按链接/标题回查一次，避免刚入库的行被当成「没见到」记缺失 */
@@ -1259,7 +1253,7 @@ export async function reconcilePlatform(env, pid, seenIds, opt) {
       const r = await env.DB.prepare('SELECT id, title, src_url, last_seen_at, missing, auto_hidden, used_product_id, status FROM external_goods WHERE platform_id=?').bind(pidN).all();
       rows = (r && r.results) || [];
     } catch (e) {
-      out.sync_errors.push('读取采集池失败：' + ((e && e.message) || '未知错误'));
+      out.sync_errors.push('读取采集池失败：' + ((e && e.message) || '操作异常'));
       return out;
     }
   }
@@ -1316,7 +1310,7 @@ export async function reconcilePlatform(env, pid, seenIds, opt) {
   }
   if (stmts.length) {
     try { await dbBatch(env, stmts); } catch (eM) {
-      out.sync_errors.push('盘点写入失败：' + ((eM && eM.message) || '未知错误'));
+      out.sync_errors.push('盘点写入失败：' + ((eM && eM.message) || '操作异常'));
       return out;
     }
   }
@@ -1340,7 +1334,7 @@ export async function reconcilePlatform(env, pid, seenIds, opt) {
           out.pool_cleaned += Number((dr && dr.meta && dr.meta.changes) || 0);
         }
       } catch (eC) {
-        out.sync_errors.push('清理未上架采集条目失败：' + ((eC && eC.message) || '未知错误'));
+        out.sync_errors.push('清理未上架采集条目失败：' + ((eC && eC.message) || '操作异常'));
       }
     }
   }
@@ -1356,7 +1350,7 @@ export async function reconcilePlatform(env, pid, seenIds, opt) {
           continue;
         }
         out.restored++;
-      } catch (eR) { out.sync_errors.push('放开采集#' + x.id + '：' + ((eR && eR.message) || '未知错误')); }
+      } catch (eR) { out.sync_errors.push('放开采集#' + x.id + '：' + ((eR && eR.message) || '操作异常')); }
     }
   }
   /* 隐藏：平台开了 auto_hide + 达到隐藏阈值（现为 1 轮）+ 已上架 + 之前不是自动藏。
@@ -1372,7 +1366,7 @@ export async function reconcilePlatform(env, pid, seenIds, opt) {
             continue;
           }
           out.auto_hidden++;
-        } catch (eH) { out.sync_errors.push('隐藏采集#' + x.id + '：' + ((eH && eH.message) || '未知错误')); }
+        } catch (eH) { out.sync_errors.push('隐藏采集#' + x.id + '：' + ((eH && eH.message) || '操作异常')); }
       }
     }
   }

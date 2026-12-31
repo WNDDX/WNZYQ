@@ -62,7 +62,7 @@ export async function onRequestPost(context) {
     /* v7.12（B-12）：公开写接口挂 IP 级限流（60 次/分钟；原来连发 40 次 0 个 429） */
     if (!rateLimit(request, 'vitals', 60)) return json({ ok: true, skipped: 'rate' });
     const rd = await readBoundedJson(request, MAX_BODY_BYTES);
-    if (rd.tooBig) return json({ ok: false, msg: '上报内容过大' }, 413); /* v7.22（S-11）：超大 body 直接拒 */
+    if (rd.tooBig) return json({ ok: false, msg: '超出限制' }, 413); /* v7.22（S-11）：超大 body 直接拒 */
     const body = rd.data || {};
 
     const lcp = num(body.lcp, MAX_LCP);

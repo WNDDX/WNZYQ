@@ -83,7 +83,7 @@ function mergePerms(oldRaw, incoming) {
   return out;
 }
 
-const SUPER_ONLY_MSG = 'system.* / danger.* 权限仅超级管理员可拥有，不能授予子账号';
+const SUPER_ONLY_MSG = '操作受限';
 
 /* 取自己的后代 id 集合（防环用） */
 async function descendantIds(env, rootId) {
@@ -151,27 +151,27 @@ export async function onRequestPost(context) {
   const password = String(b.password || '');
   const note = String(b.note || '').slice(0, 100);
   const parentId = me.role === 'super' ? (Number(b.parentId) || 0) : me.id; /* 子管理员只能挂在自己名下 */
-  if (!/^[A-Za-z0-9_\-]{2,20}$/.test(username)) return json({ ok: false, msg: '账号长度 2 至 20 位，仅限字母与数字' }, 400);
-  if (password.length < 6 || password.length > 50) return json({ ok: false, msg: '密码长度 6 至 50 位' }, 400);
+  if (!/^[A-Za-z0-9_\-]{2,20}$/.test(username)) return json({ ok: false, msg: '数据失效' }, 400);
+  if (password.length < 6 || password.length > 50) return json({ ok: false, msg: '数据失效' }, 400);
 
   const dup = await env.DB.prepare('SELECT id FROM admin_users WHERE username = ?').bind(username).first();
   const dupA = await env.DB.prepare('SELECT id FROM admins WHERE username = ?').bind(username).first();
-  if (dup || dupA) return json({ ok: false, msg: '该账号已存在' }, 400);
+  if (dup || dupA) return json({ ok: false, msg: '数据未变' }, 400);
 
   /* 权限子集校验（授出权限必须是自己的子集） */
   const grantorPerms = myPerms(me);
   /* v7.12（老板 三.3=A）：system.* / danger.* 只给总管理员 —— 显式授予子账号直接 400（不静默丢弃） */
   {
     const _badSuper = superOnlyKeys(b.perms);
-    if (_badSuper.length) return json({ ok: false, msg: SUPER_ONLY_MSG + '：' + _badSuper.join('、') }, 400);
+    if (_badSuper.length) return json({ ok: false, msg: '操作受限' }, 400);
   }
   const v = validateGrant(b.perms || {}, me.role, grantorPerms);
-  if (!v.ok) return json({ ok: false, msg: '权限超出当前账号范围：' + v.violations.join('、') }, 400);
+  if (!v.ok) return json({ ok: false, msg: '操作受限' }, 400);
   /* 范围校验：parentId 必须是自己的下级树内账号或自己（防认错爹） */
   if (parentId !== 0 && me.role === 'super') {
     /* 超级管理员可挂任意已有账号下 */
     const t = await env.DB.prepare('SELECT id FROM admin_users WHERE id = ? AND deleted_at IS NULL').bind(parentId).first(); /* v684：不许挂到已删账号名下（否则列表看不见但能登录干活） */
-    if (!t) return json({ ok: false, msg: '上级账号不存在' }, 400);
+    if (!t) return json({ ok: false, msg: '数据失效' }, 400);
   }
 
   const { salt, hash } = await hashPasswordNew(password);
@@ -205,11 +205,11 @@ export async function onRequestPut(context) {
   const op = String(b.op == null ? '' : b.op).trim();
   const __ACT = { update: 'account.edit', resetpwd: 'account.pwd', status: 'account.status', move: 'account.sub', transfer: 'account.sub' };
   if (!can('users', me.role, myPermsObj)) return json({ ok: false, msg: '该功能未开放' }, 403);
-  if (!op) return json({ ok: false, msg: '缺少操作类型（op），可选：update / resetpwd / status / move / transfer' }, 400);
+  if (!op) return json({ ok: false, msg: '数据失效' }, 400);
   if (!can(__ACT[op] || 'account.edit', me.role, myPermsObj)) return json({ ok: false, msg: '该功能未开放' }, 403);
-  if (!id) return json({ ok: false, msg: '缺少账号 ID' }, 400);
+  if (!id) return json({ ok: false, msg: '数据失效' }, 400);
   const target = await env.DB.prepare('SELECT id, username, role, parent_id, perms, note FROM admin_users WHERE id = ? AND deleted_at IS NULL').bind(id).first(); /* v684 */
-  if (!target) return json({ ok: false, msg: '账号不存在' }, 404);
+  if (!target) return json({ ok: false, msg: '数据失效' }, 404);
   /* 权限边界：sub 管理员只能操作自己名下整棵树；super 全部 */
   if (me.role !== 'super') {
     const desc = await descendantIds(env, me.id);
@@ -228,11 +228,11 @@ export async function onRequestPut(context) {
     if (hasPerms) {
       const incoming = (b.perms && typeof b.perms === 'object' && !Array.isArray(b.perms)) ? b.perms : {};
       const _badSuper = superOnlyKeys(incoming);
-      if (_badSuper.length) return json({ ok: false, msg: SUPER_ONLY_MSG + '：' + _badSuper.join('、') }, 400);
+      if (_badSuper.length) return json({ ok: false, msg: '操作受限' }, 400);
       /* 子集校验只看「这次提交的部分」（合并保留下来的历史键不重复校验，
          否则给一个老账号改备注就会被"超出范围"挡住，动不了） */
       const v = validateGrant(incoming, me.role, myPerms(me));
-      if (!v.ok) return json({ ok: false, msg: '权限超出当前账号范围：' + v.violations.join('、') }, 400);
+      if (!v.ok) return json({ ok: false, msg: '操作受限' }, 400);
       /* #116 复检修正：范围勾选展开子分类（与创建口径一致） */
       try { if (Array.isArray(incoming.catsScope)) incoming.catsScope = await expandCatsScope(env, incoming.catsScope); } catch (e) { /* 展开失败按原勾选 */ }
       finalPerms = stripSuperOnly(mergePerms(target.perms, incoming));
@@ -249,7 +249,7 @@ export async function onRequestPut(context) {
   if (op === 'resetpwd') {
     /* 绝对管理权：super 改任何下级密码，不需要旧密码 */
     const password = String(b.password || '');
-    if (password.length < 6 || password.length > 50) return json({ ok: false, msg: '密码长度 6 至 50 位' }, 400);
+    if (password.length < 6 || password.length > 50) return json({ ok: false, msg: '数据失效' }, 400);
     const { salt, hash } = await hashPasswordNew(password);
     await env.DB.prepare('UPDATE admin_users SET pwd_hash = ?, salt = ? WHERE id = ?').bind(hash, salt, id).run();
     await env.DB.prepare('DELETE FROM sessions WHERE admin_id = ? AND utype = ?').bind(id, 'u').run(); /* 改密即踢下线 */
@@ -268,7 +268,7 @@ export async function onRequestPut(context) {
          而真正被冻结的账号连登录都过不了（getAuthAdmin 见 status=0 直接返回 null）——
          所以"自救"这条路径客观上不存在，一刀切不会造成任何"冻住解不开"的死结。 */
     if (status === 1 && me.role !== 'super') {
-      return json({ ok: false, msg: '解冻需由超级管理员操作' }, 403);
+      return json({ ok: false, msg: '操作受限' }, 403);
     }
     await env.DB.prepare('UPDATE admin_users SET status = ? WHERE id = ?').bind(status, id).run();
     if (!status) await env.DB.prepare('DELETE FROM sessions WHERE admin_id = ? AND utype = ?').bind(id, 'u').run(); /* 停用即踢下线 */
@@ -279,15 +279,15 @@ export async function onRequestPut(context) {
     /* 挪树：换上级。防环 + sub 只能挪自己树内 */
     const newParent = Number(b.newParentId) || 0;
     const desc = await descendantIds(env, id);
-    if (!treeMoveOk(newParent, id, desc)) return json({ ok: false, msg: '不可将本人或下属设为上级' }, 400);
+    if (!treeMoveOk(newParent, id, desc)) return json({ ok: false, msg: '操作受限' }, 400);
     if (me.role !== 'super') {
       if (newParent !== 0 && newParent !== me.id) {
         const descMe = await descendantIds(env, me.id);
-        if (descMe.indexOf(newParent) === -1) return json({ ok: false, msg: '仅可转移至本人名下' }, 403);
+        if (descMe.indexOf(newParent) === -1) return json({ ok: false, msg: '操作受限' }, 403);
       }
     } else if (newParent !== 0) {
       const t = await env.DB.prepare('SELECT id FROM admin_users WHERE id = ? AND deleted_at IS NULL').bind(newParent).first(); /* v684 */
-      if (!t) return json({ ok: false, msg: '上级账号不存在' }, 400);
+      if (!t) return json({ ok: false, msg: '数据失效' }, 400);
     }
     await env.DB.prepare('UPDATE admin_users SET parent_id = ? WHERE id = ?').bind(newParent, id).run();
     await audit(env, request, '调整子账号上级', target.username + ' → ' + (newParent === 0 ? '超级管理员' : '#' + newParent));
@@ -297,8 +297,8 @@ export async function onRequestPut(context) {
     /* 离职交接：把该账号（可选含子树）的资源与子树移交目标账号 */
     const toId = Number(b.toId) || 0;
     const to = await env.DB.prepare('SELECT id, username, role, status FROM admin_users WHERE id = ? AND deleted_at IS NULL').bind(toId).first(); /* v684：资源不能交接给已删账号 */
-    if (!to || !to.status) return json({ ok: false, msg: '接收账号不存在或已停用' }, 400);
-    if (toId === id) return json({ ok: false, msg: '不可交接给本人' }, 400);
+    if (!to || !to.status) return json({ ok: false, msg: '数据失效' }, 400);
+    if (toId === id) return json({ ok: false, msg: '操作受限' }, 400);
     /* v7xx（权限审计 M3：交接的接收方不校验账号树）。
        风险：原来只校验「接收账号存在且启用」，于是持 account.sub 的子账号能把
        自己名下（含子树）的资源 `created_by` 一把改到**任意他人**名下——
@@ -308,7 +308,7 @@ export async function onRequestPut(context) {
     if (me.role !== 'super') {
       const descTo = await descendantIds(env, me.id);
       if (toId !== me.id && descTo.indexOf(toId) === -1) {
-        return json({ ok: false, msg: '接收账号不在当前账号树内' }, 403);
+        return json({ ok: false, msg: '操作受限' }, 403);
       }
     }
     const includeTree = !!b.includeTree;
@@ -320,7 +320,7 @@ export async function onRequestPut(context) {
     await audit(env, request, '子账号资源交接', target.username + ' → ' + to.username + (includeTree ? '（含子树 ' + ids.length + ' 个账号）' : ''));
     return json({ ok: true, moved: ids.length });
   }
-  return json({ ok: false, msg: '未知操作' }, 400);
+  return json({ ok: false, msg: '操作异常' }, 400);
 }
 
 export async function onRequestDelete(context) {
@@ -334,9 +334,9 @@ export async function onRequestDelete(context) {
   if (!can('users', me.role, myPermsObj) || !can('account.del', me.role, myPermsObj)) return json({ ok: false, msg: '该功能未开放' }, 403);
   const url = new URL(request.url);
   const id = Number(url.searchParams.get('id')) || 0;
-  if (!id) return json({ ok: false, msg: '缺少账号 ID' }, 400);
+  if (!id) return json({ ok: false, msg: '数据失效' }, 400);
   const target = await env.DB.prepare('SELECT id, username, role FROM admin_users WHERE id = ? AND deleted_at IS NULL').bind(id).first(); /* v684：已删账号不能再被删一次（会把 60 天计时清零） */
-  if (!target) return json({ ok: false, msg: '账号不存在' }, 404);
+  if (!target) return json({ ok: false, msg: '数据失效' }, 404);
   if (me.role !== 'super') {
     const desc = await descendantIds(env, me.id);
     if (desc.indexOf(id) === -1) return json({ ok: false, msg: '该功能未开放' }, 403);

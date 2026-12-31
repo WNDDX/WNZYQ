@@ -16,21 +16,21 @@ export async function onRequestPost(context) {
   const oldPassword = String(b.oldPassword || '');
   const newPassword = String(b.newPassword || '');
 
-  if (!newPassword) return json({ ok: false, msg: '新密码不能为空' }, 400);
-  if (newPassword.length < 6) return json({ ok: false, msg: '新密码至少 6 位' }, 400);
-  if (newPassword.length > 64) return json({ ok: false, msg: '新密码最多 64 位' }, 400);
+  if (!newPassword) return json({ ok: false, msg: '请先填写' }, 400);
+  if (newPassword.length < 6) return json({ ok: false, msg: '数据失效' }, 400);
+  if (newPassword.length > 64) return json({ ok: false, msg: '数据失效' }, 400);
 
   const isSub = auth.utype === 'u';
   const table = isSub ? 'admin_users' : 'admins';
   const row = await env.DB.prepare(`SELECT * FROM ${table} WHERE id = ?`).bind(auth.id).first();
-  if (!row) return json({ ok: false, msg: '账号不存在' }, 404);
+  if (!row) return json({ ok: false, msg: '数据失效' }, 404);
 
   // 验证旧密码（R29：兼容旧 SHA256 与新 PBKDF2 格式）
   const v = await verifyPassword(oldPassword, row);
   /* v546b 修（实测：原密码填错 → 后台弹窗直接消失、提示一闪、页面被刷新）：
      这里原来返回 401，而后台 api() 把【401】一律当成【登录已过期】——弹提示并 1.2 秒后 reload。
      改密码填错原密码是【表单校验错误】，不是会话失效，必须用 400，前端才会留在弹窗里给红字提示。 */
-  if (!v.ok) return json({ ok: false, msg: '原密码错误' }, 400);
+  if (!v.ok) return json({ ok: false, msg: '修改失败' }, 400);
 
   // 新密码一律用 PBKDF2 多轮哈希
   const { salt: newSalt, hash: newHash } = await hashPasswordNew(newPassword);
@@ -58,5 +58,5 @@ export async function onRequestPost(context) {
      who 由 audit() 从当前登录态自动取（这里能取到，改密请求本身带着有效会话）。 */
   await audit(env, request, '修改密码', auth.username);
 
-  return json({ ok: true, msg: '密码已修改，其它设备已退出登录' });
+  return json({ ok: true, msg: '修改成功' });
 }

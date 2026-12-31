@@ -69,7 +69,7 @@ async function lockFresh(env) {
        原 `noNew: !Number(p.auto_collect)` 传参已去掉（ingestGoodsList 的 noNew 分支保留给别的调用方用）。 */
 export async function collectOne(env, p, origin) {
   const mall = String(p.mall_url || '').trim();
-  if (!mall) return { id: p.id, name: p.name, ok: false, msg: '未填写商城地址' };
+  if (!mall) return { id: p.id, name: p.name, ok: false, msg: '请先填写' };
 
   let list = [];
   let via = 'api';
@@ -171,7 +171,7 @@ export async function runAutoCollect(env, opt) {
     catch (e) {
       /* v7.30：异常也要落 last_auto_at —— 否则这个平台今天会被反复重试，把预算全吃掉 */
       try { await env.DB.prepare("UPDATE external_platforms SET last_auto_at = datetime('now') WHERE id=?").bind(p.id).run(); } catch (eU) {}
-      detail.push({ id: p.id, name: p.name, ok: false, msg: '采集失败：' + ((e && e.message) || '') });
+      detail.push({ id: p.id, name: p.name, ok: false, msg: '采集失败' });
     }
     i++;
   }

@@ -15,7 +15,7 @@ export async function onRequestGet(context) {
 
   const url = new URL(request.url);
   const productId = Number(url.searchParams.get('product_id') || 0);
-  if (!productId) return json({ ok: false, msg: '缺少资源类型' }, 400);
+  if (!productId) return json({ ok: false, msg: '数据失效' }, 400);
   await ensureVariantColumns(env);
 
   /* #116 范围锁 */
@@ -61,8 +61,8 @@ export async function onRequestPost(context) {
   const b = await readJSON(request);
   const productId = Number(b.productId) || 0;
   const name = String(b.name || '').trim();
-  if (!productId) return json({ ok: false, msg: '缺少资源 ID' }, 400);
-  if (!name) return json({ ok: false, msg: '请填写类型名称' }, 400);
+  if (!productId) return json({ ok: false, msg: '数据失效' }, 400);
+  if (!name) return json({ ok: false, msg: '请先填写' }, 400);
   await ensureVariantColumns(env);
 
   /* #116 范围锁 */
@@ -127,7 +127,7 @@ export async function onRequestPost(context) {
   if (newCode === '●●●●') newCode = '';
   /* v546b：资源码统一 8 位大写字母/数字（前台解锁按 8 位自动提交，短码永远解不开） */
   newCode = newCode ? newCode.toUpperCase() : '';
-  if (newCode && !/^[A-Z0-9]{8}$/.test(newCode)) return json({ ok: false, msg: '资源码须为 8 位字母或数字' }, 400);
+  if (newCode && !/^[A-Z0-9]{8}$/.test(newCode)) return json({ ok: false, msg: '数据失效' }, 400);
   const r = await env.DB.prepare(
     `INSERT INTO product_variants (product_id, name, title, "desc", img, video, contact_url, price, sort, resource_code, resource_content, is_hidden, bind_limit)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`
@@ -154,5 +154,5 @@ export async function onRequestPost(context) {
   try { await clearPublicCache(request); } catch (eC) {}
   try { const { audit } = await import('../../_utils.js'); await audit(env, request, '新增类型', name); } catch (e) {}
   return json({ ok: true, id: r.meta.last_row_id });
-  } catch (e1) { return json(failBody('新增类型', e1, '新增类型失败，请稍后重试'), 500); }
+  } catch (e1) { return json(failBody('新增类型', e1, '新增失败'), 500); }
 }

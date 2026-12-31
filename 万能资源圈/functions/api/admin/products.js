@@ -122,7 +122,7 @@ export async function onRequestGet(context) {
   });
   } catch (e) {
     /* v7.12（B-10）：500 不再回显内部原始错误（驱动/列名），只给通用文案 + 可对日志的 ref */
-    return json(failBody('加载资源列表', e, '加载资源列表失败，请稍后重试'), 500);
+    return json(failBody('加载资源列表', e, '加载异常'), 500);
   }
 }
 
@@ -153,11 +153,11 @@ export async function onRequestPost(context) {
   { const _bad = checkContactUrl(b && b.contactUrl); if (_bad) return json({ ok: false, msg: _bad }, 400); }
   /* 问题 9（规范 OPT-01）：资源标题上限 100 字（与 admin.html maxlength / admin-data.js limits 同口径） */
   { const _tErr = lengthLimitMsg(String(b.title || '').trim(), PRODUCT_TITLE_MAX, '资源标题'); if (_tErr) return json({ ok: false, msg: _tErr }, 400); }
-  if (!String(b.title || '').trim()) return json({ ok: false, msg: '请填写资源标题' }, 400);
+  if (!String(b.title || '').trim()) return json({ ok: false, msg: '请先填写' }, 400);
   /* DEF-02：写入 products.cid 前校验分类存在（cid=0 放行；不存在/已删 → 400）。
      批量导入走同一个 POST（bulkImport=1），因此同样受此校验保护。 */
   const _cid = Number(b.cid) || 0;
-  if (!(await categoryExists(env, _cid))) return json({ ok: false, msg: '所属分类不存在' }, 400);
+  if (!(await categoryExists(env, _cid))) return json({ ok: false, msg: '数据失效' }, 400);
   /* #116 范围锁：子账号只能新增到授权分类 */
   if (auth.role !== 'super' && !catAllowed(_cid, auth.role, typeof auth.perms === 'string' ? parsePerms(auth.perms) : null)) {
     return json({ ok: false, msg: '该功能未开放' }, 403);
@@ -239,5 +239,5 @@ export async function onRequestPost(context) {
 
   try { const { audit } = await import('../../_utils.js'); await audit(env, request, '新增资源', String(b.title || '').trim()); } catch (e) {}
   return json({ ok: true, id: r.meta.last_row_id });
-  } catch (e1) { return json(failBody('新增资源', e1, '新增资源失败，请稍后重试'), 500); }
+  } catch (e1) { return json(failBody('新增资源', e1, '新增失败'), 500); }
 }

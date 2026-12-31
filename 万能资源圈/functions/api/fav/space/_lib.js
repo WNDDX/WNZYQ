@@ -326,7 +326,7 @@ function cleanSub(raw) {
  */
 export function cleanSpaceData(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ok: false, msg: '收藏内容格式不正确' };
+    return { ok: false, msg: '数据失效' };
   }
   const boxesIn = Array.isArray(raw.boxes) ? raw.boxes : [];
   const subsIn = Array.isArray(raw.subs) ? raw.subs : [];
@@ -336,11 +336,11 @@ export function cleanSpaceData(raw) {
   for (let i = 0; i < boxesIn.length; i++) {
     const r = cleanBox(boxesIn[i]);
     if (!r) continue;
-    if (r.over) return { ok: false, msg: '收藏内容超出上限' };
+    if (r.over) return { ok: false, msg: '超出限制' };
     if (seenBox.has(r.box.id)) continue; /* 同 id 只留第一条：重复 id 会让分享链接指到不确定的那一份 */
     seenBox.add(r.box.id);
     boxes.push(r.box);
-    if (boxes.length > LIMITS.boxes) return { ok: false, msg: '收藏内容超出上限' };
+    if (boxes.length > LIMITS.boxes) return { ok: false, msg: '超出限制' };
   }
 
   const subs = [];
@@ -348,11 +348,11 @@ export function cleanSpaceData(raw) {
   for (let i = 0; i < subsIn.length; i++) {
     const r = cleanSub(subsIn[i]);
     if (!r) continue;
-    if (r.over) return { ok: false, msg: '收藏内容超出上限' };
+    if (r.over) return { ok: false, msg: '超出限制' };
     if (seenSub.has(r.sub.code)) continue;
     seenSub.add(r.sub.code);
     subs.push(r.sub);
-    if (subs.length > LIMITS.subs) return { ok: false, msg: '收藏内容超出上限' };
+    if (subs.length > LIMITS.subs) return { ok: false, msg: '超出限制' };
   }
 
   const data = { boxes, subs };
@@ -360,7 +360,7 @@ export function cleanSpaceData(raw) {
   let bytes = 0;
   try { bytes = new TextEncoder().encode(JSON.stringify(data)).length; }
   catch (e) { bytes = 0; }
-  if (bytes > LIMITS.bytes) return { ok: false, msg: '收藏内容超出上限' };
+  if (bytes > LIMITS.bytes) return { ok: false, msg: '超出限制' };
 
   return { ok: true, data };
 }

@@ -226,14 +226,14 @@ export async function requireAuth(env, request) {
   const origin = request.headers.get('Origin') || '';
   const referer = request.headers.get('Referer') || '';
   if (origin && !origin.startsWith(url.origin)) {
-    return json({ ok: false, msg: '非法请求来源' }, 403);
+    return json({ ok: false, msg: '操作受限' }, 403);
   }
   if (!origin && referer && !referer.startsWith(url.origin)) {
-    return json({ ok: false, msg: '非法请求来源' }, 403);
+    return json({ ok: false, msg: '操作受限' }, 403);
   }
 
   const admin = await getAuthAdmin(env, request);
-  if (!admin) return json({ ok: false, msg: '未登录或登录已过期' }, 401);
+  if (!admin) return json({ ok: false, msg: '请先登录' }, 401);
   /* v7xx（权限审计 H4）：应急冻结期间，子账号的**任何**请求（含冻结前签发的旧 token）一律拒绝。
      放在这里而不是各端点里，是因为全部 12 条旁路都先过 requireAuth——一处收口，不会再漏。
      文案与「没有该权限」保持一致，不额外告诉对方"你被冻结了"（少给一点侦察信息）。 */
@@ -640,9 +640,9 @@ async function genAvailableCode(env, variantId) {
 //   v664：第 3 个参数 issuedBy = 发码账号名，落进 code_issues.issued_by（追溯用；客户自助验码时为空）
 export async function issueCodeForVariant(env, variantId, issuedBy) {
   const v = await env.DB.prepare('SELECT id, product_id, resource_code FROM product_variants WHERE id = ?').bind(variantId).first();
-  if (!v) return { ok: false, msg: '类型不存在' };
+  if (!v) return { ok: false, msg: '数据失效' };
   const oldCode = String(v.resource_code || '').trim();
-  if (!oldCode) return { ok: false, msg: '请先设置资源码' };
+  if (!oldCode) return { ok: false, msg: '请先设置' };
   await ensureCodeIssuesTable(env);
   /* v7.22（Q4）：旧码重开 60 天窗口（已有记录 → 刷新 issued_at/清 revoked；没有 → 补插一条 issued）。
      ⚠ 动态 import 与 _perms 同一写法：_utils.js 不放顶层 import，避免与其它共享模块出现循环依赖。 */
@@ -1474,11 +1474,11 @@ export const PUBLIC_SETTING_KEYS = [
    与 CONFIG.tipService/tipGroup/tipGzh 三条副标题（长按图片识别，添加人工客服 等）。
    咨询客服的名称是老板明确锁死的，所以这里**没有** contact_title，只有 contact_sub。 */
 export const CONTACT_BUTTON_DEFAULTS = {
-  contact_sub: '长按图片识别，添加人工客服',
+  contact_sub: '长按识别・添加客服',
   group_title: '交流群聊',
-  group_sub: '长按图片识别，加入交流群聊',
+  group_sub: '长按识别・加入群聊',
   gzh_title: '公众号讯',
-  gzh_sub: '长按图片识别，关注公众号讯',
+  gzh_sub: '长按识别・关注公众号',
   gzh_url: '', /* 空 = 没配链接 → 公众号讯弹窗不显示（与 contact_url/group_url 同口径） */
   /* v8xx-2（老板：弹窗里那颗跳转键上显示的字也要能改）——三键按键文字的出厂值。
      出处：index.html 的 openService / openGroup / openGzh 原先写死传进 showModal 的三个字符串

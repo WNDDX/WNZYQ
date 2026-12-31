@@ -133,6 +133,6 @@ export async function onRequestGet(context) {
       }
     });
   } catch (e) {
-    return json({ ok: false, msg: '日志读取失败：' + (e && e.message || '未知错误') }, 500);
+    return json({ ok: false, msg: '加载异常' }, 500);
   }
 }

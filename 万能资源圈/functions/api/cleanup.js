@@ -38,12 +38,12 @@ export async function onRequestGet(context) {
   if (expectedToken) {
     const token = request.headers.get('x-cleanup-token') || '';
     if (token !== expectedToken) {
-      return json({ ok: false, msg: '未授权' }, 401);
+      return json({ ok: false, msg: '操作受限' }, 401);
     }
   } else {
     const host = new URL(request.url).hostname;
     if (host !== 'localhost' && host !== '127.0.0.1') {
-      return json({ ok: false, msg: '未配置清理口令，暂不可用' }, 401);
+      return json({ ok: false, msg: '操作受限' }, 401);
     }
   }
 
@@ -82,10 +82,10 @@ export async function onRequestGet(context) {
     /* v7.22（S-18）：清理可能删掉了到期回收站资源/分类/公告 → 主动失效公开缓存 */
     try { await clearPublicCache(request); } catch (eC) {}
 
-    return json(Object.assign({ ok: true, msg: '清理完成', retention_days: RETENTION_DAYS }, summary, { results: results }));
+    return json(Object.assign({ ok: true, msg: '清理成功', retention_days: RETENTION_DAYS }, summary, { results: results }));
   } catch (err) {
     /* v7.12（B-10）：内部错误只进日志，响应体给通用文案 + ref（原来回显 err.message 原文） */
     const { failBody } = await import('../_validate.js');
-    return json(failBody('清理接口', err, '清理失败，请稍后重试'), 500);
+    return json(failBody('清理接口', err, '清理失败'), 500);
   }
 }

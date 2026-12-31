@@ -29,7 +29,7 @@ export async function onRequestPost(context) {
 
   const b = await readJSON(request);
   const variantId = Number(b.variantId) || 0;
-  if (!variantId) return json({ ok: false, msg: '缺少类型 id' }, 400);
+  if (!variantId) return json({ ok: false, msg: '数据失效' }, 400);
 
   await ensureVariantColumns(env);
   await ensureCodeIssuesTable(env);
@@ -38,9 +38,9 @@ export async function onRequestPost(context) {
      先按 id 把类型查出来，才有 product_id 可判；查不到就是 404（不是 403，
      403 会让【这个类型存在但不是你的】和【这个类型不存在】变得可区分）。 */
   const vRow = await env.DB.prepare('SELECT id, product_id, resource_code FROM product_variants WHERE id = ?').bind(variantId).first();
-  if (!vRow) return json({ ok: false, msg: '类型不存在' }, 404);
+  if (!vRow) return json({ ok: false, msg: '数据失效' }, 404);
   const sc = await productScopeOk(env, auth, vRow.product_id);
-  if (sc.missing) return json({ ok: false, msg: '资源不存在或已删除' }, 404);
+  if (sc.missing) return json({ ok: false, msg: '数据失效' }, 404);
   if (!sc.ok) return json({ ok: false, msg: '该功能未开放' }, 403);
 
   // v294（用户 10-04 02:14）：182 发码限流——同一类型 3 秒内不可重复发码，防连点多发
@@ -48,7 +48,7 @@ export async function onRequestPost(context) {
     "SELECT id FROM code_issues WHERE variant_id = ? AND issued_at >= datetime('now','-3 seconds') LIMIT 1"
   ).bind(variantId).first();
   if (recent) {
-    return json({ ok: false, msg: '操作太频繁，请稍后再试' }, 429);
+    return json({ ok: false, msg: '超出限制' }, 429);
   }
 
   /* v7.22（Q4 老板最终口径）：**不作废任何旧码**。

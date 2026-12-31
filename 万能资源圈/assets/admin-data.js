@@ -26,7 +26,7 @@ var _bindingsPage = 1;
 function openBindings(v, keepPage) {
 _bindingsVariant = v;
 _bindingsPage = Math.max(1, Number(keepPage) || 1);
-document.getElementById('bindingsTitle').textContent = '资源码详情（' + (v.name || '（未命名）') + '）';
+document.getElementById('bindingsTitle').textContent = '资源码详情・' + (v.name || '未命名');
 document.getElementById('bindingsMask').classList.add('open');
 
 if (window.__modalScroll) __modalScroll.open(document.getElementById('bindingsMask'), v.id);
@@ -78,14 +78,14 @@ if (it.status === '待用') _st.wait++;
 else if (it.status === '已用') _st.used++;
 else _st.exp++;
 });
-summary.textContent = '已绑定 ' + (res.cur_count || 0) + ' / 待绑定 ' + _st.wait + ' / 已过期 ' + _st.exp + ' / 资源码绑定上限 ' + (res.limit === 0 ? '无上限' : res.limit);
+summary.textContent = '已绑定 ' + (res.cur_count || 0) + '・待绑定 ' + _st.wait + '・已过期 ' + _st.exp + '・资源码绑定上限 ' + (res.limit === 0 ? '无上限' : res.limit);
 var codeBox = document.getElementById('bindingsCode');
 var codeVal = document.getElementById('bindingsCodeVal');
 var codeCopy = document.getElementById('bindingsCodeCopy');
 var codeRotate = document.getElementById('bindingsCodeRotate');
 if (res.code) {
 codeVal.textContent = res.code;
-codeVal.title = '点击复制资源码';
+codeVal.title = '复制资源码';
 codeBox.style.display = 'flex';
 
 var _copyCode = function (ev) {
@@ -93,7 +93,7 @@ if (ev && ev.target) ev.stopPropagation();
 if (window.__codeBtnVisible && codeVal && !window.__codeBtnVisible(codeVal)) return;
 if (window.__copyCodeValue) { window.__copyCodeValue(res.code); return; }
 var ok0 = window.__shareCopyText ? window.__shareCopyText(res.code) : false;
-toast(ok0 ? '已复制' : '复制失败', ok0 ? 'success' : 'error');
+toast(ok0 ? '复制成功' : '复制失败', ok0 ? 'success' : 'error');
 };
 codeVal.onclick = _copyCode;
 codeCopy.onclick = _copyCode;
@@ -102,7 +102,7 @@ if (codeRotate) {
 codeRotate.onclick = function (ev) {
 if (ev && ev.target) ev.stopPropagation();
 if (window.__codeBtnVisible && !window.__codeBtnVisible(codeRotate)) return;
-if (!_bindingsVariant || !_bindingsVariant.id) { toast('请先选择资源类型', 'error'); return; }
+if (!_bindingsVariant || !_bindingsVariant.id) { toast('请先选择', 'error'); return; }
 
 if (codeRotate.disabled || window.__issueInFlight) return;
 if (!window.__rotateVariantCode) return;
@@ -138,7 +138,7 @@ tbody.innerHTML = '';
 var pager = document.getElementById('bindingsPager');
 
 if (!total) {
-tbody.innerHTML = '<tr><td colspan="7">' + window.__adminEmpty('暂无资源码') + '</td></tr>';
+tbody.innerHTML = '<tr><td colspan="7">' + window.__adminEmpty('暂无内容') + '</td></tr>';
 if (pager) pager.innerHTML = '';
 __syncBindingsHint();
 return;
@@ -151,18 +151,18 @@ var tdCode = document.createElement('td');
 if (m.issue) {
 tdCode.style.cssText = 'font-family:monospace;letter-spacing:.5px;color:#1976D2;cursor:pointer;';
 tdCode.textContent = m.issue.code;
-tdCode.title = '点击复制该资源码';
+tdCode.title = '复制资源码';
 tdCode.onclick = function (ev) {
 if (ev && ev.stopPropagation) ev.stopPropagation();
 
 if (window.__copyCodeValue) { window.__copyCodeValue(m.issue.code); return; }
 var _okc = window.__shareCopyText ? window.__shareCopyText(m.issue.code) : false;
-toast(_okc ? '已复制资源码 ' + m.issue.code : '复制失败，请手动复制', _okc ? 'success' : 'error');
+toast(_okc ? '复制成功' : '复制失败', _okc ? 'success' : 'error');
 };
 } else {
 tdCode.style.cssText = 'color:var(--text-faint);font-size:12px;';
 tdCode.textContent = '早期绑定';
-tdCode.title = 'R221 复制即换码上线前的存量绑定，无发码记录';
+tdCode.title = '早期绑定';
 }
 tr.appendChild(tdCode);
 var tdStatus = document.createElement('td');
@@ -199,12 +199,12 @@ unBtn.className = 'row-btn danger';
 unBtn.textContent = '解绑';
 (function (bid) {
 unBtn.addEventListener('click', function () {
-showConfirm('解绑设备', '解绑后需重新输码查看，是否解绑', function (closeConfirm) {
+showConfirm('解绑', '解绑后需重新输入资源码', function (closeConfirm) {
 api('admin/bindings/' + bid, { method: 'DELETE' }).then(function (res2) {
 closeConfirm();
-if (res2 && res2.ok) { toast('已解绑', 'success'); refreshBindings(_bindingsVariant && _bindingsVariant.id); loadVariants(state.editingId); }
+if (res2 && res2.ok) { toast('解绑成功', 'success'); refreshBindings(_bindingsVariant && _bindingsVariant.id); loadVariants(state.editingId); }
 else toast((res2 && res2.msg) || '解绑失败', 'error');
-}).catch(function () { closeConfirm(); toast('解绑失败，请重试', 'error'); });
+}).catch(function () { closeConfirm(); toast('解绑失败', 'error'); });
 });
 });
 })(m.binding.id);
@@ -250,7 +250,7 @@ if (!__bindingsCache[variantId]) {
 
 var _bb = document.getElementById('bindingsRows');
 if (_bb) {
-_bb.innerHTML = '<tr><td colspan="7" style="color:var(--text-faint);text-align:center;padding:16px 0">网络没连上，稍后再试 <button type="button" class="row-btn" data-bindretry="1">重试</button></td></tr>';
+_bb.innerHTML = '<tr><td colspan="7" style="color:var(--text-faint);text-align:center;padding:16px 0">网络异常 <button type="button" class="row-btn" data-bindretry="1">重试</button></td></tr>';
 var _br = _bb.querySelector('[data-bindretry]');
 if (_br) _br.addEventListener('click', function () { refreshBindings(variantId); });
 }
@@ -330,7 +330,7 @@ renderVariants();
 _doLocalRemove();
 __undoable(
 
-'已删除类型【' + ((_removedV && _removedV.name) || '未命名') + '】，10 秒后正式清除',
+'删除成功・' + ((_removedV && _removedV.name) || '未命名'),
 function () {
 if (!state.editingId) return;
 api('admin/variants/' + id, { method: 'DELETE' }).then(function (res) {
@@ -380,7 +380,7 @@ var lines = [{ text: fmtPointLabel(d.day), color: '#555', center: true }];
 { name: '解锁', key: 'resource_unlocks', color: '#4CAF50' }
 ].forEach(function (s) {
 var txt = s.name + ': ' + (d[s.key] || 0);
-var prevTxt = (lineHover.hasPrev && p && p[i]) ? '（上期 ' + (p[i][s.key] || 0) + '）' : '';
+var prevTxt = (lineHover.hasPrev && p && p[i]) ? '上期 ' + (p[i][s.key] || 0) : '';
 lines.push({ text: txt, color: s.color, right: prevTxt });
 });
 var _rs = svg.getBoundingClientRect();
@@ -480,7 +480,7 @@ var seriesPrev = [
 seriesPrev.forEach(function (s) {
 var pPrev = '';
 prev.forEach(function (d, i) { var p = pt(i, d[s.key] || 0); pPrev += (i === 0 ? 'M' : 'L') + p.x + ',' + p.y + ' '; });
-html += '<path d="' + pPrev + '" fill="none" stroke="' + s.color + '" stroke-width="2" stroke-dasharray="6 4" opacity="0.35" stroke-linejoin="round" stroke-linecap="round"><title>' + s.name + '(上期)</title></path>';
+html += '<path d="' + pPrev + '" fill="none" stroke="' + s.color + '" stroke-width="2" stroke-dasharray="6 4" opacity="0.35" stroke-linejoin="round" stroke-linecap="round"><title>' + s.name + ' 上期</title></path>';
 });
 }
 var pathV = '';
@@ -500,10 +500,10 @@ var pv = pt(i, d.views);
 var pc = pt(i, d.contacts);
 var pr = pt(i, d.resource_unlocks || 0);
 var pf = pt(i, d.favorites || 0);
-html += '<circle cx="' + pv.x + '" cy="' + pv.y + '" r="3.5" fill="#fff" stroke="#1976D2" stroke-width="2"><title>浏览：' + d.views + '</title></circle>';
-html += '<circle cx="' + pc.x + '" cy="' + pc.y + '" r="3.5" fill="#fff" stroke="#ff9900" stroke-width="2"><title>咨询客服：' + d.contacts + '</title></circle>';
-html += '<circle cx="' + pr.x + '" cy="' + pr.y + '" r="3.5" fill="#fff" stroke="#4CAF50" stroke-width="2"><title>资源码解锁：' + (d.resource_unlocks || 0) + '</title></circle>';
-html += '<circle cx="' + pf.x + '" cy="' + pf.y + '" r="3.5" fill="#fff" stroke="' + __C_FAV + '" stroke-width="2"><title>收藏：' + (d.favorites || 0) + '</title></circle>';
+html += '<circle cx="' + pv.x + '" cy="' + pv.y + '" r="3.5" fill="#fff" stroke="#1976D2" stroke-width="2"><title>浏览 ' + d.views + '</title></circle>';
+html += '<circle cx="' + pc.x + '" cy="' + pc.y + '" r="3.5" fill="#fff" stroke="#ff9900" stroke-width="2"><title>咨询 ' + d.contacts + '</title></circle>';
+html += '<circle cx="' + pr.x + '" cy="' + pr.y + '" r="3.5" fill="#fff" stroke="#4CAF50" stroke-width="2"><title>解锁 ' + (d.resource_unlocks || 0) + '</title></circle>';
+html += '<circle cx="' + pf.x + '" cy="' + pf.y + '" r="3.5" fill="#fff" stroke="' + __C_FAV + '" stroke-width="2"><title>收藏 ' + (d.favorites || 0) + '</title></circle>';
 });
 svg.innerHTML = html;
 lineHover.data = trend;
@@ -581,7 +581,7 @@ if (btn && btn.__busy) return;
 if (btn) {
 if (window.__btnBusy) { window.__btnBusy(btn); } else { btn.disabled = true; }
 }
-toast('正在准备导出', 'info');
+toast('正在导出', 'info');
 
 var _indet = document.createElement('div');
 _indet.className = 'wn-indet';
@@ -598,7 +598,7 @@ if (!window.__btnIdle) btn.disabled = false;
 try { if (_indet.parentNode) _indet.parentNode.removeChild(_indet); } catch (e) { if (window.__silent) window.__silent(e); }
 };
 api('admin/export').then(function (res) {
-if (!res || !res.ok) { toast((res && res.msg) || '导出失败：数据加载失败', 'error'); done(); return; }
+if (!res || !res.ok) { toast((res && res.msg) || '导出失败', 'error'); done(); return; }
 try {
 var L = window.__utcToLocal || function (t) { return t; };
 var sheets = [];
@@ -664,10 +664,10 @@ var stRows = [['配置项', '值']];
 if (stRows.length > 1) sheets.push({ name: '平台设置', rows: stRows });
 downloadMultiSheetXLS(__exportStamp() + '-数据统计.xls', sheets);
 var cnt = res.counts || {};
-toast('导出完成 ' + (cnt.products || 0) + '、资源类型 ' + (cnt.variants || 0) + '、分类清单 ' + (cnt.categories || 0) + '、绑定设备明细 ' + (cnt.bindings || 0) + '、发码记录 ' + (cnt.issues || 0) + '、每日趋势、按资源统计、访问记录 ' + (cnt.recent || 0) + ' 条', 'success');
-} catch (e) { toast('导出失败：' + e.message, 'error'); }
+toast('导出成功', 'success');
+} catch (e) { toast('导出失败', 'error'); }
 done();
-}).catch(function () { toast('导出失败：网络错误', 'error'); done(); });
+}).catch(function () { toast('网络异常', 'error'); done(); });
 }
 
 
@@ -706,7 +706,7 @@ if (idx < 0) { box.hidden = true; return; }
 var y = list[idx], pv = idx > 0 ? list[idx - 1] : null;
 var num = function (v) { return Number(v || 0); };
 var F = function (v) { return window.__fmtNum ? window.__fmtNum(v) : String(v); };
-var d = function (a, b) { if (!pv) return ''; var n = num(a) - num(b); return n === 0 ? '（持平）' : (n > 0 ? '（+' + n + '）' : '（' + n + '）'); };
+var d = function (a, b) { if (!pv) return ''; var n = num(a) - num(b); return n === 0 ? '持平' : (n > 0 ? '+' + n : '' + n); };
 box.hidden = false;
 box.innerHTML = '<b>昨天 ' + yest.slice(5) + '</b>'
 + '<span>访问 <i>' + F(num(y.views)) + '</i>' + d(y.views, pv && pv.views) + '</span>'
@@ -760,7 +760,7 @@ var delta = fmtStatDelta(c.num, c.prev);
 var dl = document.createElement('div');
 dl.className = 'delta ' + delta.cls;
 dl.textContent = delta.text;
-dl.title = '上期：' + c.prev;
+dl.title = '上期 ' + c.prev;
 d.appendChild(dl);
 }
 cbox.appendChild(d);
@@ -792,8 +792,8 @@ var _span = Math.round((Date.parse(_e0 + 'T00:00:00Z') - Date.parse(_s0 + 'T00:0
 _lbl = (_span === 7 || _span === 30) ? '近 ' + _span + ' 天' : (_s0 + ' 至 ' + _e0);
 }
 if (_lbl) {
-var _h3p = document.getElementById('statH3Product'); if (_h3p) _h3p.textContent = '资源明细（' + _lbl + '）';
-var _h3r = document.getElementById('statH3Recent'); if (_h3r) _h3r.textContent = '浏览记录（' + _lbl + '）';
+var _h3p = document.getElementById('statH3Product'); if (_h3p) _h3p.textContent = '资源明细・' + _lbl;
+var _h3r = document.getElementById('statH3Recent'); if (_h3r) _h3r.textContent = '浏览记录・' + _lbl;
 }
 }
 
@@ -861,12 +861,12 @@ var __sPerm = __sMsg === '该功能未开放' || !!(res && (res._status === 403 
 if (!__sPerm) {
 ['statRows', 'statCatRows', 'statRecentRows'].forEach(function (__tid) {
 var __tb = document.getElementById(__tid); if (!__tb) return;
-__tb.innerHTML = '<tr><td colspan="9" style="color:var(--text-faint);text-align:center;padding:18px 0">加载失败 <button type="button" class="row-btn" data-statretry="1">重试</button></td></tr>';
+__tb.innerHTML = '<tr><td colspan="9" style="color:var(--text-faint);text-align:center;padding:18px 0">加载异常 <button type="button" class="row-btn" data-statretry="1">重试</button></td></tr>';
 var __rb = __tb.querySelector('[data-statretry]');
 if (__rb) __rb.addEventListener('click', function () { var __rg = window.__statsLastRange || {}; loadStats(__rg.s, __rg.e, 1); });
 });
 }
-toast((res && res.msg) || '网络没连上，稍后再试', 'error'); return; }
+toast((res && res.msg) || '网络异常', 'error'); return; }
 
 window.__statsDetailDenied = (res.detail === false);
 window.__lastFetchTime = Date.now();
@@ -1091,7 +1091,7 @@ var tr = document.createElement('tr');
 
 if (r && r.id != null && r.id !== '') tr.setAttribute('data-pid', String(r.id));
 var status = (r.is_online && !r.is_hidden) ? '上架' : '下架';
-tr.innerHTML = '<td>' + __escCell(r.title || '（无标题）') + '</td><td>' + status + '</td><td>' + F2(r.views) + '</td><td>' + F2(r.contacts) + '</td><td>' + F2(r.resource_unlocks) + '</td><td>' + F2(r.favorites) + '</td><td>' + F2(r.bindings) + '</td>';
+tr.innerHTML = '<td>' + __escCell(r.title || '未命名') + '</td><td>' + status + '</td><td>' + F2(r.views) + '</td><td>' + F2(r.contacts) + '</td><td>' + F2(r.resource_unlocks) + '</td><td>' + F2(r.favorites) + '</td><td>' + F2(r.bindings) + '</td>';
 return tr;
 }
 },
@@ -1109,7 +1109,7 @@ key: 'recent', tbodyId: 'statRecentRows', pagerId: 'statPagerRecent', wrapId: 's
 list: state.statRecent || [],
 row: function (r) {
 var tr = document.createElement('tr');
-var typeText = window.__typeLabel ? window.__typeLabel(r.type) : (r.type === 'view' ? '浏览' : (r.type === 'contact' ? '咨询客服' : (r.type === 'resource_unlock' ? '资源码解锁' : r.type)));
+var typeText = window.__typeLabel ? window.__typeLabel(r.type) : (r.type === 'view' ? '浏览' : (r.type === 'contact' ? '咨询' : (r.type === 'resource_unlock' ? '解锁' : r.type)));
 tr.innerHTML = '<td>' + __escCell(window.__utcToLocal(r.created_at)) + '</td><td>' + __escCell(typeText) + '</td><td>' + __escCell(r.title || '') + '</td>';
 return tr;
 }
@@ -1122,7 +1122,7 @@ var pager = document.getElementById(d.pagerId);
 if (!tbody || !pager) return;
 
 if (window.__statsDetailDenied) {
-tbody.innerHTML = '<tr><td colspan="9" style="color:var(--text-faint);text-align:center;padding:18px 0">没有【查看明细】权限，请联系管理员开通</td></tr>';
+tbody.innerHTML = '<tr><td colspan="9" style="color:var(--text-faint);text-align:center;padding:18px 0">操作受限</td></tr>';
 pager.innerHTML = '';
 return;
 }
@@ -1166,7 +1166,7 @@ if (statPages[key] > 1) { statPages[key]--; renderStatTables(key); scrollStatWra
 })(d.key, d.wrapId);
 var info = document.createElement('span');
 info.className = 'pg-info';
-info.textContent = '第 ' + statPages[d.key] + ' 页，共 ' + totalPages + ' 页，' + d.list.length + ' 条';
+info.textContent = '第 ' + statPages[d.key] + ' 页・共 ' + totalPages + ' 页・' + d.list.length + ' 条';
 var next = document.createElement('button');
 next.textContent = '下一页';
 next.disabled = statPages[d.key] === totalPages;
@@ -1249,10 +1249,10 @@ custom = String(buildMsg({ name: name, kids: imp.kids, res: imp.res, resKnown: i
 } catch (eB) { custom = ''; }
 }
 var msg = custom || (imp.kids > 0
-? '删除「' + name + '」？将连带删除 ' + imp.kids + ' 个子分类，影响 ' + imp.res + ' 个资源。删除后可到回收站点找回，保留 60 天。'
-: '删除「' + name + '」？删除后可到回收站点找回，保留 60 天。');
+? '含 ' + imp.kids + ' 个子分类 ' + imp.res + ' 个资源・删除后可在回收站点恢复'
+: '删除后可在回收站点恢复');
 if (typeof window.showConfirm !== 'function') { run(); return; }
-window.showConfirm('删除分类', msg, function (closeConfirm) { closeConfirm(); run(); });
+window.showConfirm('删除', msg, function (closeConfirm) { closeConfirm(); run(); });
 };
 var local = __catImpactOf(cid, state.categories || []);
 if (!__catCntsPartial()) { ask(local); return; }
@@ -1284,7 +1284,7 @@ document.querySelectorAll('#catList .cat-row').forEach(function (r) { if (_delId
 setTimeout(function () { renderCategories(state.categories); refreshCatCnts(); renderProducts(); initFilterCatPicker(); }, 120);
 } catch (e0) { if (window.__silent) window.__silent(e0); }
 __undoable(
-'已删除分类【' + catName + '】，回收站点可找回',
+'删除成功・' + catName,
 function () { silentSyncCategories(); },
 function () {
 
@@ -1296,8 +1296,8 @@ return api('admin/recycle', { method: 'POST', body: JSON.stringify({ op: 'restor
 });
 _seqC.then(function () {
 __restoreCat(); clearCache(); silentSyncCategories();
-toast('已恢复分类【' + catName + '】', 'success');
-}).catch(function () { toast('恢复失败，请手动恢复', 'error'); });
+toast('数据恢复', 'success');
+}).catch(function () { toast('恢复失败', 'error'); });
 }
 );
 
@@ -1374,7 +1374,7 @@ if (!res.ok) {
 if (!silent) { window.__catSkelP = false; __clearAdminSkel(_cbox0);
 
 var _cm = res.msg || '';
-if (_cm !== '该功能未开放') toast(_cm || '网络没连上，稍后再试', 'error');
+if (_cm !== '该功能未开放') toast(_cm || '网络异常', 'error');
 }
 return res; }
 window.__lastFetchTime = Date.now();
@@ -1468,7 +1468,7 @@ list.forEach(function (c) { if (String(c.name || '').toLowerCase().indexOf(__q) 
 list = list.filter(function (c) { return __hit[c.id] || __hit[c.parent_id]; });
 if (!list.length) {
 box.style.minHeight = '';
-box.innerHTML = window.__adminEmpty ? window.__adminEmpty('未找到相关分类') : '未找到相关分类';
+box.innerHTML = window.__adminEmpty ? window.__adminEmpty('暂无内容') : '暂无内容';
 return;
 }
 }
@@ -1480,8 +1480,8 @@ if ((window.__catSkelP || __stillLoading) && !list.length) return;
 if (!list.length) {
 box.style.minHeight = '';
 box.innerHTML = window.__adminEmpty
-? window.__adminEmpty('暂无分类')
-: '<div style="padding:28px 0;text-align:center;color:var(--text-light)">暂无分类</div>';
+? window.__adminEmpty('暂无内容')
+: '<div style="padding:28px 0;text-align:center;color:var(--text-light)">暂无内容</div>';
 return;
 }
 if (!__reuse) box.innerHTML = '';
@@ -1545,12 +1545,12 @@ if (_f) _f.dispatchEvent(new Event('change', { bubbles: true }));
 
 var _tabP = document.querySelector('.tab[data-tab="products"]');
 if (_tabP) _tabP.click();
-toast('已筛选分类：' + label, 'success');
+toast('筛选成功', 'success');
 }
 
 __pageRows.forEach(function (c, ci) {
 if (c.virtual) { var _vrow = document.createElement('div'); _vrow.className = 'cat-row cat-sub'; _vrow.dataset.id = c.id; _vrow.dataset.parentId = c.parent_id;
-var _vh=document.createElement('span');_vh.className='drag-handle';_vh.draggable=false;_vh.classList.add('is-fixed');_vh.title='固定项不可拖动';_vh.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="9" cy="5" r="1.8"/><circle cx="15" cy="5" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="19" r="1.8"/><circle cx="15" cy="19" r="1.8"/></svg>'; _vrow.appendChild(_vh); var _vp=document.createElement('input'); _vp.type='checkbox'; _vp.disabled=true; _vp.className='cat-check is-fixed'; _vp.title='固定项不可选';_vp.setAttribute('aria-label','固定项不可选'); _vrow.appendChild(_vp); var _vts=document.createElement('span'); _vts.className='cat-spacer'; _vts.setAttribute('aria-hidden','true'); _vrow.appendChild(_vts); var _vnm = document.createElement('span'); _vnm.className = 'c-name is-virtual'; _vnm.textContent = '全部'; _vnm.style.cursor = 'pointer'; _vnm.title = '点击筛选该分类的资源'; _vnm.addEventListener('click', function (e) { e.stopPropagation(); __filterByCat(c.parent_id, '全部'); }); _vrow.appendChild(_vnm); var _vmeta = document.createElement('div'); _vmeta.className = 'c-meta'; var _vph = document.createElement('span'); _vph.className = 'row-btn'; _vph.className='row-btn is-slot'; _vph.textContent = '固定'; _vmeta.appendChild(_vph); var _vs = document.createElement('span'); _vs.className = 'c-sort'; _vs.textContent = '排序：1'; _vrow.appendChild(_vs); var _vcnt = document.createElement('span'); _vcnt.className = 'c-count'; _vcnt.textContent = (c.cnt || 0) + ' 个资源'; _vcnt.className='c-count is-muted'; _vcnt.addEventListener('click', function (e) { e.stopPropagation(); __filterByCat(c.parent_id, '全部'); }); _vrow.appendChild(_vcnt); var _vedit = document.createElement('button'); _vedit.className = 'row-btn'; _vedit.textContent = '编辑'; _vedit.className='row-btn is-slot'; var _vdel = document.createElement('button'); _vdel.className = 'row-btn danger'; _vdel.textContent = '删除'; _vdel.className='row-btn danger is-slot'; _vmeta.appendChild(_vedit); _vmeta.appendChild(_vdel); _vrow.appendChild(_vmeta); if (state.catExpanded[c.parent_id] === false) { _vrow.style.display = 'none'; }
+var _vh=document.createElement('span');_vh.className='drag-handle';_vh.draggable=false;_vh.classList.add('is-fixed');_vh.title='固定项不可拖动';_vh.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="9" cy="5" r="1.8"/><circle cx="15" cy="5" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="19" r="1.8"/><circle cx="15" cy="19" r="1.8"/></svg>'; _vrow.appendChild(_vh); var _vp=document.createElement('input'); _vp.type='checkbox'; _vp.disabled=true; _vp.className='cat-check is-fixed'; _vp.title='固定项不可选择';_vp.setAttribute('aria-label','固定项不可选择'); _vrow.appendChild(_vp); var _vts=document.createElement('span'); _vts.className='cat-spacer'; _vts.setAttribute('aria-hidden','true'); _vrow.appendChild(_vts); var _vnm = document.createElement('span'); _vnm.className = 'c-name is-virtual'; _vnm.textContent = '全部'; _vnm.style.cursor = 'pointer'; _vnm.title = '筛选'; _vnm.addEventListener('click', function (e) { e.stopPropagation(); __filterByCat(c.parent_id, '全部'); }); _vrow.appendChild(_vnm); var _vmeta = document.createElement('div'); _vmeta.className = 'c-meta'; var _vph = document.createElement('span'); _vph.className = 'row-btn'; _vph.className='row-btn is-slot'; _vph.textContent = '固定'; _vmeta.appendChild(_vph); var _vs = document.createElement('span'); _vs.className = 'c-sort'; _vs.textContent = '排序 1'; _vrow.appendChild(_vs); var _vcnt = document.createElement('span'); _vcnt.className = 'c-count'; _vcnt.textContent = (c.cnt || 0) + ' 个资源'; _vcnt.className='c-count is-muted'; _vcnt.addEventListener('click', function (e) { e.stopPropagation(); __filterByCat(c.parent_id, '全部'); }); _vrow.appendChild(_vcnt); var _vedit = document.createElement('button'); _vedit.className = 'row-btn'; _vedit.textContent = '编辑'; _vedit.className='row-btn is-slot'; var _vdel = document.createElement('button'); _vdel.className = 'row-btn danger'; _vdel.textContent = '删除'; _vdel.className='row-btn danger is-slot'; _vmeta.appendChild(_vedit); _vmeta.appendChild(_vdel); _vrow.appendChild(_vmeta); if (state.catExpanded[c.parent_id] === false) { _vrow.style.display = 'none'; }
 _vrow.classList.add('stagger-in'); _vrow.style.animationDelay = Math.min(ci * 20, 180) + 'ms';
 if (__reuse && __skels[ci]) __skels[ci].parentNode.replaceChild(_vrow, __skels[ci]); else box.appendChild(_vrow);
 return; }
@@ -1563,8 +1563,8 @@ else {
 var _h0 = document.createElement('span'); _h0.className = 'drag-handle'; _h0.draggable = false; _h0.classList.add('is-fixed'); _h0.title = '固定项不可拖动'; _h0.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="9" cy="5" r="1.8"/><circle cx="15" cy="5" r="1.8"/><circle cx="9" cy="12" r="1.8"/><circle cx="15" cy="12" r="1.8"/><circle cx="9" cy="19" r="1.8"/><circle cx="15" cy="19" r="1.8"/></svg>'; row.appendChild(_h0);
 
 var _cb0 = document.createElement('input'); _cb0.type = 'checkbox'; _cb0.disabled = true; _cb0.className = 'cat-check is-fixed';
-_cb0.title = '固定项不可选';
-_cb0.setAttribute('aria-label', '固定项不可选'); row.appendChild(_cb0);
+_cb0.title = '固定项不可选择';
+_cb0.setAttribute('aria-label', '固定项不可选择'); row.appendChild(_cb0);
 var _ar0 = document.createElement('span'); _ar0.className = 'cat-spacer'; _ar0.setAttribute('aria-hidden', 'true'); row.appendChild(_ar0);
 }
 var isTop = c.parent_id === 0;
@@ -1600,7 +1600,7 @@ if (Number(c.id) !== 0) {
 if (String(c.name || '').trim() !== '全部') { var cb = document.createElement('input');
 cb.type = 'checkbox';
 cb.className = 'cat-check';
-cb.setAttribute('aria-label', '选择分类：' + String(c.name || ''));
+cb.setAttribute('aria-label', '选择资源分类・' + String(c.name || ''));
 cb.dataset.id = c.id;
 cb.style.cssText = 'width:20px;height:20px;cursor:pointer;flex-shrink:0;accent-color:var(--blue1);';
 cb.checked = !!state.catSelected[c.id]; cb.addEventListener('change', function () { state.catSelected[c.id] = this.checked; updateCatBatchBar(); __catSelSave(); });
@@ -1618,7 +1618,7 @@ name.style.color = isTop ? 'var(--ink-strong, #1a1a1a)' : 'var(--ink-normal, #33
 name.textContent = c.name;
 
 name.style.cursor = 'pointer';
-name.title = '点击筛选该分类的资源';
+name.title = '筛选';
 name.addEventListener('click', function (e) { e.stopPropagation(); __filterByCat(c.id, c.name); });
 
 if (isTop && c.id !== 0) {
@@ -1628,7 +1628,7 @@ var hasChildren = list.some(function (sub) { return sub.parent_id === c.id; }) |
 if (hasChildren) {
 toggleBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" style="width:100%;height:100%;display:block"><path d="M7 10l5 5 5-5z"/></svg>';
 toggleBtn.style.transform = state.catExpanded[c.id] === false ? 'rotate(-90deg)' : 'rotate(0deg)';
-toggleBtn.title = '展开或收起';
+toggleBtn.title = '展开收起';
 } else {
 
 toggleBtn.innerHTML = '<svg style="width:7px;height:7px;display:block" aria-hidden="true"><use href="#wn-ico-dot"/></svg>';
@@ -1639,7 +1639,7 @@ toggleBtn.addEventListener('click', function (e) {
 e.stopPropagation();
 if (!hasChildren) return;
 state.catExpanded[c.id] = state.catExpanded[c.id] === false ? true : false;
-var subRows = box.querySelectorAll('.cat-row[data-parent-id="' + c.id + '"]'); subRows.forEach(function (sr) { sr.style.display = state.catExpanded[c.id] ? '' : 'none'; }); toggleBtn.style.transform = state.catExpanded[c.id] === false ? 'rotate(-90deg)' : 'rotate(0deg)'; toggleBtn.title = '展开或收起'; __catOpenSave();
+var subRows = box.querySelectorAll('.cat-row[data-parent-id="' + c.id + '"]'); subRows.forEach(function (sr) { sr.style.display = state.catExpanded[c.id] ? '' : 'none'; }); toggleBtn.style.transform = state.catExpanded[c.id] === false ? 'rotate(-90deg)' : 'rotate(0deg)'; toggleBtn.title = '展开收起'; __catOpenSave();
 });
 row.appendChild(toggleBtn);
 }
@@ -1667,7 +1667,7 @@ if (Number(c.id) !== 0) {
 var catStatusBtn = document.createElement('button');
 catStatusBtn.className = 'row-btn status-btn ' + (c.is_hidden ? 'status-hidden' : 'status-online');
 catStatusBtn.textContent = c.is_hidden ? '隐藏' : '显示';
-catStatusBtn.title = '点击切换为' + (c.is_hidden ? '显示' : '隐藏（资源页不显示）');
+catStatusBtn.title = '切换';
 
 catStatusBtn.setAttribute('aria-label', catStatusBtn.title);
 catStatusBtn.setAttribute('data-tip', catStatusBtn.title);
@@ -1683,7 +1683,7 @@ if (window.__btnBusy) window.__btnBusy(catStatusBtn); else catStatusBtn.disabled
 c.is_hidden = nowHidden;
 var _slab = this.querySelector('.btn-lab'); if (_slab) _slab.textContent = nowHidden ? '隐藏' : '显示'; else this.textContent = nowHidden ? '隐藏' : '显示';
 this.classList.remove('status-online', 'status-hidden'); this.classList.add(nowHidden ? 'status-hidden' : 'status-online');
-this.title = '点击切换为' + (nowHidden ? '显示' : '隐藏（资源页不显示）');
+this.title = '切换';
 this.setAttribute('aria-label', this.title);
 this.setAttribute('data-tip', this.title);
 this.setAttribute('aria-pressed', nowHidden ? 'false' : 'true');
@@ -1693,19 +1693,19 @@ if (window.__btnIdle) window.__btnIdle(catStatusBtn); else catStatusBtn.disabled
 
 if (!res.ok) {
 c.is_hidden = prev; renderCategories(state.categories);
-toast(res.msg || '更新失败，已还原', 'error');
+toast(res.msg || '修改失败', 'error');
 } else { clearCache(); }
 }).catch(function () {
 if (window.__btnIdle) window.__btnIdle(catStatusBtn); else catStatusBtn.disabled = false;
 c.is_hidden = prev; renderCategories(state.categories);
-toast('更新失败，请重试', 'error');
+toast('修改失败', 'error');
 });
 }); meta.appendChild(catStatusBtn);
 }
 
 var sort = document.createElement('span');
 sort.className = 'c-sort';
-sort.textContent = '排序：' + (ordered.filter(function (x) { return x.parent_id === c.parent_id; }).indexOf(c) + 1);
+sort.textContent = '排序 ' + (ordered.filter(function (x) { return x.parent_id === c.parent_id; }).indexOf(c) + 1);
 
 var cnt = document.createElement('span');
 cnt.className = 'c-count';
@@ -1764,7 +1764,7 @@ box.querySelectorAll('.cat-row').forEach(function (row) {
 if (row.querySelector('.cat-fold') || row.querySelector('.cat-check') === null) return;
 var fold = document.createElement('button');
 
-fold.type = 'button'; fold.className = 'cat-fold'; fold.title = '展开或收起'; fold.setAttribute('aria-label', '展开或收起');
+fold.type = 'button'; fold.className = 'cat-fold'; fold.title = '展开收起'; fold.setAttribute('aria-label', '展开收起');
 fold.innerHTML = '<svg class="toggle-arrow" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>';
 fold.setAttribute('aria-expanded', 'false');
 fold.addEventListener('click', function (e) {
@@ -1820,10 +1820,10 @@ var id = Number(cid) || 0;
 var say = function (m, k) {
 try { if (window.showToast) window.showToast(m, k || 'info'); } catch (e2) { if (window.__silent) window.__silent(e2); }
 };
-if (!id) { say('默认分类不能批量选', 'info'); return false; }
+if (!id) { say('操作受限', 'info'); return false; }
 var row = document.querySelector('#catList .cat-row[data-id="' + id + '"]');
 var cb = row ? row.querySelector('.cat-check') : null;
-if (!cb) { say('这条分类没有勾选框', 'info'); return false; }
+if (!cb) { say('操作异常', 'info'); return false; }
 if (!cb.checked) {
 cb.checked = true;
 try { cb.dispatchEvent(new Event('change', { bubbles: true })); }
@@ -1831,27 +1831,27 @@ catch (e0) { try { state.catSelected[id] = true; updateCatBatchBar(); __catSelSa
 } else {
 updateCatBatchBar();
 }
-say('已进入批量', 'success');
+say('批量选择已开启', 'success');
 return true;
 };
 document.getElementById('catBatchHide').addEventListener('click', function () {
 var ids = Array.from(document.querySelectorAll('.cat-check:checked')).map(function (cb) { return Number(cb.dataset.id); }).filter(function (id) { return !isNaN(id); });
 if (ids.length === 0) return;
-showConfirm('批量隐藏', '共 ' + ids.length + ' 个分类，隐藏后将不再显示', function (closeConfirm) {
+showConfirm('隐藏', '共 ' + ids.length + ' 个分类・隐藏后不再显示', function (closeConfirm) {
 batchCatAction(ids, 'hide', closeConfirm);
 });
 });
 document.getElementById('catBatchShow').addEventListener('click', function () {
 var ids = Array.from(document.querySelectorAll('.cat-check:checked')).map(function (cb) { return Number(cb.dataset.id); }).filter(function (id) { return !isNaN(id); });
 if (ids.length === 0) return;
-showConfirm('批量显示', '共 ' + ids.length + ' 个分类，显示后将重新出现', function (closeConfirm) {
+showConfirm('显示', '共 ' + ids.length + ' 个分类・显示后重新出现', function (closeConfirm) {
 batchCatAction(ids, 'show', closeConfirm);
 });
 });
 document.getElementById('catBatchDel').addEventListener('click', function () {
 var ids = Array.from(document.querySelectorAll('.cat-check:checked')).map(function (cb) { return Number(cb.dataset.id); }).filter(function (id) { return !isNaN(id); });
 if (ids.length === 0) return;
-showConfirm('批量删除', '共 ' + ids.length + ' 个分类，删除后可找回', function (closeConfirm) {
+showConfirm('删除', '共 ' + ids.length + ' 个分类・删除后可在回收站点恢复', function (closeConfirm) {
 batchCatAction(ids, 'delete', closeConfirm);
 });
 });
@@ -1860,7 +1860,7 @@ document.querySelectorAll('.cat-check:checked').forEach(function (cb) { cb.check
 updateCatBatchBar();
 });
 function batchCatAction(ids, action, closeConfirm) {
-if (ids.indexOf(0) !== -1) { if (closeConfirm) closeConfirm(); toast('默认分类不能改', 'error'); return; }
+if (ids.indexOf(0) !== -1) { if (closeConfirm) closeConfirm(); toast('操作受限', 'error'); return; }
 var targetIds = ids.slice();
 if (action === 'hide' || action === 'show') {
 ids.forEach(function (pid) {
@@ -1885,7 +1885,7 @@ if (res.ok) done++; else fail++;
 if (done + fail === ids.length) {
 if (closeConfirm) closeConfirm();
 var actionName = action === 'hide' ? '隐藏' : (action === 'show' ? '显示' : '删除');
-toast('批量' + actionName + '完成：成功 ' + done + ' 项，失败 ' + fail + ' 项', fail > 0 ? 'error' : 'success');
+toast(actionName + (fail > 0 ? '失败' : '成功'), fail > 0 ? 'error' : 'success');
 clearCache();
 var __after7 = function () {
 renderCategories(state.categories);
@@ -1916,10 +1916,10 @@ __after7();
 function openCatEdit(c) {
 
 try { var _ok = document.getElementById('catOk'); if (_ok) { if (window.__btnIdle) window.__btnIdle(_ok); _ok.disabled = false; _ok.style.opacity = ''; } } catch (e0) {}
-if (catDraftPending && catDraftFor === (c ? c.id : null)) { catDraftPending = false; catModalTitle.textContent = c ? '编辑分类' : '新增分类'; catMask.classList.add('open'); if (window.__modalScroll) __modalScroll.open(catMask, c ? c.id : 'new'); return; }
+if (catDraftPending && catDraftFor === (c ? c.id : null)) { catDraftPending = false; catModalTitle.textContent = c ? '编辑资源分类' : '新增资源分类'; catMask.classList.add('open'); if (window.__modalScroll) __modalScroll.open(catMask, c ? c.id : 'new'); return; }
 state.catEditingId = c ? c.id : null;
 catDraftFor = c ? c.id : null;
-catModalTitle.textContent = c ? '编辑分类' : '新增分类';
+catModalTitle.textContent = c ? '编辑资源分类' : '新增资源分类';
 catName.value = c ? (c.name || '') : '';
 catSort.value = c ? (c.sort || 0) : 0;
 catHidden.checked = c ? !!c.is_hidden : false;
@@ -1948,7 +1948,7 @@ var list = state.categories.slice();
 var dragged = list.find(function (c) { return c.id === draggedId; });
 var target = list.find(function (c) { return c.id === targetId; });
 if (!dragged || !target) return;
-if (dragged.parent_id !== target.parent_id) { toast('只能同级排序', 'error'); return; }
+if (dragged.parent_id !== target.parent_id) { toast('操作受限', 'error'); return; }
 var sameLevel = list.filter(function (c) { return c.parent_id === dragged.parent_id; }).sort(function (a, b) { return (a.sort || 0) - (b.sort || 0); });
 var di = sameLevel.indexOf(dragged); var ti = sameLevel.indexOf(target); if (di < 0 || ti < 0) return;
 sameLevel.splice(di, 1); sameLevel.splice(ti > di ? ti - 1 : ti, 0, dragged);
@@ -1970,17 +1970,17 @@ renderCategories(state.categories);
 try { if (_cflip) _cflip(); } catch (e5) { if (window.__silent) window.__silent(e5); }
 };
 if (reses.every(function (r) { return r && r.ok; })) {
-toast('排序已更新', 'success'); clearCache();
+toast('排序成功', 'success'); clearCache();
 state.categories = orderCats(state.categories);
 renderCategories(state.categories);
 try { if (_cflip) _cflip(); } catch (e4) { if (window.__silent) window.__silent(e4); }
 silentSyncCategories();
 }
-else { _revertSort(); toast('排序没保存，已还原', 'error'); }
+else { _revertSort(); toast('排序失败', 'error'); }
 }).catch(function () {
 __reorderBusy = false;
 _revertSort();
-toast('排序没保存，已还原', 'error');
+toast('排序失败', 'error');
 });
 }
 
@@ -1998,8 +1998,8 @@ var sort = Number(catSort.value) || 0;
 var isChild = document.querySelector('input[name="catLevel"]:checked').value === '1';
 var parentId = isChild ? Number(document.getElementById('catParentValue') ? document.getElementById('catParentValue').value : 0) || 0 : 0;
 var isHidden = catHidden.checked;
-if (!name) { toast('请填写分类名称', 'error'); return; }
-if (isChild && !parentId) { toast('请选择所属分类', 'error'); return; }
+if (!name) { toast('请先填写', 'error'); return; }
+if (isChild && !parentId) { toast('请先选择', 'error'); return; }
 var data = { name: name, sort: sort, parent_id: parentId, is_hidden: isHidden };
 
 var _dupCat = (state.categories || []).filter(function (c) {
@@ -2007,7 +2007,7 @@ return String(c.name || '').trim() === name
 && Number(c.parent_id || 0) === Number(parentId || 0)
 && Number(c.id) !== Number(state.catEditingId || 0);
 });
-if (_dupCat.length) { toast('已经有叫【' + name + '】的分类了', 'error'); return; }
+if (_dupCat.length) { toast('数据未变', 'error'); return; }
 
 catSaving = true;
 if (window.__btnBusy) window.__btnBusy(catOk); else catOk.disabled = true;
@@ -2022,7 +2022,7 @@ if (window.__btnIdle) window.__btnIdle(catOk); else catOk.disabled = false;
 if (res && res.ok) {
 
 catDraftPending = false; catMask.classList.remove('open');
-toast('分类已保存', 'success'); if (window.__haptic) window.__haptic();
+toast('保存成功', 'success'); if (window.__haptic) window.__haptic();
 clearCache();
 var _ce = state.catEditingId
 ? (state.categories || []).find(function (x) { return Number(x.id) === Number(state.catEditingId); })
@@ -2081,13 +2081,13 @@ var tip = document.createElement('div'); tip.textContent = msg; tip.style.cssTex
 el.parentNode.appendChild(tip);
 setTimeout(function () { tip.remove(); el.style.borderColor = ''; }, 1500);
 };
-if (!oldPwd) { __pwErr('oldPwd', '请填写原密码'); return; }
-if (!newPwd) { __pwErr('newPwd', '请填写新密码'); return; }
-if (!confirmPwd) { __pwErr('confirmPwd', '请再输一遍新密码'); return; }
-if (newPwd !== confirmPwd) { __pwErr('confirmPwd', '两次输入的新密码不一致'); return; }
+if (!oldPwd) { __pwErr('oldPwd', '请先填写'); return; }
+if (!newPwd) { __pwErr('newPwd', '请先填写'); return; }
+if (!confirmPwd) { __pwErr('confirmPwd', '请先输入'); return; }
+if (newPwd !== confirmPwd) { __pwErr('confirmPwd', '数据失效'); return; }
 
 var _cpBtn = this;
-showConfirm('修改密码', '修改后将立即生效，请务必牢记', function () {
+showConfirm('修改', '修改后立即生效', function () {
 
 if (window.__btnBusy) window.__btnBusy(_cpBtn); else _cpBtn.disabled = true;
 api('admin/password', { method: 'POST', body: JSON.stringify({ oldPassword: oldPwd, newPassword: newPwd }) })
@@ -2095,12 +2095,12 @@ api('admin/password', { method: 'POST', body: JSON.stringify({ oldPassword: oldP
 
 if (window.__btnIdle) window.__btnIdle(_cpBtn); else _cpBtn.disabled = false;
 if (res && res.ok) {
-toast('密码已修改', 'success');
+toast('修改成功', 'success');
 document.getElementById('oldPwd').value = ''; document.getElementById('newPwd').value = ''; document.getElementById('confirmPwd').value = '';
 pwdMask.classList.remove('open');
 } else {
 
-var _msg = (res && res.msg) || '修改失败（原密码可能不正确）';
+var _msg = (res && res.msg) || '修改失败';
 var _el = /原密码/.test(_msg) ? document.getElementById('oldPwd') : null;
 if (_el) {
 _el.style.borderColor = 'var(--red-strong)';
@@ -2115,14 +2115,14 @@ setTimeout(function () { _tip.remove(); _el.style.borderColor = ''; }, 4000);
 }
 }).catch(function () {
 if (window.__btnIdle) window.__btnIdle(_cpBtn); else _cpBtn.disabled = false;
-toast('修改失败：网络错误', 'error');
+toast('网络异常', 'error');
 });
 });
 });
 
 logoutBtn.addEventListener('click', function () {
 logoutBtn.classList.add('active');
-showConfirm('退出登录', '退出后需重新登录一次', function (closeConfirm) {
+showConfirm('退出', '退出后需重新登录', function (closeConfirm) {
 closeConfirm();
 api('admin/logout', { method: 'POST' });
 
@@ -2160,7 +2160,7 @@ try { inp.focus({ preventScroll: true }); } catch (e1) { inp.focus(); }
 });
 
 bindFieldClear(fTitle);
-attachLiveCheck(fTitle, '请填写资源标题');
+attachLiveCheck(fTitle, '请先填写');
 bindFieldClear(fCid);
 
 (function () {
@@ -2170,7 +2170,7 @@ if (!picker || !disp || !fCid) return;
 var opened = false;
 var mo = new MutationObserver(function () {
 if (picker.classList.contains('open')) { opened = true; return; }
-if (opened) { opened = false; var _cv = fCid.value; if (_cv === '' || _cv === undefined || _cv === null) showFieldErr(disp, '请选择资源分类'); }
+if (opened) { opened = false; var _cv = fCid.value; if (_cv === '' || _cv === undefined || _cv === null) showFieldErr(disp, '请先选择'); }
 });
 mo.observe(picker, { attributes: true, attributeFilter: ['class'] });
 })();
@@ -2234,7 +2234,7 @@ try {
 if (state.statsCmpPrev) {
 var _pv = state.statsOverviewPrev || {};
 var _hasPrev = ['views', 'contacts', 'resource_unlocks'].some(function (k) { return Number(_pv[k] || 0) > 0; });
-toast(_hasPrev ? '已开启对比：虚线是上期，卡片小字是涨跌' : '已开启对比，但上期这段时间没有数据（虚线贴在最下面）', 'success');
+toast('设置成功', 'success');
 }
 } catch (eC) { if (window.__silent) window.__silent(eC); }
 if (state.statsTrend && state.statsTrend.length) {
@@ -2273,12 +2273,12 @@ loadStats(_r7.start, _r7.end, 1);
 document.getElementById('statCustomBtn').addEventListener('click', function () {
 var s = document.getElementById('statStartDate').value;
 var e = document.getElementById('statEndDate').value;
-if (!s || !e) { toast('请选择开始和结束时间', 'error'); return; }
-if (s.slice(0, 10) > e.slice(0, 10)) { toast('开始不能晚于结束', 'error'); return; }
+if (!s || !e) { toast('请先选择', 'error'); return; }
+if (s.slice(0, 10) > e.slice(0, 10)) { toast('数据失效', 'error'); return; }
 var maxStartMs = Date.parse(__bjToday() + 'T00:00:00Z') - 29 * 86400000;
 var maxStartStr = new Date(maxStartMs).toISOString().slice(0, 10);
 if (s.slice(0, 10) < maxStartStr) {
-toast('最多查最近 30 天', 'warn');
+toast('超出限制', 'warn');
 document.getElementById('statStartDate').value = maxStartStr + ' 00:00';
 s = maxStartStr + ' 00:00';
 }
@@ -2322,7 +2322,7 @@ header.appendChild(vpEl);
 detailEl.appendChild(header);
 var d = document.createElement('div');
 d.className = 'v-desc';
-d.innerHTML = (v.desc && String(v.desc).trim()) ? v.desc : '该类型暂无额外说明';
+d.innerHTML = (v.desc && String(v.desc).trim()) ? v.desc : '暂无内容';
 detailEl.appendChild(d);
 bindLightbox(detailEl);
 initPvResourceSection(v);
@@ -2370,7 +2370,7 @@ var inputEl = document.getElementById('pvResourceCodeInput');
 var errEl = document.getElementById('pvResourceError');
 var input = String(inputEl.value || '').trim();
 if (!input) {
-errEl.textContent = '请输入资源码';
+errEl.textContent = '请先输入';
 errEl.style.display = 'block';
 return;
 }
@@ -2380,7 +2380,7 @@ errEl.style.display = 'none';
 document.getElementById('pvResourceInputRow').style.display = 'none';
 pvShowContent(v);
 } else {
-errEl.textContent = '资源码错误，请重试';
+errEl.textContent = '数据失效';
 errEl.style.display = 'block';
 }
 }
@@ -2508,7 +2508,7 @@ document.getElementById('previewProductBtn').addEventListener('click', function 
 if (window.__openRealPreview && window.__openRealPreview()) return;
 previewCurVariant = 0;
 var _pvSkel = document.getElementById('previewSkeleton'); if (_pvSkel) _pvSkel.style.display = 'none';
-document.getElementById('previewTitle').textContent = fTitle.value || '（未填写标题）';
+document.getElementById('previewTitle').textContent = fTitle.value || '未命名';
 document.getElementById('previewDesc').textContent = fDesc.value || '';
 var __pdHtml = serializeDetail() || '';
 var __pdEmpty = !__pdHtml.replace(/<(br|p|div)\b[^>]*>\s*<\/(br|p|div)>/gi, '').replace(/<br\s*\/?>/gi, '').replace(/&nbsp;/gi, ' ').replace(/<[^>]+>/g, '').trim();
@@ -2532,7 +2532,7 @@ variants.forEach(function (v, i) {
 var t = document.createElement('button');
 t.type = 'button';
 t.className = 'variant-tab' + (i === 0 ? ' active' : '');
-t.textContent = v.name || ('类型' + (i + 1));
+t.textContent = v.name || ('资源类型' + (i + 1));
 if (v.name) t.title = v.name;
 t.addEventListener('click', function () {
 previewCurVariant = i;
@@ -2585,7 +2585,7 @@ _entryTip = _pvTxt('edContactSub');
 _btnLab = _pvTxt('edContactBtnText') || _btnLab;
 }
 if (url || qr) { if (window.openContactModal) { window.openContactModal(url, qr, _entryTip, url ? _btnLab : '', { title: _entryLab, green: true }); } else { window.openContactFallback(url, { green: true }); } }
-else toast('尚未填写客服链接', 'warn');
+else toast('数据失效', 'warn');
 });
 document.querySelector('.preview-close-btn').addEventListener('click', function () {
 __stopPreviewCarousel();
@@ -2644,23 +2644,23 @@ if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.key === 'z' && e.shiftKey))
 (function () {
 if (!window.__cpPanel) return;
 window.__cpPanel({
-placeholder: '请输入页面 / 操作 / 资源名',
+placeholder: '搜索',
 busy: '.modal-mask.open, .kf-mask.open, .share-mask.open, .ann-mask.open',
 cmds: function () {
 var c = [
 { lab: '资源管理', tag: '页面', kw: '资源管理 资源 列表 products', run: function () { switchTab('products'); } },
-{ lab: '分类管理', tag: '页面', kw: '分类管理 分类 categories', run: function () { switchTab('categories'); } },
+{ lab: '资源分类', tag: '页面', kw: '分类管理 分类 categories', run: function () { switchTab('categories'); } },
 { lab: '数据统计', tag: '页面', kw: '数据统计 统计 数据 stats', run: function () { switchTab('stats'); } },
 { lab: '平台设置', tag: '页面', kw: '平台设置 设置 settings', run: function () { switchTab('settings'); } },
 { lab: '新增资源', tag: '操作', kw: '新增资源 新建 添加资源 add', run: function () { document.getElementById('addProductBtn').click(); } },
-{ lab: '新增分类', tag: '操作', kw: '新增分类 新建分类 add', run: function () { document.getElementById('addCatBtn').click(); } },
+{ lab: '新增资源分类', tag: '操作', kw: '新增分类 新建分类 add', run: function () { document.getElementById('addCatBtn').click(); } },
 { lab: '设置信息', tag: '操作', kw: '设置信息 客服 群聊 公众号讯 二维码 链接 contact', run: function () { var b = document.getElementById('openInfoBtn'); if (b) b.click(); } },
 { lab: '设置公告', tag: '操作', kw: '设置公告 公告 ann', run: function () { document.getElementById('openAnnBtn').click(); } },
 { lab: '新增公告', tag: '操作', kw: '新增公告项 公告 add', run: function () { var a=document.getElementById('openAnnBtn'); if(a)a.click(); setTimeout(function(){ var b=document.getElementById('addAnnBtn'); if(b)b.click(); }, 450); } },
 { lab: '修改密码', tag: '操作', kw: '修改密码 密码 pwd', run: function () { document.getElementById('showPwdFormBtn').click(); } }
 ];
 (state.products || []).forEach(function (p) {
-c.push({ lab: '编辑：' + (p.title || '（无标题）'), tag: '资源', kw: '编辑 ' + (p.title || ''), run: function () { switchTab('products'); openEdit(p); } });
+c.push({ lab: '编辑・' + (p.title || '未命名'), tag: '资源', kw: '编辑 ' + (p.title || ''), run: function () { switchTab('products'); openEdit(p); } });
 });
 return c;
 }
@@ -2722,10 +2722,10 @@ var cm = window.__ctxMenu; if (!cm) return;
 function __cp(text, msg) {
 
 var t = (text == null) ? '' : String(text);
-if (!t || !t.trim()) { if (typeof toast === 'function') toast('没有可复制的内容', 'info'); return; }
+if (!t || !t.trim()) { if (typeof toast === 'function') toast('暂无内容', 'info'); return; }
 var done = function (ok) {
 if (ok) { if (typeof toast === 'function') toast(msg, 'success'); var el = window.__ctxMenuLastHit; if (el && el.classList) { el.classList.add('copy-ok-text'); setTimeout(function () { el.classList.remove('copy-ok-text'); }, 1500); } }
-else { if (typeof toast === 'function') toast('复制失败，请手动复制', 'error'); }
+else { if (typeof toast === 'function') toast('复制失败', 'error'); }
 };
 try { if (window.__copyText) { window.__copyText(t).then(done, function () { done(false); }); return; } } catch (e0) { if (window.__silent) window.__silent(e0); }
 done(window.__shareCopyText ? window.__shareCopyText(t) : false);
@@ -2740,14 +2740,14 @@ function __shareAdminFn(pid) {
 return function () {
 var url = __makeAdminShareUrl(pid);
 var _pn = __adminProdTitle(pid);
-if (window.showShareLinkModal) window.showShareLinkModal('分享资源链接', url, (_pn ? _pn + '，' : '') + '资源链接已复制');
+if (window.showShareLinkModal) window.showShareLinkModal('分享资源', url, (_pn ? _pn + '・' : '') + '复制成功');
 else __cp(url, window.T('copied'));
 };
 }
 function __saveQrAdminFn(pid) {
 return function () {
 
-if (window.__savePosterPng) window.__savePosterPng(pid, null, __adminProdTitle(pid), '长按图片识别，查看资源');
+if (window.__savePosterPng) window.__savePosterPng(pid, null, __adminProdTitle(pid), '长按识别・查看资源');
 };
 }
 
@@ -2777,10 +2777,10 @@ function __catNameOf(cid) {
 try {
 var list = state.categories || [];
 for (var i = 0; i < list.length; i++) {
-if (Number(list[i].id) === Number(cid)) return String(list[i].name || '').trim() || '未分类';
+if (Number(list[i].id) === Number(cid)) return String(list[i].name || '').trim() || '无资源分类';
 }
 } catch (e) { if (window.__silent) window.__silent(e); }
-return '未分类';
+return '无资源分类';
 }
 function __isOnline(p) { return !!(p && p.is_online && !p.is_hidden); }
 
@@ -2818,7 +2818,7 @@ if (lab) lab.textContent = on ? '上架' : '下架';
 else b.textContent = on ? '上架' : '下架';
 b.classList.toggle('status-online', on);
 b.classList.toggle('status-hidden', !on);
-b.title = '点击切换为' + (on ? '下架（资源页不显示）' : '上架（资源页可见）');
+b.title = '切换';
 b.setAttribute('aria-label', b.title);
 b.setAttribute('data-tip', b.title);
 b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -2840,7 +2840,7 @@ var lines = [
 '状态：' + (__isOnline(p) ? '上架' : '下架'),
 '链接：' + __makeAdminShareUrl(p.id)
 ];
-__cp(lines.join('\n'), '全文已复制');
+__cp(lines.join('\n'), '复制成功');
 }
 
 function __editPriceFn(p) {
@@ -2850,29 +2850,29 @@ var submit = function (val, done) {
 var fin = function () { try { if (typeof done === 'function') done(); } catch (e0) { if (window.__silent) window.__silent(e0); } };
 if (val === null || val === undefined) { fin(); return; }
 var raw = String(val).trim().replace(/[¥￥\s]/g, '');
-if (raw === '') { fin(); __toast('价格没有变化', 'info'); return; }
+if (raw === '') { fin(); __toast('数据未变', 'info'); return; }
 var n = Number(raw);
-if (!isFinite(n) || n < 0) { fin(); __toast('请输入 0 或正数', 'error'); return; }
+if (!isFinite(n) || n < 0) { fin(); __toast('数据失效', 'error'); return; }
 n = Math.round(n * 100) / 100;
-if (n === old) { fin(); __toast('价格没有变化', 'info'); return; }
+if (n === old) { fin(); __toast('数据未变', 'info'); return; }
 fetch('/api/admin/products/' + p.id, {
 method: 'PUT', credentials: 'include',
 headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify({ price: n })
 }).then(function (r) { return r.json(); }).then(function (j) {
 fin();
-if (!j || !j.ok) { __toast((j && j.msg) || '改价失败', 'error'); return; }
+if (!j || !j.ok) { __toast((j && j.msg) || '修改失败', 'error'); return; }
 __syncProdState(p, { price: n });
 __paintPrice(p);
-__toast('价格已改为 ' + __priceTxt(n), 'success');
-}).catch(function () { fin(); __toast('改价失败，请检查网络', 'error'); });
+__toast('修改成功', 'success');
+}).catch(function () { fin(); __toast('网络异常', 'error'); });
 };
 if (typeof window.showInput === 'function') {
-window.showInput('修改价格', '当前 ' + __priceTxt(old) + '（0 表示免费）', '输入新价格，如 19.9', submit, String(old));
+window.showInput('修改价格', '当前 ' + __priceTxt(old) + '・0 为免费', '新价格', submit, String(old));
 return;
 }
 
-var v = window.prompt('修改价格（当前 ' + __priceTxt(old) + '，0 表示免费）', String(old));
+var v = window.prompt('修改价格', String(old));
 if (v !== null) submit(v, null);
 }
 
@@ -2884,9 +2884,9 @@ function __applyOnlineFn(p, next, isToggle) {
 window.__wnToggling = window.__wnToggling || {};
 var want = Number(next) ? 1 : 0;
 var on = __isOnline(p);
-if (!isToggle && on === !!want) { __toast(want ? '该资源已上架' : '该资源已下架', 'info'); return; }
+if (!isToggle && on === !!want) { __toast('数据未变', 'info'); return; }
 
-if (window.__wnToggling[p.id]) { __toast('正在切换，请稍候', 'info'); return; }
+if (window.__wnToggling[p.id]) { __toast('正在切换', 'info'); return; }
 window.__wnToggling[p.id] = 1;
 var release = function () { window.__wnToggling[p.id] = 0; };
 fetch('/api/admin/products/' + p.id, {
@@ -2898,8 +2898,8 @@ release();
 if (!j || !j.ok) { __toast((j && j.msg) || (isToggle ? '切换失败' : (want ? '上架失败' : '下架失败')), 'error'); return; }
 __syncProdState(p, { is_online: want, is_hidden: 0 });
 __paintStatus(p);
-__toast(want ? '已上架' : '已下架', 'success');
-}).catch(function () { release(); __toast((isToggle ? '切换失败' : (want ? '上架失败' : '下架失败')) + '，请检查网络', 'error'); });
+__toast(want ? '上架成功' : '下架成功', 'success');
+}).catch(function () { release(); __toast('网络异常', 'error'); });
 }
 
 function __batchBits() {
@@ -2934,7 +2934,7 @@ function __batchSel(pid) {
 var id = Number(pid) || 0;
 var row = __prodRow(id);
 var cb = row ? row.querySelector('.row-check') : null;
-if (!cb) { __toast('这条资源没有勾选框', 'info'); return; }
+if (!cb) { __toast('操作异常', 'info'); return; }
 if (!window.__wnBatchMode) { __batchWatch(); __batchOn(true); }
 cb.style.display = 'inline-block';
 cb.style.visibility = 'visible';
@@ -2947,7 +2947,7 @@ catch (eC) { try { state.prodSelected[id] = true; } catch (eD) { if (window.__si
 
 var bar = document.getElementById('batchBar');
 if (bar && window.__setBatchBar) setTimeout(function () { window.__setBatchBar(bar, true); }, 40);
-__toast('已进入批量', 'success');
+__toast('批量选择已开启', 'success');
 }
 
 function __batchOff(keepSel) {
@@ -3013,52 +3013,52 @@ try { listEl.removeAttribute('aria-busy'); listEl.removeAttribute('aria-hidden')
 fetch('/api/admin/logs?page=1&size=0&days=30&q=' + encodeURIComponent(kw), { credentials: 'same-origin' })
 .then(function (r) { return r.json(); })
 .then(function (d) {
-if (!d || !d.ok) throw new Error((d && d.msg) || '读取失败');
+if (!d || !d.ok) throw new Error((d && d.msg) || '加载异常');
 var rows = d.list || [];
 if (!rows.length) {
-if (leadEl) leadEl.textContent = '这条资源近 30 天没有改动记录';
-listEl.innerHTML = '<div class="imp-log-sum">暂无记录</div>';
+if (leadEl) leadEl.textContent = '';
+listEl.innerHTML = '<div class="imp-log-sum">暂无内容</div>';
 __unbusy();
 return;
 }
-if (leadEl) leadEl.textContent = '近 30 天共 ' + rows.length + ' 条改动（按时间倒序）';
+if (leadEl) leadEl.textContent = '近 30 天共 ' + rows.length + ' 条改动';
 var html = '';
 var MAX = 200;
 for (var i = 0; i < rows.length && i < MAX; i++) {
 var r0 = rows[i];
 html += '<div>' + __esc(__bjTime(r0.at)) + ' · ' + __esc(r0.action || '') + '</div>';
 }
-if (rows.length > MAX) html += '<div class="imp-log-sum">另有 ' + (rows.length - MAX) + ' 条，请前往【操作日志】查看</div>';
+
 listEl.innerHTML = html;
 __unbusy();
 })
 .catch(function (e) {
-if (leadEl) leadEl.textContent = '读取失败';
-listEl.innerHTML = '<div class="imp-log-sum">' + __esc(e && e.message ? e.message : '请稍后重试') + '</div>';
+if (leadEl) leadEl.textContent = '加载异常';
+listEl.innerHTML = '<div class="imp-log-sum">' + __esc(e && e.message ? e.message : '加载异常') + '</div>';
 __unbusy();
 });
 }
 
 function __setAsCover(url) {
 url = String(url || '').trim();
-if (!url) { __toast('这张图没有地址', 'info'); return; }
+if (!url) { __toast('操作异常', 'info'); return; }
 if (typeof window.__coverImages !== 'function' || typeof window.__setCoverImages !== 'function') {
 
 var f = document.getElementById('fImg');
-if (!f) { __toast('封面设置还没准备好', 'info'); return; }
-if (String(f.value || '').trim() === url) { __toast('这张已经是封面', 'info'); return; }
+if (!f) { __toast('加载异常', 'info'); return; }
+if (String(f.value || '').trim() === url) { __toast('数据未变', 'info'); return; }
 f.value = url;
 try { f.dispatchEvent(new Event('input', { bubbles: true })); } catch (e0) { if (window.__silent) window.__silent(e0); }
-__toast('已设为封面', 'success');
+__toast('设置成功', 'success');
 return;
 }
 var arr = (window.__coverImages() || []).slice();
-if (arr[0] === url) { __toast('这张已经是封面', 'info'); return; }
+if (arr[0] === url) { __toast('数据未变', 'info'); return; }
 var idx = arr.indexOf(url);
 if (idx > 0) arr.splice(idx, 1);
 arr.unshift(url);
 window.__setCoverImages(arr);
-__toast('已设为封面', 'success');
+__toast('设置成功', 'success');
 }
 function imgItemsAdmin(img) {
 
@@ -3104,13 +3104,13 @@ return items;
 function textItemsAdmin(el) {
 var full = String(el.innerText || '').trim();
 var pid = state && state.editingId ? state.editingId : null;
-var items = [{ label: '复制选中', fn: function () {
+var items = [{ label: '复制选择', fn: function () {
 var sel = '';
 try { sel = String(window.getSelection ? window.getSelection() : ''); } catch (e) { if (window.__silent) window.__silent(e); }
-if (sel) __cp(sel, '选中内容已复制');
-else if (typeof toast === 'function') toast('请先选中文字', 'info');
+if (sel) __cp(sel, '复制成功');
+else if (typeof toast === 'function') toast('请先选择', 'info');
 } }];
-if (full) items.push({ label: '复制全文', fn: function () { __cp(full, '内容已复制'); } });
+if (full) items.push({ label: '复制全文', fn: function () { __cp(full, '复制成功'); } });
 if (pid) {
 items.push({ label: '分享资源', fn: __shareAdminFn(pid) });
 items.push({ label: '保存码图', fn: __saveQrAdminFn(pid) });
@@ -3139,13 +3139,13 @@ return false;
 var items = [];
 
 function __moveProd(dir) {
-if (typeof window.__reorderProducts !== 'function') { if (window.toast) window.toast('排序功能还没就绪', 'info'); return; }
+if (typeof window.__reorderProducts !== 'function') { if (window.toast) window.toast('加载异常', 'info'); return; }
 var prop = dir < 0 ? 'previousElementSibling' : 'nextElementSibling';
 var sib = row[prop];
 while (sib && !(sib.classList && sib.classList.contains('product-row'))) sib = sib[prop];
-if (!sib || sib.classList.contains('skel')) { if (window.toast) window.toast(dir < 0 ? '已经是第一条' : '已经是最后一条', 'info'); return; }
+if (!sib || sib.classList.contains('skel')) { if (window.toast) window.toast('操作受限', 'info'); return; }
 var nid = Number(sib.getAttribute('data-id') || 0);
-if (!nid) { if (window.toast) window.toast(dir < 0 ? '已经是第一条' : '已经是最后一条', 'info'); return; }
+if (!nid) { if (window.toast) window.toast('操作受限', 'info'); return; }
 
 if (dir < 0) window.__reorderProducts(pid, nid);
 else window.__reorderProducts(nid, pid);
@@ -3155,7 +3155,7 @@ items.push({ label: '编辑资源', need: 'products.edit', fn: function () { if 
 items.push({ label: '前台预览', fn: function () {
 
 var isOff = !(p.is_online && !p.is_hidden);
-if (isOff && window.toast) window.toast('已下架，访客不可见', 'info');
+if (isOff && window.toast) window.toast('资源已下架', 'info');
 try { window.open(__makeAdminShareUrl(p.id), '_blank'); }
 catch (eO) { if (window.__silent) window.__silent(eO); }
 } });
@@ -3172,7 +3172,7 @@ if (bt && bt.indexOf('操作日志') >= 0) { entry = btns[bi]; break; }
 }
 }
 } catch (eL) { entry = null; }
-if (!entry) { if (window.toast) window.toast('暂时找不到日志入口', 'info'); return; }
+if (!entry) { if (window.toast) window.toast('数据失效', 'info'); return; }
 try { entry.click(); } catch (eC) { if (window.__silent) window.__silent(eC); }
 var kw = String(p.title || '').trim() || String(p.id);
 var tries = 0;
@@ -3182,7 +3182,7 @@ tries++;
 var q = document.getElementById('logsQ');
 if (!q) {
 if (tries < 20) { setTimeout(fill, 100); }
-else if (window.toast) window.toast('暂时找不到日志入口', 'info');
+else if (window.toast) window.toast('数据失效', 'info');
 return;
 }
 
@@ -3207,7 +3207,7 @@ q2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 } catch (eK) { if (window.__silent) window.__silent(eK); }
 }
 
-if (window.toast) window.toast('已按这条资源筛日志', 'success');
+if (window.toast) window.toast('筛选成功', 'success');
 };
 setTimeout(thenSearch, 150);
 };
@@ -3225,40 +3225,40 @@ return {
 label: String(c.name || '未命名').slice(0, 12),
 meta: Number(p.cid) === Number(c.id) ? '当前' : '',
 fn: function () {
-if (Number(p.cid) === Number(c.id)) { if (window.toast) window.toast('该资源已在此分类中', 'info'); return; }
+if (Number(p.cid) === Number(c.id)) { if (window.toast) window.toast('数据未变', 'info'); return; }
 fetch('/api/admin/products/' + p.id, {
 method: 'PUT', credentials: 'include',
 headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify({ cid: Number(c.id) })
 }).then(function (r) { return r.json(); }).then(function (j) {
 if (j && j.ok) {
-if (window.toast) window.toast('已移到【' + c.name + '】', 'success');
+if (window.toast) window.toast('移动成功', 'success');
 try { p.cid = Number(c.id); if (window.renderProducts) window.renderProducts(); } catch (e2) {}
 } else if (window.toast) window.toast((j && j.msg) || '移动失败', 'info');
-}).catch(function () { if (window.toast) window.toast('移动失败，请检查网络', 'info'); });
+}).catch(function () { if (window.toast) window.toast('网络异常', 'info'); });
 }
 };
 });
-items.push({ label: '移动分类', need: 'products.moveCat', children: _kids.length ? _kids : [{ label: '暂无分类', disabled: true }] });
+items.push({ label: '移动分类', need: 'products.moveCat', children: _kids.length ? _kids : [{ label: '暂无内容', disabled: true }] });
 })();
 items.push({ label: '上架资源', need: 'products.online', fn: function () { __applyOnlineFn(p, 1, false); } });
 items.push({ label: '下架资源', need: 'products.online', fn: function () { __applyOnlineFn(p, 0, false); } });
 
 items.push({ label: '复制资源', need: 'products.add', fn: function () {
 if (typeof window.__openCopyProduct === 'function') { window.__openCopyProduct(p); return; }
-if (window.toast) window.toast('复制功能还没就绪', 'info');
+if (window.toast) window.toast('加载异常', 'info');
 } });
 
 items.push({ label: '修改价格', need: 'products.price', fn: function () { __editPriceFn(p); } });
 items.push({ label: '切换状态', need: 'products.online', fn: function () { __toggleOnlineFn(p); } });
 items.push({ sep: true });
-items.push({ label: '复制标题', fn: function () { var _tl = String(p.title || '').trim(); if (!_tl) { if (window.toast) window.toast('这条资源没有标题', 'info'); return; } __cp(_tl, '标题已复制'); } });
-items.push({ label: '复制链接', fn: function () { __cp(location.origin + '/shop?pid=' + p.id, '链接已复制'); } });
+items.push({ label: '复制标题', fn: function () { var _tl = String(p.title || '').trim(); if (!_tl) { if (window.toast) window.toast('操作异常', 'info'); return; } __cp(_tl, '复制成功'); } });
+items.push({ label: '复制链接', fn: function () { __cp(location.origin + '/shop?pid=' + p.id, '复制成功'); } });
 
 
 items.push({ label: '复制分享', fn: function () {
 var _t = String(p.title || '').trim() || ('资源 #' + p.id);
-__cp('【' + _t + '】\n' + __makeAdminShareUrl(p.id), '分享文案已复制');
+__cp('【' + _t + '】\n' + __makeAdminShareUrl(p.id), '复制成功');
 } });
 items.push({ label: '保存码图', need: 'products.code', fn: __saveQrAdminFn(pid) });
 
@@ -3271,7 +3271,7 @@ items.push({ label: '上移一位', need: 'products.edit', fn: function () { __m
 items.push({ label: '下移一位', need: 'products.edit', fn: function () { __moveProd(1); } });
 items.push({ sep: true });
 
-items.push({ label: '批量勾选', fn: function () { __batchSel(pid); } });
+items.push({ label: '批量选择', fn: function () { __batchSel(pid); } });
 items.push({ label: '批量操作', fn: function () { __batchWatch(); __batchOn(); } });
 items.push({ sep: true });
 
@@ -3280,7 +3280,7 @@ var __t = String(p.title || '').trim() || ('资源 #' + p.id);
 var __doDel = function () { hit(['删除']); };
 
 if (typeof window.showConfirm !== 'function') { __doDel(); return; }
-window.showConfirm('删除资源', '删除「' + __t + '」？删除后可到回收站点找回，保留 60 天。', function (closeConfirm) {
+window.showConfirm('删除', '删除后可在回收站点恢复', function (closeConfirm) {
 closeConfirm();
 __doDel();
 });
@@ -3295,27 +3295,27 @@ var v = el && el.__variant;
 if (!v) {
 var __opt = String((el && (el.innerText || el.textContent)) || '').replace(/\s+/g, ' ').trim();
 if (!__opt || typeof window.__ctxBuild !== 'function') return [];
-return window.__ctxBuild([[{ label: '复制名称', fn: function () { __cp(__opt, '名称已复制'); } }]]);
+return window.__ctxBuild([[{ label: '复制名称', fn: function () { __cp(__opt, '复制成功'); } }]]);
 }
 if (typeof window.__ctxBuild !== 'function') return [];
 var nm = String(v.name || '').trim();
 return window.__ctxBuild([
 [ { label: '重新发码', need: 'products.code', fn: function () {
 if (typeof window.__rotateVariantCode === 'function') { window.__rotateVariantCode(v); return; }
-if (window.toast) window.toast('发码功能还没就绪', 'info');
+if (window.toast) window.toast('加载异常', 'info');
 } } ],
 [ { label: '复制码值', need: 'products.code', fn: function () {
 
 if (typeof window.__copyCodeValue === 'function') { window.__copyCodeValue(v.resourceCode); return; }
 var cd = String(v.resourceCode || '').trim();
-if (!cd) { if (window.toast) window.toast('这个类型还没有资源码', 'info'); return; }
-if (cd === '●●●●') { if (window.toast) window.toast('这个类型看不到资源码', 'info'); return; }
+if (!cd) { if (window.toast) window.toast('暂无内容', 'info'); return; }
+if (cd === '●●●●') { if (window.toast) window.toast('操作受限', 'info'); return; }
 if (typeof window.__copyVariantCode === 'function') { window.__copyVariantCode(v); return; }
-__cp(cd, '资源码已复制');
+__cp(cd, '复制成功');
 } },
 { label: '复制名称', fn: function () {
-if (nm) __cp(nm, '名称已复制');
-else if (window.toast) window.toast('这个类型还没有名称', 'info');
+if (nm) __cp(nm, '复制成功');
+else if (window.toast) window.toast('暂无内容', 'info');
 } } ]
 ]);
 });
@@ -3324,7 +3324,7 @@ cm.bind(document, '.cat-picker-panel[data-picker-id^="sp-"] .cp-item', function 
 var t = String((el && (el.innerText || el.textContent)) || '').replace(/\s+/g, ' ').trim();
 if (!t) return [];
 if (typeof window.__ctxBuild !== 'function') return [];
-return window.__ctxBuild([[{ label: '复制名称', fn: function () { __cp(t, '名称已复制'); } }]]);
+return window.__ctxBuild([[{ label: '复制名称', fn: function () { __cp(t, '复制成功'); } }]]);
 });
 
 if (editMask) { cm.bind(editMask, 'img, .cg-item', imgItemsAdmin); }

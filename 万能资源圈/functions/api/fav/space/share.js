@@ -3,10 +3,10 @@
  *
  * 请求：{ "boxId": "b_default", "code": "UELX2ZYK"（可选，本地已有分享码就带上） }（带 cookie）
  * 200：{ ok:true, code:'XXXXXXXX', created:true|false }
- * 400：{ ok:false, msg:'收藏码已被占用' | '缺少收藏夹' }
- * 401：{ ok:false, code:'NO_SPACE', msg:'请刷新页面' }   ← 只有"没有合法 gid cookie"才 401
- * 409：{ ok:false, code:'NO_SPACE', msg:'空间还没有内容，请先收藏再分享' } ← 库里没有这一行（v7.22：不再懒建空行）
- * 409：{ ok:false, msg:'分享码数量已达上限' }  ← 每空间链接数上限 = linkCapFor(夹数)（v7.22 · S-02）
+ * 400：{ ok:false, msg:'生成失败' | '数据失效' }
+ * 401：{ ok:false, code:'NO_SPACE', msg:'数据失效' }   ← 只有"没有合法 gid cookie"才 401
+ * 409：{ ok:false, code:'NO_SPACE', msg:'暂无内容' } ← 库里没有这一行（v7.22：不再懒建空行）
+ * 409：{ ok:false, msg:'超出限制' }  ← 每空间链接数上限 = linkCapFor(夹数)（v7.22 · S-02）
  *
  * 与旧 `POST /api/fav/share`（快照）的本质区别：这里**不存内容**，只记「哪个码 → 哪个空间 / 哪个夹」。
  * 打开分享链接时现场去 fav_spaces.data 里取，所以主人改了夹，订阅者立刻看到最新内容。
@@ -23,15 +23,15 @@ import { ensureFavSpaceTables, readGid, bjNow, getSpace, linkCapFor, RE_CODE } f
 
 export async function onRequestPost(context) {
   const { env, request } = context;
-  if (!env || !env.DB) return json({ ok: false, msg: '服务暂不可用' }, 503);
-  if (!rateLimit(request, 'favspace-share', 60)) return json({ ok: false, msg: '操作太频繁，请稍后再试' }, 429);
+  if (!env || !env.DB) return json({ ok: false, msg: '系统维护' }, 503);
+  if (!rateLimit(request, 'favspace-share', 60)) return json({ ok: false, msg: '超出限制' }, 429);
 
   const gid = readGid(request);
-  if (!gid) return json({ ok: false, code: 'NO_SPACE', msg: '请刷新页面' }, 401);
+  if (!gid) return json({ ok: false, code: 'NO_SPACE', msg: '数据失效' }, 401);
 
   const body = await readJSON(request);
   const boxId = String((body && body.boxId) || '').trim().slice(0, 40);
-  if (!boxId) return json({ ok: false, msg: '缺少收藏夹' }, 400);
+  if (!boxId) return json({ ok: false, msg: '数据失效' }, 400);
   const wantCode = String((body && body.code) || '').trim().toUpperCase();
 
   await ensureFavSpaceTables(env);
@@ -42,7 +42,7 @@ export async function onRequestPost(context) {
      没有空间行 = 还没有任何内容可分享 → 409，让前端按「先收藏再分享」处理（与 init 不建行同口径）。 */
   const space = await getSpace(env, gid);
   if (!space) {
-    return json({ ok: false, code: 'NO_SPACE', msg: '空间还没有内容，请先收藏再分享' }, 409);
+    return json({ ok: false, code: 'NO_SPACE', msg: '暂无内容' }, 409);
   }
 
   /* ① / ② 带 code 的先判归属 */
@@ -58,7 +58,7 @@ export async function onRequestPost(context) {
         return json({ ok: true, code: wantCode, created: false });
       }
       /* 码在库里但挂的不是"我的这个夹"：别人的码，或我自己另一个夹的码。两种都不能给它用。 */
-      return json({ ok: false, msg: '收藏码已被占用' }, 400);
+      return json({ ok: false, msg: '生成失败' }, 400);
     }
     /* 码不在 fav_links（可能是旧快照码、也可能是随手传的）→ 落到 ③ 生成新码，
        让前端换用新码（不报错，用户不会看到一次莫名其妙的失败）。 */
@@ -78,7 +78,7 @@ export async function onRequestPost(context) {
     const cap = linkCapFor(spaceBoxes);
     const rn = await env.DB.prepare('SELECT COUNT(*) AS n FROM fav_links WHERE space_id = ?').bind(gid).first();
     if (Number((rn && rn.n) || 0) >= cap) {
-      return json({ ok: false, msg: '分享码数量已达上限' }, 409);
+      return json({ ok: false, msg: '超出限制' }, 409);
     }
   } catch (e) { /* 数不出来不拦（保可用性）：量级已经被每空间上限与 409 挡住 */ }
 
@@ -101,7 +101,7 @@ export async function onRequestPost(context) {
     }
     if (!dup) { code = c; break; }
   }
-  if (!code) return json({ ok: false, msg: '生成失败，请重试' }, 500);
+  if (!code) return json({ ok: false, msg: '生成失败' }, 500);
 
   try {
     await env.DB.prepare(
@@ -109,7 +109,7 @@ export async function onRequestPost(context) {
     ).bind(code, gid, boxId, now, now, '').run();
   } catch (e) {
     console.error('fav_links 写入失败:', e && e.message);
-    return json({ ok: false, msg: '保存失败，请重试' }, 500);
+    return json({ ok: false, msg: '保存失败' }, 500);
   }
 
   /* 把新码写回 fav_spaces.data 里对应 box 的 shareCode ——

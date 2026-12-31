@@ -62,18 +62,18 @@ if (/刷新|重试|重新加载|重新获取|重新拉取/.test(txt)) clear();
 window.addEventListener('wnzyq:api-cache-clear', clear);
 })();
 window.__COPY = window.__COPY || {
-netFail: '网络没连上，稍后再试',
-upFail: '上传失败，请重试',
-delFail: '删除失败，请重试',
-saveFail: '保存失败，请重试',
-needRefresh: '页面需要刷新后再试',
-saved: '已保存',
-deleted: '已删除',
-restored: '已恢复',
-copied: '链接已复制',
-noData: '该列表暂无内容',
-pickCatFirst: '请选择资源分类',
-fold: '展开或收起'
+netFail: '网络异常',
+upFail: '上传失败',
+delFail: '删除失败',
+saveFail: '保存失败',
+needRefresh: '操作异常',
+saved: '保存成功',
+deleted: '删除成功',
+restored: '恢复成功',
+copied: '复制成功',
+noData: '暂无内容',
+pickCatFirst: '请先选择',
+fold: '展开收起'
 };
 window.__frag = window.__frag || {
 modalHead: function (title, aria) {
@@ -87,7 +87,7 @@ return '<div class="modal-footer"><button type="button" class="btn-blue btn-inli
 + (closeText || '关闭') + '</button></div>';
 }
 };
-window.__FOLD_TIP = (window.__COPY && window.__COPY.fold) || '展开或收起';
+window.__FOLD_TIP = (window.__COPY && window.__COPY.fold) || '展开收起';
 window.__foldTip = function () { return window.__FOLD_TIP; };
 window.__setFoldTip = function (el, text) {
 var s = text || window.__FOLD_TIP;
@@ -247,8 +247,8 @@ window.__kfTipText = function () {
 try {
 var s = window.__contactSub;
 if (typeof s === 'string') return s;
-return '长按图片识别，添加人工客服';
-} catch (e) { return '长按图片识别，添加人工客服'; }
+return '长按识别・添加客服';
+} catch (e) { return '长按识别・添加客服'; }
 };
 function __kfTipApply(el, text) {
 if (!el) return;
@@ -625,12 +625,12 @@ a.href = u;
 a.download = (String(src).split('/').pop() || 'image').split('?')[0] || 'image';
 document.body.appendChild(a); a.click(); a.remove();
 setTimeout(function () { URL.revokeObjectURL(u); }, 3000);
-if (window.showToast) window.showToast('图片已保存', 'success');
+if (window.showToast) window.showToast('保存成功', 'success');
 }).catch(function () {
-if (window.showToast) window.showToast('图片已失效，保存失败', 'error');
+if (window.showToast) window.showToast('保存失败', 'error');
 });
 } catch (e) {
-if (window.showToast) window.showToast('图片保存失败', 'error');
+if (window.showToast) window.showToast('保存失败', 'error');
 }
 };
 window.flipViewSwitch = function (containerId, view, opts) {
@@ -716,7 +716,7 @@ try { console.warn('[提示] ' + msg); } catch (e3) {}
 }
 };
 function __renderShareTip(pEl, tip) {
-var s = tip || '资源链接已复制';
+var s = tip || '复制成功';
 pEl.textContent = '';
 var i = s.lastIndexOf(' ・ ');
 if (i < 0) { pEl.appendChild(document.createTextNode(s)); return; }
@@ -740,7 +740,7 @@ mask.innerHTML =
 '<div class="wn-dlgbox" style="background:var(--card-bg);border-radius:var(--r-l,12px);position:relative;padding:24px;width:100%;max-width:var(--modal-w-sm,480px);text-align:center;box-shadow:var(--shadow-modal);animation:modalIn var(--dur-slow) var(--spring,ease);">' +
 '<button class="modal-close-x" data-share-x type="button" aria-label="关闭" style="position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;border:none;background:var(--danger-bg,#fdecea);color:var(--red-strong,#c62828);font-size:16px; /* v356 条4：×键纳入全站红系 */cursor:pointer;line-height:1;transition:transform var(--dur-fast) var(--ease-press), opacity var(--dur-fast) var(--ease-press);"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
 '<div data-share-title style="font-size:18px;font-weight:600;color:var(--text);margin-bottom:10px;letter-spacing:1px;padding:0 34px;"></div>' +
-'<div data-share-tip style="font-size: 14px;color:var(--gray-mid);margin-bottom:10px;">资源链接已复制</div>' +
+'<div data-share-tip style="font-size: 14px;color:var(--gray-mid);margin-bottom:10px;">复制成功</div>' +
 '<div data-share-url style="font-size:14px;color:var(--blue1);word-break:break-all;overflow-wrap:anywhere;background:var(--gray-bg);border-radius:8px;padding:10px 12px;margin-bottom:18px;line-height:1.5;"></div>' +
 '<button data-share-ok type="button" class="wn-dlgok">确定</button>' +
 '</div>';
@@ -752,7 +752,7 @@ if (pEl) __renderShareTip(pEl, tip);
 if (uEl) uEl.textContent = url || '';
 if (uEl) {
 uEl.style.cursor = 'pointer';
-uEl.setAttribute('data-tip', '点击复制链接');
+uEl.setAttribute('data-tip', '复制链接');
 uEl.addEventListener('click', function () {
 try { __shareCopy(uEl.textContent || ''); } catch (e) { if (window.__silent) window.__silent(e); }
 if (uEl.classList) { uEl.classList.add('copy-ok-text'); setTimeout(function () { try { uEl.classList.remove('copy-ok-text'); } catch (e) { if (window.__silent) window.__silent(e); } }, 1500); }
@@ -939,7 +939,7 @@ container.appendChild(main); container.appendChild(jump);
 function render() {
 prev.disabled = page <= 1;
 next.disabled = page >= totalPages;
-info.textContent = '第 ' + page + ' 页，共 ' + totalPages + ' 页' + (total !== null ? '，' + total + ' ' + unit : '');
+info.textContent = '第 ' + page + ' 页・共 ' + totalPages + ' 页' + (total !== null ? '・' + total + ' ' + unit : '');
 input.value = page;
 input.max = String(totalPages);
 }
@@ -1302,8 +1302,8 @@ mask.classList.remove('open');
 mask.style.display = 'none';
 try { if (window.syncBodyLock) window.syncBodyLock(); } catch (e) {}
 try {
-if (window.showToast) window.showToast((label || '填写的内容') + '已暂存，下次打开还在', 'success');
-else if (window.uiToast) window.uiToast((label || '填写的内容') + '已暂存，下次打开还在', 'success');
+if (window.showToast) window.showToast('数据暂存', 'success');
+else if (window.uiToast) window.uiToast('数据暂存', 'success');
 } catch (e2) {}
 }
 function stashed(id) { return !!box[id]; }
@@ -1334,7 +1334,7 @@ if (!arr.length) { hide(); return; }
 var html = '<div class="sh-head"><span class="sh-title">最近搜索</span><button type="button" class="sh-clear">清空</button></div><div class="sh-list">';
 for (var i = 0; i < arr.length; i++) {
 var w = String(arr[i]).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-html += '<span class="sh-item"><button type="button" class="sh-word" data-w="' + w + '">' + w + '</button><button type="button" class="sh-del" data-i="' + i + '" title="删除这条"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button></span>';
+html += '<span class="sh-item"><button type="button" class="sh-word" data-w="' + w + '">' + w + '</button><button type="button" class="sh-del" data-i="' + i + '" title="删除"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button></span>';
 }
 html += '</div>';
 box.innerHTML = html;
@@ -1625,8 +1625,8 @@ document.body.appendChild(ta);
 ta.select();
 document.execCommand('copy');
 document.body.removeChild(ta);
-if (window.showToast) window.showToast('已复制');
-else if (window.__shareToast) window.__shareToast('已复制');
+if (window.showToast) window.showToast('复制成功');
+else if (window.__shareToast) window.__shareToast('复制成功');
 if (q) window.__quoteCopyOk(q);
 } catch (e) { if (window.__silent) window.__silent(e); }
 };
@@ -1686,8 +1686,8 @@ var blob = new Blob([html], { type: 'text/html' });
 var txtBlob = new Blob([text], { type: 'text/plain' });
 var item = new ClipboardItem({ 'text/html': blob, 'text/plain': txtBlob });
 navigator.clipboard.write([item]).then(function () {
-if (window.showToast) window.showToast('已复制');
-else if (window.__shareToast) window.__shareToast('已复制');
+if (window.showToast) window.showToast('复制成功');
+else if (window.__shareToast) window.__shareToast('复制成功');
 window.__quoteCopyOk(q);
 }).catch(function () {
 window.__fallbackCopyQuote(text, q);
@@ -2178,7 +2178,7 @@ if (tag === 'IMG') {
 var src = el.currentSrc || el.src || '';
 if (window.__isQrImg ? window.__isQrImg(el) : !!(el.classList && el.classList.contains('fav-qr-img'))) {
 items.push({ label: '保存码图', fn: function () {
-var done = function (ok) { if (window.showToast) window.showToast(ok ? '图片已保存' : '图片已失效，保存失败', ok ? 'success' : 'error'); };
+var done = function (ok) { if (window.showToast) window.showToast(ok ? '保存成功' : '保存失败', ok ? 'success' : 'error'); };
 try {
 if (!src) { done(false); return; }
 if (/^data:image\//i.test(src)) {
@@ -2197,38 +2197,38 @@ if (typeof window.__copyQrImg === 'function') { window.__copyQrImg(src); return;
 fetch(src).then(function (r) { return r.blob(); }).then(function (b) {
 if (navigator.clipboard && window.ClipboardItem) {
 var o = {}; o[b.type] = b;
-navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.showToast) window.showToast('二维码已复制', 'success'); })
-.catch(function () { if (window.showToast) window.showToast('请长按保存图片', 'info'); });
-} else if (window.showToast) { window.showToast('请长按保存图片', 'info'); }
-}).catch(function () { if (window.showToast) window.showToast('复制失败，请长按保存', 'info'); });
+navigator.clipboard.write([new ClipboardItem(o)]).then(function () { if (window.showToast) window.showToast('复制成功', 'success'); })
+.catch(function () { if (window.showToast) window.showToast('复制失败', 'info'); });
+} else if (window.showToast) { window.showToast('复制失败', 'info'); }
+}).catch(function () { if (window.showToast) window.showToast('复制失败', 'info'); });
 } catch (e) {}
 } });
 items.push({ label: '复制链接', fn: function () {
 var link = '';
 try { link = String(el.getAttribute('data-fav-link') || '').trim(); } catch (eL) { link = ''; }
-if (!link) { if (window.showToast) window.showToast('这张码图没有链接', 'info'); return; }
-copy(link, '链接已复制');
+if (!link) { if (window.showToast) window.showToast('复制失败', 'info'); return; }
+copy(link, '复制成功');
 } });
 items.push({ label: '预览大图', fn: function () { if (window.openLightbox) window.openLightbox(src); else window.open(src, '_blank'); } });
 return items;
 }
 items.push({ label: '预览大图', fn: function () { if (window.openLightbox) window.openLightbox(src); else window.open(src, '_blank'); } });
-items.push({ label: '复制链接', fn: function () { copy(src, '图片地址已复制'); } });
+items.push({ label: '复制链接', fn: function () { copy(src, '复制成功'); } });
 items.push({ label: '保存图片', fn: function () {
 if (typeof window.__saveImage === 'function') { window.__saveImage(src); return; }
-if (window.showToast) window.showToast('图片保存失败', 'error');
+if (window.showToast) window.showToast('保存失败', 'error');
 } });
 return items;
 }
 if (tag === 'VIDEO') {
 var vsrc = el.currentSrc || el.src || '';
 items.push({ label: el.paused ? '开始播放' : '暂停播放', fn: function () { if (el.paused) el.play(); else el.pause(); } });
-items.push({ label: '复制链接', fn: function () { copy(vsrc, '视频地址已复制'); } });
+items.push({ label: '复制链接', fn: function () { copy(vsrc, '复制成功'); } });
 items.push({ label: '全屏播放', fn: function () { try { el.requestFullscreen && el.requestFullscreen(); } catch (e) {} } });
 return items;
 }
 var t1 = txtOf(el);
-if (t1 && t1.length <= 300) items.push({ label: '复制文字', fn: function () { copy(t1, '已复制'); } });
+if (t1 && t1.length <= 300) items.push({ label: '复制文字', fn: function () { copy(t1, '复制成功'); } });
 return items;
 }, 0);
 })();
@@ -2671,12 +2671,12 @@ __undoStack.push(t); __relayoutUndo();
 var left = Math.round(((window.WN_CONST && window.WN_CONST.UNDO_MS) || 10000) / 1000), done = false;
 var txt = document.createElement('span'); txt.textContent = it.m;
 var btn = document.createElement('button');
-btn.type = 'button'; btn.className = 'undo-btn'; btn.textContent = '撤销（' + left + 's）';
+btn.type = 'button'; btn.className = 'undo-btn'; btn.textContent = '撤销 ' + left + 's';
 var __deadline = Date.now() + ((window.WN_CONST && window.WN_CONST.UNDO_MS) || 10000);
 var timer = setInterval(function () {
 left = Math.ceil((__deadline - Date.now()) / 1000);
 if (left <= 0) { clearInterval(timer); btn.textContent = '撤销'; cleanup(); return; }
-btn.textContent = '撤销（' + left + 's）';
+btn.textContent = '撤销 ' + left + 's';
 }, 1000);
 function cleanup() {
 done = true;
@@ -2689,7 +2689,7 @@ btn.addEventListener('click', function () {
 if (done) return;
 done = true; clearInterval(timer);
 try { it.undo(); } catch (e) { if (window.__silent) window.__silent(e); }
-try { window.uiToast('已撤销', 'success'); } catch (e) { if (window.__silent) window.__silent(e); }
+try { window.uiToast('撤销成功', 'success'); } catch (e) { if (window.__silent) window.__silent(e); }
 cleanup();
 });
 t.appendChild(txt); t.appendChild(btn);
@@ -3040,9 +3040,9 @@ items = !kw ? all : all.filter(function (c) { return (c.lab + ' ' + c.kw).toLowe
 items = items.slice(0, 10); active = Math.min(active, Math.max(0, items.length - 1));
 if (!items.length) {
 var _st = getStatus();
-if (_st === 'loading') { listEl.innerHTML = '<div class="cp-empty">搜索中</div>'; return; }
-if (_st === 'error') { listEl.innerHTML = '<div class="cp-empty">搜索失败，请重试</div>'; return; }
-listEl.innerHTML = '<div class="cp-empty">没有匹配的命令</div>'; return;
+if (_st === 'loading') { listEl.innerHTML = '<div class="cp-empty">正在搜索</div>'; return; }
+if (_st === 'error') { listEl.innerHTML = '<div class="cp-empty">搜索失败</div>'; return; }
+listEl.innerHTML = '<div class="cp-empty">暂无内容</div>'; return;
 }
 listEl.innerHTML = '';
 items.forEach(function (c, i) {
@@ -3136,7 +3136,7 @@ if (old) old.parentNode.removeChild(old);
 var box = document.createElement('div');
 box.className = 'load-retry';
 var t = document.createElement('div');
-t.textContent = '网络没连上，稍后再试';
+t.textContent = '网络异常';
 var b = document.createElement('button');
 b.type = 'button'; b.className = 'lr-btn'; b.textContent = '重试';
 b.addEventListener('click', function () {
@@ -3753,7 +3753,7 @@ return (window.__TYPE_LABEL[k] || k || '未知');
 window.__adminEmpty = function (title, hint) {
 return '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:44px 16px;gap:2px;">'
 + '<svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="opacity:.4;margin-bottom:10px;color:var(--text-faint,#999);display:inline-block;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>'
-+ '<div style="font-size: 14px;font-weight:600;color:var(--text-light,#666);line-height:1.5;">' + String(title || '该栏目暂无内容') + '</div>'
++ '<div style="font-size: 14px;font-weight:600;color:var(--text-light,#666);line-height:1.5;">' + String(title || '暂无内容') + '</div>'
 + (hint ? '<div style="font-size:12px;color:var(--text-faint,#999);margin-top:6px;line-height:1.6;">' + String(hint) + '</div>' : '')
 + '</div>';
 };
@@ -3831,7 +3831,7 @@ var a = document.createElement('a');
 a.className = 'media-fail-link';
 a.href = vd.currentSrc || vd.getAttribute('src') || '#';
 a.target = '_blank'; a.rel = 'noopener';
-a.textContent = '视频无法播放，点击新窗口打开';
+a.textContent = '打开失败';
 if (vd.parentNode) vd.parentNode.replaceChild(a, vd);
 } catch (eV) {}
 });
@@ -3855,7 +3855,7 @@ var body = document.createElement('div');
 body.className = 'ann-body';
 var html = '';
 try { html = window.__sanitizeHTML ? window.__sanitizeHTML(String((ann && ann.content) || '')) : String((ann && ann.content) || ''); } catch (e0) { html = ''; }
-if (!html) html = '<div class="ann-empty"><div class="ann-empty-icon">' + EMPTY_SVG + '</div><div class="ann-empty-title">' + String(opts.emptyText || '该公告暂无内容') + '</div></div>';
+if (!html) html = '<div class="ann-empty"><div class="ann-empty-icon">' + EMPTY_SVG + '</div><div class="ann-empty-title">' + String(opts.emptyText || '暂无内容') + '</div></div>';
 body.innerHTML = html;
 box.appendChild(title);
 box.appendChild(body);
@@ -3940,7 +3940,7 @@ return base + '-二维码.png';
 }
 function __savePosterByUrl(url, onDone, title, subText, pid, name) {
 __genQrPng(url, 300, function (qrUrl) {
-if (!qrUrl) { __toast('二维码生成失败', 'error'); onDone && onDone(null); return; }
+if (!qrUrl) { __toast('生成失败', 'error'); onDone && onDone(null); return; }
 try {
 var W = 420, H = 470;
 var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -3959,18 +3959,18 @@ try {
 g.drawImage(img, (W - qs) / 2, 88, qs, qs);
 g.fillStyle = '#999';
 g.font = '15px system-ui, "Microsoft YaHei", sans-serif';
-g.fillText(subText || '长按图片识别，查看资源', W / 2, 88 + qs + 44);
+g.fillText(subText || '长按识别・查看资源', W / 2, 88 + qs + 44);
 var dataUrl = cv.toDataURL('image/png');
 var a = document.createElement('a');
 a.href = dataUrl; a.download = __qrFileName(pid, name || title);
 document.body.appendChild(a); a.click(); a.remove();
-__toast('二维码已保存', 'success');
+__toast('保存成功', 'success');
 onDone && onDone(dataUrl);
-} catch (e) { __toast('二维码生成失败', 'error'); onDone && onDone(null); }
+} catch (e) { __toast('生成失败', 'error'); onDone && onDone(null); }
 };
-img.onerror = function () { __toast('二维码生成失败', 'error'); onDone && onDone(null); };
+img.onerror = function () { __toast('生成失败', 'error'); onDone && onDone(null); };
 img.src = qrUrl;
-} catch (e) { __toast('二维码生成失败', 'error'); onDone && onDone(null); }
+} catch (e) { __toast('生成失败', 'error'); onDone && onDone(null); }
 });
 }
 window.__savePosterByUrl = __savePosterByUrl;
@@ -3978,7 +3978,7 @@ window.__savePosterPng = function (pid, onDone, name, subText) {
 __savePosterByUrl(__makeQrUrl(pid), onDone, name, subText, pid, name);
 };
 window.__savePosterForFav = function (link, onDone, boxName) {
-__savePosterByUrl(link, onDone, boxName ? ('收藏【' + boxName + '】') : '收藏夹', '长按图片识别，查看收藏夹', 0, boxName || '收藏夹');
+__savePosterByUrl(link, onDone, boxName ? ('收藏夹・' + boxName) : '收藏夹', '长按识别・查看收藏夹', 0, boxName || '收藏夹');
 };
 })();
 (function () {
@@ -4327,7 +4327,7 @@ var mask = document.getElementById(mm.id);
 if (!mask || !mask.classList.contains('open')) { rest.push(mm); return; }
 var curOwner = window.__draftOwnerKey(mm.id);
 if (mm.owner && curOwner && mm.owner !== curOwner) {
-try { if (window.showToast) window.showToast('上次未保存的是另一条' + window.__draftOwnerLabel(mm.id) + '，已丢弃', 'warning'); } catch (eT) {}
+try { if (window.showToast) window.showToast('数据失效', 'warning'); } catch (eT) {}
 return;
 }
 var n = 0;
@@ -4352,7 +4352,7 @@ filled += n;
 });
 data.masks = rest;
 if (filled > 0) {
-try { if (window.showToast) window.showToast('已填回上次未保存的 ' + data.filledTotal + ' 项内容', 'success'); } catch (e) {}
+try { if (window.showToast) window.showToast('数据恢复', 'success'); } catch (e) {}
 }
 if (!rest.length) {
 window.__pending401 = null;
@@ -4385,7 +4385,7 @@ if (window.__pending401) window.__pending401.__timer = null;
 }
 }, 400);
 }
-try { if (window.showToast) window.showToast('已恢复上次未保存内容', 'info'); } catch (e) {}
+try { if (window.showToast) window.showToast('数据恢复', 'info'); } catch (e) {}
 return 0;
 } catch (e) { return 0; }
 };
@@ -4715,20 +4715,20 @@ window.__draftKeep = keep;
 try { btn.click(); } catch (e) {}
 window.__draftKeep = false;
 if (!mask.classList.contains('open')) {
-if (keep && window.showToast) window.showToast('已暂存', 'info');
+if (keep && window.showToast) window.showToast('数据暂存', 'info');
 return true;
 }
 }
 var __fn = window.__closers[mask.id];
 if (typeof __fn === 'function') { try { __fn(); } catch (eC) { if (window.__silent) window.__silent(eC); } }
 if (!mask.classList.contains('open')) {
-if (keep && window.showToast) window.showToast('已暂存', 'info');
+if (keep && window.showToast) window.showToast('数据暂存', 'info');
 try { if (window.syncBodyLock) window.syncBodyLock(); } catch (eS1) {}
 return true;
 }
 if (window.__modalKit) { try { window.__modalKit.close(mask, keep ? 'stash' : 'discard'); } catch (eKc) { if (window.__silent) window.__silent(eKc); } }
 if (!mask.classList.contains('open')) {
-if (keep && window.showToast) window.showToast('已暂存', 'info');
+if (keep && window.showToast) window.showToast('数据暂存', 'info');
 try { if (window.syncBodyLock) window.syncBodyLock(); } catch (eS2) {}
 return true;
 }

@@ -76,7 +76,7 @@ export async function onRequestGet(context) {
       byPage: (byPage && byPage.results) || []
     });
   } catch (e) {
-    return json({ ok: true, total: 0, hits: 0, devices: 0, list: [], byPage: [], msg: '读取失败' });
+    return json({ ok: true, total: 0, hits: 0, devices: 0, list: [], byPage: [], msg: '加载异常' });
   }
 }
 
@@ -109,7 +109,7 @@ export async function onRequestDelete(context) {
     if (rawId !== null) {
       const id = Number(rawId);
       if (!Number.isInteger(id) || id <= 0) {
-        return json({ ok: false, msg: 'ID 不合法，未执行任何删除（如要清空全部请显式加 confirm=all）' }, 400);
+        return json({ ok: false, msg: '数据失效' }, 400);
       }
       await env.DB.prepare('DELETE FROM client_errors WHERE id = ?').bind(id).run();
       try { await audit(env, request, '删除前端报错', 'client_errors #' + id); } catch (e) {}
@@ -121,7 +121,7 @@ export async function onRequestDelete(context) {
     if (confirm !== 'all' && !legacyOk) {
       return json({
         ok: false,
-        msg: '清空全部需要显式确认：请在请求里加 ?confirm=all',
+        msg: '数据失效',
         need_confirm: true
       }, 400);
     }

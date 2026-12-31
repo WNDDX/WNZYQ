@@ -40,11 +40,11 @@ export async function onRequestPut(context) {
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);
-  if (!id) return json({ ok: false, msg: '缺少分类 ID' }, 400); // 【全部】(id=0) 不可改
+  if (!id) return json({ ok: false, msg: '数据失效' }, 400); // 【全部】(id=0) 不可改
   const _sc = await catScopeOk(env, auth, id, true);
   /* v7.12（B-23）：分类不存在/已软删 → 404（原来一律 403「该功能未开放」，
      用户会把「记录已被删」误报成「你没权限」，跑去找管理员开权限） */
-  if (!_sc.ok) return json({ ok: false, msg: _sc.missing ? '分类不存在或已删除' : '该功能未开放' }, _sc.missing ? 404 : 403);
+  if (!_sc.ok) return json({ ok: false, msg: _sc.missing ? '数据失效' : '该功能未开放' }, _sc.missing ? 404 : 403);
 
   const sets = [];
   const vals = [];
@@ -52,7 +52,7 @@ export async function onRequestPut(context) {
   // 只处理白名单内的字段
   if (b.name !== undefined && ALLOWED_CAT_FIELDS.includes('name')) {
     const name = String(b.name || '').trim();
-    if (!name) return json({ ok: false, msg: '请填写分类名称' }, 400);
+    if (!name) return json({ ok: false, msg: '请先填写' }, 400);
     /* 问题 9（规范 OPT-01）：分类名上限 50 字 */
     const _nErr = lengthLimitMsg(name, CATEGORY_NAME_MAX, '分类名称');
     if (_nErr) return json({ ok: false, msg: _nErr }, 400);
@@ -71,15 +71,15 @@ export async function onRequestPut(context) {
     const parentId = Number(b.parent_id) || 0;
     if (parentId !== 0) {
       const parent = await env.DB.prepare('SELECT id, parent_id FROM categories WHERE id = ? AND deleted_at IS NULL').bind(parentId).first();
-      if (!parent) return json({ ok: false, msg: '所属一级分类不存在' }, 400);
-      if (Number(parent.parent_id) !== 0) return json({ ok: false, msg: '仅支持两级分类' }, 400);
-      if (Number(parent.id) === id) return json({ ok: false, msg: '不能挂在自己的下面' }, 400);
+      if (!parent) return json({ ok: false, msg: '数据失效' }, 400);
+      if (Number(parent.parent_id) !== 0) return json({ ok: false, msg: '操作受限' }, 400);
+      if (Number(parent.id) === id) return json({ ok: false, msg: '操作受限' }, 400);
     }
     sets.push('parent_id=?'); vals.push(parentId);
   }
   if (b.is_hidden !== undefined && ALLOWED_CAT_FIELDS.includes('is_hidden')) { sets.push('is_hidden=?'); vals.push(b.is_hidden ? 1 : 0); }
 
-  if (!sets.length) return json({ ok: false, msg: '未提供需更新的字段' }, 400);
+  if (!sets.length) return json({ ok: false, msg: '数据失效' }, 400);
   vals.push(id);
   await env.DB.prepare(`UPDATE categories SET ${sets.join(', ')} WHERE id=?`).bind(...vals).run();
 
@@ -97,9 +97,9 @@ export async function onRequestDelete(context) {
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);
-  if (!id) return json({ ok: false, msg: '缺少分类 ID' }, 400); // 【全部】(id=0) 不可删
+  if (!id) return json({ ok: false, msg: '数据失效' }, 400); // 【全部】(id=0) 不可删
   const _sc = await catScopeOk(env, auth, id, false);
-  if (!_sc.ok) return json({ ok: false, msg: _sc.missing ? '分类不存在或已删除' : '该功能未开放' }, _sc.missing ? 404 : 403);
+  if (!_sc.ok) return json({ ok: false, msg: _sc.missing ? '数据失效' : '该功能未开放' }, _sc.missing ? 404 : 403);
 
   // 子分类 id 一并删除
   const { results: children } = await env.DB.prepare(
@@ -116,7 +116,7 @@ export async function onRequestDelete(context) {
   for (const c of (children || [])) {
     const _csc = await catScopeOk(env, auth, c.id, false);
     if (!_csc.ok) {
-      return json({ ok: false, msg: '该分类下有不在你权限范围内的子分类，无法删除' }, 403);
+      return json({ ok: false, msg: '操作受限' }, 403);
     }
     ids.push(Number(c.id));
   }
@@ -157,5 +157,5 @@ export async function onRequestDelete(context) {
 
   await clearPublicCache(request);
   return json({ ok: true, movedProducts });
-  } catch (eD) { return json(failBody('删除分类', eD, '删除失败，请重试'), 500); }
+  } catch (eD) { return json(failBody('删除分类', eD, '删除失败'), 500); }
 }

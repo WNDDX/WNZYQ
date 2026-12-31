@@ -83,7 +83,7 @@ export async function onRequestGet(context) {
   // 单品完整数据（详情弹窗按需拉取用）
   if (singleId > 0) {
     const r = await env.DB.prepare('SELECT * FROM products WHERE id = ? AND is_online = 1 AND is_hidden = 0 AND deleted_at IS NULL').bind(singleId).first(); /* v440：软删（数据缓存中）资源前台不可见 */
-    if (!r) return json({ ok: false, msg: '资源不存在或已下架' }, 404);
+    if (!r) return json({ ok: false, msg: '数据失效' }, 404);
     await ensureThumbOk(env, [r]); /* v692：小图判据（NULL 行现场探一次并落库） */
     const item = cleanProduct(r);
     const { results: vrows } = await env.DB.prepare('SELECT * FROM product_variants WHERE product_id = ? ORDER BY sort ASC, id ASC').bind(singleId).all();

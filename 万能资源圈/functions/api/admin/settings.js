@@ -29,7 +29,7 @@ const ALLOWED_KEYS = ['shop_name', 'shop_logo', 'contact_url', 'group_url', 'con
    读取时照常下发，只是**不接受写入**。 */
 /* v816（A1）：contact_btn 已从锁死表移除（改由 ALLOWED_KEYS 放行）。只剩 contact_title 锁死。 */
 const LOCKED_KEYS = {
-  contact_title: { name: '咨询客服', msg: '咨询客服名称不可修改，只能改副标题' },
+  contact_title: { name: '咨询客服', msg: '操作受限' },
 };
 
 /* v8xx：三键文案的长度上限。依据是导航页按钮的实际宽度，不是拍脑袋：
@@ -112,7 +112,7 @@ export async function onRequestPut(context) {
   if (b && typeof b.announcements === 'string' && b.announcements.trim() !== '') {
     let _okAnn = false;
     try { _okAnn = Array.isArray(JSON.parse(b.announcements)); } catch (eA) { _okAnn = false; }
-    if (!_okAnn) return json({ ok: false, msg: '公告数据格式不正确，请刷新后台后重试' }, 400);
+    if (!_okAnn) return json({ ok: false, msg: '数据失效' }, 400);
   }
   /* v675（老板：【公告设置/公告显示方式/绑定上限 下级可以自己设置自己的】）：
      整份设置不再一律要 settings.write，改成**按提交的字段分流**——
@@ -153,7 +153,7 @@ export async function onRequestPut(context) {
            原来把 requireAuth 返回的 401 Response 吞掉改写成 403，用户会话过期后看到的是
            "缺少【平台设置】权限，请联系管理员开通"，会跑去找管理员开权限。 */
         if (__r.status === 401) return __r;
-        return json({ ok: false, msg: '缺少【' + (__LBL[__act] || __act) + '】权限，请联系管理员开通', need: __act }, 403);
+        return json({ ok: false, msg: '操作受限', need: __act }, 403);
       }
       __auth = __r;
     }
@@ -180,7 +180,7 @@ export async function onRequestPut(context) {
       if (['always', 'daily', 'session', 'off'].indexOf(m) === -1) {
         return json({
           ok: false,
-          msg: '公告显示方式取值不合法（只支持 always 每天首访 / daily 每日一次 / session 每次会话 / off 关闭）',
+          msg: '数据失效',
           key: 'announcement_mode',
         }, 400);
       }
@@ -200,7 +200,7 @@ export async function onRequestPut(context) {
       if (!v) v = '万能资源圈';
       const n = charLength(v);
       if (n > 20) {
-        return json({ ok: false, msg: '店铺名称最多 20 个字（当前 ' + n + ' 个），请精简后再保存', key: 'shop_name' }, 400);
+        return json({ ok: false, msg: '超出限制', key: 'shop_name' }, 400);
       }
       b.shop_name = v;
     }
@@ -209,20 +209,20 @@ export async function onRequestPut(context) {
     if (Object.prototype.hasOwnProperty.call(b, 'shop_logo')) {
       const v = String(b.shop_logo == null ? '' : b.shop_logo).trim();
       if (v) {
-        if (v.length > 500) return json({ ok: false, msg: '店铺 Logo 地址过长（最多 500 个字符）', key: 'shop_logo' }, 400);
+        if (v.length > 500) return json({ ok: false, msg: '超出限制', key: 'shop_logo' }, 400);
         if (/^javascript:/i.test(v) || /^data:/i.test(v) || /^vbscript:/i.test(v)) {
-          return json({ ok: false, msg: '店铺 Logo 只支持站内路径或 http/https 图片地址', key: 'shop_logo' }, 400);
+          return json({ ok: false, msg: '数据失效', key: 'shop_logo' }, 400);
         }
         const isLocal = v.charAt(0) === '/' && v.charAt(1) !== '/';
         const isHttp = /^https?:\/\//i.test(v);
         if (!isLocal && !isHttp) {
-          return json({ ok: false, msg: '店铺 Logo 只支持站内路径（以 / 开头）或 http/https 图片地址', key: 'shop_logo' }, 400);
+          return json({ ok: false, msg: '数据失效', key: 'shop_logo' }, 400);
         }
         if (isHttp) {
           const chk = checkHttpUrl(v);
-          if (!chk.ok) return json({ ok: false, msg: '店铺 Logo：' + chk.msg, key: 'shop_logo' }, 400);
+          if (!chk.ok) return json({ ok: false, msg: chk.msg, key: 'shop_logo' }, 400);
         }
-        if (/[\s"'<>]/.test(v)) return json({ ok: false, msg: '店铺 Logo 地址中不能包含空格、引号或尖括号', key: 'shop_logo' }, 400);
+        if (/[\s"'<>]/.test(v)) return json({ ok: false, msg: '数据失效', key: 'shop_logo' }, 400);
       }
       b.shop_logo = v;
     }
@@ -233,11 +233,11 @@ export async function onRequestPut(context) {
       if (Object.prototype.hasOwnProperty.call(b, k) && typeof b[k] === 'string') {
         const v = b[k].trim();
         if (v) {
-          if (v.length > 1000) return json({ ok: false, msg: '二维码地址过长（最多 1000 个字符）', key: k }, 400);
+          if (v.length > 1000) return json({ ok: false, msg: '超出限制', key: k }, 400);
           if (/^\s*javascript:/i.test(v) || /^\s*data:text\/html/i.test(v)) {
-            return json({ ok: false, msg: '二维码只支持图片地址', key: k }, 400);
+            return json({ ok: false, msg: '数据失效', key: k }, 400);
           }
-          if (/["'<>]/.test(v)) return json({ ok: false, msg: '二维码地址中不能包含引号或尖括号', key: k }, 400);
+          if (/["'<>]/.test(v)) return json({ ok: false, msg: '数据失效', key: k }, 400);
         }
         b[k] = v;
       }
@@ -277,7 +277,7 @@ export async function onRequestPut(context) {
     const _LABEL = { 'ann.del': '删除公告', 'ann.hide': '显示与隐藏', 'ann.add': '发布公告', 'ann.edit': '编辑公告' };
     for (const _act of ['ann.del', 'ann.hide', 'ann.add', 'ann.edit']) {
       if (_need.has(_act) && !can(_act, auth.role, _perms)) {
-        return json({ ok: false, msg: '缺少【' + _LABEL[_act] + '】权限，请联系管理员开通', need: _act }, 403);
+        return json({ ok: false, msg: '操作受限', need: _act }, 403);
       }
     }
   }
@@ -309,7 +309,7 @@ export async function onRequestPut(context) {
       const n = Array.from(v).length;
       if (n > TEXT_LIMIT[k]) {
         const what = TEXT_LABEL[k] || '副标题';
-        return json({ ok: false, msg: what + '最多 ' + TEXT_LIMIT[k] + ' 个字（当前 ' + n + ' 个），请精简后再保存', key: k }, 400);
+        return json({ ok: false, msg: '超出限制', key: k }, 400);
       }
       b[k] = v;
     }
@@ -367,7 +367,7 @@ export async function onRequestPut(context) {
     const curRow = await env.DB.prepare("SELECT value FROM settings WHERE key = 'announcements_ver'").first();
     const curVer = curRow && curRow.value != null ? String(curRow.value) : '';
     if (baseVer !== curVer) {
-      return json({ ok: false, conflict: true, msg: '公告已被其他人修改，请刷新后再改' }, 409);
+      return json({ ok: false, conflict: true, msg: '数据未变' }, 409);
     }
   }
 
@@ -408,7 +408,7 @@ export async function onRequestPut(context) {
       __outAnnVer = vr && vr.value != null ? String(vr.value) : '';
     } catch (eV2) { __outAnnVer = ''; }
   }
-  return json({ ok: true, msg: '设置已保存', ann_version: __outAnnVer });
+  return json({ ok: true, msg: '保存成功', ann_version: __outAnnVer });
 }
 
 /**
@@ -432,13 +432,13 @@ export async function onRequestPost(context) {
   {
     const _pp = parsePerms(typeof auth.perms === 'string' ? auth.perms : JSON.stringify(auth.perms || {}));
     if (Array.isArray(_pp.annScope)) {
-      return json({ ok: false, msg: '当前账号的公告范围是限定列表，无法新建公告（请联系管理员调整范围）' }, 403);
+      return json({ ok: false, msg: '操作受限' }, 403);
     }
   }
 
   const b = await readJSON(request);
   const item = b && b.annAdd;
-  if (!item || !String(item.title || '').trim()) return json({ ok: false, msg: '请填写公告标题' }, 400);
+  if (!item || !String(item.title || '').trim()) return json({ ok: false, msg: '请先填写' }, 400);
 
   const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'announcements'").first();
   let list = [];

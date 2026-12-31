@@ -38,31 +38,31 @@ export async function onRequestPost(context) {
     }
   }
   /* v432 #39：上传写接口防刷（与三个 admin/upload-* 共用 'upload' 桶，60 次/分钟） */
-  if (!rateLimit(request, 'upload', 60)) return json({ ok: false, msg: '操作过于频繁，请于一分钟后重试' }, 429);
+  if (!rateLimit(request, 'upload', 60)) return json({ ok: false, msg: '超出限制' }, 429);
 
   const bucket = env.IMAGE_BUCKET;
   if (!bucket) {
-    return json({ ok: false, msg: '图床尚未配置' }, 400);
+    return json({ ok: false, msg: '操作异常' }, 400);
   }
 
   let form;
   try { form = await request.formData(); } catch (e) {
-    return json({ ok: false, msg: '上传格式不正确' }, 400);
+    return json({ ok: false, msg: '数据失效' }, 400);
   }
   const file = form.get('file');
-  if (!file || typeof file === 'string') return json({ ok: false, msg: '未接收到图片文件' }, 400);
+  if (!file || typeof file === 'string') return json({ ok: false, msg: '请先选择' }, 400);
 
   const type = String(file.type || '').toLowerCase();
   const ext = ALLOWED_TYPES[type];
-  if (!ext) return json({ ok: false, msg: '只支持常见图片格式（png/jpg/webp/gif）' }, 400);
+  if (!ext) return json({ ok: false, msg: '数据失效' }, 400);
 
   /* 大小上限（file.size 由 FormData 解析得到；缺失时按 0 不拦） */
   if (Number(file.size) > MAX_SIZE) {
-    return json({ ok: false, msg: '图片体积超过 10MB，请压缩后再上传' }, 413);
+    return json({ ok: false, msg: '超出限制' }, 413);
   }
   /* 魔数校验（防伪装：声明 image/png 但内容不是 PNG 的直接拒） */
   if (!(await sniffMatchesType(file, type))) {
-    return json({ ok: false, msg: '文件格式不符合要求（内容与声明的类型不一致）' }, 400);
+    return json({ ok: false, msg: '数据失效' }, 400);
   }
 
   const now = new Date();
@@ -90,7 +90,7 @@ export async function onRequestPost(context) {
   if (!__ledgerOk) {
     console.error('[upload] 台账写入失败，已回滚本次上传：', key);
     try { await bucket.delete(key); } catch (e2) { /* 删不掉就留给 global-cleanup 按孤儿兜底 */ }
-    return json({ ok: false, msg: '上传记录异常，请重试' }, 500);
+    return json({ ok: false, msg: '上传失败' }, 500);
   }
 
   return json({ ok: true, key, url: '/img/' + key });

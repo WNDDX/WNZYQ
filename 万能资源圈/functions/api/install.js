@@ -196,11 +196,11 @@ const DEFAULT_SETTINGS = [
   { key: 'contact_url', value: 'https://work.weixin.qq.com/kfid/kfc39748ad948e8b691' },
   { key: 'group_url', value: 'https://work.weixin.qq.com/gm/8036a2badd7daab25b1764b62c3bff9a' }, // v383：群聊跳转链接（二维码三键 contact_qr/group_qr/gzh_qr 默认空，后台【设置信息】上传）
   { key: 'resource_bind_limit', value: '1' }, // R92→R94：一码允绑设备上限，默认 1 台（后台可调，无上限）
-  { key: 'contact_sub', value: '长按图片识别，添加人工客服' }, // v8xx：咨询客服副标题（名称锁死不可改）
+  { key: 'contact_sub', value: '长按识别・添加客服' }, // v8xx：咨询客服副标题（名称锁死不可改）
   { key: 'group_title', value: '交流群聊' },                   // v8xx：交流群聊名称
-  { key: 'group_sub', value: '长按图片识别，加入交流群聊' },     // v8xx：交流群聊副标题
+  { key: 'group_sub', value: '长按识别・加入群聊' },     // v8xx：交流群聊副标题
   { key: 'gzh_title', value: '公众号讯' },                     // v8xx：公众号讯名称
-  { key: 'gzh_sub', value: '长按图片识别，关注公众号讯' },       // v8xx：公众号讯副标题
+  { key: 'gzh_sub', value: '长按识别・关注公众号' },       // v8xx：公众号讯副标题
   { key: 'gzh_url', value: '' },                              // v8xx：公众号讯链接（空=不显示该弹窗）
   /* v8xx-2（老板：弹窗里那颗跳转键上显示的字也要能改）——三键按键文字的出厂值，
      逐字抄 index.html 的 openService/openGroup/openGzh 原先写死的那三个字符串。
@@ -217,13 +217,13 @@ export async function onRequestPost(context) {
   try {
     // 检查数据库绑定是否生效
     if (!env.DB) {
-      return json({ ok: false, msg: '系统未就绪，请联系管理员' }, 500);
+      return json({ ok: false, msg: '操作异常' }, 500);
     }
 
     /* v333 安全加固①：已初始化站点直接挡回去（原来每次调用都会重跑上百条建表语句，
        任何人都可以反复打这个接口刷写配额）。表还在的情况下一律 403，不再往下执行。 */
     if (await adminsExist(env)) {
-      return json({ ok: false, msg: '系统已初始化，接口已停用' }, 403);
+      return json({ ok: false, msg: '操作受限' }, 403);
     }
 
     /* v333 安全加固②：若站长在面板里配了 INSTALL_TOKEN，则必须带上才允许初始化 ——
@@ -240,7 +240,7 @@ export async function onRequestPost(context) {
         }
       } catch (e) { given = ''; }
       if (given !== wantTok) {
-        return json({ ok: false, msg: '安装口令不对' }, 403);
+        return json({ ok: false, msg: '口令错误' }, 403);
       }
     }
 
@@ -338,7 +338,7 @@ export async function onRequestPost(context) {
         if (eu && ep) { initUser = eu; initPass = ep; }
       }
       if (!/^[A-Za-z0-9_]{3,32}$/.test(initUser) || initPass.length < 8 || initPass.length > 64) {
-        return json({ ok: false, msg: '请先设置管理员账号' }, 400);
+        return json({ ok: false, msg: '请先设置' }, 400);
       }
       // R29：新管理员密码一律 PBKDF2 多轮哈希
       const { salt, hash } = await hashPasswordNew(initPass);
@@ -363,10 +363,10 @@ export async function onRequestPost(context) {
 
     // 5.1 R92 迁移：建绑定表（CREATE IF NOT EXISTS 幂等，重跑 install 或任意 unlock/统计请求都会自动补建）
 
-    return json({ ok: true, msg: '初始化完成' });
+    return json({ ok: true, msg: '安装成功' });
   } catch (e) {
     // R29：错误细节只进服务端日志，对外返回通用提示（与全局错误策略对齐）
     console.error('初始化失败：', e);
-    return json({ ok: false, msg: '初始化失败，请重试' }, 500);
+    return json({ ok: false, msg: '安装失败' }, 500);
   }
 }

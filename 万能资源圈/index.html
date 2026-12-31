@@ -243,7 +243,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 {"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"万能资源圈","inLanguage":"zh-CN"},{"@type":"Organization","name":"万能资源圈","url":"https://wnzyq.pages.dev/","logo":"https://wnzyq.pages.dev/api/brand-icon"}]}
 </script>
 </head>
-<body><a class="skip-link" href="#mainContent">跳到主要内容</a>
+<body><a class="skip-link" href="#mainContent">跳转</a>
 <div class="wrap" id="mainContent" role="main"><!-- v346 条70/67：skip-link 目标 + 主区语义 -->
  <div class="logo-wrap">
  <div class="logo-box"><!-- R53：logo 去链接（特效 hover/active/进场动画全保留） -->
@@ -315,16 +315,16 @@ const CONFIG = {
  /* v802（老板：三个入口按键都能改名称和副标题，且三个都能选图片或链接）：
  名称 / 副标题 / 图片 / 链接 四样全部以【平台设置 → 内容管理 → 设置信息】为准，本页只留出厂文案。
  ・名称：客服【锁死】不读设置（改了就认不出是客服）；群聊/公众号讯读 group_title / gzh_title
- ・副标题：读 contact_sub / group_sub / gzh_sub —— 它就是弹窗里【长按图片识别…】那一句
+ ・副标题：读 contact_sub / group_sub / gzh_sub —— 它就是弹窗里【长按识别・…】那一句
  ・链接：客服 contact_url、群聊 group_url、公众号讯 gzh_url（v802 新增：公众号讯此前没有跳转键）
  下面这些出厂值是【设置接口没拉到】时才用的；设置里明确给了空串，就按空处理（老板：清空必须真的清空）。 */
  titleService: "咨询客服", /* 固定，不读设置 */
  titleGroup: "交流群聊",
  titleGzh: "公众号讯",
  gzhWeixinUrl: "", /* 新增：公众号讯跳转链接（设置 gzh_url）；空 = 不显示跳转键 */
- tipService: "长按图片识别，添加人工客服",
- tipGroup: "长按图片识别，加入交流群聊",
- tipGzh: "长按图片识别，关注公众号讯",
+ tipService: "长按识别・添加客服",
+ tipGroup: "长按识别・加入群聊",
+ tipGzh: "长按识别・关注公众号",
  /* v8xx-2：三个入口弹窗里那颗【跳转链接键】上的字——读设置 contact_btn / group_btn / gzh_btn。
    客服那颗后端锁死（等于出厂值），但照样走同一条取值口径，不另开特例。 */
  btnService: BTN_DEFAULTS.contact_btn,
@@ -590,11 +590,11 @@ window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage,
  if (window.__shareToast) { try { window.__shareToast(m); } catch (e) {} }
  }
  /* v7.37（E6）：公共层"真实结果版"复制 window.__copyText（Promise<boolean>）——原来调 __shareCopyText 但返回值被忽略、
-    恒提示成功（失败当成功）。现等真实结果：成功给 m；失败「复制失败，请手动复制」；空串不复制只给提示。 */
+    恒提示成功（失败当成功）。现等真实结果：成功给 m；失败「复制失败」；空串不复制只给提示。 */
  function cp(t, m) {
  var s = String(t == null ? '' : t);
- if (!s) { tip('没有可复制的内容'); return; }
- var done = function (ok) { if (ok) tip(m || '已复制到剪贴板'); else tip('复制失败，请手动复制', 'error'); };
+ if (!s) { tip('暂无内容'); return; }
+ var done = function (ok) { if (ok) tip(m || '复制成功'); else tip('复制失败', 'error'); };
  try {
   if (typeof window.__copyText === 'function') { window.__copyText(s).then(done, function () { done(false); }); return; }
   if (window.__shareCopyText) { try { window.__shareCopyText(s); } catch (e) {} }
@@ -605,7 +605,7 @@ window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage,
     删本地实现，统一调公共存图；失败文案随公共层（「图片已失效，保存失败」/「图片保存失败」）。 */
  function saveImg(src) {
  if (typeof window.__saveImage === 'function') { window.__saveImage(src); return; }
- tip('图片保存失败', 'error');
+ tip('保存失败', 'error');
  }
  cm.bind(document.body, 'img', function (img) {
  /* v7.37（E5）：二维码图（客服/群/公众号二维码）不在这里接管——交给 ui-common 兜底二维码分支（保存码图/复制码图/复制链接/预览大图）；
@@ -616,10 +616,10 @@ window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage,
  } catch (eQ) {}
  var src = img.currentSrc || img.src || '';
  if (!src) return [];
- /* 顺序与文案对齐全站（shop / ui-common 兜底）：预览大图 / 复制链接（成功「图片地址已复制」）/ 保存图片 */
+ /* 顺序与文案对齐全站（shop / ui-common 兜底）：预览大图 / 复制链接（成功「复制成功」）/ 保存图片 */
  return [
  { label: '预览大图', fn: function () { if (window.openLightbox) window.openLightbox(src); else window.open(src, '_blank'); } },
- { label: '复制链接', fn: function () { cp(src, '图片地址已复制'); } },
+ { label: '复制链接', fn: function () { cp(src, '复制成功'); } },
  { label: '保存图片', fn: function () { saveImg(src); } }
  ];
  });
@@ -646,7 +646,7 @@ window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage,
  cm.bind(document.body, '.btn-item', function (el) {
   var u = portalEntryUrl(el);
   if (!u) return [];
-  return window.__ctxBuild([[{ label: '复制链接', fn: function () { cp(u, '链接已复制'); } }]]);
+  return window.__ctxBuild([[{ label: '复制链接', fn: function () { cp(u, '复制成功'); } }]]);
  }, 5); /* 优先级 5 > 兜底 0（§17.32 v757 去重口径） */
  }
  });
@@ -659,9 +659,9 @@ window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage,
  (function () {
  window.addEventListener('load', function () {
  setTimeout(function () {
- if (!window.__uiCommonLoaded) { if (window.warn) window.warn('公共脚本 assets/ui-common.js 未部署成功，统一功能失效：请把整个“万能资源圈”文件夹（含 assets、functions、sw.js、config.js）完整重新上传，不要只传 HTML'); }
+ if (!window.__uiCommonLoaded) { if (window.warn) window.warn('公共脚本加载失败'); }
  var ok = false; for (var i = 0; i < document.styleSheets.length; i++) { var s = document.styleSheets[i]; try { if (s.href && /ui-common\.css/.test(s.href) && s.cssRules && s.cssRules.length) ok = true; } catch (e) { if (s.href && /ui-common\.css/.test(s.href)) ok = true; } }
- if (!ok) { if (window.warn) window.warn('样式文件未加载，请刷新重试'); }
+ if (!ok) { if (window.warn) window.warn('样式加载失败'); }
  }, 800);
  });
  })();

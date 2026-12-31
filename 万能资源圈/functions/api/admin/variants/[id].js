@@ -24,17 +24,17 @@ export async function onRequestPut(context) {
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);
-  if (!id) return json({ ok: false, msg: '缺少类型 id' }, 400);
+  if (!id) return json({ ok: false, msg: '数据失效' }, 400);
 
   const b = await readJSON(request);
   await ensureVariantColumns(env);
 
   /* 读旧行（含全部要保留的字段）。范围锁：经类型找资源校验 */
   const vrow = await env.DB.prepare('SELECT * FROM product_variants WHERE id = ?').bind(id).first();
-  if (!vrow) return json({ ok: false, msg: '类型不存在' }, 404);
+  if (!vrow) return json({ ok: false, msg: '数据失效' }, 404);
   const sc = await productScopeOk(env, auth, vrow.product_id);
   /* v7.12（B-23）：资源已删/不存在 → 404（不是「该功能未开放」403，免得用户以为是自己没权限） */
-  if (!sc.ok) return json({ ok: false, msg: sc.missing ? '资源不存在或已删除' : '该功能未开放' }, sc.missing ? 404 : 403);
+  if (!sc.ok) return json({ ok: false, msg: sc.missing ? '数据失效' : '该功能未开放' }, sc.missing ? 404 : 403);
 
   /* 「这次到底传了哪些字段」——传了才覆盖，没传沿用旧值（B-22） */
   const hasKey = (k) => Object.prototype.hasOwnProperty.call(b, k) && b[k] !== undefined;
@@ -48,7 +48,7 @@ export async function onRequestPut(context) {
   let name = String(vrow.name || '');
   if (hasAny(['name'])) {
     name = String(b.name == null ? '' : b.name).trim();
-    if (!name) return json({ ok: false, msg: '请填写类型名称' }, 400);
+    if (!name) return json({ ok: false, msg: '请先填写' }, 400);
   }
   const title = hasAny(['title']) ? String(b.title || '').trim() : String(vrow.title || '');
   const desc = hasAny(['desc']) ? String(b.desc || '') : String(vrow.desc || '');
@@ -102,7 +102,7 @@ export async function onRequestPut(context) {
       outCode = __trim ? __trim.toUpperCase() : '';
       /* v546b：只校验【这次真的改了码】的情况——老数据里的短码原样保留，不至于一编辑就存不回去 */
       __codeChanged = outCode !== String(__oldCode || '').toUpperCase();
-      if (__codeChanged && outCode && !/^[A-Z0-9]{8}$/.test(outCode)) return json({ ok: false, msg: '资源码须为 8 位字母或数字' }, 400);
+      if (__codeChanged && outCode && !/^[A-Z0-9]{8}$/.test(outCode)) return json({ ok: false, msg: '数据失效' }, 400);
     }
   }
 
@@ -178,14 +178,14 @@ export async function onRequestDelete(context) {
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);
-  if (!id) return json({ ok: false, msg: '缺少类型 id' }, 400);
+  if (!id) return json({ ok: false, msg: '数据失效' }, 400);
 
   /* #116 范围锁 */
   const vrow = await env.DB.prepare('SELECT product_id FROM product_variants WHERE id = ?').bind(id).first();
-  if (!vrow) return json({ ok: false, msg: '类型不存在' }, 404);
+  if (!vrow) return json({ ok: false, msg: '数据失效' }, 404);
   const sc = await productScopeOk(env, auth, vrow.product_id);
   /* v7.12（B-23）：资源已删/不存在 → 404（不是「该功能未开放」403，免得用户以为是自己没权限） */
-  if (!sc.ok) return json({ ok: false, msg: sc.missing ? '资源不存在或已删除' : '该功能未开放' }, sc.missing ? 404 : 403);
+  if (!sc.ok) return json({ ok: false, msg: sc.missing ? '数据失效' : '该功能未开放' }, sc.missing ? 404 : 403);
 
   /* v789（数据一致性洞2）：删类型必须**连带清掉挂在这个类型上的两张子表**——
      资源绑定 resource_bindings.variant_id、发码记录 code_issues.variant_id。
@@ -228,7 +228,7 @@ export async function onRequestDelete(context) {
       await env.DB.prepare('DELETE FROM product_variants WHERE id = ?').bind(id).run();
     }
   } catch (eD) {
-    return json({ ok: false, msg: '删除类型失败，请重试' }, 500);
+    return json({ ok: false, msg: '删除失败' }, 500);
   }
   try { const { audit } = await import('../../../_utils.js'); await audit(env, request, '删除类型', '#' + id + (bindCount || codeCount ? '（连带清除绑定 ' + bindCount + ' 条、发码 ' + codeCount + ' 条）' : '')); } catch (e) {}
   await clearPublicCache(request);

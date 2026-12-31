@@ -12,7 +12,7 @@
  *     但**新生成的只生成 8 位**，已存在的 6 位码在重新分享时原样保留、不强制升级。
  *
  * POST /api/fav/share   【v7.22（Q7 老板 2026-12-27 决定 A：关掉旧接口）→ 已冻结】
- *   · 现在一律返回 410 + `{ ok:false, msg:'该功能已停用' }`，**不再匿名写入 fav_shares**。
+ *   · 现在一律返回 410 + `{ ok:false, msg:'操作受限' }`，**不再匿名写入 fav_shares**。
  *   · 原因（04_storage.md S-02 / S-03）：旧快照入口无鉴权、无上限、无过期，可被脚本灌满 D1；
  *     新的收藏分享已改走 `/api/fav/space/share`（fav_links → fav_spaces 实时内容）。
  *   · 文件不删、路由保留：删文件会让还在用旧链接的客户端拿到 404 生页面，这里给明确的「已停用」。
@@ -192,22 +192,22 @@ export async function onRequestPost(context) {
        · 新分享已改走 `/api/fav/space/share`（fav_links + fav_spaces 实时内容），前端不再调用本 POST；
        · 路由保留（不删文件），老客户端/脚本拿到的是一句明确的「该功能已停用」而不是 404 白页。
        · GET 读旧码保留（历史链接仍然可读），见 onRequestGet。 */
-  return json({ ok: false, msg: '该功能已停用' }, 410);
+  return json({ ok: false, msg: '操作受限' }, 410);
 }
 
 export async function onRequestGet(context) {
   const { env, request } = context;
-  if (!env || !env.DB) return json({ ok: false, msg: '服务暂不可用' }, 503);
+  if (!env || !env.DB) return json({ ok: false, msg: '系统维护' }, 503);
   /* v7.12（B-12）：GET 也挂 IP 限流（POST 冻结前是 30/min，v7.22 起 POST 一律 410）。
      收藏码是 8 位 [A-Z0-9]（约 2.8 万亿组合），没有限流就能批量探测「哪些码存在」（按 404/200 区分）。
      120 次/分钟对正常访客绰绰有余（一页最多查一两个码）。 */
-  if (!rateLimit(request, 'favshare-r', 120)) return json({ ok: false, msg: '操作太频繁，请稍后再试' }, 429);
+  if (!rateLimit(request, 'favshare-r', 120)) return json({ ok: false, msg: '超出限制' }, 429);
   await ensureFavSharesTable(env);
 
   const url = new URL(request.url);
   const code = String(url.searchParams.get('code') || '').trim().toUpperCase();
   if (!__isValidCode(code)) {
-    return json({ ok: false, msg: '收藏码格式不正确' }, 400);
+    return json({ ok: false, msg: '数据失效' }, 400);
   }
 
   /* v7.1 第 1 步：新链接优先（实时内容）。命中即返回，不再往下走旧快照。 */
@@ -222,9 +222,9 @@ export async function onRequestGet(context) {
   } catch (e) {
     /* 老表缺 name/updated_at 时退回最小列查询 */
     try { row = await env.DB.prepare('SELECT code, ids, created_at, expires_at FROM fav_shares WHERE code = ?').bind(code).first(); }
-    catch (e2) { return json({ ok: false, msg: '查询失败，请重试' }, 500); }
+    catch (e2) { return json({ ok: false, msg: '加载异常' }, 500); }
   }
-  if (!row) return json({ ok: false, msg: '收藏码不存在' }, 404);
+  if (!row) return json({ ok: false, msg: '数据失效' }, 404);
 
   /* v7.1：**不再判过期**。原来这里 expires_at 已过 → DELETE 行 + 410，
      于是所有 30 天前发出去的收藏码集体失效且数据被抹掉，用户没有任何补救办法。

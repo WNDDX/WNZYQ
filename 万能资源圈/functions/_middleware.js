@@ -111,7 +111,7 @@ function jsonBusy() {
     JSON.stringify({
       ok: false,
       code: 'DB_BUSY',
-      msg: '系统维护中，请稍后',
+      msg: '系统维护',
     }),
     {
       status: 503,

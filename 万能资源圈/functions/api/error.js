@@ -53,7 +53,7 @@ export async function onRequestPost(context) {
        超限与其它静默丢弃同口径（返回 ok:true + skipped）—— 前端是 sendBeacon，返 429 只会让它重试。 */
     if (!rateLimit(request, 'clienterr', 60)) return json({ ok: true, skipped: 'rate' });
     const rd = await readBoundedJson(request, MAX_BODY_BYTES);
-    if (rd.tooBig) return json({ ok: false, msg: '上报内容过大' }, 413); /* v7.22（S-11）：超大 body 直接拒 */
+    if (rd.tooBig) return json({ ok: false, msg: '超出限制' }, 413); /* v7.22（S-11）：超大 body 直接拒 */
     const body = rd.data || {};
     const kind = KINDS.indexOf(body.kind) !== -1 ? body.kind : 'js';
     const msg = cut(body.msg, 300).trim();

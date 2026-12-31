@@ -24,14 +24,14 @@ async function handleGet(context) {
 
   if (url.searchParams.get('op') === 'status') {
     const who = await getAuthAdmin(env, request);
-    if (!who) return json({ ok: false, msg: '未登录' }, 401);
+    if (!who) return json({ ok: false, msg: '请先登录' }, 401);
     return json({ ok: true, status: await autoCollectStatus(env) });
   }
 
   const force = url.searchParams.get('force') === '1';
   if (force) {
     const auth = await getAuthAdmin(env, request);
-    if (!auth) return json({ ok: false, msg: '强制重采需要先登录后台' }, 401);
+    if (!auth) return json({ ok: false, msg: '请先登录' }, 401);
   }
 
   const r = await maybeAutoCollect(context, { force: force, wait: true, budget: 22000 });
@@ -55,7 +55,7 @@ async function handlePost(context) {
 
   if (body && body.op === 'status') {
     const auth = await getAuthAdmin(env, request);
-    if (!auth) return json({ ok: false, msg: '未登录' }, 401);
+    if (!auth) return json({ ok: false, msg: '请先登录' }, 401);
     return json({ ok: true, status: await autoCollectStatus(env) });
   }
 

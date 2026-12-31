@@ -57,15 +57,15 @@ export async function onRequestPost(context) {
 
     const body = await readJSON(request);
     const pwd = String((body && body.password) || '');
-    if (!pwd) return json({ ok: false, msg: '请输入超级管理员密码' }, 400);
+    if (!pwd) return json({ ok: false, msg: '请先填写' }, 400);
 
     /* 老板 2026-11-19：清空是不可逆操作，光敲两个字不够，要验证是本人。
        v674：密码验证对象固定为超级管理员（admins 表），不再按 auth.id 查——
        否则子账号拿到权限后，输自己的密码就能清空全站。 */
     const meRow = await env.DB.prepare('SELECT * FROM admins ORDER BY id LIMIT 1').first();
-    if (!meRow) return json({ ok: false, msg: '超级管理员账号不存在' }, 404);
+    if (!meRow) return json({ ok: false, msg: '数据失效' }, 404);
     const pv = await verifyPassword(pwd, meRow);
-    if (!pv || !pv.ok) return json({ ok: false, msg: '超级管理员密码不正确' }, 400);
+    if (!pv || !pv.ok) return json({ ok: false, msg: '密码错误' }, 400);
 
     /* 按依赖顺序删：先明细，后主表
        v7xx（权限审计 M9：反取证通道）：`audit_log` **不在这里**。
@@ -171,8 +171,7 @@ export async function onRequestPost(context) {
       /* 关键：**不许报成功**。前端读到 !ok 会把这句红字显示在清空弹窗里，老板不会误以为清干净了。 */
       return json({
         ok: false,
-        msg: '清空没有全部成功：' + failed.join('、') + ' 没清掉（其余已清空）。请把这条错误发给技术；'
-           + '如需重试，先确认这期间没有新导入的数据，否则重试会把新数据一起清掉。',
+        msg: '清空失败',
         failed: failed,
         skipped: skipped,
         counts: counts,
@@ -183,6 +182,6 @@ export async function onRequestPost(context) {
 
     return json({ ok: true, counts: counts, skipped: skipped, remaining: remaining, cache_fresh: cacheOk });
   } catch (e) {
-    return json({ ok: false, msg: '清空失败：' + ((e && e.message) || '未知错误') }, 500);
+    return json({ ok: false, msg: '清空失败' }, 500);
   }
 }

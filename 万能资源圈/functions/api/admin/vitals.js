@@ -134,6 +134,6 @@ export async function onRequestGet(context) {
       pages: pages.slice(0, 10)
     });
   } catch (e) {
-    return json({ ok: true, total: 0, overall: {}, pages: [], msg: '读取失败' });
+    return json({ ok: true, total: 0, overall: {}, pages: [], msg: '加载异常' });
   }
 }

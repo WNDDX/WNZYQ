@@ -104,7 +104,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
 <style id="auth-pending-css">/* v7.36（老板：刷新时不该闪登录页）会话检查回来前先藏两屏，避免已登录用户刷新时先闪一下登录页 */html.auth-pending #loginView,html.auth-pending #mainView{display:none!important}html.auth-pending body{background:var(--bg,#eef3f9)}</style>
 <script>/* v7.37（A2b）：兜底只在「主脚本确实没启动」时才放出两屏——页面资源已全部加载完（readyState=complete）或卡超过 15 秒，且 window.__wnBooted 仍为假；脚本还在下载/会话检查还在途中时绝不放行，避免先闪登录页。已启动则交 showLogin/showMain 与 admin-data 的 6 秒兜底 */(function(){var t0=Date.now(),done=false;function rv(){if(done||window.__wnBooted)return;try{if(document.readyState==='complete'||Date.now()-t0>15000){done=true;document.documentElement.classList.remove('auth-pending');}}catch(e){}}setTimeout(rv,4000);var iv=setInterval(function(){rv();if(done||window.__wnBooted)clearInterval(iv);},1000);})();</script>
 </head>
-<body><a class="skip-link" href="#mainContent">跳到主要内容</a>
+<body><a class="skip-link" href="#mainContent">跳转</a>
  <!-- ============ 登录视图 ============ -->
  <div id="loginView" class="login-view">
  <div class="login-card">
@@ -123,7 +123,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <input id="loginPass" class="input input-pwd" type="password" autocomplete="current-password" maxlength="50" aria-label="密码" placeholder="密码" onkeydown="if(event.key==='Enter'){if(typeof doLogin==='function')doLogin();else try{if(!sessionStorage.getItem('__hardReloadDone')){sessionStorage.setItem('__hardReloadDone','1');location.reload();}else{var _w=document.getElementById('loginWarn');if(_w)_w.style.display='block';}}catch(e){};}" />
  <button type="button" id="pwdToggleBtn" class="pwd-toggle" onclick="if(typeof togglePwdVisibility==='function')togglePwdVisibility();" aria-label="显示密码"><svg aria-hidden="true" class="pwd-eye-ico" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 5C7 5 2.73 8.11 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5C21.27 8.11 17 5 12 5zm0 12.5c-3.04 0-5.5-2.46-5.5-5.5S8.96 6.5 12 6.5 17.5 8.96 17.5 12 15.04 17.5 12 17.5zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg></button>
  </div>
- <div id="loginWarn" class="alert-err" style="display:none;">页面资源加载不完整，已自动刷新一次；若仍出现，请清理浏览器缓存后重试。</div><button class="btn-blue" id="loginBtn" onclick="if(typeof window.doLogin==='function')window.doLogin();else try{if(!sessionStorage.getItem('__hardReloadDone')){sessionStorage.setItem('__hardReloadDone','1');location.reload();}else{var _w=document.getElementById('loginWarn');if(_w)_w.style.display='block';}}catch(e){}">登录</button></form>
+ <div id="loginWarn" class="alert-err" style="display:none;">加载异常</div><button class="btn-blue" id="loginBtn" onclick="if(typeof window.doLogin==='function')window.doLogin();else try{if(!sessionStorage.getItem('__hardReloadDone')){sessionStorage.setItem('__hardReloadDone','1');location.reload();}else{var _w=document.getElementById('loginWarn');if(_w)_w.style.display='block';}}catch(e){}">登录</button></form>
  </div>
  </div>
  <!-- ============ 主视图 ============ -->
@@ -140,7 +140,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="tabs" role="tablist" aria-label="管理页功能区">
  <button class="tab active" data-tab="products" role="tab" aria-selected="true" aria-label="资源管理" data-short="资源">资源管理</button>
- <button class="tab" data-tab="categories" role="tab" aria-selected="false" aria-label="分类管理" data-short="分类">分类管理</button>
+ <button class="tab" data-tab="categories" role="tab" aria-selected="false" aria-label="资源分类" data-short="分类">资源分类</button>
  <button class="tab" data-tab="stats" role="tab" aria-selected="false" aria-label="数据统计" data-short="统计">数据统计</button>
  <button class="tab" data-tab="settings" role="tab" aria-selected="false" aria-label="平台设置" data-short="设置">平台设置</button>
  </div>
@@ -165,7 +165,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="tb-group g-add">
  <button class="btn-blue" id="addProductBtn" data-pri="1" data-perm="products.add">新增资源</button>
  <label class="sel-all-lbl">
- <input type="checkbox" id="selectAll" /> 全选
+ <input type="checkbox" id="selectAll" /> 选择全部
  </label>
  <div class="view-toggle btn-fit-group" id="viewToggle">
  <button class="view-btn active btn-fit" id="viewListBtn" title="列表视图" data-pri="1">
@@ -201,14 +201,14 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  恢复图标 + 全名文字，放不下由 __btnFit 统一裁决（见《规范》17.34）；
  title 保留，供收起成纯图标后仍能看见全名。 -->
  <div class="batch-bar btn-fit-group" id="batchBar">
- 已选 <span class="batch-count" id="batchCount" aria-live="polite" aria-atomic="true">0</span> 项
+ 已选择 <span class="batch-count" id="batchCount" aria-live="polite" aria-atomic="true">0</span> 项
  <div class="batch-group"><!-- v371 条5：批量按键=同一组，组内不拆散；v371b：显示优先序=取消选中>批量删除>改分类>改价格>批量上架>批量下架（放不下先藏后面的） -->
  <button class="batch-btn" data-action="online" data-pri="5" title="批量上架" data-perm="batch.online">批量上架</button>
  <button class="batch-btn" data-action="offline" data-pri="6" title="批量下架" data-perm="batch.online">批量下架</button>
- <button class="batch-btn" data-action="changeCat" data-pri="3" title="修改分类" data-perm="products.moveCat">修改分类</button>
+ <button class="batch-btn" data-action="changeCat" data-pri="3" title="修改资源分类" data-perm="products.moveCat">修改资源分类</button>
  <button class="batch-btn" data-action="changePrice" data-pri="4" title="修改价格" data-perm="batch.price">修改价格</button>
  <button class="batch-btn danger" data-action="delete" data-pri="2" title="批量删除" data-perm="batch.del">批量删除</button>
- <button class="batch-btn" data-action="clearSel" data-pri="1" title="取消选中">取消选中</button>
+ <button class="batch-btn" data-action="clearSel" data-pri="1" title="取消选择">取消选择</button>
  </div>
  </div>
  <div id="productList">
@@ -235,8 +235,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="empty-tip" id="productEmpty">
  <div class="empty-icon"><svg viewBox="0 0 24 24" width="48" height="48" fill="currentColor" aria-hidden="true"><path d="M12 2 3 6.8v10.4L12 22l9-4.8V6.8L12 2zm7.5 5.3L12 10.9 4.5 7.3 12 3.3l7.5 4zM5 9l6.2 3.3v8.1L5 17.1V9zm8.8 11.4v-8.1L20 9v8.1l-6.2 3.3z"/></svg></div> <!-- R285 条18：文字表情换固定 SVG -->
- <div class="empty-title" id="productEmptyTitle">该站点暂无资源</div>
- <button class="empty-clear-btn" type="button" onclick="(function(){var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return /新增|添加/.test(x.textContent||'')});if(b[0])b[0].click();})()">前往添加资源</button>
+ <div class="empty-title" id="productEmptyTitle">暂无内容</div>
+ <button class="empty-clear-btn" type="button" onclick="(function(){var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return /新增|添加/.test(x.textContent||'')});if(b[0])b[0].click();})()">新增资源</button>
  </div>
  </section>
  <!-- 数据统计 -->
@@ -257,14 +257,14 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <!-- R68：对比上期键独立于时间档组（1/7/30天三键一组不动），紧跟其后；复用应用键样式；文字随状态切换：关闭=对比上期 / 开启=显示本期 -->
  <!-- v7.22 C-19（规范 19.146）：它是二元状态开关，补 aria-pressed 让读屏能念出开/关（初始关闭=false），状态由 admin-data.js 的点击处理同步 -->
- <button class="btn-blue btn-inline cmp-btn" id="cmpPrevBtn" aria-pressed="false" title="开启后卡片小字、折线虚线、柱状浅色对比柱及悬浮数值显示与上期的对比；再次点击则仅显示本期">对比上期</button>
+ <button class="btn-blue btn-inline cmp-btn" id="cmpPrevBtn" aria-pressed="false" title="对比上期">对比上期</button>
  <div class="stat-head-label">
  <input type="text" readonly id="statStartDate" class="stat-date-input dt-field" data-dt="datetime" aria-label="统计开始日期" />
  <span>至</span>
  <input type="text" readonly id="statEndDate" class="stat-date-input dt-field" data-dt="datetime" aria-label="统计结束日期" />
  <button class="btn-blue btn-inline" id="statCustomBtn">应用</button>
  </div>
- <button class="export-btn" id="exportBtn" data-perm="data.export">导出统计数据</button>
+ <button class="export-btn" id="exportBtn" data-perm="data.export">导出数据</button>
  </div>
  </div>
  <!-- 折线图 -->
@@ -296,8 +296,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
 
  <div class="stat-table-wrap" id="statWrapProduct">
  <div class="stat-wrap-head">
- <h3 id="statH3Product">资源明细（近 30 天）</h3>
- <button class="stat-toggle open" id="statTglProduct" type="button" title="展开或收起" aria-expanded="true">
+ <h3 id="statH3Product">资源明细・近 30 天</h3>
+ <button class="stat-toggle open" id="statTglProduct" type="button" title="展开收起" aria-expanded="true">
  <svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
  </button>
  </div>
@@ -334,8 +334,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="stat-table-wrap" id="statWrapRecent">
  <div class="stat-wrap-head">
- <h3 id="statH3Recent">浏览记录（近 30 天）</h3>
- <button class="stat-toggle open" id="statTglRecent" type="button" title="展开或收起" aria-expanded="true">
+ <h3 id="statH3Recent">浏览记录・近 30 天</h3>
+ <button class="stat-toggle open" id="statTglRecent" type="button" title="展开收起" aria-expanded="true">
  <svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
  </button>
  </div>
@@ -372,15 +372,15 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="stat-table-wrap" id="statWrapCat">
  <div class="stat-wrap-head">
- <h3>分类统计</h3>
- <button class="stat-toggle open" id="statTglCat" type="button" title="展开或收起" aria-expanded="true">
+ <h3>资源分类统计</h3>
+ <button class="stat-toggle open" id="statTglCat" type="button" title="展开收起" aria-expanded="true">
  <svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
  </button>
  </div>
  <div class="stat-wrap-body" id="statBodyCat">
  <div class="stat-body-inner">
  <table class="stat-table">
- <thead><tr><th scope="col">分类</th><th scope="col">资源数</th><th scope="col">总浏览</th></tr></thead>
+ <thead><tr><th scope="col">资源分类</th><th scope="col">资源数</th><th scope="col">总浏览</th></tr></thead>
  <tbody id="statCatRows">
  <tr class="skel admin-skel" aria-hidden="true"><td><span class="sk-line w70"></span></td><td><span class="sk-line w95"></span></td><td><span class="sk-line w95"></span></td></tr>
  <tr class="skel admin-skel" aria-hidden="true"><td><span class="sk-line w70"></span></td><td><span class="sk-line w95"></span></td><td><span class="sk-line w95"></span></td></tr>
@@ -412,19 +412,19 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <!-- 分类管理 -->
  <section id="panel-categories" style="display:none">
  <div class="toolbar">
- <div class="tb-row"><button class="btn-blue" id="addCatBtn" data-perm="cats.add">新增分类</button><label class="sel-all-lbl"><input type="checkbox" id="catSelectAll" /> 全选</label>
+ <div class="tb-row"><button class="btn-blue" id="addCatBtn" data-perm="cats.add">新增资源分类</button><label class="sel-all-lbl"><input type="checkbox" id="catSelectAll" /> 选择全部</label>
  <!-- v538（老板：分类也要能搜）——复用资源列表那个搜索框样式 -->
- <input class="input cat-search" id="catSearch" type="text" data-wn-search autocomplete="off" placeholder="搜索分类名称" aria-label="搜索分类名称" />
+ <input class="input cat-search" id="catSearch" type="text" data-wn-search autocomplete="off" placeholder="搜索资源分类" aria-label="搜索资源分类" />
  </div>
  
  </div>
  <!-- 分类批量操作栏（v644：恢复图标 + 全名文字，放不下由 __btnFit 整组收成纯图标） -->
  <div class="batch-bar btn-fit-group" id="catBatchBar">
- <span class="batch-count-label">已选 <b id="catBatchCount" aria-live="polite" aria-atomic="true">0</b> 项</span>
+ <span class="batch-count-label">已选择 <b id="catBatchCount" aria-live="polite" aria-atomic="true">0</b> 项</span>
  <div class="batch-group"><!-- v371b：显示优先序同资源批量组 --><button class="batch-btn" id="catBatchShow" data-pri="3" title="批量显示" data-perm="cats.edit">批量显示</button>
  <button class="batch-btn" id="catBatchHide" data-pri="4" title="批量隐藏" data-perm="cats.edit">批量隐藏</button>
  <button class="batch-btn danger" id="catBatchDel" data-pri="2" title="批量删除" data-perm="cats.del">批量删除</button>
- <button class="batch-btn" id="catBatchCancel" data-pri="1" title="取消选中">取消选中</button></div>
+ <button class="batch-btn" id="catBatchCancel" data-pri="1" title="取消选择">取消选择</button></div>
  </div>
  <div id="catList">
  <div class="cat-row skel admin-skel" aria-hidden="true"><span class="drag-handle sk-piece"></span><span class="row-check sk-piece"></span><span class="c-name sk-piece"></span><div class="c-meta"><span class="c-sort sk-piece"></span><span class="c-count sk-piece"></span><span class="row-btn sk-piece"></span><span class="row-btn sk-piece"></span><span class="row-btn sk-piece"></span></div></div>
@@ -495,8 +495,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn rte-table-btn" data-editor="setAnnouncement" title="插入表格"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-table"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" id="announcementRteLink" title="插入超链接"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
- <button type="button" class="rte-btn" id="announcementRteImg" title="插入网络图片或上传本地图片"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
- <button type="button" class="rte-btn" id="announcementRteVideo" title="插入网络视频或上传本地视频"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
+ <button type="button" class="rte-btn" id="announcementRteImg" title="插入图片"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
+ <button type="button" class="rte-btn" id="announcementRteVideo" title="插入视频"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
  <button type="button" class="rte-btn" id="announcementRteFile" title="插入文件"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" data-cmd="bold" data-target="setAnnouncement" title="加粗"><b class="rte-glyph">B</b></button>
@@ -518,7 +518,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn" id="announcementFormatBrush" title="格式刷"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-1.2 1.72-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></button>
  <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="setAnnouncement" title="清除格式"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-x"/></svg></button>
  <button type="button" class="rte-btn rte-zoom" data-editor="setAnnouncement" title="放大编辑"><svg class="rte-zoom-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><!-- v341 条3：补描边属性，此前渲染成空按钮 --><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></button></span>
- <button type="button" class="rte-expand" title="展开或收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="rte-expand" title="展开收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="rte-editor" id="setAnnouncement" contenteditable="true" style="min-height:60px;max-height:150px;"></div>
  <div class="rte-count" data-for="setAnnouncement">已输入 0 字</div>
@@ -563,7 +563,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <option value="off">不弹出</option>
  </select>
  <p class="imp-lead ann-mode-hint" id="annModeHint"></p>
- <label>公告项</label>
+ <label>公告</label>
  <button type="button" class="btn-blue" id="addAnnBtn" data-perm="ann.add" style="width:auto;padding:0 20px;margin:2px 0 10px;">新增公告</button>
  <div id="annList" class="ann-list">
  <div class="ann-skel-item" aria-hidden="true"><span class="ann-skel-line w60"></span><span class="ann-skel-line w30"></span></div>
@@ -623,13 +623,13 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
 <div class="upfield" id="brandLogoField">
 <div class="upfield-pv" id="brandLogoPv"><img id="brandLogoPreview" alt="系统图标预览" decoding="async" /></div>
 <div class="upfield-side">
-<input class="input upfield-url" id="brandLogoUrl" maxlength="500" placeholder="图片地址，可留空" autocomplete="off" spellcheck="false" inputmode="url" />
-<button type="button" class="btn-blue upfield-btn" id="brandLogoUpload" data-perm="settings.write" title="从本地选择图片，自动上传并填入地址">上传本地图片</button>
+<input class="input upfield-url" id="brandLogoUrl" maxlength="500" placeholder="图片地址・可留空" autocomplete="off" spellcheck="false" inputmode="url" />
+<button type="button" class="btn-blue upfield-btn" id="brandLogoUpload" data-perm="settings.write" title="上传本地图片">上传本地图片</button>
 <input type="file" id="brandLogoFile" accept="image/*" style="display:none" />
 </div>
 </div>
 </div>
- <p class="brand-note" id="brandNote">名称与图标全站统一</p>
+ <p class="brand-note" id="brandNote"></p>
  <div class="info-panel-btns is-single">
  <button type="button" class="btn-blue" id="brandSaveBtn" data-perm="settings.write">保存</button>
  </div>
@@ -638,7 +638,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="info-item" id="infoItemContact">
  <div class="info-row-bar">
  <button type="button" class="btn-green" id="infoBtnContact">咨询客服</button>
- <button type="button" class="info-fold" data-tip="展开或收起" id="infoFoldContact" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="info-fold" data-tip="展开收起" id="infoFoldContact" aria-label="展开收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
 <div class="info-panel" id="infoPanelContact">
 <div data-fs="contact"></div>
@@ -651,7 +651,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
 <div class="info-item" id="infoItemGroup">
 <div class="info-row-bar">
 <button type="button" class="btn-blue" id="infoBtnGroup">交流群聊</button><!-- v8xx-3 修：原来是 .btn-cyan —— v802 误把群聊当"跟公众号讯统一"改青，v806 只回退到前台首页，这颗行首键漏了。规范 3.6.5 现行口径：客服绿 / 群聊蓝 #1976D2 / 公众号讯青，三个入口键颜色各按原样。同文件下方注释（群聊那颗键是蓝的）本来就是这么写的。 -->
-<button type="button" class="info-fold" data-tip="展开或收起" id="infoFoldGroup" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+<button type="button" class="info-fold" data-tip="展开收起" id="infoFoldGroup" aria-label="展开收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
 </div>
 <div class="info-panel" id="infoPanelGroup">
 <div data-fs="group"></div>
@@ -664,7 +664,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="info-item" id="infoItemGzh">
  <div class="info-row-bar">
  <button type="button" class="btn-cyan" id="infoBtnGzh">公众号讯</button>
- <button type="button" class="info-fold" data-tip="展开或收起" id="infoFoldGzh" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="info-fold" data-tip="展开收起" id="infoFoldGzh" aria-label="展开收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
 <div class="info-panel" id="infoPanelGzh">
 <div data-fs="gzh"></div>
@@ -702,7 +702,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="info-item" id="ctDetailItem">
  <div class="info-row-bar">
  <span class="ct-detail-cap">分项动态</span>
- <button type="button" class="info-fold" data-tip="展开或收起" id="ctFold" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="info-fold" data-tip="展开收起" id="ctFold" aria-label="展开收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="info-panel" id="ctDetailPanel">
  <div class="ct-list" id="ctList"></div>
@@ -721,15 +721,14 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button aria-label="关闭" class="modal-close-x" data-close="editMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button> <h2 class="modal-title" id="editTitle">编辑资源</h2>
  <div class="form">
  <label for="fTitle">标题</label><input id="fTitle" maxlength="100" />
- <label>分类</label><div class="cat-picker" id="fCidPicker"><input type="hidden" id="fCid" value="0" /><div class="cat-picker-display" id="fCidDisplay"><span class="cpd-text">请选择分类</span><span class="toggle-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="fCidPanel"></div></div>
+ <label>资源分类</label><div class="cat-picker" id="fCidPicker"><input type="hidden" id="fCid" value="0" /><div class="cat-picker-display" id="fCidDisplay"><span class="cpd-text">请选择资源分类</span><span class="toggle-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="fCidPanel"></div></div>
  <!-- R256：封面多图轮播——横排小图列表 -->
- <label>资源封面图 </label>
+ <label>封面图片 </label>
  <div class="cover-gallery" id="coverGallery"></div>
  <div class="cover-url-row">
  <input id="fImg" class="cover-url-input" maxlength="500" />
- <button type="button" class="btn-blue cover-upload" id="fImgUpload" title="从本地选择图片，自动上传至图床并填入链接">上传本地图片</button>
+ <button type="button" class="btn-blue cover-upload" id="fImgUpload" title="上传本地图片">上传本地图片</button>
  </div>
- <div class="form-note">建议使用新格式：体积更小，加载更快。<b>不填封面也可发布</b>，资源页将不显示图片</div>
  <img class="img-preview" id="fImgPreview" loading="lazy" alt="预览" decoding="async" style="display:none;" />
  <label for="fDesc">简介 </label><input id="fDesc" maxlength="200" />
  <label>详细描述 </label>
@@ -764,8 +763,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn rte-table-btn" data-editor="fDetail" title="插入表格"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-table"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" id="detailRteLink" title="插入超链接"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
- <button type="button" class="rte-btn" id="detailRteImg" title="插入网络图片或上传本地图片"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
- <button type="button" class="rte-btn" id="detailRteVideo" title="插入网络视频或上传本地视频"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
+ <button type="button" class="rte-btn" id="detailRteImg" title="插入图片"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
+ <button type="button" class="rte-btn" id="detailRteVideo" title="插入视频"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
  <button type="button" class="rte-btn" id="detailRteFile" title="插入文件"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" data-cmd="bold" data-target="fDetail" title="加粗"><b class="rte-glyph">B</b></button>
@@ -787,7 +786,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn" id="detailFormatBrush" title="格式刷"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-1.2 1.72-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></button>
  <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="fDetail" title="清除格式"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-x"/></svg></button>
  <button type="button" class="rte-btn rte-zoom" data-editor="fDetail" title="放大编辑"><svg class="rte-zoom-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></button></span>
- <button type="button" class="rte-expand" title="展开或收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="rte-expand" title="展开收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="rte-editor" id="fDetail" contenteditable="true"></div>
  <div class="rte-count" data-for="fDetail">已输入 0 字</div>
@@ -795,7 +794,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="variant-section">
  <h4>
  <span>资源类型</span>
- <button class="variant-add" id="addVariantBtn">新增类型</button>
+ <button class="variant-add" id="addVariantBtn">新增资源类型</button>
  </h4>
  <div id="variantList"></div>
  </div>
@@ -805,13 +804,13 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="info-item ed-contact" id="edContactItem">
  <div class="info-row-bar">
  <button type="button" class="btn-green" id="edContactBtn">咨询客服</button>
- <button type="button" class="info-fold" data-tip="展开或收起" id="edContactFold" aria-label="展开或收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="info-fold" data-tip="展开收起" id="edContactFold" aria-label="展开收起" aria-expanded="false"><svg class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="info-panel" id="edContactPanel">
  <div class="extc-sw-row">
   <label class="extc-sw"><input type="checkbox" id="edContactCustom"><i><b></b></i><span>自定义弹窗</span></label>
  </div>
- <span id="edContactCustomNote" style="display:block;margin:-2px 0 10px;font-size:12px;line-height:1.6;color:var(--text-light)">关闭时使用系统专属客服，开启后可自定义本资源的弹窗内容</span>
+ <span id="edContactCustomNote" style="display:block;margin:-2px 0 10px;font-size:12px;line-height:1.6;color:var(--text-light)"></span>
 <div data-fs="edcontact"></div>
  <div class="info-panel-btns is-single">
  <button type="button" class="modal-close btn-fit-soft" id="edContactCollapse" data-pri="3"><svg class="btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg><span class="btn-lab">收起</span></button>
@@ -843,21 +842,21 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="modal-mask" id="catMask">
  <div role="dialog" aria-modal="true" aria-labelledby="catModalTitle" class="modal-box">
  <button aria-label="关闭" class="modal-close-x" data-close="catMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <h2 class="modal-title" id="catModalTitle">新增分类</h2>
+ <h2 class="modal-title" id="catModalTitle">新增资源分类</h2>
  <div class="form">
- <label for="catName">分类名称</label><input id="catName" class="input" maxlength="50" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('catOk').click();}" />
- <label>分类级别</label>
+ <label for="catName">资源分类名称</label><input id="catName" class="input" maxlength="50" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('catOk').click();}" />
+ <label>资源分类级别</label>
  <div style="display:flex;gap:14px;margin-bottom:4px;flex-wrap:wrap;">
  <label class="radio-card">
- <input type="radio" name="catLevel" value="0" checked /> 一级分类
+ <input type="radio" name="catLevel" value="0" checked /> 一级资源分类
  </label>
  <label class="radio-card">
- <input type="radio" name="catLevel" value="1" /> 二级分类
+ <input type="radio" name="catLevel" value="1" /> 二级资源分类
  </label>
  </div>
  <div id="catParentWrap" style="display:none;">
- <label>所属一级分类</label>
- <div class="cat-picker" id="catParentPicker" style="margin-bottom:8px;"><input type="hidden" id="catParentValue" value="0" /><div class="cat-picker-display" id="catParentDisplay"><span class="cpd-text">请选择所属一级分类</span><span class="toggle-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="catParentPanel"></div></div>
+ <label>所属一级资源分类</label>
+ <div class="cat-picker" id="catParentPicker" style="margin-bottom:8px;"><input type="hidden" id="catParentValue" value="0" /><div class="cat-picker-display" id="catParentDisplay"><span class="cpd-text">请选择所属一级资源分类</span><span class="toggle-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="catParentPanel"></div></div>
  </div>
  <label>排序 </label><input id="catSort" class="input" type="number" step="any" value="0" inputmode="numeric" />
  <label class="extc-sw"><input type="checkbox" id="catHidden" /><i><b></b></i><span>隐藏</span></label>
@@ -872,9 +871,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="modal-mask" id="batchCatMask">
  <div role="dialog" aria-modal="true" aria-labelledby="batchCatTitle" class="modal-box">
  <button aria-label="关闭" class="modal-close-x" data-close="batchCatMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <h2 class="modal-title" id="batchCatTitle">批量修改分类</h2>
- <div style="font-size: 14px;color:var(--text-light);margin-bottom:12px;">选择目标分类，将选中的资源移动到该分类下</div>
- <div class="cat-picker" id="batchCatPicker" style="margin-bottom:16px;"><input type="hidden" id="batchCatSelect" value="0" /><div class="cat-picker-display" id="batchCatDisplay"><span class="cpd-text">请选择目标分类</span><span class="toggle-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="batchCatPanel"></div></div>
+ <h2 class="modal-title" id="batchCatTitle">批量修改资源分类</h2>
+ <div class="cat-picker" id="batchCatPicker" style="margin-bottom:16px;"><input type="hidden" id="batchCatSelect" value="0" /><div class="cat-picker-display" id="batchCatDisplay"><span class="cpd-text">请选择目标资源分类</span><span class="toggle-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="batchCatPanel"></div></div>
  <div class="modal-footer">
  <button class="modal-inner-btn" id="batchCatOk">确定</button>
  <button class="modal-close" data-close="batchCatMask">关闭</button>
@@ -885,7 +883,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="modal-mask" id="inputMask" style="z-index:6002;">
  <div role="dialog" aria-modal="true" aria-labelledby="inputTitle" class="modal-box">
  <button aria-label="关闭" class="modal-close-x" data-close="inputMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <h2 class="modal-title" id="inputTitle">请输入</h2>
+ <h2 class="modal-title" id="inputTitle">输入内容</h2>
  <div id="inputTip" style="font-size: 14px;color:var(--text-light);margin-bottom:12px;line-height:1.6;"></div>
  <div class="input-row" id="inputRow"><input class="input" id="inputValue" /><button type="button" class="btn-blue input-upload-btn" id="inputUploadBtn">上传本地图片</button></div>
  <!-- v328（用户 10-06 15:37）：文件弹窗专用区已清空——极简设计无二级菜单无拖拽区 -->
@@ -906,9 +904,9 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  v7.22（老板 12-27 拍板 Q4）：码文字/复制键＝只复制当前码；右侧另起【换码】键（只生成新码，不自动复制、不弹确认） -->
  <div id="bindingsCode" style="display:none;font-size: 14px;margin:0 0 12px;align-items:center;gap:8px;">
  <span style="color:var(--text-faint);">当前资源码</span>
- <button type="button" class="row-btn" id="bindingsCodeVal" data-perm="products.code" style="font-family:monospace;letter-spacing:1px;font-weight:600;background:var(--blue1);color:#fff;border-color:var(--blue1);" title="点击复制资源码"></button>
+ <button type="button" class="row-btn" id="bindingsCodeVal" data-perm="products.code" style="font-family:monospace;letter-spacing:1px;font-weight:600;background:var(--blue1);color:#fff;border-color:var(--blue1);" title="复制资源码"></button>
  <button type="button" class="row-btn" id="bindingsCodeCopy" data-perm="products.code" style="margin-left:auto;">复制</button>
- <button type="button" class="row-btn" id="bindingsCodeRotate" data-perm="products.code" title="换一个新资源码（旧码 60 天内仍可用）">换码</button>
+ <button type="button" class="row-btn" id="bindingsCodeRotate" data-perm="products.code" title="换码・旧码 60 天内仍可用">换码</button>
  </div>
  <!-- R223：资源码与绑定合并平铺表（老板定稿 8 列；一行=一台绑定设备，码信息每行填满，
  未绑定的码独占一行设备列显【—】；老绑定无码记录显示【早期绑定】） -->
@@ -918,7 +916,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
       窄屏时表格照样能滑，所以直接去掉 hidden。 -->
  <div id="bindingsScroll">
  <!-- v7.22（VIS-01）：提示只在表格真的能横滑时显示（admin-data.js __syncBindingsHint 按实际溢出切） -->
- <div class="bind-tips" id="bindingsHint" style="font-size:12px;color:var(--text-faint,#999);padding:4px 6px;">左右滑动查看更多</div><div id="bindingsScrollBox" style="max-height:46vh;overflow:auto;">
+ <div class="bind-tips" id="bindingsHint" style="font-size:12px;color:var(--text-faint,#999);padding:4px 6px;">左右滑动</div><div id="bindingsScrollBox" style="max-height:46vh;overflow:auto;">
  <table class="stat-table" id="bindingsTable">
  <colgroup><col><col><col><col><col><col><col></colgroup>
  <thead><tr><th scope="col">资源码</th><th scope="col">有效状态</th><th scope="col">发放时间</th><th scope="col">设备</th><th scope="col">绑定时间</th><th scope="col">最近访问</th><th scope="col">操作</th></tr></thead>
@@ -937,12 +935,12 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="modal-mask" id="variantMask">
  <div role="dialog" aria-modal="true" aria-labelledby="variantModalTitle" class="modal-box modal-wide">
  <button aria-label="关闭" class="modal-close-x" data-close="variantMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <h2 class="modal-title" id="variantModalTitle">新增类型</h2>
+ <h2 class="modal-title" id="variantModalTitle">新增资源类型</h2>
  <div class="form">
- <label>类型名称 </label><input id="vName" />
+ <label>资源类型名称 </label><input id="vName" />
  <!-- R148（用户 01:50）：类型名称输入框下新增类型标题——前台资源类型信息栏第一行黑字显示此内容，留空回退类型名称 -->
- <label>类型标题 </label><input id="vTitle" />
- <label>类型描述 </label>
+ <label>资源类型标题 </label><input id="vTitle" />
+ <label>资源类型描述 </label>
  <div class="rte-toolbar rte-collapsed" id="vDescRteToolbar" data-editor="vDescEditor" style="border-radius:8px 8px 0 0;"><span class="rte-group">
  <select class="rte-select" data-cmd="fontName" data-target="vDescEditor" title="字体">
  <option value="">字体</option>
@@ -974,8 +972,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn rte-table-btn" data-editor="vDescEditor" title="插入表格"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-table"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" id="vDescRteLink" title="插入超链接"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
- <button type="button" class="rte-btn" id="vDescRteImg" title="插入网络图片或上传本地图片"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
- <button type="button" class="rte-btn" id="vDescRteVideo" title="插入网络视频或上传本地视频"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
+ <button type="button" class="rte-btn" id="vDescRteImg" title="插入图片"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
+ <button type="button" class="rte-btn" id="vDescRteVideo" title="插入视频"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" data-cmd="bold" data-target="vDescEditor" title="加粗"><b class="rte-glyph">B</b></button>
  <button type="button" class="rte-btn" data-cmd="italic" data-target="vDescEditor" title="斜体"><i class="rte-glyph">I</i></button>
@@ -996,19 +994,19 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn" id="vDescFormatBrush" title="格式刷"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-1.2 1.72-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></button>
  <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="vDescEditor" title="清除格式"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-x"/></svg></button>
  <button type="button" class="rte-btn rte-zoom" data-editor="vDescEditor" title="放大编辑"><svg class="rte-zoom-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></button></span>
- <button type="button" class="rte-expand" title="展开或收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="rte-expand" title="展开收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="rte-editor" id="vDescEditor" contenteditable="true" style="min-height:60px;max-height:120px;"></div>
  <div class="rte-count" data-for="vDescEditor">已输入 0 字</div>
  <label class="extc-sw"><input type="checkbox" id="vVisible" checked /><i><b></b></i><span>显示</span></label>
  <label>专属客服链接 </label><input id="vContactUrl" />
- <label>类型价格 </label>
+ <label>资源类型价格 </label>
  <input id="vPrice" type="number" step="0.01" min="0" inputmode="decimal" />
  <label>排序 </label><input id="vSort" type="number" value="0" inputmode="numeric" />
  <label>资源码 </label>
  <input id="vResourceCode" maxlength="8" />
- <label>绑定设备上限（留空=无上限）</label>
- <input id="vBindLimit" type="number" min="1" max="100" step="1" value="1" inputmode="numeric" placeholder="留空=无上限" />
+ <label>绑定设备上限</label>
+ <input id="vBindLimit" type="number" min="1" max="100" step="1" value="1" inputmode="numeric" placeholder="留空则无上限" />
  <label>专属内容</label>
  <div class="rte-toolbar rte-collapsed" id="vContentRteToolbar" data-editor="vContentEditor" style="border-radius:8px 8px 0 0;"><span class="rte-group">
  <select class="rte-select" data-cmd="fontName" data-target="vContentEditor" title="字体">
@@ -1041,8 +1039,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn rte-table-btn" data-editor="vContentEditor" title="插入表格"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-table"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" id="vContentRteLink" title="插入超链接"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></button>
- <button type="button" class="rte-btn" id="vContentRteImg" title="插入网络图片或上传本地图片"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
- <button type="button" class="rte-btn" id="vContentRteVideo" title="插入网络视频或上传本地视频"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
+ <button type="button" class="rte-btn" id="vContentRteImg" title="插入图片"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></button>
+ <button type="button" class="rte-btn" id="vContentRteVideo" title="插入视频"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></button>
  </span><span class="rte-group">
  <button type="button" class="rte-btn" data-cmd="bold" data-target="vContentEditor" title="加粗"><b class="rte-glyph">B</b></button>
  <button type="button" class="rte-btn" data-cmd="italic" data-target="vContentEditor" title="斜体"><i class="rte-glyph">I</i></button>
@@ -1063,7 +1061,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button type="button" class="rte-btn" id="vContentFormatBrush" title="格式刷"><svg aria-hidden="true" class="rte-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-1.2 1.72-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg></button>
  <button type="button" class="rte-btn" data-cmd="removeFormat" data-target="vContentEditor" title="清除格式"><svg aria-hidden="true" class="rte-ico"><use href="#wn-ico-x"/></svg></button>
  <button type="button" class="rte-btn rte-zoom" data-editor="vContentEditor" title="放大编辑"><svg class="rte-zoom-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg></button></span>
- <button type="button" class="rte-expand" title="展开或收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
+ <button type="button" class="rte-expand" title="展开收起"><svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></button>
  </div>
  <div class="rte-editor" id="vContentEditor" contenteditable="true" style="min-height:80px;max-height:200px;"></div>
  <div class="rte-count" data-for="vContentEditor">已输入 0 字</div>
@@ -1078,7 +1076,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="modal-mask" id="confirmMask">
  <div role="dialog" aria-modal="true" aria-labelledby="confirmTitle" class="modal-box">
  <button aria-label="关闭" class="modal-close-x" data-close="confirmMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <h2 class="modal-title" id="confirmTitle">操作确认</h2>
+ <h2 class="modal-title" id="confirmTitle">确认</h2>
  <div id="confirmMsg" style="font-size:14px;color:var(--text-light);line-height:1.7;margin-bottom:20px;text-align:left;"></div>
  <div class="modal-footer">
  <button class="modal-inner-btn" id="confirmOk">确定</button>
@@ -1101,7 +1099,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <script src="/assets/ext-collect.js" defer></script>
  <!-- v816d 兜底：客服字段组改由 wm-components.js 的 __wnFieldSet 生成。
       若该脚本没加载成功（404 / 被拦），字段区会是空白——这里给一句可见提示，别让人对着空面板发呆。 -->
- <script>window.addEventListener('load',function(){try{if(typeof window.__wnFieldBoot!=='function'){var h=document.querySelectorAll('[data-fs]');for(var i=0;i<h.length;i++){if(!h[i].children.length)h[i].innerHTML='<span style="display:block;padding:8px 0;font-size:12px;color:var(--text-light)">字段加载失败，请刷新页面重试</span>';}}}catch(e){}});</script>
+ <script>window.addEventListener('load',function(){try{if(typeof window.__wnFieldBoot!=='function'){var h=document.querySelectorAll('[data-fs]');for(var i=0;i<h.length;i++){if(!h[i].children.length)h[i].innerHTML='<span style="display:block;padding:8px 0;font-size:12px;color:var(--text-light)">字段加载失败</span>';}}}catch(e){}});</script>
  <!-- v307：bfcache 恢复时不再强制刷新——根治"切回来闪一下" -->
  <script>window.addEventListener('pageshow', function (e) { if (e.persisted) { try { if (window.__saveEditingDraft) window.__saveEditingDraft(); } catch (e) {} } });</script>
  <!-- 独立兜底登录脚本：仅当主脚本解析/加载失败时接管登录（双保险，不覆盖主脚本的正常 doLogin） -->
@@ -1116,7 +1114,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  if (!u || !p || !btn) return;
  var uv = (u.value || '').trim();
  var pv = p.value || '';
- if (!uv || !pv) { (window.showAlert || console.error)('请输入账号和密码'); return; } /* v807：撤 alert 兜底（规范 2.11#11 禁止原生 alert；showAlert 见 ui-common.js，点击时必已加载） */
+ if (!uv || !pv) { (window.showAlert || console.error)('请先输入'); return; } /* v807：撤 alert 兜底（规范 2.11#11 禁止原生 alert；showAlert 见 ui-common.js，点击时必已加载） */
 /* v712（§19.79）：处理中只变灰、绝不改字 —— 旧写法把按钮文字从【登录】改成【登录中】 */
  btn.disabled = true;
  fetch('/api/admin/login', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: uv, password: pv }) })
@@ -1127,16 +1125,16 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  window.location.reload();
  } else { (window.showAlert || console.error)((res && res.msg) || '登录失败'); }
  })
- .catch(function () { var _l = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1'; var _m = _l ? '当前是本地预览，部分功能不可用' : '连接服务器失败，请稍后重试'; (window.showAlert || console.error)(_m); })
+ .catch(function () { var _l = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1'; var _m = _l ? '本地预览' : '网络异常'; (window.showAlert || console.error)(_m); })
  .then(function () { btn.disabled = false; });
  };
  </script>
  <script>
  window.addEventListener('load', function () {
  setTimeout(function () {
- if (!window.__uiCommonLoaded) { if (window.warn) window.warn('公共脚本 assets/ui-common.js 未部署成功，统一功能失效：请把整个「万能资源圈」文件夹（含 assets、functions、sw.js、config.js）完整重新上传，不要只传 HTML'); }
+ if (!window.__uiCommonLoaded) { if (window.warn) window.warn('公共脚本加载失败'); }
  var ok = false; for (var i = 0; i < document.styleSheets.length; i++) { var s = document.styleSheets[i]; try { if (s.href && /ui-common\.css/.test(s.href) && s.cssRules && s.cssRules.length) ok = true; } catch (e) { if (s.href && /ui-common\.css/.test(s.href)) ok = true; } }
- if (!ok) { if (window.warn) window.warn('样式文件未加载，请刷新重试'); }
+ if (!ok) { if (window.warn) window.warn('样式加载失败'); }
  }, 800);
  });
  </script>
@@ -1145,7 +1143,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
 <div class="modal-mask" id="previewMask">
  <div role="dialog" aria-modal="true" aria-label="资源预览" class="modal-box preview-box" style="padding:0;">
  <!-- v518（老板：预览要跟前台资源页一模一样）：这里嵌入前台资源页本身，不再自己画一套预览 DOM -->
- <iframe class="preview-frame" id="previewFrame" title="前台真实预览" src="about:blank"></iframe>
+ <iframe class="preview-frame" id="previewFrame" title="资源预览" src="about:blank"></iframe>
  <!-- v781（老板 2026-12-06）：预览加载中只留闪光骨架，原来看不见的"正在准备预览"文字已删 -->
  <div class="preview-skel" id="previewSkel" aria-hidden="true"><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span></div>
  <button aria-label="关闭" class="modal-close-x" id="previewCloseX"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
@@ -1189,7 +1187,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <input type="text" class="resource-code-input" id="pvResourceCodeInput" maxlength="8" />
  <button class="resource-code-btn" id="pvResourceCodeBtn" type="button">解锁</button>
  </div>
- <div class="resource-code-error" id="pvResourceError" style="display:none">资源码错误，请重试</div>
+ <div class="resource-code-error" id="pvResourceError" style="display:none">资源码错误</div>
  <div class="resource-content" id="pvResourceContent" style="display:none"></div>
  </div>
  </div>
@@ -1206,7 +1204,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
       iframe 里就是前台真实的 #annModal：真实页签条、真实正文、真实【确定】键。 -->
  <div class="modal-mask" id="annPreviewMask" tabindex="-1">
  <div role="dialog" aria-modal="true" aria-label="公告预览" class="modal-box ann-pv-shell" style="padding:0;">
- <iframe class="ann-pv-frame" id="annPreviewFrame" title="前台真实公告预览" src="about:blank"></iframe>
+ <iframe class="ann-pv-frame" id="annPreviewFrame" title="公告预览" src="about:blank"></iframe>
  <div class="preview-skel" id="annPreviewSkel" aria-hidden="true"><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span><span class="sk-line"></span></div>
  <!-- v7.31（老板 12-28 第 6 条）：v799b 的两条不变式【作废】—— 顶层判据已从"文档顺序"换成 ui-common 的
       __layer 栈（打开顺序），这层不再需要霸占"文档最后一个 .modal-mask"；这颗 × 也补上 data-x，

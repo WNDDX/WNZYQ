@@ -22,8 +22,8 @@ import {
 
 export async function onRequestPost(context) {
   const { env, request } = context;
-  if (!env || !env.DB) return json({ ok: false, msg: '服务暂不可用' }, 503);
-  if (!rateLimit(request, 'favspace-init', 120)) return json({ ok: false, msg: '操作太频繁，请稍后再试' }, 429);
+  if (!env || !env.DB) return json({ ok: false, msg: '系统维护' }, 503);
+  if (!rateLimit(request, 'favspace-init', 120)) return json({ ok: false, msg: '超出限制' }, 429);
 
   await ensureFavSpaceTables(env);
 
@@ -62,7 +62,7 @@ export async function onRequestPost(context) {
      所以回 503 + retry:true，让前端这次什么都不做（前端对非 200/非 ok 就是直接 return），稍后重试。 */
   const raw = await readSpaceDataRaw(env, row, { restore: true });
   if (raw === null) {
-    return json({ ok: false, retry: true, code: 'RESTORE_FAILED', msg: '收藏内容暂时读取失败，请稍后重试' }, 503);
+    return json({ ok: false, retry: true, code: 'RESTORE_FAILED', msg: '加载异常' }, 503);
   }
   const data = readSpaceData(raw);
   const hasData = data.boxes.length > 0 || data.subs.length > 0;

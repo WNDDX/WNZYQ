@@ -27,7 +27,7 @@ export async function onRequestGet(context) {
   try {
     // 检查数据库绑定是否生效
     if (!env.DB) {
-      return noStore(json({ ok: true, ready: false, msg: '数据库绑定未生效' }));
+      return noStore(json({ ok: true, ready: false, msg: '操作异常' }));
     }
     // 检查核心表是否已创建（以 products 表是否存在为标志）
     const tables = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='products'").first();
@@ -60,6 +60,6 @@ export async function onRequestGet(context) {
     console.error('health check error:', e);
     /* v755：把真实错误带出来（截断 120 字，不含任何密钥），否则"检查失败"四个字根本没法诊断
        —— 到底是额度用尽、绑定失效、还是 D1 自己挂了，必须让错误原文说话 */
-    return noStore(json({ ok: true, ready: false, msg: '检查失败', err: String((e && (e.message || e)) || '').slice(0, 120) }));
+    return noStore(json({ ok: true, ready: false, msg: '加载异常', err: String((e && (e.message || e)) || '').slice(0, 120) }));
   }
 }

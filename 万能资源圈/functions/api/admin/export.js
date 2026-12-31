@@ -386,6 +386,7 @@ export async function onRequestGet(context) {
     },
   });
   } catch (e) {
-    return json({ ok: false, msg: '接口错误：' + (e && e.message || String(e)) }); /* v440 自诊断：线上真库错误直出 */
+    try { console.error('[export] 接口错误:', (e && e.message) || e); } catch (eL) {}
+    return json({ ok: false, msg: '操作异常' }); /* v440 自诊断：错误细节改走 console.error，对外只回短句 */
   }
 }

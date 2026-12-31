@@ -51,7 +51,7 @@ export async function categoryExists(env, cid) {
 export function lengthLimitMsg(value, max, label) {
   const n = charLength(value);
   if (n > max) {
-    return String(label || '内容') + '最多 ' + max + ' 个字（当前 ' + n + ' 个），请精简后再保存';
+    return '超出限制';
   }
   return '';
 }
@@ -91,20 +91,20 @@ export function checkNumberField(raw, label, spec) {
     n = raw;
   } else {
     const s = String(raw == null ? '' : raw).trim();
-    if (s === '') return { ok: false, msg: s0 + '不能为空' };
+    if (s === '') return { ok: false, msg: '请先填写' };
     /* 科学计数法（1e18 / 1E30）一律拒：这两个字段是人手填的小数字，出现 e 必然是脚本或误填 */
-    if (/[eE]/.test(s)) return { ok: false, msg: s0 + '格式不正确（不支持科学计数法）' };
-    if (!/^[+-]?\d+(\.\d+)?$/.test(s)) return { ok: false, msg: s0 + '须为数字' };
+    if (/[eE]/.test(s)) return { ok: false, msg: '数据失效' };
+    if (!/^[+-]?\d+(\.\d+)?$/.test(s)) return { ok: false, msg: '数据失效' };
     n = Number(s);
   }
-  if (!Number.isFinite(n)) return { ok: false, msg: s0 + '须为有效数字' };
+  if (!Number.isFinite(n)) return { ok: false, msg: '数据失效' };
   const min = (spec && spec.min != null) ? spec.min : 0;
   const max = (spec && spec.max != null) ? spec.max : SORT_MAX;
   if (n < min || n > max) {
-    return { ok: false, msg: s0 + '超出允许范围（' + min + ' ~ ' + max + '）' };
+    return { ok: false, msg: '超出限制' };
   }
   if (spec && spec.integer) {
-    if (Math.abs(n - Math.round(n)) > 1e-9) return { ok: false, msg: s0 + '须为整数' };
+    if (Math.abs(n - Math.round(n)) > 1e-9) return { ok: false, msg: '数据失效' };
     return { ok: true, value: Math.round(n) };
   }
   const decimals = (spec && spec.decimals != null) ? spec.decimals : 2;
@@ -137,18 +137,18 @@ export function checkHttpUrl(raw) {
   const s = String(raw == null ? '' : raw).trim();
   if (!s) return { ok: true, value: '' }; /* 留空合法：该键不显示 */
   if (/^javascript:/i.test(s) || /^data:/i.test(s) || /^vbscript:/i.test(s)) {
-    return { ok: false, msg: '只支持 http:// 或 https:// 开头的网址' };
+    return { ok: false, msg: '数据失效' };
   }
-  if (!/^https?:\/\//i.test(s)) return { ok: false, msg: '请填写完整的跳转网址（以 http:// 或 https:// 开头）' };
-  if (/[\s"'<>\\]/.test(s)) return { ok: false, msg: '网址中不能包含空格、引号、尖括号等字符' };
+  if (!/^https?:\/\//i.test(s)) return { ok: false, msg: '数据失效' };
+  if (/[\s"'<>\\]/.test(s)) return { ok: false, msg: '数据失效' };
   try {
     const u = new URL(s);
-    if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, msg: '只支持 http:// 或 https:// 开头的网址' };
-    if (!u.hostname) return { ok: false, msg: '请填写完整的跳转网址' };
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, msg: '数据失效' };
+    if (!u.hostname) return { ok: false, msg: '请先填写' };
   } catch (e) {
-    return { ok: false, msg: '网址格式不正确，请检查后重填' };
+    return { ok: false, msg: '数据失效' };
   }
-  if (s.length > 500) return { ok: false, msg: '网址过长（最多 500 个字符）' };
+  if (s.length > 500) return { ok: false, msg: '超出限制' };
   return { ok: true, value: s };
 }
 
@@ -184,5 +184,5 @@ export function failBody(scope, err, userMsg) {
   try {
     console.error('[500] ' + String(scope || 'error') + ' ref=' + ref + ':', (err && (err.stack || err.message)) || err);
   } catch (e) { /* 打日志失败不影响响应 */ }
-  return { ok: false, msg: userMsg || '操作失败，请稍后重试', ref: ref };
+  return { ok: false, msg: userMsg || '操作异常', ref: ref };
 }

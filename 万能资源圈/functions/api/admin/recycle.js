@@ -102,11 +102,11 @@ export async function onRequestPost(context) {
       : (can('products.purge', auth.role, _pp) || can('products.restore', auth.role, _pp) || can('account.del', auth.role, _pp) || can('ann.del', auth.role, _pp));
     if (!_okAny) return json({ ok: false, msg: '该功能未开放' }, 403);
   }
-  if (!op || !kind || (!id && kind !== 'ann' && !annIdStr)) return json({ ok: false, msg: '参数错误' }, 400);
-  if (kind === 'ann' && !annIdStr) return json({ ok: false, msg: '参数错误' }, 400);
+  if (!op || !kind || (!id && kind !== 'ann' && !annIdStr)) return json({ ok: false, msg: '数据失效' }, 400);
+  if (kind === 'ann' && !annIdStr) return json({ ok: false, msg: '数据失效' }, 400);
   /* v684（复查 #13）：原来 op/kind 拼错会一路走到 `{ok:true}`，界面显示"成功"其实什么都没做。加白名单。 */
-  if (['restore', 'purge'].indexOf(op) === -1) return json({ ok: false, msg: '参数错误' }, 400);
-  if (['product', 'category', 'ann', 'account'].indexOf(kind) === -1) return json({ ok: false, msg: '参数错误' }, 400);
+  if (['restore', 'purge'].indexOf(op) === -1) return json({ ok: false, msg: '数据失效' }, 400);
+  if (['product', 'category', 'ann', 'account'].indexOf(kind) === -1) return json({ ok: false, msg: '数据失效' }, 400);
   /* #116：恢复/彻底删除分别鉴权 + 范围锁 */
   {
     const perms = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
@@ -163,7 +163,7 @@ export async function onRequestPost(context) {
            (schedule_off IS NOT NULL AND ${scheduleSql('schedule_off')} <= datetime('now', '+8 hours')) AS off_expired
          FROM products WHERE id = ? AND deleted_at IS NOT NULL`
       ).bind(id).first();
-      if (!info) return json({ ok: false, msg: '该资源不在回收站中，无法恢复' }, 404);
+      if (!info) return json({ ok: false, msg: '数据失效' }, 404);
 
       /* ① cid 失效检测：分类已删（deleted_at 非空）或压根不存在 → 归 0 */
       let newCid = Number(info.cid) || 0;
@@ -188,13 +188,7 @@ export async function onRequestPost(context) {
         ? '下架'
         : (Number(info.is_hidden) === 1 ? '隐藏' : '不可见');
       let msg;
-      if (visible) {
-        msg = '资源已恢复' + (cidFixed ? '；原分类已删除，已归入【全部】' : '');
-      } else {
-        msg = '资源已恢复，但它删除前是【' + whyHidden + '】状态，恢复后仍不可见 —— 请到资源列表手动'
-          + (Number(info.is_online) === 0 ? '上架' : '取消隐藏')
-          + (cidFixed ? '；原分类已删除，已归入【全部】' : '');
-      }
+      msg = '恢复成功';
       await audit(env, request, '回收站恢复资源',
         '#' + id + (visible ? '（恢复后可见）' : '（恢复后仍' + whyHidden + '）') + (cidFixed ? '，cid→0' : ''));
       await clearPublicCache(request);
@@ -211,7 +205,7 @@ export async function onRequestPost(context) {
     } else if (op === 'purge') {
       /* v7.10（OPT-02）：目标不存在直接 404，不写成功审计 */
       const pre = await env.DB.prepare('SELECT id FROM products WHERE id = ?').bind(id).first();
-      if (!pre) return json({ ok: false, msg: '资源不存在或已删除' }, 404);
+      if (!pre) return json({ ok: false, msg: '数据失效' }, 404);
       /* v7.7（老板 12-23 第 1 条 · 审计 A5）：彻底删一条资源改调 `purgeOneProduct(env, id)`（`_cleanup.js`）——
          与「到期自动清」共用同一份 DELETE 序列，不再两处各写一套。
          改造前这里只取 products 自己的 img/detail/detail_images/detail_videos 去清图仓，
@@ -221,17 +215,17 @@ export async function onRequestPost(context) {
          失败如实报 500（不假装成功）+ 审计。 */
       const pr = await purgeOneProduct(env, id, request.url); /* v7.22（S-24）：带上 origin，删掉的图顺手失效边缘缓存 */
       if (!pr || !pr.ok) {
-        const why = (pr && pr.error) || '未知错误';
+        const why = (pr && pr.error) || '操作异常';
         try { await audit(env, request, '回收站彻底删除资源失败', '#' + id + '（' + why + '）'); } catch (eA3) {}
         /* v7.12（B-10）：内部错误只进日志/审计，响应体给通用文案 + ref */
-        return json(failBody('彻底删除资源', why, '彻底删除资源失败，请稍后重试'), 500);
+        return json(failBody('彻底删除资源', why, '删除失败'), 500);
       }
       await audit(env, request, '回收站彻底删除资源', '#' + id);
     }
   } else if (kind === 'category') {
     /* v7.10（OPT-02）：分类不存在 → 404，不写成功审计；有效操作保持原逻辑 */
     const crow = await env.DB.prepare('SELECT id FROM categories WHERE id = ?').bind(id).first();
-    if (!crow) return json({ ok: false, msg: '分类不存在或已删除' }, 404);
+    if (!crow) return json({ ok: false, msg: '数据失效' }, 404);
     if (op === 'restore') {
       await env.DB.prepare('UPDATE categories SET deleted_at = NULL WHERE id = ?').bind(id).run();
       /* v7.12（L-02）：恢复分类 = 恢复到删除前 —— 把「因删这个分类被改成 cid=0 的资源」回填回来
@@ -261,13 +255,13 @@ export async function onRequestPost(context) {
     /* v680：账号回收站——只有超级管理员能恢复/彻底删；超级管理员自己的账号不允许从这里动。 */
     if (auth.role !== 'super') return json({ ok: false, msg: '该功能未开放' }, 403);
     const t = await env.DB.prepare('SELECT id, username, role, deleted_at FROM admin_users WHERE id = ?').bind(id).first();
-    if (!t) return json({ ok: false, msg: '账号不存在' }, 404);
-    if (t.role === 'super') return json({ ok: false, msg: '超级管理员账号不能从这里删除或恢复' }, 403);
+    if (!t) return json({ ok: false, msg: '数据失效' }, 404);
+    if (t.role === 'super') return json({ ok: false, msg: '操作受限' }, 403);
     if (op === 'restore') {
-      if (!t.deleted_at) return json({ ok: false, msg: '该账号不在回收站中' }, 400);
+      if (!t.deleted_at) return json({ ok: false, msg: '数据失效' }, 400);
       /* 用户名可能已被新账号占用（删了又建同名），恢复前先查重 */
       const dup = await env.DB.prepare('SELECT id FROM admin_users WHERE username = ? AND deleted_at IS NULL AND id <> ?').bind(t.username, id).first();
-      if (dup) return json({ ok: false, msg: '已有同名账号在使用，无法恢复（可改名或彻底删除旧账号）' }, 400);
+      if (dup) return json({ ok: false, msg: '恢复失败' }, 400);
       /* v687：恢复要**还原删除前的冻结状态**，不能一律 `status = 1`。
          原来是先冻结（status=0）、再删除，恢复后写 1 → 账号变成可用，把【冻结】这个安全动作悄悄抹掉了。
          现在写 `COALESCE(status_before, 1)`：
@@ -282,7 +276,7 @@ export async function onRequestPost(context) {
     } else if (op === 'purge') {
       /* v684（复查阻断 #3）：原来不校验 deleted_at —— 拿一个【活跃账号】的 id 直接 POST 就能物理删掉它，
          删完它的下级 parent_id 指向不存在的行：列表里查不到、却照样能登录，成了幽灵账号。 */
-      if (!t.deleted_at) return json({ ok: false, msg: '该账号不在回收站中，无法从回收站彻底删除' }, 400);
+      if (!t.deleted_at) return json({ ok: false, msg: '数据失效' }, 400);
       /* v687（老板 11-21 04:10）：**先转归属、再上移下级、最后删账号** —— 这个顺序是主控指定的硬要求。
          理由：资源/分类的 `created_by` 存的是用户名，账号一旦 DELETE 就查不到名字了，转不出去；
          所以【转】必须发生在【删】之前，一步都不能后置。只改 `created_by`，
@@ -298,8 +292,7 @@ export async function onRequestPost(context) {
         } catch (eA0) {}
         return json({
           ok: false,
-          msg: '无法彻底删除【' + t.username + '】：名下资源转不到超级管理员（' + moved.reason + '）。'
-             + '账号已保留，资源归属未被改动；请先在【账号管理】里确认存在超级管理员后再试。',
+          msg: '删除失败',
           reason: moved.reason
         }, 400);
       }
@@ -314,18 +307,17 @@ export async function onRequestPost(context) {
           env.DB.prepare('DELETE FROM admin_users WHERE id = ?').bind(id)
         ]);
       } catch (eDel) {
-        try { await audit(env, request, '彻底删除账号失败', t.username + '（' + ((eDel && eDel.message) || '未知错误') + '）'); } catch (eA2) {}
+        try { await audit(env, request, '彻底删除账号失败', t.username + '（' + ((eDel && eDel.message) || '操作异常') + '）'); } catch (eA2) {}
         return json({
           ok: false,
-          msg: '删除账号【' + t.username + '】时数据库报错，整批操作已回滚（账号、下级关系、会话都没动）：'
-             + ((eDel && eDel.message) || '未知错误')
+          msg: '删除失败'
         }, 500);
       }
       const gone = Number((delRes && delRes[2] && delRes[2].meta && delRes[2].meta.changes) || 0);
       if (!gone) {
         /* 归属已经转好了、账号却没删掉（并发下已被别处删掉 / 行不存在）——如实报失败，不假装成功 */
         try { await audit(env, request, '彻底删除账号未生效', t.username); } catch (eA1) {}
-        return json({ ok: false, msg: '账号【' + t.username + '】没有删掉（可能已被删除），请刷新回收站后重试' }, 400);
+        return json({ ok: false, msg: '删除失败' }, 400);
       }
       await audit(env, request, '回收站彻底删除账号',
         t.username + '（名下资源 ' + moved.products + ' 个、分类 ' + moved.categories + ' 个已转给【' + moved.to + '】）');
@@ -339,7 +331,7 @@ export async function onRequestPost(context) {
       try { arr0 = JSON.parse(row.value) || []; } catch (e0) { arr0 = []; }
       if (Array.isArray(arr0)) _annRow = arr0.filter(a => String(a && a.id) === String(annIdStr))[0] || null;
     }
-    if (!_annRow) return json({ ok: false, msg: '公告不存在或已删除' }, 404);
+    if (!_annRow) return json({ ok: false, msg: '数据失效' }, 404);
     if (row && row.value) {
       let arr = [];
       try { arr = JSON.parse(row.value) || []; } catch (e) { arr = []; }

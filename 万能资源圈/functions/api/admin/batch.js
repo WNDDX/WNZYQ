@@ -40,7 +40,7 @@ export async function onRequestPost(context) {
   if (action === 'hide' || action === 'show') {
     return json({
       ok: false,
-      msg: '批量' + (action === 'hide' ? '隐藏' : '显示') + '动作已废弃，请改用 ' + (action === 'hide' ? 'offline（批量下架）' : 'online（批量上架）'),
+      msg: '操作异常',
       deprecated: action,
       useInstead: action === 'hide' ? 'offline' : 'online',
     }, 400);
@@ -59,7 +59,7 @@ export async function onRequestPost(context) {
 
     if (action === 'import.category') {
       const name = String(b.name || '').trim();
-      if (!name) return json({ ok: false, msg: '分类名不能为空' }, 400);
+      if (!name) return json({ ok: false, msg: '请先填写' }, 400);
       /* 问题 9（规范 OPT-01）：批量导入新建分类同样 50 字上限（原来静默 slice 到 60） */
       { const _nErr = lengthLimitMsg(name, CATEGORY_NAME_MAX, '分类名称'); if (_nErr) return json({ ok: false, msg: _nErr }, 400); }
       const parentId = Number(b.parent_id) || 0;
@@ -76,8 +76,8 @@ export async function onRequestPost(context) {
       }
       if (parentId !== 0) {
         const parent = await env.DB.prepare('SELECT id, parent_id FROM categories WHERE id = ? AND deleted_at IS NULL').bind(parentId).first();
-        if (!parent) return json({ ok: false, msg: '所属一级分类不存在' }, 400);
-        if (Number(parent.parent_id) !== 0) return json({ ok: false, msg: '仅支持两级分类' }, 400);
+        if (!parent) return json({ ok: false, msg: '数据失效' }, 400);
+        if (Number(parent.parent_id) !== 0) return json({ ok: false, msg: '操作受限' }, 400);
       }
       /* v7.12（B-04）：导入建分类同样要 sort 上界校验 */
       let _sortIn = 0;
@@ -123,9 +123,9 @@ export async function onRequestPost(context) {
 
     /* import.variant：类型跟着资源走，先过范围锁（资源必须在授权分类内） */
     const productId = Number(b.productId || b.product_id) || 0;
-    if (!productId) return json({ ok: false, msg: '缺少资源 ID' }, 400);
+    if (!productId) return json({ ok: false, msg: '数据失效' }, 400);
     const sc = await productScopeOk(env, auth, productId);
-    if (sc.missing) return json({ ok: false, msg: '资源不存在或已删除' }, 404);
+    if (sc.missing) return json({ ok: false, msg: '数据失效' }, 404);
     if (!sc.ok) return json({ ok: false, msg: '该功能未开放' }, 403);
     /* v7.12（B-04）：导入建类型的 price / sort / bindLimit 同样要有边界（原来 1e18 能落库） */
     let _vPrice = 0;
@@ -171,7 +171,7 @@ export async function onRequestPost(context) {
     const _acts = ['batch.import', 'batch.price', 'batch.online', 'batch.del', 'products.price', 'products.online', 'products.del', 'products.moveCat'];
     if (!_acts.some((a) => can(a, auth.role, _perms0))) return json({ ok: false, msg: '该功能未开放' }, 403);
   }
-  if (ids.length === 0) return json({ ok: false, msg: '请选择资源' }, 400);
+  if (ids.length === 0) return json({ ok: false, msg: '请先选择' }, 400);
   /* #116：批量动作逐项鉴权 + 范围锁（选中的资源必须全部在授权范围内） */
   const ACT = { online: 'batch.online', offline: 'batch.online', delete: 'batch.del', changeCat: 'products.moveCat', changePrice: 'batch.price' };
   const need = ACT[action];
@@ -192,7 +192,7 @@ export async function onRequestPost(context) {
     if (missing.length) {
       return json({
         ok: false,
-        msg: '其中 ' + missing.length + ' 条资源已不存在（可能已被删除），请刷新后重试',
+        msg: '数据失效',
         missing: missing.length,
         missingIds: missing,
       }, 409);
@@ -207,7 +207,7 @@ export async function onRequestPost(context) {
   // R307（用户 09-30）：单次批量操作最多 500 条的限制已取消，不再做条数限制；
   // 底层单次执行机制（placeholders + 事务）保持不变
   if (!['online', 'offline', 'delete', 'changeCat', 'changePrice'].includes(action)) {
-    return json({ ok: false, msg: '未知操作' }, 400);
+    return json({ ok: false, msg: '操作异常' }, 400);
   }
 
   /* v348 条30：不设条数上限（按老板要求），但一条 SQL 能带的变量有上限——
@@ -226,9 +226,9 @@ export async function onRequestPost(context) {
     }
   } else if (action === 'changeCat') {
     const cid = Number(b.cid);
-    if (isNaN(cid)) return json({ ok: false, msg: '请提供分类 ID' }, 400);
+    if (isNaN(cid)) return json({ ok: false, msg: '请先选择' }, 400);
     /* DEF-02：批量挪分类同样校验目标分类存在（cid=0【全部】放行） */
-    if (!(await categoryExists(env, cid))) return json({ ok: false, msg: '所属分类不存在' }, 400);
+    if (!(await categoryExists(env, cid))) return json({ ok: false, msg: '数据失效' }, 400);
     for (const c of chunks) {
       await env.DB.prepare(
         `UPDATE products SET cid = ?, updated_at = datetime('now') WHERE id IN (${ph(c)}) AND deleted_at IS NULL`
@@ -236,7 +236,7 @@ export async function onRequestPost(context) {
     }
   } else if (action === 'changePrice') {
     const price = Number(b.price);
-    if (isNaN(price) || price < 0) return json({ ok: false, msg: '请提供有效价格' }, 400);
+    if (isNaN(price) || price < 0) return json({ ok: false, msg: '数据失效' }, 400);
     for (const c of chunks) {
       await env.DB.prepare(
         `UPDATE products SET price = ?, updated_at = datetime('now') WHERE id IN (${ph(c)}) AND deleted_at IS NULL`
@@ -260,7 +260,7 @@ export async function onRequestPost(context) {
     /* v8xx：原来这里是 hide/show 的兼容分支（只写 is_hidden）。
        hide/show 已在入口处 400 拒掉、也不在白名单里，这里理论上到不了；
        保留一条防御性返回，避免以后有人往白名单里加动作却忘了加分支时"静默成功但什么都没改"。 */
-    return json({ ok: false, msg: '未知操作' }, 400);
+    return json({ ok: false, msg: '操作异常' }, 400);
   }
 
   /* v440：批量动作留痕（#64 口径补全） */

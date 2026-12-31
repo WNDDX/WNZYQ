@@ -98,7 +98,7 @@ export async function onRequestPost(context) {
   /* v684（复查建议）：`system.file` 在 v677 已从权限面板删掉，正常授权路径给不出这颗权限；
      但老账号的 perms JSON 里如果残留 true，它仍然能调、而且现在不用密码。
      删文件不可逆，这里直接锁死只有超级管理员能调。 */
-  if (auth.role !== 'super') return json({ ok: false, msg: '该功能仅超级管理员可用' }, 403);
+  if (auth.role !== 'super') return json({ ok: false, msg: '操作受限' }, 403);
 
   /* v680（老板 11-21 明确）：【这些占用的数据不重要，都删除了说明不重要了，就不需要密码了，点击确认删除即可】。
      所以去掉 v674 的超级管理员密码门槛，保留 system.file 权限（能进【清空测试数据】的人本来就只有超级管理员）。
@@ -109,7 +109,7 @@ export async function onRequestPost(context) {
   const dryRun = !!(_b && _b.dryRun);
 
   const bucket = env.IMAGE_BUCKET;
-  if (!bucket) return json({ ok: false, msg: '图片存储未配置' }, 400);
+  if (!bucket) return json({ ok: false, msg: '操作异常' }, 400);
 
   /* v687：预扫的 5 秒进程内节流（时间戳是模块级变量，不读也不写数据库，见文件头 __dryRunAt 那一段）。
      命中时：上一次有结果就**原样复用**（附 throttled:true 告诉前端【这是复用，不是重新扫的】），
@@ -118,7 +118,7 @@ export async function onRequestPost(context) {
     if (__dryRunAt && (Date.now() - __dryRunAt) < DRY_RUN_MIN_MS) {
       return json(__dryRunCache
         ? Object.assign({}, __dryRunCache, { throttled: true })
-        : { ok: true, dryRun: true, throttled: true, scanned: 0, count: 0, remain: 0, bytes: 0, sample: [], msg: '刚扫描过，5 秒内不重复扫描' });
+        : { ok: true, dryRun: true, throttled: true, scanned: 0, count: 0, remain: 0, bytes: 0, sample: [], msg: '数据未变' });
     }
     /* 先占时间戳再干活：并发的第二笔请求走上面的分支，不会同时跑两份重活 */
     __dryRunAt = Date.now();
@@ -136,7 +136,7 @@ export async function onRequestPost(context) {
       const last = await env.DB.prepare("SELECT value FROM settings WHERE key = 'last_global_sweep'").first();
       if (last && last.value) {
         const ageMin = (Date.now() - Date.parse(String(last.value).replace(' ', 'T') + 'Z')) / 60000;
-        if (isFinite(ageMin) && ageMin < 1) return json({ ok: true, skipped: true, deleted: 0, msg: '刚清理过，请稍等 1 分钟再试' });
+        if (isFinite(ageMin) && ageMin < 1) return json({ ok: true, skipped: true, deleted: 0, msg: '数据未变' });
       }
     } catch (e) {}
   }
@@ -177,7 +177,7 @@ export async function onRequestPost(context) {
       hasMore = true;
       cur = more;
     }
-  } catch (e) { __dryRunAt = 0; return json({ ok: false, msg: '列出存储失败' }, 500); }
+  } catch (e) { __dryRunAt = 0; return json({ ok: false, msg: '加载异常' }, 500); }
 
   const cand = keys.filter(function (k) { return RE.test(k); });
   if (!cand.length) {
@@ -195,7 +195,7 @@ export async function onRequestPost(context) {
   /* 引用核对：一次拉全库内容（buildContentText 内部约 4~5 次 D1 查询） */
   const text = await buildContentText(env);
   /* v687：核对失败时把预扫节流的时间戳清零 —— 这一次什么都没扫成，不该让用户 5 秒内重试被节流挡住 */
-  if (text === null) { __dryRunAt = 0; return json({ ok: false, msg: '引用核对失败，本次不动任何文件' }, 500); }
+  if (text === null) { __dryRunAt = 0; return json({ ok: false, msg: '操作异常' }, 500); }
 
   /* v7.22（S-09）：**先按引用过滤、再只为没人引用的读台账** ——
      24h 保护只对被引用核对判为孤儿的 key 有意义；顺序反了会让台账查询次数按候选总数涨（撞子请求预算）。 */
@@ -328,7 +328,7 @@ export async function onRequestPost(context) {
   if (batch.length && deleted === 0) {
     return json({
       ok: false,
-      msg: '未能删除任何文件：存储侧拒绝了删除请求（' + batch.length + ' 个文件仍在）。请稍后重试；反复失败请检查图仓绑定与配额',
+      msg: '删除失败',
       scanned: cand.length, deleted: 0, failed: batch.length, remain: remain,
       failedSample: failed.slice(0, 3), truncated: hasMore, nextCursor: nextCursor
     }, 500);

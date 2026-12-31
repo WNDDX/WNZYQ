@@ -25,22 +25,22 @@ export async function onRequestPost(context) {
     }
   }
   /* v432 #39：上传写接口防刷（30 次/分钟） */
-  if (!rateLimit(request, 'upload', 60)) return json({ ok: false, msg: '操作过于频繁，请于一分钟后重试' }, 429);
+  if (!rateLimit(request, 'upload', 60)) return json({ ok: false, msg: '超出限制' }, 429);
 
   const bucket = env.IMAGE_BUCKET;
   if (!bucket) {
-    return json({ ok: false, msg: '图片存储未配置' }, 400);
+    return json({ ok: false, msg: '操作异常' }, 400);
   }
 
   let form;
   try { form = await request.formData(); } catch (e) {
-    return json({ ok: false, msg: '上传格式不正确' }, 400);
+    return json({ ok: false, msg: '数据失效' }, 400);
   }
   const file = form.get('file');
-  if (!file || typeof file === 'string') return json({ ok: false, msg: '未接收到文件' }, 400);
+  if (!file || typeof file === 'string') return json({ ok: false, msg: '请先选择' }, 400);
 
   if (file.size > MAX_FILE_SIZE) {
-    return json({ ok: false, msg: '文件体积超过 25MB', error: 'size' }, 413);
+    return json({ ok: false, msg: '超出限制', error: 'size' }, 413);
   }
 
   const now = new Date();
@@ -52,7 +52,7 @@ export async function onRequestPost(context) {
     'txt','md','json','csv','mp3','wav','ogg','flac','mp4','webm','avi','mov',
     'png','jpg','jpeg','webp','gif'];
   if (ALLOW.indexOf(ext) === -1) {
-    return json({ ok: false, msg: '不支持的文件类型：.' + ext }, 400);
+    return json({ ok: false, msg: '数据失效' }, 400);
   }
   const key = 'files/' + now.getUTCFullYear() + '/' + String(now.getUTCMonth() + 1).padStart(2, '0') + '/' + crypto.randomUUID() + '.' + ext;
 

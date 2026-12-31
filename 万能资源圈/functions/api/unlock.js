@@ -86,21 +86,21 @@ export async function onRequestPost(context) {
      此处按 IP 兜底 30 次/分（正常访客充裕，脚本爆破被压平） */
   try {
     const { rateLimit } = await import('../_utils.js');
-    if (!rateLimit(request, 'unlock', 30)) return json({ ok: false, msg: '操作太频繁，请稍后再试' }, 429);
+    if (!rateLimit(request, 'unlock', 30)) return json({ ok: false, msg: '超出限制' }, 429);
   } catch (e0) { /* 限流失败不拦正常访问 */ }
   const b = await readJSON(request);
   const productId = Number(b.productId) || 0;
   const variantId = Number(b.variantId) || 0;
   const code = String(b.code || '').trim();
   if (!(productId > 0) || !(variantId > 0)) {
-    return json({ ok: false, msg: '参数错误' }, 400);
+    return json({ ok: false, msg: '数据失效' }, 400);
   }
 
   /* v439 #98：爆破防护——锁定中直接拒绝 */
   const __device = getCookie(request, DEVICE_COOKIE);
   const __lockMin = wrongGuard(__device);
   if (__lockMin > 0) {
-    return json({ ok: false, msg: '尝试次数过多，请 ' + __lockMin + ' 分钟后再试' }, 429);
+    return json({ ok: false, msg: '超出限制' }, 429);
   }
 
   await ensureBindingsTable(env);
@@ -128,7 +128,7 @@ export async function onRequestPost(context) {
     ).bind(variantId, productId).first();
   }
   if (!v || !v.is_online || v.is_hidden) {
-    return json({ ok: false, msg: '资源不存在或已下架' }, 404);
+    return json({ ok: false, msg: '数据失效' }, 404);
   }
 
   const hasCode = !!(v.resource_code && String(v.resource_code).trim());
@@ -149,7 +149,7 @@ export async function onRequestPost(context) {
 
   // 3. 无码类型：内容直接返回（前台"立即获取"键场景）
   if (!hasCode) {
-    if (!content.trim()) return json({ ok: false, msg: '该资源未设置专属内容' }, 400);
+    if (!content.trim()) return json({ ok: false, msg: '暂无内容' }, 400);
     wrongClear(getCookie(request, DEVICE_COOKIE)); /* v439 #98 */
     return json({ ok: true, content, bound: false }, 200, extraHeaders);
   }
@@ -234,7 +234,7 @@ export async function onRequestPost(context) {
     if (!issue) {
       wrongHit(getCookie(request, DEVICE_COOKIE)); /* v439 #98：错码计数 */
       /* v7.10（OPT-06 / STD-03）：核对码错误从 HTTP 200 改为 401（凭据错误），响应体保留 {ok:false,msg} */
-      return json({ ok: false, msg: '资源码错误，请重试' }, 401, extraHeaders);
+      return json({ ok: false, msg: '资源码错误' }, 401, extraHeaders);
     }
   }
 
@@ -254,7 +254,7 @@ export async function onRequestPost(context) {
   if (String(issue.status || '') === 'revoked') {
     const isCurrentCode = codeLower === String(v.resource_code || '').trim().toLowerCase();
     if (!isCurrentCode) {
-      return json({ ok: false, msg: '资源码已失效，请向客服索取最新的码' }, 401, extraHeaders);
+      return json({ ok: false, msg: '数据失效' }, 401, extraHeaders);
     }
     try {
       await env.DB.prepare(
@@ -264,7 +264,7 @@ export async function onRequestPost(context) {
       issue.in_window = 1;
     } catch (e) {
       console.error('v8xx 复活当前面板码失败:', e && e.message);
-      return json({ ok: false, msg: '资源码已失效，请向客服索取最新的码' }, 401, extraHeaders);
+      return json({ ok: false, msg: '数据失效' }, 401, extraHeaders);
     }
   }
 
@@ -276,7 +276,7 @@ export async function onRequestPost(context) {
      原来 v7.19 的 `__vUnlimEarly`（bind_limit=0 的码跳过 60 天窗口）已按最终口径移除。
      `unlimited` 现在只用于第 7 步"跳过设备数量上限（bind_limit=0）"，不再影响有效期。 */
   if (!issue.in_window) {
-    return json({ ok: false, msg: '资源码已过期，请联系客服' }, 401, extraHeaders);
+    return json({ ok: false, msg: '数据失效' }, 401, extraHeaders);
   }
 
   // 6. 码正确：绑定上限判定
@@ -303,7 +303,7 @@ export async function onRequestPost(context) {
     } catch (e) { bindCount = 0; }
     if (bindCount >= cap) {
       /* 409 = 业务冲突（与【已满】同口径；响应体仍是 {ok:false,msg} 兼容前端） */
-      return json({ ok: false, msg: '该类型绑定设备数已达上限，请联系管理员' }, 409, extraHeaders);
+      return json({ ok: false, msg: '超出限制' }, 409, extraHeaders);
     }
   }
   /* v643：这里原先还有一道【读快照计数 cnt → 判满 → 提前拒绝】，现已删除。
@@ -362,7 +362,7 @@ export async function onRequestPost(context) {
         bound = true; /* 本设备已在绑定表里（并发重复提交）：幂等成功，不能报【已满】 */
       } else if (!unlimited && _now >= limit) {
         /* v7.10（OPT-06）：绑定设备已满 → 409（业务冲突），响应体保留 {ok:false,msg} */
-        return json({ ok: false, msg: '该码绑定设备已满（上限 ' + limit + ' 台），请联系客服。注意：换浏览器、无痕模式、清除缓存都会被识别为新设备' }, 409, extraHeaders);
+        return json({ ok: false, msg: '超出限制' }, 409, extraHeaders);
       } else {
         bound = false; /* 非预期情况：放行但不记绑定（沿用原来的降级语义） */
       }

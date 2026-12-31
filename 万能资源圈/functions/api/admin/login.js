@@ -30,7 +30,7 @@ export async function onRequestPost(context) {
   try {
     // 检查数据库绑定是否生效
     if (!env.DB) {
-      return json({ ok: false, msg: '系统未就绪，请联系管理员' }, 500);
+      return json({ ok: false, msg: '操作异常' }, 500);
     }
 
     const body = await readJSON(request);
@@ -38,10 +38,10 @@ export async function onRequestPost(context) {
     const password = String(body.password || '');
     const ip = getClientIP(request);
 
-    if (!username || !password) return json({ ok: false, msg: '请输入账号和密码' }, 400);
+    if (!username || !password) return json({ ok: false, msg: '请先填写' }, 400);
     // R307 U9（用户 09-30 拍板）：后端密码校验加 50 字符上限——与前端 maxlength=50 一致，
     // 超长直接拒绝，不进哈希比对
-    if (password.length > 50) return json({ ok: false, msg: '密码最多 50 个字符' }, 400);
+    if (password.length > 50) return json({ ok: false, msg: '超出限制' }, 400);
 
     // 1. 检查是否被锁定
     const attempt = await env.DB.prepare(
@@ -54,7 +54,7 @@ export async function onRequestPost(context) {
       if (now < lockUntil) {
         const remainMin = Math.ceil((lockUntil - now) / 60000);
         const remainSec = Math.ceil((lockUntil - now) / 1000);
-        return json({ ok: false, msg: `尝试次数过多，请 ${remainMin} 分钟后再试`, retryAfter: remainSec }, 429); // v294：125 返回retryAfter供前端显示
+        return json({ ok: false, msg: '超出限制', retryAfter: remainSec }, 429); // v294：125 返回retryAfter供前端显示
       }
     }
 
@@ -65,7 +65,7 @@ export async function onRequestPost(context) {
       await ensureAdminUsers(env);
       const sub = await env.DB.prepare("SELECT * FROM admin_users WHERE username = ? AND deleted_at IS NULL").bind(username).first();
       if (sub) {
-        if (!sub.status) { await recordFailure(env, ip, username, attempt); return json({ ok: false, msg: '该账号已停用，请联系管理员' }, 403); }
+        if (!sub.status) { await recordFailure(env, ip, username, attempt); return json({ ok: false, msg: '操作受限' }, 403); }
         /* #116：应急冻结期间子账号一律拒绝登录（超级管理员不受影响） */
         try {
           const fz = await env.DB.prepare("SELECT value FROM settings WHERE key = 'sub_freeze'").first();
@@ -76,14 +76,14 @@ export async function onRequestPost(context) {
     }
     if (!row) {
       await recordFailure(env, ip, username, attempt);
-      return json({ ok: false, msg: '账号或密码错误' }, 401);
+      return json({ ok: false, msg: '登录失败' }, 401);
     }
 
     // 3. 验证密码（R29：兼容旧 SHA256 与新 PBKDF2；旧格式验证通过后自动升级重哈希，用户无感知）
     const v = await verifyPassword(password, row);
     if (!v.ok) {
       await recordFailure(env, ip, username, attempt);
-      return json({ ok: false, msg: '账号或密码错误' }, 401);
+      return json({ ok: false, msg: '登录失败' }, 401);
     }
     if (v.needUpgrade && !isSub) {
       try { await upgradePasswordHash(env, row.id, password); } catch (e) { console.error('密码哈希升级失败（不影响登录):', e); }
@@ -154,9 +154,9 @@ export async function onRequestPost(context) {
     const _m = String((e && e.message) || e).toLowerCase();
     const _dbDown = ['exceeded d1', 'daily row read limit', 'd1_error', 'database is locked', 'no such table', 'network connection lost', 'storage operation exceeded'].some(function (p) { return _m.indexOf(p) >= 0; });
     if (_dbDown) {
-      return json({ ok: false, code: 'DB_BUSY', msg: '系统维护中，请稍后' }, 503, { 'Retry-After': '600' });
+      return json({ ok: false, code: 'DB_BUSY', msg: '系统维护' }, 503, { 'Retry-After': '600' });
     }
-    return json({ ok: false, msg: '服务器开小差了，请重试' }, 500);
+    return json({ ok: false, msg: '操作异常' }, 500);
   }
 }
 

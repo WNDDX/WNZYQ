@@ -3,9 +3,9 @@
  *
  * 请求：{ "data": { "boxes": [...], "subs": [...] } }（带 cookie）
  * 200：{ ok:true, updated_at }
- * 401：{ ok:false, code:'NO_SPACE', msg:'请刷新页面' }   ← 没有合法 gid cookie（前端收到后先 init 再重传一次）
- * 400：{ ok:false, msg:'收藏内容超出上限' | '收藏内容格式不正确' | '缺少收藏内容' }
- * 507：{ ok:false, msg:'收藏空间容量已满，请稍后再试' }   ← **只有新建行**会被拦（v7.22）
+ * 401：{ ok:false, code:'NO_SPACE', msg:'数据失效' }   ← 没有合法 gid cookie（前端收到后先 init 再重传一次）
+ * 400：{ ok:false, msg:'超出限制' | '数据失效' | '暂无内容' }
+ * 507：{ ok:false, msg:'超出限制' }   ← **只有新建行**会被拦（v7.22）
  *
  * ⚠ v7.6 起「库里没有这一行」不再返回 401：init 不再建空行（懒建行），第一次收藏的人本来就还没有行，
  *    这里 INSERT OR IGNORE 现补一行即可。**只有"连合法 gid cookie 都没有"才是 401**。
@@ -113,16 +113,16 @@ async function syncFavLinks(env, gid, boxes, now) {
 
 export async function onRequestPost(context) {
   const { env, request } = context;
-  if (!env || !env.DB) return json({ ok: false, msg: '服务暂不可用' }, 503);
-  if (!rateLimit(request, 'favspace-save', 240)) return json({ ok: false, msg: '操作太频繁，请稍后再试' }, 429);
+  if (!env || !env.DB) return json({ ok: false, msg: '系统维护' }, 503);
+  if (!rateLimit(request, 'favspace-save', 240)) return json({ ok: false, msg: '超出限制' }, 429);
 
   const gid = readGid(request);
-  if (!gid) return json({ ok: false, code: 'NO_SPACE', msg: '请刷新页面' }, 401);
+  if (!gid) return json({ ok: false, code: 'NO_SPACE', msg: '数据失效' }, 401);
 
   const body = await readJSON(request);
   /* 没有 data 字段一律拒：不能把"请求体忘了带 data"当成"清空收藏"——那是不可逆的误删。 */
   if (!body || !body.data || typeof body.data !== 'object' || Array.isArray(body.data)) {
-    return json({ ok: false, msg: '缺少收藏内容' }, 400);
+    return json({ ok: false, msg: '暂无内容' }, 400);
   }
 
   const cleaned = cleanSpaceData(body.data);
@@ -143,7 +143,7 @@ export async function onRequestPost(context) {
     const budget = await checkNewSpaceBudget(env);
     if (!budget.ok) {
       /* 507 Insufficient Storage：容量护栏挡下新建行。文案与前端无关（前端只关心 401/NO_SPACE）。 */
-      return json({ ok: false, msg: '收藏空间容量已满，请稍后再试' }, 507);
+      return json({ ok: false, msg: '超出限制' }, 507);
     }
     try {
       const ins = await env.DB.prepare(
@@ -153,7 +153,7 @@ export async function onRequestPost(context) {
       if (Number((ins && ins.meta && ins.meta.changes) || 0) > 0) noteNewSpaceCreated();
     } catch (e) {
       console.error('fav_spaces 新建失败:', e && e.message);
-      return json({ ok: false, msg: '保存失败，请重试' }, 500);
+      return json({ ok: false, msg: '保存失败' }, 500);
     }
   }
 
@@ -162,7 +162,7 @@ export async function onRequestPost(context) {
       .bind(dataJson, now, now, gid).run();
   } catch (e) {
     console.error('fav_spaces 保存失败:', e && e.message);
-    return json({ ok: false, msg: '保存失败，请重试' }, 500);
+    return json({ ok: false, msg: '保存失败' }, 500);
   }
 
   /* 登记链接：把「哪个夹的分享码」记到 fav_links，GET 分享才能 O(1) 从码查到空间。 */

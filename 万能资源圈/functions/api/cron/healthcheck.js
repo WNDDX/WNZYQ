@@ -232,7 +232,7 @@ async function main(context) {
 
   if (!env || !env.DB) {
     /* 没有数据库绑定：连“记一笔”都做不到，只能如实说 */
-    return json({ ok: false, ready: false, msg: '数据库绑定未生效，无法记录告警' }, 503, { 'Cache-Control': 'no-store' });
+    return json({ ok: false, ready: false, msg: '操作异常' }, 503, { 'Cache-Control': 'no-store' });
   }
 
   const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' };
@@ -246,7 +246,7 @@ async function main(context) {
     /* v7.22（S-25）：状态详情带最近 10 条告警原文（内部错误文案）→ 必须管理员登录。
        外部定时器只打不带 op 的触发口（见 docs/告警配置.md），不走这条；
        后台/人肉排障用的是带 cookie 的浏览器，照常能看。 */
-    if (!admin) return json({ ok: false, msg: '查看状态需要先登录后台' }, 401, headers);
+    if (!admin) return json({ ok: false, msg: '请先登录' }, 401, headers);
     const res = await statusOnly(env);
     /* 状态接口也要 no-store，否则外部定时器读到旧状态会误判 */
     res.headers.set('Cache-Control', 'no-store');
@@ -254,14 +254,14 @@ async function main(context) {
   }
 
   const force = url.searchParams.get('force') === '1';
-  if (force && !admin) return json({ ok: false, msg: '强制自检需要先登录后台' }, 401, headers);
+  if (force && !admin) return json({ ok: false, msg: '请先登录' }, 401, headers);
 
   /* v7.22（S-25）：可选外部口令。配了 `CRON_KEY` 环境变量就要求 `?key=` / `X-Cron-Key` 一致；
      没配（现状）保持公开 GET 触发 —— 外部免费定时器没有 cookie 也没法带密钥。 */
   const cronKey = (env.CRON_KEY == null) ? '' : String(env.CRON_KEY);
   if (cronKey && !admin) {
     const given = String(url.searchParams.get('key') || request.headers.get('X-Cron-Key') || '');
-    if (given !== cronKey) return json({ ok: false, msg: '缺少外部定时口令' }, 401, headers);
+    if (given !== cronKey) return json({ ok: false, msg: '操作受限' }, 401, headers);
   }
 
   const prev = await readState(env);
@@ -341,7 +341,8 @@ export async function onRequestGet(context) {
     return await main(context);
   } catch (e) {
     /* 自检接口自己崩了也不能把 500 甩给外部定时器 —— 如实回一句，让它按“不健康”处理 */
-    return json({ ok: false, ready: false, msg: '自检接口异常：' + String((e && e.message) || e).slice(0, 120) }, 500, { 'Cache-Control': 'no-store' });
+    try { console.error('[healthcheck] 自检接口异常:', String((e && e.message) || e).slice(0, 200)); } catch (eL) {}
+    return json({ ok: false, ready: false, msg: '操作异常' }, 500, { 'Cache-Control': 'no-store' });
   }
 }
 

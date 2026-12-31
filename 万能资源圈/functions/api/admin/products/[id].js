@@ -25,10 +25,10 @@ export async function onRequestGet(context) {
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);
-  if (!id) return json({ ok: false, msg: '缺少资源 ID' }, 400);
+  if (!id) return json({ ok: false, msg: '数据失效' }, 400);
 
   const row = await env.DB.prepare('SELECT * FROM products WHERE id = ? AND deleted_at IS NULL').bind(id).first();
-  if (!row) return json({ ok: false, msg: '资源不存在' }, 404);
+  if (!row) return json({ ok: false, msg: '数据失效' }, 404);
   if (!(await scopeOk(env, auth, row.cid))) return json({ ok: false, msg: '该功能未开放' }, 403);
 
   const { results: vrows } = await env.DB.prepare(
@@ -79,7 +79,7 @@ export async function onRequestPut(context) {
   }
 
   const id = Number(params.id);
-  if (!id) return json({ ok: false, msg: '缺少资源 ID' }, 400);
+  if (!id) return json({ ok: false, msg: '数据失效' }, 400);
 
   /* ===== v7xx（权限审计 H2：三段 partial 分支绕过范围锁）=====
      原来范围校验在下面几十行之后（"原分类必须在授权范围内"），而
@@ -92,7 +92,7 @@ export async function onRequestPut(context) {
      并且查询带 `deleted_at IS NULL` —— 原来这几段 partial 连回收站里已软删的资源都能改。
      顺带：partial:'contact' 原来完全没有审计留痕，现在补上（与 imgfield 一致）。 */
   const currentRow = await env.DB.prepare('SELECT updated_at, cid, title FROM products WHERE id = ? AND deleted_at IS NULL').bind(id).first();
-  if (!currentRow) return json({ ok: false, msg: '资源不存在' }, 404);
+  if (!currentRow) return json({ ok: false, msg: '数据失效' }, 404);
   if (!(await scopeOk(env, auth, currentRow.cid))) return json({ ok: false, msg: '该功能未开放' }, 403);
 
   /* v667：body 已在上面（判权限时）读过一次——readJSON 只能读一次，这里不能重复读 */
@@ -124,10 +124,10 @@ export async function onRequestPut(context) {
   // v439 #79：超大图压缩替换/恢复原图——只动一个图片字段；替换前把原图记入 original_urls（JSON）供随时恢复
   if (b.partial === 'imgfield' || b.partial === 'imgrestore') {
     const field = String(b.field || '');
-    if (!['img', 'cover_images', 'detail_images'].includes(field)) return json({ ok: false, msg: '字段不允许' }, 400);
+    if (!['img', 'cover_images', 'detail_images'].includes(field)) return json({ ok: false, msg: '数据失效' }, 400);
     try { await env.DB.prepare('ALTER TABLE products ADD COLUMN original_urls TEXT').run(); } catch (e) {}
     const row = await env.DB.prepare('SELECT img, cover_images, detail_images, original_urls FROM products WHERE id = ? AND deleted_at IS NULL').bind(id).first();
-    if (!row) return json({ ok: false, msg: '资源不存在' }, 404);
+    if (!row) return json({ ok: false, msg: '数据失效' }, 404);
     let bak = {};
     try { bak = JSON.parse(row.original_urls || '{}') || {}; } catch (e) { bak = {}; }
     let newVal;
@@ -136,7 +136,7 @@ export async function onRequestPut(context) {
       bak[field] = field === 'img' ? row.img : row[field]; /* 替换前留存原图 */
     } else {
       newVal = bak[field]; /* 恢复：取回原图 */
-      if (!newVal) return json({ ok: false, msg: '没有可恢复的原图' }, 400);
+      if (!newVal) return json({ ok: false, msg: '数据失效' }, 400);
       delete bak[field];
     }
     await env.DB.prepare(`UPDATE products SET ${field}=?, original_urls=?, updated_at=datetime('now') WHERE id=?`)
@@ -157,7 +157,7 @@ export async function onRequestPut(context) {
   /* DEF-02：写 products.cid 前校验目标分类存在且未删（cid=0 放行）。传了 cid 就校验，
      即使是同一个值——避免把失效分类继续写回库。 */
   if (cidGiven && !(await categoryExists(env, newCid))) {
-    return json({ ok: false, msg: '所属分类不存在' }, 400);
+    return json({ ok: false, msg: '数据失效' }, 400);
   }
   if (cidGiven && newCid !== Number(currentRow.cid)) {
     const { can } = await import('../../../_perms.js');
@@ -180,7 +180,7 @@ export async function onRequestPut(context) {
   const clientUpdatedAt = String(b.updated_at || '').trim();
   const dbUpdatedAt = String(currentRow.updated_at || '').trim();
   if (clientUpdatedAt && dbUpdatedAt && clientUpdatedAt !== dbUpdatedAt) {
-    return json({ ok: false, msg: '该资源已被修改，请刷新后重试' }, 409);
+    return json({ ok: false, msg: '数据未变' }, 409);
   }
 
   /* ===== v587 用户 11-09（第 2 条）：PUT 改成【传什么更新什么】 =====
@@ -250,12 +250,12 @@ export async function onRequestPut(context) {
     _sets.push(col + '=?');
     _binds.push(def[1](b[k]));
   }
-  if (!_sets.length) return json({ ok: false, msg: '未提供需更新的字段' }, 400);
+  if (!_sets.length) return json({ ok: false, msg: '数据失效' }, 400);
 
   /* 标题：只有【传了标题】才校验非空；没传就保持原值（不能因为一个定时任务请求就被拒） */
   if (_doneCols['title']) {
     const _t = String(b.title || '').trim();
-    if (!_t) return json({ ok: false, msg: '资源标题不能为空' }, 400);
+    if (!_t) return json({ ok: false, msg: '请先填写' }, 400);
     /* 问题 9（规范 OPT-01）：标题上限 100 字 */
     const _tErr = lengthLimitMsg(_t, PRODUCT_TITLE_MAX, '资源标题');
     if (_tErr) return json({ ok: false, msg: _tErr }, 400);
@@ -284,14 +284,14 @@ export async function onRequestDelete(context) {
   if (auth instanceof Response) return auth;
 
   const id = Number(params.id);
-  if (!id) return json({ ok: false, msg: '缺少资源 ID' }, 400);
+  if (!id) return json({ ok: false, msg: '数据失效' }, 400);
 
   // R31-#7：删除资源前先取出图片字段，删除后联动清理图仓里的自有图片（外链图不归我们管，跳过）
   // R36：清理范围扩到详情视频 + 类型（desc/img/video/resource_code 之外的富文本字段）
   /* v439 #68：删除改软删除（进回收站保 60 天，到期由日清扫彻底清）——文件/类型/统计保留可恢复 */
   /* v7.10（OPT-02）：删除前先确认目标存在且未删 —— 不存在直接 404，不写“删除成功”审计噪声 */
   const row = await env.DB.prepare('SELECT title, cid FROM products WHERE id = ? AND deleted_at IS NULL').bind(id).first();
-  if (!row) return json({ ok: false, msg: '资源不存在或已删除' }, 404);
+  if (!row) return json({ ok: false, msg: '数据失效' }, 404);
   if (!(await scopeOk(env, auth, row.cid))) return json({ ok: false, msg: '该功能未开放' }, 403);
   await env.DB.prepare("UPDATE products SET deleted_at = datetime('now') WHERE id = ? AND deleted_at IS NULL").bind(id).run();
   await audit(env, request, '删除资源（进回收站）', row.title || ('#' + id));

@@ -47,7 +47,7 @@ export async function onRequestGet(context) {
   return json({ ok: true, list: list });
   } catch (e) {
     /* v7.12（B-10）：500 不再回显内部原始错误（列名/驱动原文） */
-    return json(failBody('加载分类列表', e, '加载分类列表失败，请稍后重试'), 500);
+    return json(failBody('加载分类列表', e, '加载异常'), 500);
   }
 }
 
@@ -60,7 +60,7 @@ export async function onRequestPost(context) {
 
   const b = await readJSON(request);
   const name = String(b.name || '').trim();
-  if (!name) return json({ ok: false, msg: '请填写分类名称' }, 400);
+  if (!name) return json({ ok: false, msg: '请先填写' }, 400);
   /* 问题 9（规范 OPT-01）：分类名上限 50 字（与 admin.html #catName maxlength / admin-data.js limits 同口径） */
   { const _nErr = lengthLimitMsg(name, CATEGORY_NAME_MAX, '分类名称'); if (_nErr) return json({ ok: false, msg: _nErr }, 400); }
 
@@ -77,9 +77,9 @@ export async function onRequestPost(context) {
     const parent = await env.DB.prepare(
       'SELECT id, parent_id FROM categories WHERE id = ? AND deleted_at IS NULL'
     ).bind(parentId).first();
-    if (!parent) return json({ ok: false, msg: '所属一级分类不存在' }, 400);
+    if (!parent) return json({ ok: false, msg: '数据失效' }, 400);
     // 只允许两级：父分类自身必须是一级
-    if (Number(parent.parent_id) !== 0) return json({ ok: false, msg: '仅支持两级分类' }, 400);
+    if (Number(parent.parent_id) !== 0) return json({ ok: false, msg: '操作受限' }, 400);
   }
 
   /* v7.12（B-04 数值边界）：sort 0~999999 整数（原来 1e18 能落库 → 整表读不出来） */

@@ -12,7 +12,7 @@ export async function onRequestDelete(context) {
   await ensureBindingsTable(env);
 
   const id = Number(context.params.id) || 0;
-  if (!id) return json({ ok: false, msg: '参数错误' }, 400);
+  if (!id) return json({ ok: false, msg: '数据失效' }, 400);
 
   /* v7.12（B-17）：功能锁提到「查记录之前」—— 原来零权限账号 DELETE 一条不存在的绑定拿到的是
      404「记录不存在」（带范围锁的 403 在后面，要查到记录才判）→ 变成「能探测记录是否存在」。
@@ -29,7 +29,7 @@ export async function onRequestDelete(context) {
   const b = await env.DB.prepare(
     'SELECT rb.variant_id, v.product_id, p.cid, p.deleted_at FROM resource_bindings rb JOIN product_variants v ON v.id = rb.variant_id JOIN products p ON p.id = v.product_id WHERE rb.id = ?'
   ).bind(id).first();
-  if (!b || b.deleted_at) return json({ ok: false, msg: '该绑定记录不存在或已删除' }, 404);
+  if (!b || b.deleted_at) return json({ ok: false, msg: '数据失效' }, 404);
   if (auth.role !== 'super') {
     const { parsePerms, can, catAllowed } = await import('../../../_perms.js');
     const perms = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
@@ -40,7 +40,7 @@ export async function onRequestDelete(context) {
   }
 
   const r = await env.DB.prepare('DELETE FROM resource_bindings WHERE id = ?').bind(id).run();
-  if (!r.meta || !r.meta.changes) return json({ ok: false, msg: '该绑定记录不存在或已删除' }, 404);
+  if (!r.meta || !r.meta.changes) return json({ ok: false, msg: '数据失效' }, 404);
   try { const { audit } = await import('../../../_utils.js'); await audit(env, request, '解绑设备', '绑定#' + id); } catch (e) {}
-  return json({ ok: true, msg: '已解绑' });
+  return json({ ok: true, msg: '解绑成功' });
 }

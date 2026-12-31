@@ -103,19 +103,19 @@ export async function onRequestPost(context) {
   }
 
   const bucket = env.IMAGE_BUCKET;
-  if (!bucket) return json({ ok: false, msg: '图片存储未配置' }, 400);
+  if (!bucket) return json({ ok: false, msg: '操作异常' }, 400);
 
   /* ── 旧路径：带密码（人工确认）── */
   if (!auto) {
     /* v674（老板 11-19【高危项要输管理员密码】）：删文件不可逆，误判会删掉在用的图，
        所以除了权限之外，还要验证超级管理员密码（固定 admins 表那条，不是子账号自己的密码）。 */
     if (!pwd) {
-      return json({ ok: false, msg: '请输入超级管理员密码（自动追删请带 auto:true）' }, 400);
+      return json({ ok: false, msg: '请先填写' }, 400);
     }
     const superRow = await env.DB.prepare('SELECT * FROM admins ORDER BY id LIMIT 1').first();
-    if (!superRow) return json({ ok: false, msg: '超级管理员账号不存在' }, 404);
+    if (!superRow) return json({ ok: false, msg: '数据失效' }, 404);
     const pv = await verifyPassword(pwd, superRow);
-    if (!pv || !pv.ok) return json({ ok: false, msg: '超级管理员密码不正确' }, 400);
+    if (!pv || !pv.ok) return json({ ok: false, msg: '密码错误' }, 400);
     if (!keys.length) return json({ ok: true, deleted: 0 });
 
     /* v354：引用核对升级——一次拉全库内容（资源+类型+设置，公告也在 settings 里），更快也更全 */
@@ -123,7 +123,7 @@ export async function onRequestPost(context) {
     let deleted = 0;
     if (contentText === null) {
       /* 核对失败绝不误删：明确报错（原来是 `break` 后照样回 ok:true deleted:0 = 假成功） */
-      return json({ ok: false, msg: '引用核对失败，本次不动任何文件，请稍后重试' }, 500);
+      return json({ ok: false, msg: '操作异常' }, 500);
     }
     const goneKeys = [];
     for (const key of keys) {
@@ -142,20 +142,20 @@ export async function onRequestPost(context) {
   const ledger = await readLedger(env, keys);
   const contentText = await buildContentText(env);
   if (contentText === null) {
-    return json({ ok: false, msg: '引用核对失败，本次不动任何文件，请稍后重试' }, 500);
+    return json({ ok: false, msg: '操作异常' }, 500);
   }
   const rejected = [];
   const deletable = [];
   let skippedRef = 0;
   for (const key of keys) {
     const rec = ledger[key];
-    if (!rec) { rejected.push({ key: key, reason: 'no_ledger', msg: '没有上传记录，不能用自动通道删除' }); continue; }
+    if (!rec) { rejected.push({ key: key, reason: 'no_ledger', msg: '数据失效' }); continue; }
     /* 上传人：台账里有记就要求是本人（超级管理员不受限）；老记录没有上传人 → 按在册放行（保守但可追）。
        v7.22（S-09）：原来这里还有一道「超过 24 小时 → expired 拒绝」，现已去掉：
        换封面/删详情图被换下的旧图多半传于几天前，按旧规则永远删不掉（只增不减）。
        安全由其余三条保证：台账在册 + 本人上传 + 引用核对无引用（还被引用的直接跳过）。 */
     if (rec.uploaded_by && String(rec.uploaded_by) !== String(auth.username) && auth.role !== 'super') {
-      rejected.push({ key: key, reason: 'not_owner', msg: '只能自动删除本人上传的文件' });
+      rejected.push({ key: key, reason: 'not_owner', msg: '操作受限' });
       continue;
     }
     if (contentText.indexOf(key) !== -1) { skippedRef++; continue; } /* 仍被引用：静默保留（不算拒绝） */
@@ -174,7 +174,7 @@ export async function onRequestPost(context) {
     /* 一个都没删成且确实被拒 → 明确拒绝（不再静默 400 被吞） */
     return json({
       ok: false,
-      msg: '自动追删被拒：' + (rejected[0].msg || '条件不满足'),
+      msg: '删除失败',
       deleted: 0,
       rejected: rejected.slice(0, 20),
       referenced: skippedRef,
