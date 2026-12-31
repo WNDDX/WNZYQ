@@ -931,7 +931,7 @@ pop.innerHTML =
 '<div class="dt-btns">' +
 '<button type="button" class="dt-now" id="dtNow">当前</button>' +
 '<button type="button" class="dt-ok" id="dtOk">确定</button>' +
-'<button type="button" id="dtClear">清除</button>' +
+'<button type="button" id="dtClear">清空</button>' +
 '</div>';
 document.body.appendChild(pop);
 var dInput = pop.querySelector('#dtDate');
@@ -1453,7 +1453,7 @@ window.__permLabel = {
 'settings.bindlimit': '绑定上限设置', 'settings.write': '店铺信息与风格',
 
 'system.logs': '操作日志', 'system.err': '前端报错', 'system.vitals': '性能实测', 'system.check': '系统体检',
-'system.cache': '清除缓存', 'system.file': '无用文件清理',
+'system.cache': '清空缓存', 'system.file': '无用文件清理',
 'danger.recycle': '回收站点', 'danger.clear': '清空数据', 'danger.backup': '备份', 'danger.restore': '还原',
 'products.copy': '复制资源', 'ann.preview': '预览公告', 'ann.hide': '隐藏公告',
 'external.auto': '自动采集', 'external.autohide': '采集后自动隐藏'

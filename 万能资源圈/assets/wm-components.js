@@ -43,7 +43,7 @@ if (!(pr >= 30)) input.style.paddingRight = '30px';
 var btn = document.createElement('button');
 btn.type = 'button';
 btn.className = 'search-clear';
-btn.setAttribute('aria-label', '清除');
+btn.setAttribute('aria-label', '清空');
 btn.innerHTML = SVG_X;
 wrap.appendChild(btn);
 

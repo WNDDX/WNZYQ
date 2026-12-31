@@ -405,7 +405,7 @@ if (__oe) __oe.parentNode.removeChild(__oe);
 var __kw = (document.getElementById('adminSearch').value || '').trim();
 if (__kw) {
 var __cb = document.createElement('button');
-__cb.type = 'button'; __cb.className = 'empty-clear-btn'; __cb.textContent = '清除搜索';
+__cb.type = 'button'; __cb.className = 'empty-clear-btn'; __cb.textContent = '清空搜索';
 __cb.addEventListener('click', function () {
 document.getElementById('adminSearch').value = '';
 var __a2 = document.getElementById('adminSearchClear');
