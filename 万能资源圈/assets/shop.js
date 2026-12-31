@@ -4571,6 +4571,40 @@ return !(m && m.classList.contains('open')) && !window.__flipAnimating && !ob;
 window.addEventListener('popstate', function(e) {
 if (!e.state || !e.state.modal) { var m = document.getElementById('modalMask'); if (m && m.classList.contains('open')) closeModal(); }
 });
+(function () {
+try {
+window.addEventListener('beforeunload', function () {
+try {
+var mm = document.getElementById('modalMask');
+if (currentProduct && mm && mm.classList.contains('open')) sessionStorage.setItem('wnzyq_shop_detail', JSON.stringify({ pid: currentProduct.id }));
+else sessionStorage.removeItem('wnzyq_shop_detail');
+} catch (e) {}
+});
+var tries = 0;
+function tryRestore() {
+var raw = null; try { raw = sessionStorage.getItem('wnzyq_shop_detail'); } catch (e) { return; }
+if (!raw) return;
+var st = null; try { st = JSON.parse(raw); } catch (e) { return; }
+if (!st || !st.pid) return;
+var p = null;
+try { p = (DATA && DATA.products || []).filter(function (x) { return Number(x.id) === Number(st.pid); })[0] || null; } catch (e) {}
+if (p) { try { openModal(p); } catch (e) {} return; }
+if (tries === 8) {
+try {
+fetch('/api/products?id=' + encodeURIComponent(st.pid), { credentials: 'include' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+var prod = j && (j.product || (j.ok && j.product)) || null;
+if (prod) { try { openModal(prod); } catch (e) {} }
+}).catch(function () {});
+} catch (e0) {}
+return;
+}
+if (++tries > 20) return;
+setTimeout(tryRestore, 250);
+}
+if (document.readyState === 'complete') setTimeout(tryRestore, 450);
+else window.addEventListener('load', function () { setTimeout(tryRestore, 450); });
+} catch (e) {}
+})();
 function closeModal() { try { document.querySelectorAll('#modalBox video, #modalMedia video').forEach(function (v) { v.pause(); }); } catch (e) { if (window.__silent) window.__silent(e); }
 var _ccCar = document.getElementById('modalCarousel');
 if (_ccCar && _ccCar.__ccPause) _ccCar.__ccPause();
@@ -7690,40 +7724,6 @@ fold('categoryBar', 'catToggle');
 __ctxToast2(done ? '已收起分类栏' : '分类都已收起', 'info');
 }
 window.__ctxCollapseAll = __ctxCollapseAll;
-(function () {
-try {
-window.addEventListener('beforeunload', function () {
-try {
-var mm = document.getElementById('modalMask');
-if (currentProduct && mm && mm.classList.contains('open')) sessionStorage.setItem('wnzyq_shop_detail', JSON.stringify({ pid: currentProduct.id }));
-else sessionStorage.removeItem('wnzyq_shop_detail');
-} catch (e) {}
-});
-var tries = 0;
-function tryRestore() {
-var raw = null; try { raw = sessionStorage.getItem('wnzyq_shop_detail'); } catch (e) { return; }
-if (!raw) return;
-var st = null; try { st = JSON.parse(raw); } catch (e) { return; }
-if (!st || !st.pid) return;
-var p = null;
-try { p = (DATA && DATA.products || []).filter(function (x) { return Number(x.id) === Number(st.pid); })[0] || null; } catch (e) {}
-if (p) { try { openModal(p); } catch (e) {} return; }
-if (tries === 8) {
-try {
-fetch('/api/products?id=' + encodeURIComponent(st.pid), { credentials: 'include' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-var prod = j && (j.product || (j.ok && j.product)) || null;
-if (prod) { try { openModal(prod); } catch (e) {} }
-}).catch(function () {});
-} catch (e0) {}
-return;
-}
-if (++tries > 20) return;
-setTimeout(tryRestore, 250);
-}
-if (document.readyState === 'complete') setTimeout(tryRestore, 450);
-else window.addEventListener('load', function () { setTimeout(tryRestore, 450); });
-} catch (e) {}
-})();
 })();
 window.__favMoveItem = function (itemId, toBoxId) {
 try {
