@@ -155,7 +155,7 @@ var tries = 0;
 (function waitP() {
 var p = (state.products || []).find(function (x) { return Number(x.id) === Number(st.id); });
 if (p) { openEdit(p); return; }
-if (++tries > 25) return;
+if (++tries > 80) return;
 setTimeout(waitP, 180);
 })();
 return true;
