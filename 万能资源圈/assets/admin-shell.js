@@ -3332,8 +3332,11 @@ var els = document.querySelectorAll('.modal-mask.open, #extcMask.open');
 Array.prototype.forEach.call(els, function (m) { if (m.id && RESTORE[m.id]) out.push(m.id); });
 return out;
 }
+var savedIds = []; try { savedIds = JSON.parse(sr(LS_MODALS) || '[]') || []; } catch (eS0) { savedIds = []; }
 var curIds = [];
+var armed = false;
 function tick() {
+if (!armed) return;
 var now = openIds();
 for (var i = curIds.length - 1; i >= 0; i--) { if (now.indexOf(curIds[i]) < 0) curIds.splice(i, 1); }
 for (var j = 0; j < now.length; j++) { if (curIds.indexOf(now[j]) < 0) curIds.push(now[j]); }
@@ -3351,9 +3354,10 @@ for (var i = 0; i < cands.length; i++) { if ((cands[i].textContent || '').replac
 return false;
 }
 function restore() {
+armed = true;
 var tab = sr(LS_TAB);
 if (tab && tab !== 'products') { var tb = document.querySelector('.tab[data-tab="' + tab + '"]'); if (tb) { try { tb.click(); } catch (e) {} } }
-var ids = []; try { ids = JSON.parse(sr(LS_MODALS) || '[]') || []; } catch (e2) { ids = []; }
+var ids = savedIds || [];
 if (!ids.length) return;
 var step = function (i) {
 if (i >= ids.length) return;
@@ -3375,4 +3379,5 @@ step(i + 1);
 setTimeout(function () { step(0); }, 450);
 }
 window.addEventListener('wnzyq:main-shown', function () { setTimeout(restore, 80); });
+setTimeout(function () { if (!armed) { armed = true; tick(); } }, 1800);
 })();

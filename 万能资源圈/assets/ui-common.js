@@ -20,7 +20,7 @@ var isApi = /^\/api\//.test(u.pathname);
 var readPost = '';
 if (isApi && method === 'POST' && u.pathname === '/api/admin/external' && init && typeof init.body === 'string') {
 var mm = /"op"\s*:\s*"([^"]+)"/.exec(init.body);
-if (mm && mm[1] === 'goods.list') readPost = init.body;
+if (mm && mm[1] === 'goods.list') readPost = String(init.body).replace(/,?"reqId"\s*:\s*"[^"]*"/g, '');
 }
 if (isApi && method !== 'GET' && method !== 'HEAD' && !readPost) { clear(); return orig(input, init); }
 if (!isApi || (method !== 'GET' && !readPost) || skipPath(u.pathname)) return orig(input, init);
