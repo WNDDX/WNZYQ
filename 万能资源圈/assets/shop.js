@@ -3840,6 +3840,7 @@ return b;
 } catch (e) { if (window.__silent) window.__silent(e); return null; }
 }
 function openModal(p) {
+try { if (p && p.id) sessionStorage.setItem('wnzyq_shop_detail', JSON.stringify({ pid: p.id })); } catch (eSD) {}
 if (p && !('detail' in p)) {
 var __pid = p.id;
 p.detail = '';
@@ -4571,41 +4572,8 @@ return !(m && m.classList.contains('open')) && !window.__flipAnimating && !ob;
 window.addEventListener('popstate', function(e) {
 if (!e.state || !e.state.modal) { var m = document.getElementById('modalMask'); if (m && m.classList.contains('open')) closeModal(); }
 });
-(function () {
-try {
-window.addEventListener('beforeunload', function () {
-try {
-var mm = document.getElementById('modalMask');
-if (currentProduct && mm && mm.classList.contains('open')) sessionStorage.setItem('wnzyq_shop_detail', JSON.stringify({ pid: currentProduct.id }));
-else sessionStorage.removeItem('wnzyq_shop_detail');
-} catch (e) {}
-});
-var tries = 0;
-function tryRestore() {
-var raw = null; try { raw = sessionStorage.getItem('wnzyq_shop_detail'); } catch (e) { return; }
-if (!raw) return;
-var st = null; try { st = JSON.parse(raw); } catch (e) { return; }
-if (!st || !st.pid) return;
-var p = null;
-try { p = (DATA && DATA.products || []).filter(function (x) { return Number(x.id) === Number(st.pid); })[0] || null; } catch (e) {}
-if (p) { try { openModal(p); } catch (e) {} return; }
-if (tries === 8) {
-try {
-fetch('/api/products?id=' + encodeURIComponent(st.pid), { credentials: 'include' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-var prod = j && (j.product || (j.ok && j.product)) || null;
-if (prod) { try { openModal(prod); } catch (e) {} }
-}).catch(function () {});
-} catch (e0) {}
-return;
-}
-if (++tries > 20) return;
-setTimeout(tryRestore, 250);
-}
-if (document.readyState === 'complete') setTimeout(tryRestore, 450);
-else window.addEventListener('load', function () { setTimeout(tryRestore, 450); });
-} catch (e) {}
-})();
-function closeModal() { try { document.querySelectorAll('#modalBox video, #modalMedia video').forEach(function (v) { v.pause(); }); } catch (e) { if (window.__silent) window.__silent(e); }
+function closeModal() {
+try { sessionStorage.removeItem('wnzyq_shop_detail'); } catch (eSD) {} try { document.querySelectorAll('#modalBox video, #modalMedia video').forEach(function (v) { v.pause(); }); } catch (e) { if (window.__silent) window.__silent(e); }
 var _ccCar = document.getElementById('modalCarousel');
 if (_ccCar && _ccCar.__ccPause) _ccCar.__ccPause();
 modalMask.classList.remove('open');
@@ -5082,6 +5050,28 @@ if (__npWas) { __npWas = false; try { parent.postMessage({ type: 'wnzyq-ann-clos
 try { parent.postMessage({ type: 'wnzyq-ann-ready' }, '*'); } catch (e2) {}
 }
 function renderAll() {
+if (!window.__shopRestoreOnce) {
+window.__shopRestoreOnce = 1;
+try {
+var _rsRaw = sessionStorage.getItem('wnzyq_shop_detail');
+if (_rsRaw) {
+var _rs = JSON.parse(_rsRaw) || {};
+if (_rs.pid) {
+var _rsTries = 0;
+(function _rsTry() {
+var f0 = (DATA.products || []).filter(function (x) { return Number(x.id) === Number(_rs.pid); })[0];
+if (f0) { try { openModal(f0); } catch (eR0) {} return; }
+if (++_rsTries === 8) {
+try { fetch('/api/products?id=' + encodeURIComponent(_rs.pid), { credentials: 'include' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { var prod = j && j.product; if (prod) { try { openModal(prod); } catch (eR1) {} } }).catch(function () {}); } catch (eR2) {}
+return;
+}
+if (_rsTries > 40) return;
+setTimeout(_rsTry, 250);
+})();
+}
+}
+} catch (eRS) {}
+}
 renderShopInfo();
 renderAnnouncement();
 renderCategories();
