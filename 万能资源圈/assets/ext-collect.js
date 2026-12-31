@@ -1324,6 +1324,34 @@ S.mask = null;
 try { if (typeof window.__extOpenCollect === 'function') window.__extOpenCollect(); } catch (e) {}
 };
 window.__extOpenCollect = open;
+window.__extSnapshot = function () {
+try {
+if (S.mask && S.mask.classList && S.mask.classList.contains('open')) {
+sessionStorage.setItem('wnzyq_extc_state', JSON.stringify({ tab: S.tab, curPf: S.curPf, q: S.q, status: S.status, page: S.page, pfPage: S.pfPage, runsPage: S.runsPage }));
+} else { sessionStorage.removeItem('wnzyq_extc_state'); }
+} catch (e) {}
+};
+window.__extRestoreState = function () {
+try {
+var raw = null; try { raw = sessionStorage.getItem('wnzyq_extc_state'); } catch (e0) {}
+if (raw) {
+var st = JSON.parse(raw) || {};
+if (st.tab) S.tab = String(st.tab); else S.tab = 'goods';
+if (st.curPf != null) S.curPf = Number(st.curPf) || 0;
+S.q = String(st.q || '');
+S.status = String(st.status || '');
+S.page = Math.max(1, Number(st.page) || 1);
+S.pfPage = Math.max(1, Number(st.pfPage) || 1);
+S.runsPage = Math.max(1, Number(st.runsPage) || 1);
+}
+open();
+try {
+var m = S.mask; if (m) {
+Array.prototype.forEach.call(m.querySelectorAll('.extc-tab'), function (x) { x.classList.toggle('on', x.getAttribute('data-tab') === S.tab); });
+}
+} catch (e1) {}
+} catch (e) { try { open(); } catch (e2) {} }
+};
 window.__extcGoodsUrl = function (id) {
 var gid = Number(id) || 0;
 var g0 = (typeof goodById === 'function') ? goodById(gid) : null;

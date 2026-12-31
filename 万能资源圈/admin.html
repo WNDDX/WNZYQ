@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="auth-pending">
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -101,6 +101,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <link rel="preload" href="/assets/admin-shell.js" as="script">
  <link rel="stylesheet" href="/assets/admin.css">
 <!-- v348 条1：此处原为第二份首屏样式（顶栏另一颜色+60px、底色 #eef3f9），与上方 critical-css 互相覆盖；已合并删除，首屏样式只剩一处 -->
+<style id="auth-pending-css">/* v7.36（老板：刷新时不该闪登录页）会话检查回来前先藏两屏，避免已登录用户刷新时先闪一下登录页 */html.auth-pending #loginView,html.auth-pending #mainView{display:none!important}html.auth-pending body{background:var(--bg,#eef3f9)}</style>
+<script>/* 兜底：主脚本万一没跑起来，4 秒后也把两屏放出来（正常情况 showLogin/showMain 会立即摘掉 auth-pending） */setTimeout(function(){try{document.documentElement.classList.remove("auth-pending");}catch(e){}},4000);</script>
 </head>
 <body><a class="skip-link" href="#mainContent">跳到主要内容</a>
  <!-- ============ 登录视图 ============ -->

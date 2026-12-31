@@ -132,6 +132,38 @@ openEdit(__buildCopyProductPayload(p));
 }
 };
 
+window.__editSnapshot = function () {
+try {
+if (!editMask || !editMask.classList.contains('open')) { sessionStorage.removeItem('wnzyq_edit_state'); return; }
+if (state.editingId) {
+sessionStorage.setItem('wnzyq_edit_state', JSON.stringify({ mode: 'edit', id: state.editingId }));
+} else if (state.editingProduct && state.editingProduct.__fromCopy) {
+sessionStorage.setItem('wnzyq_edit_state', JSON.stringify({ mode: 'copy', payload: state.editingProduct }));
+} else {
+sessionStorage.setItem('wnzyq_edit_state', JSON.stringify({ mode: 'new' }));
+}
+} catch (e) {}
+};
+window.__editRestore = function () {
+try {
+var raw = null; try { raw = sessionStorage.getItem('wnzyq_edit_state'); } catch (e0) {}
+if (!raw) return false;
+var st = JSON.parse(raw) || {};
+if (st.mode === 'copy' && st.payload) { openEdit(st.payload); return true; }
+if (st.mode === 'edit' && st.id) {
+var tries = 0;
+(function waitP() {
+var p = (state.products || []).find(function (x) { return Number(x.id) === Number(st.id); });
+if (p) { openEdit(p); return; }
+if (++tries > 25) return;
+setTimeout(waitP, 180);
+})();
+return true;
+}
+if (st.mode === 'new') { openEdit(null); return true; }
+} catch (e) {}
+return false;
+};
 
 try { window.__openEdit = openEdit; } catch (eOE) {}
 
@@ -1064,15 +1096,22 @@ var req = state.editingId
 req.then(function (res) {
 saving = false;
 if (res && res.ok) {
+
+var __varWait = null;
 if (!state.editingId && res.id) {
 state.editingId = res.id;
 var pend = (state.variants || []).slice();
-(function next(i) {
-if (i >= pend.length) return;
-var vd = Object.assign({}, pend[i], { productId: res.id });
-api('admin/variants', { method: 'POST', body: JSON.stringify(vd) }).then(function () { next(i + 1); }).catch(function () { next(i + 1); });
-})(0);
+if (pend.length) {
+__varWait = Promise.all(pend.map(function (v0) {
+var vd = Object.assign({}, v0, { productId: res.id });
+return api('admin/variants', { method: 'POST', body: JSON.stringify(vd) }).then(function (vr) {
+if (vr && vr.ok) { if (vr.id) { try { v0.id = vr.id; } catch (eI) {} } return true; }
+return false;
+}).catch(function () { return false; });
+})).then(function (oks) { return oks.filter(function (x) { return !x; }).length; });
 }
+}
+var __commitSaved = function (failN) {
 var _sp = (state.products || []).find(function (x) { return x.id === state.editingId; });
 if (_sp) {
 _sp.cid = data.cid; _sp.title = data.title; _sp.desc = data.desc; _sp.detail = data.detail;
@@ -1097,6 +1136,7 @@ variants: (state.variants || []).slice() });
 
 if (window.__btnIdle) window.__btnIdle(saveProductBtn); else saveProductBtn.disabled = false;
 
+if (failN) toast('已保存，但有 ' + failN + ' 个类型创建失败，请检查类型列表', 'error');
 toast('已保存', 'success');
 setTimeout(function () { editMask.classList.remove('open'); try { if (window.__extAfterEditClose) window.__extAfterEditClose(); } catch (eRC) {} }, 400);
 if (isNewSave) { try { delete __editDrafts['new']; } catch (e) { if (window.__silent) window.__silent(e); } }
@@ -1124,6 +1164,9 @@ if (_fr) { _fr.classList.add('row-flash'); setTimeout(function () { _fr.classLis
 } catch (e) { if (window.__silent) window.__silent(e); }
 refreshCatCnts();
 silentSyncProducts();
+};
+if (__varWait) __varWait.then(function (failN) { __commitSaved(failN || 0); });
+else __commitSaved(0);
 } else {
 
 if (window.__btnIdle) window.__btnIdle(saveProductBtn); else saveProductBtn.disabled = false;

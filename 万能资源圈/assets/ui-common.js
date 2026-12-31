@@ -1,3 +1,59 @@
+(function () {
+if (window.__wnFetchCache) return; window.__wnFetchCache = 1;
+var orig = window.fetch ? window.fetch.bind(window) : null;
+if (!orig) return;
+var cache = new Map(); var MAX = 160;
+function clear() { try { cache.clear(); } catch (e) {} }
+window.__apiCacheClear = clear;
+function parseUrl(input) { try { return new URL(typeof input === 'string' ? input : (input && input.url) || '', location.href); } catch (e) { return null; } }
+function skipPath(p) {
+return /^\/api\/(health|install|vitals|track)(\/|$)/.test(p)
+|| /^\/api\/brand-icon/.test(p)
+|| /^\/api\/cron(\/|$)/.test(p)
+|| /^\/api\/admin\/(session|login|logout|install|global-cleanup)(\/|$)/.test(p);
+}
+window.fetch = function (input, init) {
+var u = parseUrl(input);
+if (!u || u.origin !== location.origin) return orig(input, init);
+var method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+var isApi = /^\/api\//.test(u.pathname);
+var readPost = '';
+if (isApi && method === 'POST' && u.pathname === '/api/admin/external' && init && typeof init.body === 'string') {
+var mm = /"op"\s*:\s*"([^"]+)"/.exec(init.body);
+if (mm && mm[1] === 'goods.list') readPost = init.body;
+}
+if (isApi && method !== 'GET' && method !== 'HEAD' && !readPost) { clear(); return orig(input, init); }
+if (!isApi || (method !== 'GET' && !readPost) || skipPath(u.pathname)) return orig(input, init);
+if (init && (init.signal || init.cache === 'no-store' || init.cache === 'no-cache' || init.cache === 'reload')) return orig(input, init);
+var key = u.pathname + u.search + (readPost ? '|' + readPost : '');
+if (cache.has(key)) {
+var hit = cache.get(key);
+return Promise.resolve(new Response(hit.body, { status: hit.status, statusText: hit.statusText, headers: new Headers(hit.headers) }));
+}
+return orig(input, init).then(function (res) {
+try {
+if (!res || !res.ok) return res;
+var ct = (res.headers && res.headers.get('content-type')) || '';
+if (ct.indexOf('json') === -1) return res;
+var meta = { status: res.status, statusText: res.statusText, headers: Array.from(res.headers.entries()) };
+return res.clone().text().then(function (txt) {
+if (cache.size >= MAX) { var k0 = cache.keys().next().value; cache.delete(k0); }
+cache.set(key, { body: txt, status: meta.status, statusText: meta.statusText, headers: meta.headers });
+return new Response(txt, { status: meta.status, statusText: meta.statusText, headers: new Headers(meta.headers) });
+});
+} catch (e) { return res; }
+});
+};
+document.addEventListener('click', function (e) {
+try {
+var t = e.target && e.target.closest ? e.target.closest('button, a, [role="button"], .row-btn, .batch-btn, .empty-clear-btn, .tab, .extc-tab') : null;
+if (!t) return;
+var txt = ((t.textContent || '') + ' ' + (t.getAttribute('title') || '') + ' ' + (t.getAttribute('aria-label') || '')).trim();
+if (/刷新|重试|重新加载|重新获取|重新拉取/.test(txt)) clear();
+} catch (e1) {}
+}, true);
+window.addEventListener('wnzyq:api-cache-clear', clear);
+})();
 window.__COPY = window.__COPY || {
 netFail: '网络没连上，稍后再试',
 upFail: '上传失败，请重试',

@@ -103,7 +103,7 @@ if (!silent) window.__adminSkelP = false;
 return;
 }
 __clearSwitching();
-try { window.__clearLoadRetry(document.getElementById('productList')); } catch (e0) { if (window.__silent) window.__silent(e0); }
+try { var __plRetry = document.getElementById('productList'); window.__clearLoadRetry(__plRetry); if (__plRetry && __plRetry.parentNode) window.__clearLoadRetry(__plRetry.parentNode); } catch (e0) { if (window.__silent) window.__silent(e0); }
 if (!res.ok) {
 if (silent) return;
 window.__adminSkelP = false; __clearAdminSkel(document.getElementById('productList'));
@@ -819,63 +819,8 @@ updateBatchBar();
 if (window.__btnFit) { window.__btnFit(); setTimeout(function () { try { window.__btnFit(); } catch (e) { if (window.__silent) window.__silent(e); } }, 130); }
 }
 function copyProduct(p) {
-showConfirm('复制资源', '复制出一条相同内容，状态设为下架', function (closeConfirm) {
-var newProduct = {
-cid: p.cid,
-title: p.title || '未命名',
-desc: p.desc || '',
-detail: p.detail || '',
-img: p.img || '',
-detailImages: p.detailImages || [],
-detailVideos: p.detailVideos || [],
-contactUrl: p.contactUrl || '',
-contactQr: p.contactQr || '',
-contactCustom: Number(p.contactCustom) === 1 ? 1 : 0,
-contactTitle: p.contactTitle || '',
-contactSub: p.contactSub || '',
-contactBtn: p.contactBtn || '',
-price: p.price || 0,
-schedule_on: p.schedule_on || null,
-schedule_off: p.schedule_off || null,
-variants: p.variants ? JSON.parse(JSON.stringify(p.variants)) : [],
-is_online: false,
-is_hidden: p.is_hidden ? 1 : 0,
-sort: p.sort || 0
-};
-api('admin/products', { method: 'POST', body: JSON.stringify(newProduct) }).then(function (res) {
-closeConfirm();
-if (res && res.ok) {
-var _vs = newProduct.variants || [], _chain = Promise.resolve(), _newId = res.id, _fail = 0;
-_vs.forEach(function (v) {
-_chain = _chain.then(function () {
-return api('admin/variants', { method: 'POST', body: JSON.stringify({
-productId: _newId, name: v.name, title: v.title || '', desc: v.desc || '', img: v.img || '', video: v.video || '',
-contactUrl: v.contactUrl || '', price: v.price || 0, sort: v.sort || 0,
-resourceCode: v.resourceCode || '', resourceContent: v.resourceContent || '', isHidden: v.isHidden || 0,
-bindLimit: (v.bindLimit === 0) ? 0 : Math.max(1, parseInt(v.bindLimit, 10) || 1)
-}) }).then(function (r2) { if (!r2 || !r2.ok) _fail++; return r2; }).catch(function () { _fail++; });
-});
-});
-_chain.then(function () {
-clearCache();
-state.products.push({ id: _newId, cid: newProduct.cid, title: newProduct.title, desc: newProduct.desc || '',
-detail: newProduct.detail || '', img: newProduct.img || '',
-detailImages: (newProduct.detailImages || []).slice(), detailVideos: (newProduct.detailVideos || []).slice(),
-contactUrl: newProduct.contactUrl || '', price: newProduct.price || 0,
-contactQr: newProduct.contactQr || '', contactCustom: newProduct.contactCustom ? 1 : 0,
-contactTitle: newProduct.contactTitle || '', contactSub: newProduct.contactSub || '',
-contactBtn: newProduct.contactBtn || '',
-is_online: 0, is_hidden: 1, schedule_on: newProduct.schedule_on || '', schedule_off: newProduct.schedule_off || '',
-sort: newProduct.sort || 0, variants: (_vs || []).map(function (v) { return Object.assign({}, v); }) });
-renderProducts(); refreshCatCnts(); silentSyncProducts();
-if (_fail) toast('资源已复制，但有 ' + _fail + ' 个类型复制失败，请检查新资源的类型列表', 'error');
-}).catch(function () { clearCache(); silentSyncProducts(); });
-toast('已复制，默认下架', 'success');
-} else {
-toast(res.msg || '复制失败', 'error');
-}
-__inflight[action] = false; }).catch(function () { closeConfirm(); toast('复制失败，请重试', 'error'); });
-});
+if (typeof window.__openCopyProduct === "function") { window.__openCopyProduct(p); return; }
+toast("复制功能还没就绪", "info");
 }
 function reorderProducts(draggedId, targetId) {
 var fromIdx = state.products.findIndex(function (p) { return p.id === draggedId; });

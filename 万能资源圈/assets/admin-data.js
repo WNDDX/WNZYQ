@@ -3279,6 +3279,8 @@ api('install', { method: 'POST' }).catch(function () {});
 }
 }).catch(function () {});
 }
+
+setTimeout(function () { try { if (document.documentElement.classList.contains('auth-pending') && !window.__adminLoggedIn) showLogin(); } catch (eT) {} }, 6000);
 if (!isLocal) {
 api('admin/session').then(function (s) {
 if (s.ok) {
@@ -3301,6 +3303,8 @@ showLogin();
 
 window.__adminResetSessionData = function () {
 try {
+
+try { ['wnzyq_admin_tab', 'wnzyq_admin_modals', 'wnzyq_extc_state', 'wnzyq_edit_state'].forEach(function (k) { sessionStorage.removeItem(k); }); } catch (eVS) {}
 state.products = []; state.categories = [];
 state.statsOverview = null; state.statsOverviewPrev = null;
 state.statsTrend = null; state.statsTrendPrev = null;
@@ -3323,6 +3327,8 @@ var pe = document.getElementById('productEmpty'); if (pe) pe.classList.remove('s
 
 function showLogin() {
 window.__adminLoggedIn = false;
+
+try { document.documentElement.classList.remove('auth-pending'); } catch (e0) {}
 loginView.style.display = 'flex'; mainView.style.display = 'none';
 try {
 var lastUser = localStorage.getItem('wnzyq_last_user');
@@ -3336,6 +3342,8 @@ try {
 if (window.__gcTimer) { clearInterval(window.__gcTimer); window.__gcTimer = null; }
 } catch (e) {}
 window.__adminLoggedIn = true;
+
+try { document.documentElement.classList.remove('auth-pending'); } catch (e0) {}
 loginView.style.display = 'none';
 mainView.style.display = 'block';
 try { localStorage.setItem('wnzyq_login_at', String(Date.now())); } catch (e) { if (window.__silent) window.__silent(e); }
@@ -3376,4 +3384,6 @@ window.__adminEntryDone = true;
 if (window.__exitPageEntryMode) window.__exitPageEntryMode();
 });
 try { switchTab('products'); } catch (e) { }
+
+try { window.dispatchEvent(new CustomEvent('wnzyq:main-shown')); } catch (eMS) {}
 }

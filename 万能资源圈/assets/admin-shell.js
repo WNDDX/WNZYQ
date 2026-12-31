@@ -3316,3 +3316,63 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else boot();
 })();
 
+(function () {
+var LS_TAB = 'wnzyq_admin_tab', LS_MODALS = 'wnzyq_admin_modals';
+function ss(k, v) { try { if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { if (window.__silent) window.__silent(e); } }
+function sr(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+document.addEventListener('click', function (e) {
+var t = e.target && e.target.closest ? e.target.closest('.tab[data-tab]') : null;
+if (t && t.dataset && t.dataset.tab) ss(LS_TAB, t.dataset.tab);
+}, true);
+var RESTORE = { extcMask: 1, editMask: 1, logsMask: 1, errMask: 1, vitalsMask: 1, recycleMask: 1, importMask: 1, sysCheckMask: 1, annMask: 1, infoMask: 1, usersMask: 1, resetMask: 1 };
+var ENTRY = { logsMask: '操作日志', errMask: '前端报错', vitalsMask: '性能实测', recycleMask: '回收站点', importMask: '批量导入', sysCheckMask: '系统体检', annMask: '设置公告', infoMask: '设置信息', usersMask: '账号管理', resetMask: '清空数据' };
+function openIds() {
+var out = [];
+var els = document.querySelectorAll('.modal-mask.open, #extcMask.open');
+Array.prototype.forEach.call(els, function (m) { if (m.id && RESTORE[m.id]) out.push(m.id); });
+return out;
+}
+var curIds = [];
+function tick() {
+var now = openIds();
+for (var i = curIds.length - 1; i >= 0; i--) { if (now.indexOf(curIds[i]) < 0) curIds.splice(i, 1); }
+for (var j = 0; j < now.length; j++) { if (curIds.indexOf(now[j]) < 0) curIds.push(now[j]); }
+ss(LS_MODALS, JSON.stringify(curIds));
+}
+if (window.MutationObserver) { try { new MutationObserver(tick).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true }); } catch (eM) {} }
+window.addEventListener('beforeunload', function () {
+try { if (window.__extSnapshot) window.__extSnapshot(); } catch (e1) {}
+try { if (window.__editSnapshot) window.__editSnapshot(); } catch (e2) {}
+});
+function clickEntry(text) {
+var host = document.getElementById('panel-settings'); if (!host) return false;
+var cands = host.querySelectorAll('button, a, .set-entry, [role="button"]');
+for (var i = 0; i < cands.length; i++) { if ((cands[i].textContent || '').replace(/\s+/g, '') === text) { cands[i].click(); return true; } }
+return false;
+}
+function restore() {
+var tab = sr(LS_TAB);
+if (tab && tab !== 'products') { var tb = document.querySelector('.tab[data-tab="' + tab + '"]'); if (tb) { try { tb.click(); } catch (e) {} } }
+var ids = []; try { ids = JSON.parse(sr(LS_MODALS) || '[]') || []; } catch (e2) { ids = []; }
+if (!ids.length) return;
+var step = function (i) {
+if (i >= ids.length) return;
+var id = ids[i];
+if (id === 'extcMask') {
+try { if (window.__extRestoreState) window.__extRestoreState(); else if (window.__extOpenCollect) window.__extOpenCollect(); } catch (e) {}
+step(i + 1); return;
+}
+if (id === 'editMask') { try { if (window.__editRestore) window.__editRestore(); } catch (e) {} step(i + 1); return; }
+var name = ENTRY[id];
+if (name) {
+var stab = document.querySelector('.tab[data-tab="settings"]');
+if (stab && stab.getAttribute('aria-selected') !== 'true') { try { stab.click(); } catch (e) {} }
+setTimeout(function () { try { clickEntry(name); } catch (e3) {} step(i + 1); }, i === 0 ? 240 : 140);
+return;
+}
+step(i + 1);
+};
+setTimeout(function () { step(0); }, 450);
+}
+window.addEventListener('wnzyq:main-shown', function () { setTimeout(restore, 80); });
+})();
