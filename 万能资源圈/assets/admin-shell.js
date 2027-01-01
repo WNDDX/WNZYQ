@@ -1449,7 +1449,7 @@ window.__permLabel = {
 'account.pwd': '修改下级密码', 'account.status': '冻结・解冻下级', 'account.sub': '下级再建下级',
 'account.del': '删除下级账号',
 
-'settings.ann': '公告设置', 'settings.contact': '客服与二维码', 'settings.mode': '公告显示方式',
+'settings.ann': '公告设置', 'settings.contact': '客服与码图', 'settings.mode': '公告显示方式',
 'settings.bindlimit': '绑定上限设置', 'settings.write': '店铺信息与风格',
 
 'system.logs': '操作日志', 'system.err': '前端报错', 'system.vitals': '性能实测', 'system.check': '系统体检',
@@ -1460,7 +1460,7 @@ window.__permLabel = {
 };
 window.__permWhy = function (action) {
 var name = window.__permLabel[action] || String(action || '');
-return name ? ('需要【' + name + '】权限') : window.__denyMsg;
+return name ? ('需要权限・' + name) : window.__denyMsg;
 };
 window.__applyPermUI = function () {
 var me = window.__me; if (!me) return;
@@ -2680,7 +2680,7 @@ h.className = 'ct-today wn-day-sep';
 h.textContent = g.day + '・' + g.n + ' 条';
 if (g.row.parentNode) g.row.parentNode.insertBefore(h, g.row);
 });
-tk('已按天分 ' + groups.length + ' 组', 'success');
+tk('分组成功・' + groups.length + ' 组', 'success');
 } }
 ], 'system.logs');
 }, 10);

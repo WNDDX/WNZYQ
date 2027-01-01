@@ -137,7 +137,7 @@ export async function onRequestPut(context) {
     const hasMode = bodyKeys.indexOf('announcement_mode') !== -1;
     /* v676：resource_bind_limit 已并入 WRITE_KEYS，不再单独判权 */
     const hasAnn = bodyKeys.some((k) => k === 'announcement' || k === 'announcements'); /* v675：公告**内容**才要 ann.edit；announcement_mode 只归 settings.mode，别混 */
-    const __LBL = { 'settings.write': '店铺信息与风格', 'settings.contact': '客服与二维码', 'settings.mode': '公告显示方式', 'settings.bindlimit': '设备绑定上限', 'ann.edit': '编辑公告' }; /* v712 QA（A-13）：settings.write 的权限名与前端（admin-shell perms 表 / admin-media TIP_DENY）统一叫【店铺信息与风格】，原来写【平台设置】导致同一次保存界面提示与接口 403 文案名字不一致 */
+    const __LBL = { 'settings.write': '店铺信息与风格', 'settings.contact': '客服与码图', 'settings.mode': '公告显示方式', 'settings.bindlimit': '设备绑定上限', 'ann.edit': '编辑公告' }; /* v712 QA（A-13）：settings.write 的权限名与前端（admin-shell perms 表 / admin-media TIP_DENY）统一叫【店铺信息与风格】，原来写【平台设置】导致同一次保存界面提示与接口 403 文案名字不一致 */
     const __need = [];
     if (hasWrite) __need.push('settings.write');
     if (hasContact) __need.push('settings.contact');

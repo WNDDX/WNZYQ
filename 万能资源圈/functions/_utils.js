@@ -1261,7 +1261,7 @@ export function checkContactUrl(v) {
   if (!s) return '';
   if (!/^https?:\/\//i.test(s)) return '客服链接须为完整网址（以 http/https 开头）';
   if (/\.(jpe?g|png|gif|webp|bmp|svg|avif)(\?|#|_|$)/i.test(s)) {
-    return '这看起来是图片地址：客服链接请填对话页（微信/QQ 等），二维码请填到【客服二维码】那一栏';
+    return '数据失效';
   }
   return '';
 }

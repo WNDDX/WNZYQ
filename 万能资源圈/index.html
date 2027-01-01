@@ -218,13 +218,11 @@ html,body{overscroll-behavior:none;}@media (hover:hover) and (pointer:fine){html
  .logo-box { width: 100px; height: 100px; }
  .logo-wrap { margin-bottom: 28px; } /* R33：移动端同步上下间距对称 */
  .page-title { font-size: 26px; margin-bottom: 28px; letter-spacing: 1.2px; text-indent: 0.4px /* v336 条127 */; }
- .btn-item { padding: 16px 18px; min-height: 64px; font-size: 18px; margin-bottom: 12px; border-radius: 10px; gap: 12px; }
- .icon-svg { width: 32px; height: 32px; }
- .btn-item .btn-sub { font-size: 12px; margin-top: 2px; } /* v330 条30：手机档副标题同步降一档 */
+ .btn-item { margin-bottom: 12px; } /* v7.40：手机与电脑按键同尺寸（内距/高度/图标/副标题字号全部继承桌面基样式） */
  
  .modal-box { padding: 20px 16px; }
  .modal-title { font-size: 18px; } /* v664：手机档 20px → 18px（9.2 上限 18；页面级样式盖过公共 CSS，grep assets/*.css 查不出来） */
- .modal-inner-btn, .modal-close { font-size: 16px; padding: 10px 24px; }
+
  
 }
 @media (min-width: 601px) and (max-width: 900px) {
@@ -612,7 +610,7 @@ window.__pullRefresh = { refresh: function (done) { try { loadImg(dom.logoImage,
     判据与公共层同一份 window.__isQrImg（类名带 qr / alt·title 带"二维码" / 近正方形 data:image/png），没挂牌时退回本地的同口径判断。 */
  try {
   if (window.__isQrImg && window.__isQrImg(img)) return [];
-  if (!window.__isQrImg) { var _qc = (typeof img.className === 'string') ? img.className : ''; if (/(^|[\s_-])qr/i.test(_qc) || /qr/i.test(String(img.id || '')) || /二维码/.test(String(img.getAttribute('alt') || '') + String(img.getAttribute('title') || ''))) return []; }
+  if (!window.__isQrImg) { var _qc = (typeof img.className === 'string') ? img.className : ''; if (/(^|[\s_-])qr/i.test(_qc) || /qr/i.test(String(img.id || '')) || /码图|二维码/.test(String(img.getAttribute('alt') || '') + String(img.getAttribute('title') || ''))) return []; }
  } catch (eQ) {}
  var src = img.currentSrc || img.src || '';
  if (!src) return [];

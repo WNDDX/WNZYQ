@@ -146,11 +146,11 @@ html += row(Object.assign({ label: '名称' }, t));
 if (qr.imgId) {
 
 var nInpQr = '<input class="input upfield-url" id="' + esc(net.id || '') + '" maxlength="' + esc(net.maxlength || '') + '" inputmode="url" autocomplete="off" spellcheck="false"' +
-' aria-label="' + esc(net.label || '图片网络地址') + '" placeholder="' + esc(net.placeholder || '二维码图片地址') + '" />';
+' aria-label="' + esc(net.label || '图片网络地址') + '" placeholder="' + esc(net.placeholder || '码图地址') + '" />';
 html += '<div class="upfield upfield--qr">' +
 '<div class="upfield-pv info-qr-box">' +
-'<img id="' + esc(qr.imgId) + '" loading="lazy" alt="' + esc(qr.alt || '二维码') + '" style="display:none" />' +
-'<button type="button" class="info-qr-del" id="' + esc(qr.delId) + '" style="display:none" aria-label="删除二维码"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
+'<img id="' + esc(qr.imgId) + '" loading="lazy" alt="' + esc(qr.alt || '码图') + '" style="display:none" />' +
+'<button type="button" class="info-qr-del" id="' + esc(qr.delId) + '" style="display:none" aria-label="删除码图"><svg class="wn-ico" width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
 '</div>' +
 '<div class="upfield-side">' + nInpQr +
 '<button type="button" class="btn-blue upfield-btn" id="' + esc(qr.addId) + '"><span class="btn-lab">上传本地图片</span></button>' +
@@ -171,32 +171,32 @@ window.__wnFieldSet = __wnFieldSet;
 var FS = {
 contact: {
 title: { id: 'contactTitle', placeholder: '咨询客服', maxlength: 12, locked: true, note: '名称固定' },
-qr: { imgId: 'infoQrImgContact', alt: '咨询客服二维码', delId: 'infoQrDelContact', addId: 'infoQrAddContact', fileId: 'infoQrFileContact' },
-net: { id: 'infoNetContact', placeholder: '二维码图片地址', maxlength: 500 },
+qr: { imgId: 'infoQrImgContact', alt: '咨询客服码图', delId: 'infoQrDelContact', addId: 'infoQrAddContact', fileId: 'infoQrFileContact' },
+net: { id: 'infoNetContact', placeholder: '码图地址', maxlength: 500 },
 sub: { id: 'contactSub', placeholder: '留空则不显示', maxlength: 24 },
 btn: { id: 'contactBtn', placeholder: '咨询客服', maxlength: 8, color: 'var(--brand-green)' },
 url: { id: 'infoUrlContact', placeholder: '留空则不显示跳转键', maxlength: 500, test: true }
 },
 group: {
 title: { id: 'groupTitle', placeholder: '交流群聊', maxlength: 12 },
-qr: { imgId: 'infoQrImgGroup', alt: '交流群聊二维码', delId: 'infoQrDelGroup', addId: 'infoQrAddGroup', fileId: 'infoQrFileGroup' },
-net: { id: 'infoNetGroup', placeholder: '二维码图片地址', maxlength: 500 },
+qr: { imgId: 'infoQrImgGroup', alt: '交流群聊码图', delId: 'infoQrDelGroup', addId: 'infoQrAddGroup', fileId: 'infoQrFileGroup' },
+net: { id: 'infoNetGroup', placeholder: '码图地址', maxlength: 500 },
 sub: { id: 'groupSub', placeholder: '留空则不显示', maxlength: 24 },
 btn: { id: 'groupBtn', placeholder: '加入群聊', maxlength: 8, color: 'var(--blue1)' },
 url: { id: 'infoUrlGroup', placeholder: '留空则不显示跳转键', maxlength: 500, test: true }
 },
 gzh: {
 title: { id: 'gzhTitle', placeholder: '公众号讯', maxlength: 12 },
-qr: { imgId: 'infoQrImgGzh', alt: '公众号二维码', delId: 'infoQrDelGzh', addId: 'infoQrAddGzh', fileId: 'infoQrFileGzh' },
-net: { id: 'infoNetGzh', placeholder: '二维码图片地址', maxlength: 500 },
+qr: { imgId: 'infoQrImgGzh', alt: '公众号讯码图', delId: 'infoQrDelGzh', addId: 'infoQrAddGzh', fileId: 'infoQrFileGzh' },
+net: { id: 'infoNetGzh', placeholder: '码图地址', maxlength: 500 },
 sub: { id: 'gzhSub', placeholder: '留空则不显示', maxlength: 24 },
 btn: { id: 'gzhBtn', placeholder: '关注公众号', maxlength: 8, color: 'var(--brand-cyan)' },
 url: { id: 'infoUrlGzh', placeholder: '留空则不显示跳转键', maxlength: 500, test: true }
 },
 edcontact: {
 title: { id: 'edContactTitle', placeholder: '咨询客服', maxlength: 12 },
-qr: { imgId: 'edContactQrImg', alt: '专属客服二维码', delId: 'edContactQrDel', addId: 'edContactQrAdd', fileId: 'edContactQrFile' },
-net: { id: 'edContactNet', placeholder: '二维码图片地址', maxlength: 500 },
+qr: { imgId: 'edContactQrImg', alt: '专属客服码图', delId: 'edContactQrDel', addId: 'edContactQrAdd', fileId: 'edContactQrFile' },
+net: { id: 'edContactNet', placeholder: '码图地址', maxlength: 500 },
 sub: { id: 'edContactSub', placeholder: '留空则不显示', maxlength: 24 },
 btn: { id: 'edContactBtnText', placeholder: '咨询客服', maxlength: 8, color: 'var(--brand-green)' },
 url: { id: 'fContactUrl', placeholder: '留空则不显示跳转键', maxlength: 500, test: false }

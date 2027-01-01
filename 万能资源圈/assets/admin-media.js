@@ -1185,7 +1185,7 @@ var m = (url || '').split('?')[0].toLowerCase().match(/\.([a-z0-9]+)$/);
 var ext = m ? m[1] : '';
 var risky = { mov: 1, avi: 1, wmv: 1, flv: 1, mkv: 1, m4v: 1, mpg: 1, mpeg: 1, ts: 1, '3gp': 1 };
 if (risky[ext]) {
-toast('插入成功・格式不兼容', 'error');
+toast('格式异常', 'error');
 }
 }
 
@@ -2947,7 +2947,7 @@ var name = vName.value.trim();
 
 var _code = String(vResourceCode.value || '').trim().toUpperCase();
 if (_code && !/^[A-Z0-9]{8}$/.test(_code)) {
-toast('资源码 8 位', 'error');
+toast('资源码须 8 位', 'error');
 try { vResourceCode.focus(); vResourceCode.select(); } catch (eS) {}
 return;
 }

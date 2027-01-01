@@ -407,25 +407,25 @@ var bad = 0;
 var badRes = {}, badCat = {}, badVar = {}, badAnn = {};
 var flag = function (map, i, why, line) { map[i] = why; bad++; lines.push(line); };
 res.forEach(function (r, i) {
-var row = '资源第' + (i + 2) + '行：';
-if (!r[0]) { flag(badRes, i, '缺标题', row + '缺标题，跳过'); return; }
-if (r[1] && !catKnown(r[1])) { flag(badRes, i, '分类【' + r[1] + '】不存在，请先导分类', row + '分类【' + r[1] + '】不存在，请先导分类'); return; }
+var row = '资源第' + (i + 2) + '行・';
+if (!r[0]) { flag(badRes, i, '缺标题', row + '缺标题・跳过'); return; }
+if (r[1] && !catKnown(r[1])) { flag(badRes, i, '分类不存在・' + r[1], row + '分类不存在・' + r[1]); return; }
 var pc = priceCheck(r[4]);
-if (!pc.ok) flag(badRes, i, '价格【' + pc.raw + '】不是数字', row + '价格【' + pc.raw + '】不是数字，跳过');
+if (!pc.ok) flag(badRes, i, '价格无效・' + pc.raw, row + '价格无效・' + pc.raw + '・跳过');
 });
-cat.forEach(function (r, i) { if (!r[0]) flag(badCat, i, '缺名称', '分类第' + (i + 2) + '行：缺名称，跳过'); });
-ann.forEach(function (r, i) { if (!r[0]) flag(badAnn, i, '缺标题', '公告第' + (i + 2) + '行：缺标题，跳过'); });
+cat.forEach(function (r, i) { if (!r[0]) flag(badCat, i, '缺名称', '分类第' + (i + 2) + '行・缺名称・跳过'); });
+ann.forEach(function (r, i) { if (!r[0]) flag(badAnn, i, '缺标题', '公告第' + (i + 2) + '行・缺标题・跳过'); });
 vars.forEach(function (r, i) {
-var row = '类型第' + (i + 2) + '行：';
-if (!r[0] || !r[1]) { flag(badVar, i, '缺所属资源标题或类型名称', row + '缺所属资源标题或类型名称，跳过'); return; }
+var row = '类型第' + (i + 2) + '行・';
+if (!r[0] || !r[1]) { flag(badVar, i, '缺所属资源标题或类型名称', row + '缺所属资源标题或类型名称・跳过'); return; }
 var pc2 = priceCheck(r[2]);
-if (!pc2.ok) flag(badVar, i, '价格【' + pc2.raw + '】不是数字', row + '价格【' + pc2.raw + '】不是数字，跳过');
+if (!pc2.ok) flag(badVar, i, '价格无效・' + pc2.raw, row + '价格无效・' + pc2.raw + '・跳过');
 });
 var okRes = res.length - Object.keys(badRes).length;
 var okVar = vars.length - Object.keys(badVar).length;
 var okCat = cat.length - Object.keys(badCat).length;
 var okAnn = ann.length - Object.keys(badAnn).length;
-lines.unshift('校验完成：资源 ' + res.length + ' 条（可导入 ' + okRes + '）/ 类型 ' + vars.length + ' 条（可导入 ' + okVar + '）/ 分类 ' + cat.length + ' 条（可导入 ' + okCat + '）/ 公告 ' + ann.length + ' 条（可导入 ' + okAnn + '）' + (bad ? '；问题 ' + bad + ' 条' : '，全部可导入'));
+lines.unshift('校验完成・资源 ' + res.length + ' 条・可导入 ' + okRes + ' 条・类型 ' + vars.length + ' 条・可导入 ' + okVar + ' 条・分类 ' + cat.length + ' 条・可导入 ' + okCat + ' 条・公告 ' + ann.length + ' 条・可导入 ' + okAnn + ' 条' + (bad ? '・问题 ' + bad + ' 条' : '・全部可导入'));
 return { lines: lines, bad: bad, badRes: badRes, badCat: badCat, badVar: badVar, badAnn: badAnn, okCount: okRes + okVar + okCat + okAnn, '资源': res, '类型': vars, '分类': cat, '公告': ann };
 }
 function apiCall(path, opts) {
@@ -495,27 +495,27 @@ Object.keys(add).forEach(function (k) { annTitles[k] = 1; });
 });
 }
 catRows.forEach(function (r, i) {
-if (badCat[i]) { failLine('分类第' + (i + 2) + '行失败：' + badCat[i]); return; }
+if (badCat[i]) { failLine('分类第' + (i + 2) + '行・失败・' + badCat[i]); return; }
 if (!r[0]) return;
 var name = String(r[0]).trim();
 seq = seq.then(function () {
-if (catIdByName[name]) { dupLine('分类【' + name + '】已存在，跳过'); return null; }
+if (catIdByName[name]) { dupLine('分类已存在・' + name + '・跳过'); return null; }
 var pid = 0;
-if (r[2]) { pid = catIdByName[r[2]] || 0; if (!pid) say('分类【' + name + '】：所属一级【' + r[2] + '】未找到，按一级导入'); }
+if (r[2]) { pid = catIdByName[r[2]] || 0; if (!pid) say('分类・' + name + '・上级未找到・按一级导入'); }
 return apiCall('admin/batch', { method: 'POST', body: JSON.stringify({ action: 'import.category', name: name, parent_id: pid, sort: Number(r[3]) || 0, is_hidden: /隐藏/.test(r[4] || '') ? 1 : 0 }) }).then(function (x) {
-if (x && x.ok) { catIdByName[name] = x.id; okLine('分类【' + name + '】✓'); }
-else failLine('分类【' + name + '】失败' + (x && x.msg ? '：' + x.msg : ''));
-}).catch(function () { failLine('分类【' + name + '】失败'); });
+if (x && x.ok) { catIdByName[name] = x.id; okLine('分类成功・' + name); }
+else failLine('分类失败・' + name + (x && x.msg ? '・' + x.msg : ''));
+}).catch(function () { failLine('分类失败・' + name); });
 });
 });
 var prodIdByName = {};
 resRows.forEach(function (r, i) {
-if (badRes[i]) { failLine('资源第' + (i + 2) + '行失败：' + badRes[i]); return; }
+if (badRes[i]) { failLine('资源第' + (i + 2) + '行・失败・' + badRes[i]); return; }
 if (!r[0]) return;
 var title = String(r[0]).trim();
 var pc = priceCheck(r[4]);
 seq = seq.then(function () {
-if (titleId[title]) { dupLine('资源【' + title + '】已存在，跳过'); return null; }
+if (titleId[title]) { dupLine('资源已存在・' + title + '・跳过'); return null; }
 return apiCall('admin/products', { method: 'POST', body: JSON.stringify({
 bulkImport: 1,
 title: title, cid: catIdByName[r[1]] || 0, desc: r[2] || '', detail: r[3] || '',
@@ -524,22 +524,22 @@ is_online: /隐藏/.test(r[7] || '') ? 0 : 1, is_hidden: /隐藏/.test(r[7] || '
 schedule_on: (r[8] || '').trim() || undefined, schedule_off: (r[9] || '').trim() || undefined,
 contactUrl: (r[10] || '').trim() || '', contactQr: (r[11] || '').trim() || ''
 }) }).then(function (x) {
-if (!(x && x.ok)) { failLine('资源【' + title + '】失败' + (x && x.msg ? '：' + x.msg : '')); return; }
+if (!(x && x.ok)) { failLine('资源失败・' + title + (x && x.msg ? '・' + x.msg : '')); return; }
 titleId[title] = x.id; prodIdByName[title] = x.id;
-okLine('资源【' + title + '】✓');
-}).catch(function () { failLine('资源【' + title + '】失败'); });
+okLine('资源成功・' + title);
+}).catch(function () { failLine('资源失败・' + title); });
 });
 });
 varRows.forEach(function (r, i) {
-if (badVar[i]) { failLine('类型第' + (i + 2) + '行失败：' + badVar[i]); return; }
+if (badVar[i]) { failLine('类型第' + (i + 2) + '行・失败・' + badVar[i]); return; }
 if (!r[0] || !r[1]) return;
 var pTitle = String(r[0]).trim(), vName = String(r[1]).trim();
 var pc2 = priceCheck(r[2]);
 seq = seq.then(function () {
 var pid = prodIdByName[pTitle] || titleId[pTitle];
-if (!pid) { ignLine('类型【' + vName + '】：资源【' + pTitle + '】未在本次导入中创建，跳过'); return null; }
+if (!pid) { ignLine('类型・' + vName + '・所属资源未创建・跳过'); return null; }
 var vk = String(pid) + '|' + vName;
-if (varKeys[vk]) { dupLine('类型【' + vName + '】已存在，跳过'); return null; }
+if (varKeys[vk]) { dupLine('类型已存在・' + vName + '・跳过'); return null; }
 varKeys[vk] = 1;
 return apiCall('admin/batch', { method: 'POST', body: JSON.stringify({
 action: 'import.variant',
@@ -550,21 +550,21 @@ isHidden: /隐藏/.test(r[7] || '') ? 1 : 0, sort: Number(r[8]) || 0
 }) });
 }).then(function (x) {
 if (x === null) return;
-if (x && x.ok) okLine('类型【' + vName + '】✓');
-else failLine('类型【' + vName + '】失败' + (x && x.msg ? '：' + x.msg : ''));
-}).catch(function () { failLine('类型【' + vName + '】失败'); });
+if (x && x.ok) okLine('类型成功・' + vName);
+else failLine('类型失败・' + vName + (x && x.msg ? '・' + x.msg : ''));
+}).catch(function () { failLine('类型失败・' + vName); });
 });
 annRows.forEach(function (r, i) {
-if (badAnn[i]) { failLine('公告第' + (i + 2) + '行失败：' + badAnn[i]); return; }
+if (badAnn[i]) { failLine('公告第' + (i + 2) + '行・失败・' + badAnn[i]); return; }
 if (!r[0]) return;
 var t = String(r[0]).trim();
 seq = seq.then(function () {
-if (annTitles[t]) { dupLine('公告【' + t + '】已存在，跳过'); return null; }
+if (annTitles[t]) { dupLine('公告已存在・' + t + '・跳过'); return null; }
 annTitles[t] = 1;
 return apiCall('admin/settings', { method: 'POST', body: JSON.stringify({ annAdd: { title: t, content: r[1] || '', sort: Number(r[2]) || 0, hidden: /隐藏/.test(r[3] || '') ? 1 : 0 } }) }).then(function (x) {
-if (x && x.ok) okLine('公告【' + t + '】✓');
-else failLine('公告【' + t + '】失败' + (x && x.msg ? '：' + x.msg : ''));
-}).catch(function () { failLine('公告【' + t + '】失败'); });
+if (x && x.ok) okLine('公告成功・' + t);
+else failLine('公告失败・' + t + (x && x.msg ? '・' + x.msg : ''));
+}).catch(function () { failLine('公告失败・' + t); });
 });
 });
 return seq.then(function () { return { lines: log, created: stat.created, skipped: stat.skipped, ignored: stat.ignored, failed: stat.failed }; });
@@ -746,9 +746,9 @@ try { if (window.__reloadAdminProducts) window.__reloadAdminProducts(); else if 
 if (window.showToast) {
 if (!lines.length) window.showToast('暂无内容', 'error');
 else if (!created && failed) window.showToast('导入失败', 'error');
-else if (failed) window.showToast('导入完成・成功 ' + created + ' 条・失败 ' + failed + ' 条', 'info');
+else if (failed) window.showToast('导入成功・' + created + ' 条・失败 ' + failed + ' 条', 'info');
 else if (!created) window.showToast('数据未变・跳过 ' + (skipped + ignored) + ' 条', 'info');
-else window.showToast('导入完成・成功 ' + created + ' 条', 'success');
+else window.showToast('导入成功・' + created + ' 条', 'success');
 }
 }).catch(function () {
 var sum2 = document.createElement('div');
@@ -1196,13 +1196,13 @@ onOk(String(v).trim(), function () { close(); }, function () { if (window.__btnI
 });
 }
 function usersPwd(u) {
-usAsk('修改密码', '设置【' + esc(u.username) + '】新密码・6-50 位', { input: true, inputType: 'password', placeholder: '新密码', okText: '确定' }, function (v, done, fail) {
-if (v.length < 6) { if (window.showToast) window.showToast('密码至少 6 位', 'error'); fail(); return; }
+usAsk('修改密码', '修改密码・' + esc(u.username) + '・6-50 位', { input: true, inputType: 'password', placeholder: '新密码', okText: '确定' }, function (v, done, fail) {
+if (v.length < 6) { if (window.showToast) window.showToast('密码过短', 'error'); fail(); return; }
 usersCall('PUT', { id: u.id, op: 'resetpwd', password: v }, function () { if (window.showToast) window.showToast('修改成功', 'success'); done(); }, fail);
 });
 }
 function usersStatus(u, st) {
-usAsk(st ? '解冻账号' : '冻结账号', (st ? '解冻后【' : '冻结后【') + esc(u.username) + (st ? '】可以重新登录' : '】无法登录'), { okText: st ? '解冻' : '冻结' }, function (v, done, fail) {
+usAsk(st ? '解冻账号' : '冻结账号', (st ? '解冻后・' : '冻结后・') + esc(u.username) + (st ? '・可重新登录' : '・无法登录'), { okText: st ? '解冻' : '冻结' }, function (v, done, fail) {
 usersCall('PUT', { id: u.id, op: 'status', status: st }, function () { if (window.showToast) window.showToast(st ? '解冻成功' : '冻结成功', 'success'); done(); renderUsersList(); }, fail);
 });
 }
@@ -1210,7 +1210,7 @@ function usersDel(u, children, subtree) {
 var warn = (subtree > 0)
 ? '<br>' + subtree + ' 个下级账号上移到当前账号名下'
 : '';
-usAsk('删除账号', '删除【' + esc(u.username) + '】后进入回收站点・保留 60 天' + warn, { okText: '删除' }, function (v, done, fail) {
+usAsk('删除账号', '删除后进入回收站点・' + esc(u.username) + '・保留 60 天' + warn, { okText: '删除' }, function (v, done, fail) {
 usersCall('DELETE', null, function () { if (window.showToast) window.showToast('删除成功', 'success'); done(); renderUsersList(); }, fail, '/api/admin/users?id=' + u.id);
 });
 }
@@ -1542,7 +1542,7 @@ var PM_GROUPS = [
 { t: '账号管理', k: 'account', items: [['view', '查看账号'], ['add', '新增账号'], ['edit', '编辑账号与权限'], ['pwd', '重置密码'], ['status', '停用与启用'], ['sub', '管理下级账号'], ['del', '删除账号']] },
 { t: '系统维护', k: 'system', items: [['logs', '操作日志'], ['vitals', '性能实测'], ['err', '前端报错']] },
 { t: '备份与恢复', k: 'danger', items: [['recycle', '回收站点'], ['clear', '清空数据']] },
-{ t: '平台设置', k: 'settings', items: [['ann', '公告设置'], ['contact', '客服与二维码'], ['mode', '公告显示方式']] }
+{ t: '平台设置', k: 'settings', items: [['ann', '公告设置'], ['contact', '客服与码图'], ['mode', '公告显示方式']] }
 ];
 function usersForm(u) {
 var isEdit = !!(u && u.id);

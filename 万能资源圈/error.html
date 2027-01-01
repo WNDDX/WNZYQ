@@ -118,7 +118,7 @@ html,body{overscroll-behavior:none;}@media (hover:hover) and (pointer:fine){html
  /* v350 条8：原同一规则写了两遍（前一份少 margin-bottom），合并为一条 */
  .code { font-size: 26px; padding-left: 2.4px; margin-bottom: 20px; } /* R33：移动端同步对称 */
  .box { max-width: 100%; }
- .btn { padding: 0 26px; font-size:14px; } /* v7.23：高度走基规则 36，覆盖只改左右内距与字号 */
+ /* v7.40：手机与电脑按钮同尺寸（高度/内距/字号继承基样式） */
 }
  /* v394-37：logoFadeIn 已迁 motion.css 唯一源 */
 </style>

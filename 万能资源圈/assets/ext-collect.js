@@ -521,7 +521,7 @@ return '<div class="extc-card' + (on ? ' on' : '') + (used ? ' is-used' : '') + 
 '</div>' +
 '<div class="extc-t" title="' + esc(g.title) + '">' + esc(g.title) + '</div>' +
 (Number(g.missing || 0) >= 1
-? '<div class="extc-gone" title="' + esc('源站已下架' + (Number(g.auto_hidden) ? '・已自动隐藏' : '')) + '">源站已下架' + (Number(g.auto_hidden) ? '・已自动隐藏' : '') + '</div>'
+? '<div class="extc-gone" title="' + esc('平台已下架' + (Number(g.auto_hidden) ? '・已自动隐藏' : '')) + '">平台已下架' + (Number(g.auto_hidden) ? '・已自动隐藏' : '') + '</div>'
 : '') +
 '<div class="extc-m" title="' + esc(g.platform || '未归平台') + '">' + esc(g.platform || '未归平台') + '</div>' +
 '<div class="extc-ops">' +
@@ -981,7 +981,7 @@ else toast((r2 && r2.msg) || '保存失败', 'error');
 var got2 = P.lastClip;
 if (!got2 || (!got2.title && !got2.media.length)) { tip.textContent = '请先粘贴内容'; return; }
 if (window.__btnBusy) window.__btnBusy(btn);
-api('admin/external', { method: 'POST', body: { op: 'goods.add', platform_id: pfId, title: got2.title || '（未命名资源）', cover: got2.media[0] || '', src_url: '', media: got2.media.slice(1) } }).then(function (r2) {
+api('admin/external', { method: 'POST', body: { op: 'goods.add', platform_id: pfId, title: got2.title || '未命名资源', cover: got2.media[0] || '', src_url: '', media: got2.media.slice(1) } }).then(function (r2) {
 idleBtn();
 if (r2 && r2.ok) { toast(r2.dup ? '数据未变' : '添加成功', 'success'); closeM(m); loadGoods(); }
 else toast((r2 && r2.msg) || '保存失败', 'error');
@@ -1044,10 +1044,10 @@ var _rawText = String(_ex.raw || '');
 var _buy = String(g.buy_url || g.src_url || '');
 var _missN = Number(g.missing || 0);
 var _badge = _missN >= 1
-? '<span class="extc-badge bad">源站已下架' + (Number(g.auto_hidden) ? '・已自动隐藏' : '') + '</span>'
+? '<span class="extc-badge bad">平台已下架' + (Number(g.auto_hidden) ? '・已自动隐藏' : '') + '</span>'
 : (g.status === 'used' ? '<span class="extc-badge ok">已上架</span>' : '<span class="extc-badge">未上架</span>');
 var _meta = [esc(g.platform || '未归平台'), g.collected_at ? ('采集于 ' + esc(String(g.collected_at))) : ''].filter(Boolean).join('・');
-var NAMES = { price: '价格', pid: '源站编号', k: '店铺参数', title: '原标题', shop: '店铺名', uid: '分销号' };
+var NAMES = { price: '价格', pid: '平台编号', k: '店铺参数', title: '原标题', shop: '店铺名', uid: '分销号' };
 var _kvHtml = _kv.map(function (k) {
 return '<div class="extc-kv-row"><span class="extc-kv-k">' + esc(NAMES[k] || k) + '</span><span class="extc-kv-v">' + esc(String(_ex[k]).slice(0, 400)) + '</span></div>';
 }).join('');
@@ -1058,7 +1058,7 @@ return '<div class="extc-see-head">' +
 '<div class="extc-see-sub">' + _badge + '<span class="extc-see-meta">' + _meta + '</span></div>' +
 '</div>' +
 '<div class="extc-sec"><div class="extc-sec-h">描述</div>' + seeDescHtml(g) + '</div>' +
-((_kvHtml || _rawText) ? '<div class="extc-sec"><div class="extc-sec-h">源站参数</div>' +
+((_kvHtml || _rawText) ? '<div class="extc-sec"><div class="extc-sec-h">平台参数</div>' +
 (_kvHtml ? '<div class="extc-kv">' + _kvHtml + '</div>' : '') +
 (_rawText ? '<details class="extc-raw"><summary>套餐资料・' + _rawText.length + ' 字</summary><div>' + esc(_rawText) + '</div></details>' : '') +
 '</div>' : '') +

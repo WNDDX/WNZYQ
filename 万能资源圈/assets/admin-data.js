@@ -1831,7 +1831,7 @@ catch (e0) { try { state.catSelected[id] = true; updateCatBatchBar(); __catSelSa
 } else {
 updateCatBatchBar();
 }
-say('批量选择已开启', 'success');
+say('开启批量选择', 'success');
 return true;
 };
 document.getElementById('catBatchHide').addEventListener('click', function () {
@@ -2927,7 +2927,7 @@ var show = function () { if (bar && window.__setBatchBar) window.__setBatchBar(b
 show();
 
 setTimeout(function () { if (window.__wnBatchMode) show(); }, 320);
-if (!quiet) __toast('批量选择已开启', 'info');
+if (!quiet) __toast('开启批量选择', 'info');
 }
 
 function __batchSel(pid) {
@@ -2947,7 +2947,7 @@ catch (eC) { try { state.prodSelected[id] = true; } catch (eD) { if (window.__si
 
 var bar = document.getElementById('batchBar');
 if (bar && window.__setBatchBar) setTimeout(function () { window.__setBatchBar(bar, true); }, 40);
-__toast('批量选择已开启', 'success');
+__toast('开启批量选择', 'success');
 }
 
 function __batchOff(keepSel) {
@@ -3155,7 +3155,7 @@ items.push({ label: '编辑资源', need: 'products.edit', fn: function () { if 
 items.push({ label: '前台预览', fn: function () {
 
 var isOff = !(p.is_online && !p.is_hidden);
-if (isOff && window.toast) window.toast('资源已下架', 'info');
+if (isOff && window.toast) window.toast('下架成功', 'info');
 try { window.open(__makeAdminShareUrl(p.id), '_blank'); }
 catch (eO) { if (window.__silent) window.__silent(eO); }
 } });

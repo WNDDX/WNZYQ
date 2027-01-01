@@ -269,7 +269,7 @@ m.innerHTML =
 '<div class="kf-box">' +
 '<button class="kf-x" id="kfCloseX" data-x="1" type="button" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
 '<div class="kf-title" id="kfTitle">咨询客服</div>' +
-'<div class="kf-qr"><img id="kfQrImg" alt="二维码" /></div>' +
+'<div class="kf-qr"><img id="kfQrImg" alt="码图" /></div>' +
 '<div class="kf-tip" id="kfTip">' + window.__kfTipText() + '</div>' +
 '<div class="kf-actions">' +
 '<button class="kf-jump" id="kfJumpBtn" type="button">咨询客服</button>' +
@@ -312,7 +312,7 @@ return null;
 if (!qr) {
 qr = document.createElement('div');
 qr.className = 'kf-qr';
-qr.innerHTML = '<img id="' + imgId + '" alt="二维码" />';
+qr.innerHTML = '<img id="' + imgId + '" alt="码图" />';
 var title = titleSel ? box.querySelector(titleSel) : null;
 if (title && title.parentNode) title.parentNode.insertBefore(qr, title.nextSibling);
 else box.insertBefore(qr, box.firstChild);
@@ -455,7 +455,7 @@ m.innerHTML =
 '<div class="kf-box">' +
 '<button class="kf-jump" type="button" data-u="" onclick="var u=this.getAttribute(\'data-u\');if(u){var n=Date.now();if(n-(window.__kfJumpAt||0)<1200)return;window.__kfJumpAt=n;window.open(u,\'_blank\');}">咨询客服</button>' +
 '<div class="kf-title" id="kfFbTitle">咨询客服</div>' +
-'<div class="kf-qr"><img id="kfFallbackImg" alt="客服二维码" /></div>' +
+'<div class="kf-qr"><img id="kfFallbackImg" alt="客服码图" /></div>' +
 '<div class="kf-tip">' + window.__kfTipText() + '</div>' +
 '<div class="kf-actions">' +
 '<button class="kf-close" type="button" onclick="window.__kfFbClose()">关闭</button>' +
@@ -3925,7 +3925,7 @@ if (!img || img.tagName !== 'IMG') return false;
 var cls = (img.className && typeof img.className === 'string') ? img.className : '';
 if (/(^|[\s_-])qr/i.test(cls)) return true;
 var alt = String(img.getAttribute('alt') || '') + String(img.getAttribute('title') || '');
-if (/二维码/.test(alt)) return true;
+if (/码图|二维码/.test(alt)) return true;
 var w = img.naturalWidth || 0, h = img.naturalHeight || 0;
 var src = img.currentSrc || img.src || '';
 if (w > 0 && h > 0 && Math.abs(w - h) <= Math.max(4, Math.round(w * 0.02)) && /^data:image\/png/i.test(src)) return true;
@@ -3936,7 +3936,7 @@ window.__isQrImg = __isQrImg;
 function __qrFileName(pid, name) {
 var base = (name || '').replace(/[\\\/:*?"<>|]/g, '-').trim();
 if (!base) base = '资源' + pid;
-return base + '-二维码.png';
+return base + '-码图.png';
 }
 function __savePosterByUrl(url, onDone, title, subText, pid, name) {
 __genQrPng(url, 300, function (qrUrl) {
@@ -5011,7 +5011,7 @@ bindDesc();
 }
 function _isStalePermTip(el, t) {
 if (t.indexOf('权限') < 0) return false;
-if (!/^需要【.+】权限/.test(t)) return false;
+if (!/^需要(?:【.+】权限|权限・.+)/.test(t)) return false;
 try {
 if (el.classList.contains('is-perm-off')) return false;
 if (el.getAttribute('aria-disabled') === 'true') return false;
