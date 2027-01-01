@@ -75,7 +75,7 @@
    本页专有、且必须保留的是 --dur-switch / --dur-logo（本页不加载 ui-common.css，没有公共层来源） */
 body{margin:0;font-family:"Microsoft YaHei",system-ui,sans-serif;background:#f2f7fd;color:#222} /* v404 条1：字体栈四页统一 */
 /* v350 条7：删除此处第一份 .btn（下面 40 行还有一份更全的会整体覆盖它，这份是死代码，改样式容易改错地方） */
-.skip-link{position:absolute;left:-9999px}.skip-link:focus{left:0}/* v349 条6：补全站同款键盘焦点光晕（此前 Tab 键看不出选中在哪） */a:focus-visible,button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(30,136,229,.25);border-radius:4px} /* v394-1：与全站聚焦圈统一 */</style>
+.err-reasons{list-style:none;padding:0;margin:6px 0}.err-reasons li{margin:2px 0}.skip-link{position:absolute;left:-9999px}.skip-link:focus{left:0}/* v349 条6：补全站同款键盘焦点光晕（此前 Tab 键看不出选中在哪） */a:focus-visible,button:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(30,136,229,.25);border-radius:4px} /* v394-1：与全站聚焦圈统一 */</style>
 <!-- R243 条4：每页脚本预载——head 内提前发起脚本请求（弱网进页面提速），四页统一 -->
 <style>
 /* v356 条20：本页不加载公共样式，--blue1/2/3 在此自定义（原注释称由公共层提供是错的，导致后续新增无 fallback 的变量直接失效） */
@@ -123,12 +123,12 @@ html,body{overscroll-behavior:none;}@media (hover:hover) and (pointer:fine){html
  /* v394-37：logoFadeIn 已迁 motion.css 唯一源 */
 </style>
 </head>
-<body><a class="skip-link" href="#mainContent">跳转</a>
+<body><a class="skip-link" href="#mainContent">跳到主要内容</a>
 <div class="box" id="mainContent" role="main"><!-- v346 条70/67：skip-link 目标 + 主区语义 -->
  <div class="logo"><!-- R51：logo 去掉链接纯展示（跳转由下方【导航页】按钮承担） --><img id="errLogo" src="/api/brand-icon?img=1" alt="万能资源圈" decoding="async" style="opacity:0" onload="this.style.opacity='1';var p=this.parentNode;p.style.opacity='1';if(p&&!p.classList.contains('logo-enter'))p.classList.add('logo-enter');"></div>
  <div class="code" id="errorCode" role="heading" aria-level="1">万能资源圈・错误</div>
- <h1 class="title" id="errorTitle">页面异常</h1>
- <div class="desc" id="errorDesc">加载异常</div>
+ <h1 class="title" id="errorTitle">页面访问异常</h1>
+ <div class="desc" id="errorDesc">可能的原因如下：<br><ul class="err-reasons"><li>①地址有误</li><li>②页面已删除</li><li>③服务暂不可用</li></ul>可点击【导航页】或【资源页】继续浏览</div>
 <div class="err-actions"><!-- v400 条10：按钮间距由内联 margin-left:14px 改弹性布局统一 gap（窄窗口不挤压变形；隐藏键不留空隙，行为与原先一致） -->
  <a href="index" class="btn" id="errBack" aria-label="返回导航页" onclick="event.preventDefault();window.jumpTo(this.getAttribute('href'))">导航页</a>
  <!-- R50：右按钮【资源页】样式完全复用左侧导航页按钮（白底蓝字+同款hover），仅保留间距 -->
@@ -193,13 +193,13 @@ window.jumpTo = function (href) {
 var params = new URLSearchParams(window.location.search);
 var code = params.get('code') || '';
 var errorMap = {
- '400': { title: '请求错误', desc: '数据失效' },
- '401': { title: '请先登录', desc: '操作受限' },
- '403': { title: '禁止访问', desc: '操作受限' },
- '404': { title: '页面不存在', desc: '数据失效' },
- '500': { title: '服务异常', desc: '操作异常' },
- '502': { title: '网关错误', desc: '网络异常' },
- '503': { title: '系统维护', desc: '加载异常' }
+ '400': { title: '请求错误', desc: '请求格式不正确，请重试' },
+ '401': { title: '未授权访问', desc: '无权限访问此页面，请先登录' },
+ '403': { title: '禁止访问', desc: '服务器拒绝了访问请求' },
+ '404': { title: '页面访问异常', desc: '可能的原因如下：<br><ul class="err-reasons"><li>①地址有误</li><li>②页面已删除</li><li>③服务暂不可用</li></ul>可点击【导航页】或【资源页】继续浏览' },
+ '500': { title: '服务器错误', desc: '服务器内部出现错误，请重试' },
+ '502': { title: '网关错误', desc: '服务器暂时不可用，请重试' },
+ '503': { title: '服务不可用', desc: '服务器正在维护中，请重试' }
 };
 // 恢复错误码映射：404/500 等具体错误码显示对应的标题和说明（修复：原先被 if(false) 禁用，
 // 任何错误都只显示通用内容，客户无法区分是地址错了还是服务器坏了）
@@ -294,7 +294,7 @@ window.__pullRefresh = {};
    ① /api/settings 拿到 shop_name / shop_logo 后，把 标题「名字・错误」、og/twitter/site_name/apple-title、
       description、标签页图标、logo 图（#errLogo）、大字 #errorCode 一起改成本站名字与新图标。
       —— 没配 / 空串 / 仍是默认图标时一律不动（保持页面原样，零额外请求）。
-   ② 离线兜底：SW 断网时把导航请求回落到本页（sw.js）→ 这里把标题/说明换成「网络断开 / 网络异常」，
+   ② 离线兜底：SW 断网时把导航请求回落到本页（sw.js）→ 这里把标题/说明换成「网络连接已断开，请检查网络后重试」，
       并放出页面自带的【重新加载】键（#errReload，复用原样式）；网络恢复（online）时自动刷新回原页面。
       也可以用 ?offline=1 手动看离线版（演示/自测用）。 */
 (function () {
@@ -391,8 +391,8 @@ window.__pullRefresh = {};
    var t = document.getElementById('errorTitle'), d = document.getElementById('errorDesc'), rl = document.getElementById('errReload');
    if (on) {
     window.__offlineShown = true;
-    if (t) t.textContent = '网络断开';
-    if (d) d.innerHTML = '网络异常';
+    if (t) t.textContent = '网络连接已断开';
+    if (d) d.innerHTML = '当前设备没有网络连接，请检查 Wi‑Fi 或移动数据后重试。';
     if (rl) rl.style.display = '';
    }
   } catch (e2) {}

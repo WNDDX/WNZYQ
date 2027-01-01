@@ -1261,7 +1261,7 @@ var scopes = [];
 if (items.length) {
 if (p.catsScope !== 'all') {
 var cn = Array.isArray(p.catsScope) ? p.catsScope.length : 0;
-scopes.push('资源分类范围・' + (cn ? '仅 ' + cn + ' 个' : '无'));
+scopes.push('分类范围・' + (cn ? '仅 ' + cn + ' 个' : '无'));
 }
 if (Array.isArray(p.annScope)) scopes.push('公告范围・仅 ' + p.annScope.length + ' 条');
 if (p.codeScope === 'all' || p.codeScope === 'scoped') {
@@ -1533,12 +1533,12 @@ __bindRetry(body, function () { renderUsersList(); });
 });
 }
 var PM_GROUPS = [
-{ t: '资源管理', k: 'products', items: [['view', '查看资源'], ['add', '新增资源'], ['del', '删除资源'], ['edit', '编辑资源', [['price', '修改价格'], ['online', '上架・下架'], ['moveCat', '移动资源分类']]], ['restore', '恢复资源'], ['purge', '彻底删除'], ['code', '资源码与发码'], ['bind', '绑定设备']] },
-{ t: '资源分类', k: 'cats', items: [['view', '查看资源分类'], ['add', '新增资源分类'], ['del', '删除资源分类'], ['edit', '编辑资源分类', [['sort', '拖动排序']]]] },
+{ t: '资源管理', k: 'products', items: [['view', '查看资源'], ['add', '新增资源'], ['del', '删除资源'], ['edit', '编辑资源', [['price', '修改价格'], ['online', '上架・下架'], ['moveCat', '移动分类']]], ['restore', '恢复资源'], ['purge', '彻底删除'], ['code', '资源码与发码'], ['bind', '绑定设备']] },
+{ t: '分类', k: 'cats', items: [['view', '查看分类'], ['add', '新增分类'], ['del', '删除分类'], ['edit', '编辑分类', [['sort', '拖动排序']]]] },
 { t: '公告', k: 'ann', items: [['view', '查看公告'], ['add', '发布公告'], ['del', '删除公告'], ['edit', '编辑公告', [['hide', '显示与隐藏']]]] },
 { t: '批量操作', k: 'batch', items: [['import', '批量导入'], ['price', '批量修改价格'], ['online', '批量上架・下架'], ['del', '批量删除']] },
 { t: '数据统计', k: 'data', items: [['export', '导出数据'], ['stats', '查看总量', [['detail', '查看明细'], ['ip', '查看访客IP']]]] },
-{ t: '资源采集', k: 'external', items: [['view', '打开采集'], ['add', '添加采集源站'], ['edit', '编辑资源与采集源站'], ['del', '删除资源与采集源站'], ['fetch', '采集与上架'], ['probe', '试采地址'], ['platform', '平台设置']] },
+{ t: '资源采集', k: 'external', items: [['view', '打开采集'], ['add', '添加平台'], ['edit', '编辑资源与平台'], ['del', '删除资源与平台'], ['fetch', '采集与上架'], ['probe', '试采地址'], ['platform', '平台设置']] },
 { t: '账号管理', k: 'account', items: [['view', '查看账号'], ['add', '新增账号'], ['edit', '编辑账号与权限'], ['pwd', '重置密码'], ['status', '停用与启用'], ['sub', '管理下级账号'], ['del', '删除账号']] },
 { t: '系统维护', k: 'system', items: [['logs', '操作日志'], ['vitals', '性能实测'], ['err', '前端报错']] },
 { t: '备份与恢复', k: 'danger', items: [['recycle', '回收站点'], ['clear', '清空数据']] },
@@ -1839,7 +1839,7 @@ var mask = document.createElement('div');
 mask.className = 'modal-mask'; mask.id = 'recycleMask';
 mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="回收站点">' +
 (window.__frag ? window.__frag.modalHead('回收站点') : '<button class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16"><use href="#wn-ico-x"/></svg></button><h2 class="modal-title">回收站点</h2>') +
-'<div class="rc-tools"><label class="rc-all"><input type="checkbox" id="rcAll" aria-label="选择全部"> 选择全部</label><input class="input" id="rcQ" type="text" data-wn-search autocomplete="off" placeholder="搜索资源・资源分类・公告"></div>' +
+'<div class="rc-tools"><label class="rc-all"><input type="checkbox" id="rcAll" aria-label="选择全部"> 选择全部</label><input class="input" id="rcQ" type="text" data-wn-search autocomplete="off" placeholder="搜索资源・分类・公告"></div>' +
 '<div class="batch-bar" id="rcBar"><span class="batch-count-label">已选择 <b id="rcCount">0</b> 项</span>' +
 '<div class="batch-group"><button type="button" class="batch-btn" id="rcRestoreAll">恢复所选</button>' +
 '<button type="button" class="batch-btn danger" id="rcPurgeAll">彻底删除</button>' +
@@ -1875,7 +1875,7 @@ if (window.__setBatchDisabled) window.__setBatchDisabled(mask.querySelector('#rc
 function __rcApply(x) {
 var body = mask.querySelector('#rcBody'); if (!body) return;
 if (!x || !x.ok) { __rcFail(body, '操作异常'); return; }
-var _kindName = { product: '资源', category: '资源分类', ann: '公告', account: '账号' };
+var _kindName = { product: '资源', category: '分类', ann: '公告', account: '账号' };
 var _daysLeft = function (t) {
 var d = new Date(String(t || '').replace('T', ' ').replace('Z', '').replace(' ', 'T') + 'Z');
 if (isNaN(d.getTime())) return 99;
@@ -2087,9 +2087,9 @@ var line = [];
 var pfN = Number(st.platforms || 0);
 var autoOn = Number(st.autoOn || 0);
 var autoHide = Number(st.autoHide || 0);
-line.push(row('采集源站总数', pfN + ' 个'));
-line.push(row('自动采集源站', autoOn + ' 个'));
-line.push(row('自动隐藏源站', autoHide + ' 个'));
+line.push(row('平台总数', pfN + ' 个'));
+line.push(row('自动采集平台', autoOn + ' 个'));
+line.push(row('自动隐藏平台', autoHide + ' 个'));
 if (autoOn === 0) line.push(row('今日', '未开启'));
 else line.push(row('今日', st.todayDone ? '已采集' : '未采集', st.todayDone ? 'cs-ok' : ''));
 if (st.progress && st.progress.total) {
@@ -2103,11 +2103,11 @@ lastAt = isNaN(dT.getTime()) ? String(st.lastAutoAt).slice(0, 16) : window.bjFro
 }
 if (lastAt) line.push(row('上次自动采集', lastAt));
 if (st.last) {
-line.push(row('上次运行源站', (Number(st.last.platforms) || 0) + ' 个'));
+line.push(row('上次运行平台', (Number(st.last.platforms) || 0) + ' 个'));
 line.push(row('上次新增资源', (Number(st.last.added) || 0) + ' 个'));
 var fails = (st.last.fails instanceof Array) ? st.last.fails : [];
 line.push(row('上次失败数量', fails.length + ' 个'));
-if (fails.length) line.push(row('失败源站', fails.join('・')));
+if (fails.length) line.push(row('失败平台', fails.join('・')));
 }
 host.innerHTML = line.join('');
 };

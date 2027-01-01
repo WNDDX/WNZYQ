@@ -534,7 +534,7 @@ t.innerHTML = __o + __esc(p.title.slice(__i));
 } else t.textContent = p.title || '未命名';
 var s = document.createElement('div');
 s.className = 'p-sub';
-var _catTxt = String(catName[p.cid] || '').trim() || '无资源分类';
+var _catTxt = String(catName[p.cid] || '').trim() || '未分类';
 var _segs = [];
 if (_noCover) _segs.push({ cls: 'p-nocover', text: '无封面' });
 var _pHeat = Number(p && p.heat) || 0;
@@ -910,7 +910,7 @@ if (__inflight[action]) return; __inflight[action] = true;
 var __preSnapshot = JSON.stringify(state.products || []);
 if (action === 'clearSel') { state.prodSelected = {}; document.querySelectorAll('.row-check').forEach(function (cb) { cb.checked = false; }); var _sa = document.getElementById('selectAll'); if (_sa) _sa.checked = false; updateBatchBar(); __bDone(action); return; } var ids = Array.from(document.querySelectorAll('.row-check:checked')).map(function (cb) { return Number(cb.dataset.id); });
 if (ids.length === 0) { __bDone(action); return; }
-var actionNames = { online: '上架', offline: '下架', delete: '删除', changeCat: '修改资源分类', changePrice: '修改价格' };
+var actionNames = { online: '上架', offline: '下架', delete: '删除', changeCat: '修改分类', changePrice: '修改价格' };
 var msgs = {
 online: '共 ' + ids.length + ' 个资源・上架后重新显示',
 offline: '共 ' + ids.length + ' 个资源・下架后不再显示',
@@ -929,7 +929,7 @@ var newCid = Number(select.value);
 if (isNaN(newCid)) { toast('请先选择', 'error'); return; }
 document.getElementById('batchCatMask').classList.remove('open');
 var _catText = document.querySelector('#batchCatDisplay .cpd-text').textContent;
-showConfirm('修改资源分类', '共 ' + ids.length + ' 个资源・立即生效', function (closeConfirm) {
+showConfirm('修改分类', '共 ' + ids.length + ' 个资源・立即生效', function (closeConfirm) {
 api('admin/batch', { method: 'POST', body: JSON.stringify({ ids: ids, action: 'changeCat', cid: newCid }) }).then(function (res) {
 closeConfirm();
 if (res && res.ok) {

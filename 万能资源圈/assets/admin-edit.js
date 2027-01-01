@@ -436,7 +436,7 @@ var found = (state.categories || []).find(function (c) { return Number(c.id) ===
 var txtEl = displayEl.querySelector('.cpd-text');
 if (sel === 0 && (opts.showAll || opts.allowUncategorized)) { txtEl.textContent = opts.allLabel || '全部'; txtEl.classList.add('placeholder'); }
 else if (found) { txtEl.textContent = found.name; txtEl.classList.remove('placeholder'); }
-else { txtEl.textContent = opts.placeholder || '请选择资源分类'; txtEl.classList.add('placeholder'); }
+else { txtEl.textContent = opts.placeholder || '请选择分类'; txtEl.classList.add('placeholder'); }
 hiddenInput.value = sel || 0;
 }
 
@@ -910,12 +910,12 @@ fc,
 fp.querySelector('.cat-picker-display'),
 document.getElementById('filterCatPanel'),
 __sel,
-{ excludeZero: false, showAll: true, allLabel: '全部资源分类', }
+{ excludeZero: false, showAll: true, allLabel: '全部分类', }
 );
 
 if (__sel !== 0 && !fp.querySelector('.cp-item.selected')) {
 var __dtFix = fp.querySelector('.cat-picker-display .cpd-text');
-if (__dtFix && __dtFix.textContent !== '请选择资源分类') { __dtFix.textContent = '请选择资源分类'; __dtFix.classList.add('placeholder'); }
+if (__dtFix && __dtFix.textContent !== '请选择分类') { __dtFix.textContent = '请选择分类'; __dtFix.classList.add('placeholder'); }
 }
 
 if (__gone) {
@@ -1136,7 +1136,7 @@ variants: (state.variants || []).slice() });
 
 if (window.__btnIdle) window.__btnIdle(saveProductBtn); else saveProductBtn.disabled = false;
 
-if (failN) toast('保存成功・' + failN + ' 个资源类型失败', 'error');
+if (failN) toast('保存成功・' + failN + ' 个类型失败', 'error');
 toast('保存成功', 'success');
 setTimeout(function () { editMask.classList.remove('open'); try { if (window.__extAfterEditClose) window.__extAfterEditClose(); } catch (eRC) {} }, 400);
 if (isNewSave) { try { delete __editDrafts['new']; } catch (e) { if (window.__silent) window.__silent(e); } }
@@ -2752,7 +2752,7 @@ if (!d.hasAttribute('aria-expanded')) d.setAttribute('aria-expanded', 'false');
 document.querySelectorAll('.cat-picker-panel').forEach(function (p) {
 
 __panelRole(p);
-if (!p.hasAttribute('aria-label')) p.setAttribute('aria-label', '选择资源分类');
+if (!p.hasAttribute('aria-label')) p.setAttribute('aria-label', '选择分类');
 });
 document.querySelectorAll('.cat-picker-panel .cp-children').forEach(function (g) {
 if (!g.hasAttribute('role')) g.setAttribute('role', 'group');

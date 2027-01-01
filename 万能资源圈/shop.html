@@ -89,7 +89,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <header class="topbar">
  <div class="topbar-inner">
  <div class="shop-brand">
- <a class="shop-logo-link" href="admin" aria-label="进入后台" title="进入后台" onclick="event.preventDefault();window.jumpAvatar(this)">
+ <a class="shop-logo-link" href="admin" aria-label="进入管理页" title="进入管理页" onclick="event.preventDefault();window.jumpAvatar(this)">
  <img class="shop-logo" id="shopLogo" src="/api/brand-icon?img=1" alt="Logo" decoding="async" style="opacity:0" onload="var _i=this,_p=this.parentNode,_s=function(){_i.style.opacity='1';_p.style.background='#e2e5e9';_p.style.opacity='1';if(_p&&!_p.classList.contains('logo-enter'))_p.classList.add('logo-enter');};if(_i.decode){_i.decode().then(_s,function(){_s();});}else{_s();}" onerror="window.__logoFail&&window.__logoFail(this)" />
  </a>
  <h1 class="shop-name" id="shopName" data-brand-title="资源">万能资源圈・资源</h1><!-- v633：原来是 div+role=heading 假装 h1（读屏等价、SEO 弱），换成真 h1；.shop-name 自带完整样式 + 全局 * 已清零 margin，视觉零变化；v7.18：补 data-brand-title="资源" 纳入 __applyBrand 统一写「品牌名・资源」 -->
@@ -141,7 +141,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
 
  <!-- ============ 分类栏（一级） ============ -->
  <div class="category-bar-wrap">
- <nav class="category-bar" id="categoryBar" aria-label="资源分类">
+ <nav class="category-bar" id="categoryBar" aria-label="分类">
  <!-- v380 条12：首屏占位——JS 数据未就绪时先铺 4 个分类胶囊占位，
  数据到达后由 renderCategories() 整体替换（与骨架卡同款思路，不再是空白一条） -->
  <div class="category-tag cat-ph" aria-hidden="true"></div>
@@ -173,7 +173,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
 
  <!-- ============ 二级分类栏（选中一级分类且有子分类时显示） ============ -->
  <div class="sub-category-bar-wrap" id="subCatWrap" style="display:none;">
- <nav class="sub-category-bar" id="subCategoryBar" aria-label="子资源分类"></nav>
+ <nav class="sub-category-bar" id="subCategoryBar" aria-label="子分类"></nav>
  <button class="sub-cat-toggle" id="subCatToggle" title="展开收起" aria-label="展开收起">
  <svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
  </button>

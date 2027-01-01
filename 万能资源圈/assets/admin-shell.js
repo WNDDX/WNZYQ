@@ -1432,17 +1432,17 @@ window.__denyMsg = '该功能未开放';
 window.__permLabel = {
 'products.view': '查看资源', 'products.add': '新增资源', 'products.edit': '编辑资源',
 'products.price': '修改价格', 'products.online': '上架・下架', 'products.del': '删除资源',
-'products.restore': '恢复资源', 'products.purge': '彻底删除', 'products.moveCat': '移动资源分类',
+'products.restore': '恢复资源', 'products.purge': '彻底删除', 'products.moveCat': '移动分类',
 
 'products.code': '资源码与发码', 'products.bind': '绑定设备', 'cats.sort': '拖动排序',
 'external.probe': '试采地址', 'external.platform': '平台设置',
-'cats.view': '查看资源分类', 'cats.add': '新增资源分类', 'cats.edit': '编辑资源分类', 'cats.del': '删除资源分类',
+'cats.view': '查看分类', 'cats.add': '新增分类', 'cats.edit': '编辑分类', 'cats.del': '删除分类',
 'ann.view': '查看公告', 'ann.add': '新增公告', 'ann.edit': '编辑公告', 'ann.del': '删除公告',
 'batch.import': '批量导入', 'batch.price': '批量修改价格', 'batch.online': '批量上架・下架', 'batch.del': '批量删除',
 'data.stats': '查看统计', 'data.detail': '查看明细', 'data.ip': '查看访客 IP', 'data.export': '导出数据',
 'info.view': '查看联系方式', 'users': '账号管理',
-'external.view': '打开采集', 'external.add': '添加采集源站', 'external.edit': '编辑资源与采集源站',
-'external.del': '删除资源与采集源站', 'external.fetch': '采集与上架', 'external.export': '导出采集',
+'external.view': '打开采集', 'external.add': '添加平台', 'external.edit': '编辑资源与平台',
+'external.del': '删除资源与平台', 'external.fetch': '采集与上架', 'external.export': '导出采集',
 'external.probe': '试采地址', 'external.platform': '平台设置',
 
 'account.view': '查看下级账号', 'account.add': '新增下级账号', 'account.edit': '修改下级权限',
@@ -1731,7 +1731,7 @@ if (!lv2.checked) { lv2.checked = true; try { lv2.dispatchEvent(new Event('chang
 var hv = document.getElementById('catParentValue');
 var disp = document.querySelector('#catParentDisplay .cpd-text');
 if (hv) { hv.value = String(cid); try { hv.dispatchEvent(new Event('change', { bubbles: true })); } catch (e2) {} }
-if (disp) disp.textContent = name || ('资源分类#' + cid);
+if (disp) disp.textContent = name || ('分类#' + cid);
 
 var sortEl = document.getElementById('catSort');
 if (sortEl && (sortEl.value === '' || sortEl.value === '0')) {
@@ -2171,14 +2171,14 @@ return null;
 }
 return [
 
-{ label: '编辑资源分类', need: 'cats.edit', fn: function () {
+{ label: '编辑分类', need: 'cats.edit', fn: function () {
 var b = row.querySelector('.row-btn:not(.danger):not(.status-btn)');
 if (b) { b.click(); return; }
 tk('操作异常', 'info');
 } },
 { label: '新增子类', need: 'cats.add', fn: function () { addSubCategory(cid, name, pid); } },
 
-{ label: hiddenNow ? '显示资源分类' : '隐藏资源分类', need: 'cats.edit', fn: function () {
+{ label: hiddenNow ? '显示分类' : '隐藏分类', need: 'cats.edit', fn: function () {
 var b = row.querySelector('.status-btn');
 if (!b) { tk('操作异常', 'info'); return; }
 if (!cid) { tk('操作受限', 'info'); return; }
@@ -2206,7 +2206,7 @@ cp(location.origin + '/shop?cid=' + cid, '复制成功');
 { sep: true },
 
 
-{ label: '删除资源分类', danger: true, need: 'cats.del', fn: function () {
+{ label: '删除分类', danger: true, need: 'cats.del', fn: function () {
 
 if (!cid) { tk('操作受限', 'info'); return; }
 var b = row.querySelector('.row-btn.danger');
@@ -2996,7 +2996,7 @@ if (m) time = m[0].replace('T', ' ');
 var kind = String(row.getAttribute('data-kind') || '').trim();
 if (!kind) { var kb = row.querySelector('[data-rc][data-kind]'); kind = kb ? String(kb.getAttribute('data-kind') || '').trim() : ''; }
 if (!kind) kind = 'product';
-var RESTORE_TXT = { product: '恢复资源', category: '恢复资源分类', ann: '恢复公告', account: '恢复账号' };
+var RESTORE_TXT = { product: '恢复资源', category: '恢复分类', ann: '恢复公告', account: '恢复账号' };
 function needOf(op) {
 if (kind === 'account') return 'account.del';
 if (kind === 'ann') return 'ann.del';
@@ -3127,7 +3127,7 @@ cm.bind(document, '.variant-item', function (row) {
 var nameEl = row.querySelector('.v-name');
 var name = nameEl ? String(nameEl.textContent || '').trim() : '';
 return [
-{ label: '编辑资源类型', fn: function () {
+{ label: '编辑类型', fn: function () {
 var b = row.querySelector('.v-edit-btn');
 if (b) { b.click(); return; }
 tk('操作异常', 'info');
@@ -3144,7 +3144,7 @@ cp(name, '复制成功');
 } },
 { sep: true },
 
-{ label: '删除资源类型', danger: true, fn: function () {
+{ label: '删除类型', danger: true, fn: function () {
 var b = row.querySelector('.v-del-btn') || row.querySelector('.row-btn.danger');
 if (b) { b.click(); return; }
 tk('操作异常', 'info');

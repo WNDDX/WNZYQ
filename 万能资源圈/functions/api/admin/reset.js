@@ -75,7 +75,7 @@ export async function onRequestPost(context) {
        审计日志是"谁在什么时候干了什么"的唯一记录，清掉它本身就该被记录、而不是被删除。
        本函数末尾的 audit() 仍会写一条「清空测试数据」，留痕链路完整。 */
     const TABLES = [
-      ['product_variants', '资源类型'],
+      ['product_variants', '类型'],
       ['products', '资源'],
       ['categories', '分类'],
       ['stats', '访问统计'],

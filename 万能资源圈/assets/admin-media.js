@@ -2753,11 +2753,11 @@ openVariantEdit(null);
 });
 
 function openVariantEdit(v) {
-if (variantDraftPending && variantDraftFor === (v ? v.id : null)) { variantDraftPending = false; variantModalTitle.textContent = v ? '编辑资源类型' : '新增资源类型'; variantMask.classList.add('open'); if (window.__modalScroll) __modalScroll.open(variantMask, v ? v.id : 'new'); return; }
+if (variantDraftPending && variantDraftFor === (v ? v.id : null)) { variantDraftPending = false; variantModalTitle.textContent = v ? '编辑类型' : '新增类型'; variantMask.classList.add('open'); if (window.__modalScroll) __modalScroll.open(variantMask, v ? v.id : 'new'); return; }
 state.editingVariantId = v ? v.id : null;
 variantDraftFor = v ? v.id : null;
 state._editVariantIdx = v ? state.variants.indexOf(v) : -1;
-variantModalTitle.textContent = v ? '编辑资源类型' : '新增资源类型';
+variantModalTitle.textContent = v ? '编辑类型' : '新增类型';
 var _vd = null;
 try { _vd = JSON.parse(localStorage.getItem('wnzyq_variant_draft') || 'null'); if (_vd && _vd.type === 'variant') localStorage.removeItem('wnzyq_variant_draft'); } catch (e) { if (window.__silent) window.__silent(e); }
 if (_vd && _vd.type === 'variant' && _vd.id === (v ? v.id : null)) {

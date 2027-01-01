@@ -2116,7 +2116,7 @@ var _vN = (p.variants || []).length;
 var _cName = '';
 try { (DATA.categories || []).forEach(function (c) { if (Number(c.id) === Number(p.cid)) _cName = c.name || ''; }); } catch (eC) {}
 var _metaParts = [];
-if (_vN > 0) _metaParts.push(_vN + ' 个资源类型');
+if (_vN > 0) _metaParts.push(_vN + ' 个类型');
 if (_cName) _metaParts.push(_cName);
 _meta.textContent = _metaParts.join('・');
 body.appendChild(_meta);
@@ -4029,7 +4029,7 @@ variants.forEach(function (v, di) { if (v.id === __codeDraft.vid) __draftIdx = d
 variants.forEach(function (v, idx) {
 var tab = document.createElement('div');
 tab.className = 'variant-tab' + (idx === __draftIdx ? ' active' : '');
-tab.textContent = v.name || '资源类型' + (idx + 1);
+tab.textContent = v.name || '类型' + (idx + 1);
 if (v.name) tab.title = v.name;
 tab.addEventListener('click', function () {
 if (__variantTransitioning) return;
@@ -7246,7 +7246,7 @@ var j = res && res.body;
 if (!res || !res.ok || !j || !j.ok || !Array.isArray(j.list)) { fail('导出失败'); return; }
 var list = j.list;
 if (!list.length) { if (window.showToast) window.showToast('暂无内容', 'info'); return; }
-var rows = [['标题', '价格', '资源分类', '状态', '链接']];
+var rows = [['标题', '价格', '分类', '状态', '链接']];
 list.forEach(function (p) {
 var online = (p && p.is_online !== undefined) ? (Number(p.is_online) === 1 && Number(p.is_hidden) !== 1) : true;
 rows.push([
@@ -7752,7 +7752,7 @@ var cid = Number((live && live.cid) || it.cid || 0);
 return '<div class="cmp-col">'
 + '<div class="cmp-t">' + __ctxEsc(title) + '</div>'
 + (price > 0 ? ('<div class="cmp-r"><span>价格</span><b>' + __ctxEsc(window.__priceText ? window.__priceText(price) : '') + '</b></div>') : '')
-+ '<div class="cmp-r"><span>资源分类</span><b>' + __ctxEsc(__ctxCatName(cid)) + '</b></div>'
++ '<div class="cmp-r"><span>分类</span><b>' + __ctxEsc(__ctxCatName(cid)) + '</b></div>'
 + '<button type="button" class="btn-ghost cmp-del" data-cmp-del="' + Number(it.id) + '">移出对比</button>'
 + '</div>';
 }).join('');
@@ -7936,7 +7936,7 @@ if (!cats[ck]) { cats[ck] = 1; m++; }
 var t = Number(it.at) || 0;
 if (t > 0) { if (!min || t < min) min = t; if (t > max) max = t; }
 }
-__ctxToast2('共 ' + n + ' 条 ・ ' + m + ' 个资源分类 ・ 最早 ' + __ctxYmd(min) + ' ・ 最新 ' + __ctxYmd(max), 'info');
+__ctxToast2('共 ' + n + ' 条 ・ ' + m + ' 个分类 ・ 最早 ' + __ctxYmd(min) + ' ・ 最新 ' + __ctxYmd(max), 'info');
 }
 window.__ctxFavStat = __ctxFavStat;
 function __ctxFavRegroup(boxId) {
@@ -8048,7 +8048,7 @@ function __ctxFavSource(itemId, boxId) {
 var hit = __ctxFavFindItem(itemId, boxId);
 var __pl = __ctxLiveProduct(itemId) || (typeof __favLiveOf === 'function' ? __favLiveOf(itemId) : null);
 var cid = Number((__pl && __pl.cid) || (hit && hit.item && hit.item.cid) || 0);
-__ctxToast2('资源分类 ' + __ctxCatName(cid), 'info');
+__ctxToast2('分类 ' + __ctxCatName(cid), 'info');
 }
 window.__ctxFavSource = __ctxFavSource;
 function __ctxExclIdsOf(cid) {
@@ -8095,7 +8095,7 @@ __exBarEl = document.createElement('div');
 __exBarEl.id = 'exBar';
 __exBarEl.className = 'batch-bar sim-bar ex-bar';
 __exBarEl.setAttribute('role', 'toolbar');
-__exBarEl.setAttribute('aria-label', '资源分类排除');
+__exBarEl.setAttribute('aria-label', '分类排除');
 __exBarEl.innerHTML = '<span class="batch-num">已排除 0 类</span>'
 + '<button type="button" class="batch-btn is-ghost" data-ex-clear>恢复排除</button>';
 __exBarEl.addEventListener('click', function (e) {

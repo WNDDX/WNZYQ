@@ -255,17 +255,17 @@ m.innerHTML = '<div class="modal-box extc-box" role="dialog" aria-modal="true">'
 '<h2 class="modal-title">资源采集</h2>' +
 '<div class="extc-bar">' +
 '<select id="extcPf" class="extc-sel-input"></select>' +
-'<button type="button" class="btn-blue btn-inline" id="extcOpenPf" title="打开采集源站">打开采集源站</button>' +
+'<button type="button" class="btn-blue btn-inline" id="extcOpenPf" title="打开平台">打开平台</button>' +
 '<button type="button" class="btn-blue btn-inline" id="extcRun" title="采集">采集</button>' +
 '<button type="button" class="btn-blue btn-inline" id="extcPaste" title="粘贴">粘贴</button>' +
 '<span class="extc-hint" id="extcHint"></span>' +
 '</div>' +
 '<div class="extc-tabs">' +
 '<button type="button" class="extc-tab on" data-tab="goods">采集到的资源 <i id="extcNGoods">0</i></button>' +
-'<button type="button" class="extc-tab" data-tab="pf">采集源站台账 <i id="extcNPf">0</i></button>' +
+'<button type="button" class="extc-tab" data-tab="pf">平台台账 <i id="extcNPf">0</i></button>' +
 '<button type="button" class="extc-tab" data-tab="runs">采集记录 <i id="extcNRuns2">0</i></button>' +
 '<button type="button" class="row-btn extc-addpf" id="extcCronHelp" title="采集说明">采集说明</button>' +
-'<button type="button" class="row-btn extc-addpf" id="extcAddPf" title="添加采集源站">添加采集源站</button>' +
+'<button type="button" class="row-btn extc-addpf" id="extcAddPf" title="添加平台">添加平台</button>' +
 '</div>' +
 '<div class="batch-bar extc-batch" id="extcBatch"></div>' +
 '<div class="extc-body" id="extcBody">' + phSkel(6) + '</div>' +
@@ -350,7 +350,7 @@ S.pfFail = !okPf; S.goodsFail = !okGoods;
 if (okPf) {
 S.platforms = r[0].platforms || [];
 S.me = r[0].me || null;
-if (!S.platforms.length) S.hint = '请先添加采集源站';
+if (!S.platforms.length) S.hint = '请先添加平台';
 else if (S.curPf && !S.platforms.some(function (p) { return Number(p.id) === Number(S.curPf); })) S.curPf = 0;
 }
 if (okGoods) applyGoods(r[1]);
@@ -374,7 +374,7 @@ if (!S.mask) return;
 var m = S.mask;
 var pfSel = m.querySelector('#extcPf');
 if (pfSel) {
-pfSel.innerHTML = '<option value="0">全部采集源站</option>' + S.platforms.map(function (p) {
+pfSel.innerHTML = '<option value="0">全部平台</option>' + S.platforms.map(function (p) {
 return '<option value="' + p.id + '">' + esc(p.name) + '</option>';
 }).join('');
 pfSel.value = String(S.curPf);
@@ -389,7 +389,7 @@ if (lab) lab.textContent = label + ' ' + n;
 else btn.textContent = label + ' ' + n;
 };
 __setTab('goods', '采集到的资源', totalShown());
-__setTab('pf', '采集源站台账', S.platforms.length);
+__setTab('pf', '平台台账', S.platforms.length);
 __setTab('runs', '采集记录', S.runs.length);
 var nR = m.querySelector('#extcNRuns'); if (nR) nR.textContent = S.runs.length;
 var hint = m.querySelector('#extcHint');
@@ -492,7 +492,7 @@ var pfNote = cur && cur.note
 + '</div>'
 : '';
 var head = '<div class="extc-tools">' +
-'<input id="extcQ" class="input extc-search" type="text" data-wn-search autocomplete="off" placeholder="搜索标题・采集源站・链接" value="' + esc(S.q) + '">' +
+'<input id="extcQ" class="input extc-search" type="text" data-wn-search autocomplete="off" placeholder="搜索标题・平台・链接" value="' + esc(S.q) + '">' +
 '<select id="extcSt" class="extc-sel-input">' +
 '<option value="">全部状态</option>' +
 '<option value="new"' + (S.status === 'new' ? ' selected' : '') + '>未上架</option>' +
@@ -523,7 +523,7 @@ return '<div class="extc-card' + (on ? ' on' : '') + (used ? ' is-used' : '') + 
 (Number(g.missing || 0) >= 1
 ? '<div class="extc-gone" title="' + esc('源站已下架' + (Number(g.auto_hidden) ? '・已自动隐藏' : '')) + '">源站已下架' + (Number(g.auto_hidden) ? '・已自动隐藏' : '') + '</div>'
 : '') +
-'<div class="extc-m" title="' + esc(g.platform || '未归采集源站') + '">' + esc(g.platform || '未归采集源站') + '</div>' +
+'<div class="extc-m" title="' + esc(g.platform || '未归平台') + '">' + esc(g.platform || '未归平台') + '</div>' +
 '<div class="extc-ops">' +
 (used ? '' : '<button type="button" class="row-btn primary" data-act="use">上架</button>') +
 '<button type="button" class="row-btn" data-act="edit">编辑</button>' +
@@ -624,7 +624,7 @@ if (act === 'edit') { editForm(id); return; }
 if (act === 'see') { seeForm(id); return; }
 if (act === 'del') {
 if (!window.showConfirm) { toast(window.T('needRefresh'), 'error'); return; }
-window.showConfirm('删除资源', '删除后不影响采集源站', function (done) {
+window.showConfirm('删除资源', '删除后不影响平台', function (done) {
 done();
 api('admin/external', { method: 'POST', body: { op: 'goods.del', id: id } }).then(function (r) {
 if (r && r.ok) { delete S.sel[id]; loadGoods(); }
@@ -637,7 +637,7 @@ if (act === 'delbatch') {
 var ids = selIds();
 if (!ids.length) { toast('请先选择', 'info'); return; }
 if (!window.showConfirm) { toast(window.T('needRefresh'), 'error'); return; }
-window.showConfirm('批量删除', '共 ' + ids.length + ' 条・删除后不影响采集源站', function (done) {
+window.showConfirm('批量删除', '共 ' + ids.length + ' 条・删除后不影响平台', function (done) {
 done();
 Promise.all(ids.map(function (x) { return api('admin/external', { method: 'POST', body: { op: 'goods.del', id: x } }); })).then(function (reses) {
 var savedSel = S.sel;
@@ -696,7 +696,7 @@ runCollect();
 platformForm(p);
 } else {
 if (!window.showConfirm) { toast(window.T('needRefresh'), 'error'); return; }
-window.showConfirm('删除采集源站', '资源转为未归采集源站・不会丢失', function (done) {
+window.showConfirm('删除平台', '资源转为未归平台・不会丢失', function (done) {
 done();
 api('admin/external', { method: 'POST', body: { op: 'platform.del', id: p.id } }).then(function (r) {
 if (r && r.ok) {
@@ -753,7 +753,7 @@ function runCollect() {
 if (S.busy) return;
 if (!S.curPf) return collectAll();
 var p = S.platforms.filter(function (x) { return Number(x.id) === Number(S.curPf); })[0];
-if (!p) { toast('请先选择采集源站', 'error'); return; }
+if (!p) { toast('请先选择平台', 'error'); return; }
 if (!p.mall_url) { toast('请先填写商城地址', 'error'); return; }
 S.busy = true; S.hint = '正在采集'; render();
 var __t0 = Date.now();
@@ -794,7 +794,7 @@ render();
 }
 function collectAll() {
 var list = S.platforms.filter(function (x) { return String(x.mall_url || '').trim(); });
-if (!list.length) { toast('请先添加采集源站', 'error'); return; }
+if (!list.length) { toast('请先添加平台', 'error'); return; }
 S.busy = true;
 var btn = S.mask && S.mask.querySelector('#extcRun');
 if (btn) { if (window.__btnBusy) window.__btnBusy(btn); }
@@ -831,7 +831,7 @@ step();
 }
 function openPlatform() {
 var p = S.platforms.filter(function (x) { return Number(x.id) === Number(S.curPf); })[0];
-if (!p) { toast('请先选择采集源站', 'error'); return; }
+if (!p) { toast('请先选择平台', 'error'); return; }
 var u = p.login_url || p.mall_url;
 if (!u) { toast('请先填写地址', 'error'); return; }
 window.open(u, '_blank', 'noopener');
@@ -900,7 +900,7 @@ if (g) useGoods(Number(g.id));
 }
 function pasteForm() {
 var pid = Number(S.curPf) || (S.platforms[0] ? Number(S.platforms[0].id) : 0);
-var pfOpts = '<option value="0">未归采集源站</option>' + S.platforms.map(function (p) {
+var pfOpts = '<option value="0">未归平台</option>' + S.platforms.map(function (p) {
 return '<option value="' + p.id + '"' + (Number(p.id) === pid ? ' selected' : '') + '>' + esc(p.name) + '</option>';
 }).join('');
 var m = mkModal('extcPasteMask', '粘贴资源', '',
@@ -908,7 +908,7 @@ var m = mkModal('extcPasteMask', '粘贴资源', '',
 '<button type="button" class="extc-subtab on" data-ptab="link">粘贴链接</button>' +
 '<button type="button" class="extc-subtab" data-ptab="rich">粘贴内容</button>' +
 '</div>' +
-'<label>所属采集源站</label><select class="input" id="paPf">' + pfOpts + '</select>' +
+'<label>所属平台</label><select class="input" id="paPf">' + pfOpts + '</select>' +
 '<div id="paLinkBox">' +
 '<label>资源页地址</label>' +
 '<input class="input" id="paUrl" placeholder="https://">' +
@@ -940,7 +940,7 @@ return cand && cand.indexOf(host) >= 0;
 })[0];
 if (hit) {
 m.querySelector('#paPf').value = String(hit.id);
-m.querySelector('#paTip').textContent = '已自动归到采集源站';
+m.querySelector('#paTip').textContent = '已自动归到平台';
 }
 });
 m.querySelector('#paRich').addEventListener('paste', function (ev) {
@@ -1046,7 +1046,7 @@ var _missN = Number(g.missing || 0);
 var _badge = _missN >= 1
 ? '<span class="extc-badge bad">源站已下架' + (Number(g.auto_hidden) ? '・已自动隐藏' : '') + '</span>'
 : (g.status === 'used' ? '<span class="extc-badge ok">已上架</span>' : '<span class="extc-badge">未上架</span>');
-var _meta = [esc(g.platform || '未归采集源站'), g.collected_at ? ('采集于 ' + esc(String(g.collected_at))) : ''].filter(Boolean).join('・');
+var _meta = [esc(g.platform || '未归平台'), g.collected_at ? ('采集于 ' + esc(String(g.collected_at))) : ''].filter(Boolean).join('・');
 var NAMES = { price: '价格', pid: '源站编号', k: '店铺参数', title: '原标题', shop: '店铺名', uid: '分销号' };
 var _kvHtml = _kv.map(function (k) {
 return '<div class="extc-kv-row"><span class="extc-kv-k">' + esc(NAMES[k] || k) + '</span><span class="extc-kv-v">' + esc(String(_ex[k]).slice(0, 400)) + '</span></div>';
@@ -1191,8 +1191,8 @@ toast(window.T('saved'), 'success'); closeM(m); render();
 }
 function platformForm(p) {
 var isEdit = !!(p && p.id);
-var m = mkModal('extcPfMask', isEdit ? '编辑采集源站' : '添加采集源站', '',
-'<label>采集源站名称</label><input class="input" id="epName" maxlength="40" value="' + esc(isEdit ? p.name : '') + '">' +
+var m = mkModal('extcPfMask', isEdit ? '编辑平台' : '添加平台', '',
+'<label>平台名称</label><input class="input" id="epName" maxlength="40" value="' + esc(isEdit ? p.name : '') + '">' +
 '<label>商城地址</label><input class="input" id="epMall" maxlength="600" value="' + esc(isEdit ? (p.mall_url || '') : '') + '">' +
 '<div class="extc-probe-row"><button type="button" class="row-btn" id="epProbe">试采地址</button><span class="extc-probe-tip" id="epProbeTip"></span></div>' +
 '<label>登录地址</label><input class="input" id="epAdmin" maxlength="600" value="' + esc(isEdit ? (p.login_url || '') : '') + '">' +
@@ -1394,9 +1394,9 @@ cm.bind(document, '.extc-prow', function (row) {
 if (typeof window.__ctxBuild !== 'function') return [];
 return window.__ctxBuild([
 [
-{ label: '编辑采集源站', need: 'external.platform', fn: function () { clickAct(row, 'editpf'); } },
+{ label: '编辑平台', need: 'external.platform', fn: function () { clickAct(row, 'editpf'); } },
 { label: '采集一次', need: 'external.fetch', fn: function () { clickAct(row, 'runpf'); } },
-{ label: '打开采集源站', fn: function () { clickAct(row, 'gopf'); } }
+{ label: '打开平台', fn: function () { clickAct(row, 'gopf'); } }
 ],
 [
 { label: '复制名称', fn: function () {
@@ -1419,7 +1419,7 @@ copyText(u, '复制成功', '请先填写商城地址');
 } }
 ],
 [
-{ label: '删除采集源站', danger: true, need: 'external.platform', fn: function () { clickAct(row, 'delpf'); } }
+{ label: '删除平台', danger: true, need: 'external.platform', fn: function () { clickAct(row, 'delpf'); } }
 ]
 ]);
 }, 10);

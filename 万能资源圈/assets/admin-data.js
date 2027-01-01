@@ -1600,7 +1600,7 @@ if (Number(c.id) !== 0) {
 if (String(c.name || '').trim() !== '全部') { var cb = document.createElement('input');
 cb.type = 'checkbox';
 cb.className = 'cat-check';
-cb.setAttribute('aria-label', '选择资源分类・' + String(c.name || ''));
+cb.setAttribute('aria-label', '选择分类・' + String(c.name || ''));
 cb.dataset.id = c.id;
 cb.style.cssText = 'width:20px;height:20px;cursor:pointer;flex-shrink:0;accent-color:var(--blue1);';
 cb.checked = !!state.catSelected[c.id]; cb.addEventListener('change', function () { state.catSelected[c.id] = this.checked; updateCatBatchBar(); __catSelSave(); });
@@ -1916,10 +1916,10 @@ __after7();
 function openCatEdit(c) {
 
 try { var _ok = document.getElementById('catOk'); if (_ok) { if (window.__btnIdle) window.__btnIdle(_ok); _ok.disabled = false; _ok.style.opacity = ''; } } catch (e0) {}
-if (catDraftPending && catDraftFor === (c ? c.id : null)) { catDraftPending = false; catModalTitle.textContent = c ? '编辑资源分类' : '新增资源分类'; catMask.classList.add('open'); if (window.__modalScroll) __modalScroll.open(catMask, c ? c.id : 'new'); return; }
+if (catDraftPending && catDraftFor === (c ? c.id : null)) { catDraftPending = false; catModalTitle.textContent = c ? '编辑分类' : '新增分类'; catMask.classList.add('open'); if (window.__modalScroll) __modalScroll.open(catMask, c ? c.id : 'new'); return; }
 state.catEditingId = c ? c.id : null;
 catDraftFor = c ? c.id : null;
-catModalTitle.textContent = c ? '编辑资源分类' : '新增资源分类';
+catModalTitle.textContent = c ? '编辑分类' : '新增分类';
 catName.value = c ? (c.name || '') : '';
 catSort.value = c ? (c.sort || 0) : 0;
 catHidden.checked = c ? !!c.is_hidden : false;
@@ -2532,7 +2532,7 @@ variants.forEach(function (v, i) {
 var t = document.createElement('button');
 t.type = 'button';
 t.className = 'variant-tab' + (i === 0 ? ' active' : '');
-t.textContent = v.name || ('资源类型' + (i + 1));
+t.textContent = v.name || ('类型' + (i + 1));
 if (v.name) t.title = v.name;
 t.addEventListener('click', function () {
 previewCurVariant = i;
@@ -2649,11 +2649,11 @@ busy: '.modal-mask.open, .kf-mask.open, .share-mask.open, .ann-mask.open',
 cmds: function () {
 var c = [
 { lab: '资源管理', tag: '页面', kw: '资源管理 资源 列表 products', run: function () { switchTab('products'); } },
-{ lab: '资源分类', tag: '页面', kw: '分类管理 分类 categories', run: function () { switchTab('categories'); } },
+{ lab: '分类管理', tag: '页面', kw: '分类管理 分类 categories', run: function () { switchTab('categories'); } },
 { lab: '数据统计', tag: '页面', kw: '数据统计 统计 数据 stats', run: function () { switchTab('stats'); } },
 { lab: '平台设置', tag: '页面', kw: '平台设置 设置 settings', run: function () { switchTab('settings'); } },
 { lab: '新增资源', tag: '操作', kw: '新增资源 新建 添加资源 add', run: function () { document.getElementById('addProductBtn').click(); } },
-{ lab: '新增资源分类', tag: '操作', kw: '新增分类 新建分类 add', run: function () { document.getElementById('addCatBtn').click(); } },
+{ lab: '新增分类', tag: '操作', kw: '新增分类 新建分类 add', run: function () { document.getElementById('addCatBtn').click(); } },
 { lab: '设置信息', tag: '操作', kw: '设置信息 客服 群聊 公众号讯 二维码 链接 contact', run: function () { var b = document.getElementById('openInfoBtn'); if (b) b.click(); } },
 { lab: '设置公告', tag: '操作', kw: '设置公告 公告 ann', run: function () { document.getElementById('openAnnBtn').click(); } },
 { lab: '新增公告', tag: '操作', kw: '新增公告项 公告 add', run: function () { var a=document.getElementById('openAnnBtn'); if(a)a.click(); setTimeout(function(){ var b=document.getElementById('addAnnBtn'); if(b)b.click(); }, 450); } },
@@ -2777,10 +2777,10 @@ function __catNameOf(cid) {
 try {
 var list = state.categories || [];
 for (var i = 0; i < list.length; i++) {
-if (Number(list[i].id) === Number(cid)) return String(list[i].name || '').trim() || '无资源分类';
+if (Number(list[i].id) === Number(cid)) return String(list[i].name || '').trim() || '未分类';
 }
 } catch (e) { if (window.__silent) window.__silent(e); }
-return '无资源分类';
+return '未分类';
 }
 function __isOnline(p) { return !!(p && p.is_online && !p.is_hidden); }
 

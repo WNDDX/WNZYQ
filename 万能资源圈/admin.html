@@ -4,7 +4,7 @@
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
  <title>万能资源圈・管理</title>
- <meta name="description" content="万能资源圈管理页，资源管理、资源分类、数据统计。">
+ <meta name="description" content="万能资源圈管理页，资源管理、分类管理、数据统计。">
  <!-- v295（用户 10-04 02:52）：分享 meta 补齐——与资源页统一描述+logo -->
  <meta property="og:title" content="万能资源圈・管理">
  <meta property="og:description" content="优质资源聚合平台">
@@ -108,7 +108,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <!-- ============ 登录视图 ============ -->
  <div id="loginView" class="login-view">
  <div class="login-card">
- <a class="login-logo-link" href="shop" title="回到资源首页" onclick="event.preventDefault();window.jumpAvatar(this)">
+ <a class="login-logo-link" href="shop" title="进入资源页" aria-label="进入资源页" onclick="event.preventDefault();window.jumpAvatar(this)">
  <div class="login-logo">
  <img data-brand-logo src="/api/brand-icon?img=1" alt="" decoding="async" style="opacity:0" onload="var _i=this,_p=this.parentNode,_s=function(){_i.style.opacity='1';_p.style.opacity='1';if(_p&&!_p.classList.contains('logo-enter'))_p.classList.add('logo-enter');};if(_i.decode){_i.decode().then(_s,function(){_s();});}else{_s();}" onerror='this.parentNode.style.opacity="1";this.onerror=null;this.classList&&this.classList.add("media-fail");this.src=(window.WN_MEDIA_FALLBACK||"")' />
  </div>
@@ -133,14 +133,14 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <header class="topbar">
  <div class="topbar-inner">
  <div class="topbar-brand">
- <a class="topbar-logo-link" href="shop" title="回到资源首页" onclick="event.preventDefault();window.jumpAvatar(this)">
+ <a class="topbar-logo-link" href="shop" title="进入资源页" aria-label="进入资源页" onclick="event.preventDefault();window.jumpAvatar(this)">
  <img class="topbar-logo" data-brand-logo src="/api/brand-icon?img=1" alt="" decoding="async" style="opacity:0" onload="var _i=this,_p=this.parentNode,_s=function(){_i.style.opacity='1';_p.style.opacity='1';if(_p&&!_p.classList.contains('logo-enter'))_p.classList.add('logo-enter');};if(_i.decode){_i.decode().then(_s,function(){_s();});}else{_s();}" onerror='this.parentNode.style.opacity="1";this.style.opacity="1";this.onerror=null;this.classList&&this.classList.add("media-fail");this.src=(window.WN_MEDIA_FALLBACK||"")' />
  </a>
  <span data-brand-title="管理">万能资源圈・管理</span>
  </div>
  <div class="tabs" role="tablist" aria-label="管理页功能区">
  <button class="tab active" data-tab="products" role="tab" aria-selected="true" aria-label="资源管理" data-short="资源">资源管理</button>
- <button class="tab" data-tab="categories" role="tab" aria-selected="false" aria-label="资源分类" data-short="分类">资源分类</button>
+ <button class="tab" data-tab="categories" role="tab" aria-selected="false" aria-label="分类管理" data-short="分类">分类管理</button>
  <button class="tab" data-tab="stats" role="tab" aria-selected="false" aria-label="数据统计" data-short="统计">数据统计</button>
  <button class="tab" data-tab="settings" role="tab" aria-selected="false" aria-label="平台设置" data-short="设置">平台设置</button>
  </div>
@@ -152,7 +152,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <span>消息</span>
  <i class="dot-badge" id="infoDot" hidden></i>
  </button>
- <button class="logout-btn" id="logoutBtn">退出登录</button>
+ <button class="logout-btn" id="logoutBtn" title="退出登录" aria-label="退出登录">退出登录</button>
  </div>
  </div>
  </header>
@@ -176,7 +176,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="tb-group g-filter">
  <div class="cat-picker" id="filterCatPicker">
- <div class="cat-picker-display"><span class="cpd-text placeholder">请选择资源分类</span><span class="toggle-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="filterCatPanel"></div><input type="hidden" id="filterCat" value="" /></div>
+ <div class="cat-picker-display"><span class="cpd-text placeholder">请选择分类</span><span class="toggle-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="filterCatPanel"></div><input type="hidden" id="filterCat" value="" /></div>
  <!-- v797（QA：带记忆进站时 disp 有 1804ms 显示「全部分类」）：这里原来是静态文案「全部分类」。
  它是本页**唯一**在 JS 跑起来之前就存在的"筛选状态声明"，而带记忆进站（filterCat 会被恢复成 6）时这句话是错的，
  会让人以为筛选被清空了。改成中性的占位文案：真正显示「全部分类」只由 buildCatPicker 在"值确实是 0"时写，
@@ -205,7 +205,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="batch-group"><!-- v371 条5：批量按键=同一组，组内不拆散；v371b：显示优先序=取消选中>批量删除>改分类>改价格>批量上架>批量下架（放不下先藏后面的） -->
  <button class="batch-btn" data-action="online" data-pri="5" title="批量上架" data-perm="batch.online">批量上架</button>
  <button class="batch-btn" data-action="offline" data-pri="6" title="批量下架" data-perm="batch.online">批量下架</button>
- <button class="batch-btn" data-action="changeCat" data-pri="3" title="修改资源分类" data-perm="products.moveCat">修改资源分类</button>
+ <button class="batch-btn" data-action="changeCat" data-pri="3" title="修改分类" data-perm="products.moveCat">修改分类</button>
  <button class="batch-btn" data-action="changePrice" data-pri="4" title="修改价格" data-perm="batch.price">修改价格</button>
  <button class="batch-btn danger" data-action="delete" data-pri="2" title="批量删除" data-perm="batch.del">批量删除</button>
  <button class="batch-btn" data-action="clearSel" data-pri="1" title="取消选择">取消选择</button>
@@ -372,7 +372,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="stat-table-wrap" id="statWrapCat">
  <div class="stat-wrap-head">
- <h3>资源分类统计</h3>
+ <h3>分类统计</h3>
  <button class="stat-toggle open" id="statTglCat" type="button" title="展开收起" aria-expanded="true">
  <svg aria-hidden="true" class="toggle-arrow" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
  </button>
@@ -380,7 +380,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="stat-wrap-body" id="statBodyCat">
  <div class="stat-body-inner">
  <table class="stat-table">
- <thead><tr><th scope="col">资源分类</th><th scope="col">资源数</th><th scope="col">总浏览</th></tr></thead>
+ <thead><tr><th scope="col">分类</th><th scope="col">资源数</th><th scope="col">总浏览</th></tr></thead>
  <tbody id="statCatRows">
  <tr class="skel admin-skel" aria-hidden="true"><td><span class="sk-line w70"></span></td><td><span class="sk-line w95"></span></td><td><span class="sk-line w95"></span></td></tr>
  <tr class="skel admin-skel" aria-hidden="true"><td><span class="sk-line w70"></span></td><td><span class="sk-line w95"></span></td><td><span class="sk-line w95"></span></td></tr>
@@ -412,9 +412,9 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <!-- 分类管理 -->
  <section id="panel-categories" style="display:none">
  <div class="toolbar">
- <div class="tb-row"><button class="btn-blue" id="addCatBtn" data-perm="cats.add">新增资源分类</button><label class="sel-all-lbl"><input type="checkbox" id="catSelectAll" /> 选择全部</label>
+ <div class="tb-row"><button class="btn-blue" id="addCatBtn" data-perm="cats.add">新增分类</button><label class="sel-all-lbl"><input type="checkbox" id="catSelectAll" /> 选择全部</label>
  <!-- v538（老板：分类也要能搜）——复用资源列表那个搜索框样式 -->
- <input class="input cat-search" id="catSearch" type="text" data-wn-search autocomplete="off" placeholder="搜索资源分类" aria-label="搜索资源分类" />
+ <input class="input cat-search" id="catSearch" type="text" data-wn-search autocomplete="off" placeholder="搜索分类名称" aria-label="搜索分类名称" />
  </div>
  
  </div>
@@ -721,7 +721,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <button aria-label="关闭" class="modal-close-x" data-close="editMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button> <h2 class="modal-title" id="editTitle">编辑资源</h2>
  <div class="form">
  <label for="fTitle">标题</label><input id="fTitle" maxlength="100" />
- <label>资源分类</label><div class="cat-picker" id="fCidPicker"><input type="hidden" id="fCid" value="0" /><div class="cat-picker-display" id="fCidDisplay"><span class="cpd-text">请选择资源分类</span><span class="toggle-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="fCidPanel"></div></div>
+ <label>分类</label><div class="cat-picker" id="fCidPicker"><input type="hidden" id="fCid" value="0" /><div class="cat-picker-display" id="fCidDisplay"><span class="cpd-text">请选择分类</span><span class="toggle-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="fCidPanel"></div></div>
  <!-- R256：封面多图轮播——横排小图列表 -->
  <label>封面图片 </label>
  <div class="cover-gallery" id="coverGallery"></div>
@@ -790,11 +790,11 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  <div class="rte-editor" id="fDetail" contenteditable="true"></div>
  <div class="rte-count" data-for="fDetail">已输入 0 字</div>
- <!-- 资源类型管理（紧跟详细描述，与资源页展示顺序一致） -->
+ <!-- 类型管理（紧跟详细描述，与资源页展示顺序一致） -->
  <div class="variant-section">
  <h4>
- <span>资源类型</span>
- <button class="variant-add" id="addVariantBtn">新增资源类型</button>
+ <span>类型</span>
+ <button class="variant-add" id="addVariantBtn">新增类型</button>
  </h4>
  <div id="variantList"></div>
  </div>
@@ -842,21 +842,21 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="modal-mask" id="catMask">
  <div role="dialog" aria-modal="true" aria-labelledby="catModalTitle" class="modal-box">
  <button aria-label="关闭" class="modal-close-x" data-close="catMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <h2 class="modal-title" id="catModalTitle">新增资源分类</h2>
+ <h2 class="modal-title" id="catModalTitle">新增分类</h2>
  <div class="form">
- <label for="catName">资源分类名称</label><input id="catName" class="input" maxlength="50" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('catOk').click();}" />
- <label>资源分类级别</label>
+ <label for="catName">分类名称</label><input id="catName" class="input" maxlength="50" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('catOk').click();}" />
+ <label>分类级别</label>
  <div style="display:flex;gap:14px;margin-bottom:4px;flex-wrap:wrap;">
  <label class="radio-card">
- <input type="radio" name="catLevel" value="0" checked /> 一级资源分类
+ <input type="radio" name="catLevel" value="0" checked /> 一级分类
  </label>
  <label class="radio-card">
- <input type="radio" name="catLevel" value="1" /> 二级资源分类
+ <input type="radio" name="catLevel" value="1" /> 二级分类
  </label>
  </div>
  <div id="catParentWrap" style="display:none;">
- <label>所属一级资源分类</label>
- <div class="cat-picker" id="catParentPicker" style="margin-bottom:8px;"><input type="hidden" id="catParentValue" value="0" /><div class="cat-picker-display" id="catParentDisplay"><span class="cpd-text">请选择所属一级资源分类</span><span class="toggle-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="catParentPanel"></div></div>
+ <label>所属一级分类</label>
+ <div class="cat-picker" id="catParentPicker" style="margin-bottom:8px;"><input type="hidden" id="catParentValue" value="0" /><div class="cat-picker-display" id="catParentDisplay"><span class="cpd-text">请选择所属一级分类</span><span class="toggle-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="catParentPanel"></div></div>
  </div>
  <label>排序 </label><input id="catSort" class="input" type="number" step="any" value="0" inputmode="numeric" />
  <label class="extc-sw"><input type="checkbox" id="catHidden" /><i><b></b></i><span>隐藏</span></label>
@@ -871,8 +871,8 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="modal-mask" id="batchCatMask">
  <div role="dialog" aria-modal="true" aria-labelledby="batchCatTitle" class="modal-box">
  <button aria-label="关闭" class="modal-close-x" data-close="batchCatMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <h2 class="modal-title" id="batchCatTitle">批量修改资源分类</h2>
- <div class="cat-picker" id="batchCatPicker" style="margin-bottom:16px;"><input type="hidden" id="batchCatSelect" value="0" /><div class="cat-picker-display" id="batchCatDisplay"><span class="cpd-text">请选择目标资源分类</span><span class="toggle-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="batchCatPanel"></div></div>
+ <h2 class="modal-title" id="batchCatTitle">批量修改分类</h2>
+ <div class="cat-picker" id="batchCatPicker" style="margin-bottom:16px;"><input type="hidden" id="batchCatSelect" value="0" /><div class="cat-picker-display" id="batchCatDisplay"><span class="cpd-text">请选择目标分类</span><span class="toggle-arrow"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg></span></div><div class="cat-picker-panel" id="batchCatPanel"></div></div>
  <div class="modal-footer">
  <button class="modal-inner-btn" id="batchCatOk">确定</button>
  <button class="modal-close" data-close="batchCatMask">关闭</button>
@@ -931,16 +931,16 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  </div>
  </div>
  </div>
- <!-- ============ 资源类型编辑弹窗 ============ -->
+ <!-- ============ 类型编辑弹窗 ============ -->
  <div class="modal-mask" id="variantMask">
  <div role="dialog" aria-modal="true" aria-labelledby="variantModalTitle" class="modal-box modal-wide">
  <button aria-label="关闭" class="modal-close-x" data-close="variantMask"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>
- <h2 class="modal-title" id="variantModalTitle">新增资源类型</h2>
+ <h2 class="modal-title" id="variantModalTitle">新增类型</h2>
  <div class="form">
- <label>资源类型名称 </label><input id="vName" />
- <!-- R148（用户 01:50）：类型名称输入框下新增类型标题——前台资源类型信息栏第一行黑字显示此内容，留空回退类型名称 -->
- <label>资源类型标题 </label><input id="vTitle" />
- <label>资源类型描述 </label>
+ <label>类型名称 </label><input id="vName" />
+ <!-- R148（用户 01:50）：类型名称输入框下新增类型标题——前台类型信息栏第一行黑字显示此内容，留空回退类型名称 -->
+ <label>类型标题 </label><input id="vTitle" />
+ <label>类型描述 </label>
  <div class="rte-toolbar rte-collapsed" id="vDescRteToolbar" data-editor="vDescEditor" style="border-radius:8px 8px 0 0;"><span class="rte-group">
  <select class="rte-select" data-cmd="fontName" data-target="vDescEditor" title="字体">
  <option value="">字体</option>
@@ -1000,7 +1000,7 @@ body{margin:0;background:var(--bg-page);color:var(--text);font-family:"Microsoft
  <div class="rte-count" data-for="vDescEditor">已输入 0 字</div>
  <label class="extc-sw"><input type="checkbox" id="vVisible" checked /><i><b></b></i><span>显示</span></label>
  <label>专属客服链接 </label><input id="vContactUrl" />
- <label>资源类型价格 </label>
+ <label>类型价格 </label>
  <input id="vPrice" type="number" step="0.01" min="0" inputmode="decimal" />
  <label>排序 </label><input id="vSort" type="number" value="0" inputmode="numeric" />
  <label>资源码 </label>
