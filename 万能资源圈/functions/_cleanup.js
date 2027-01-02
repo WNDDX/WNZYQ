@@ -534,8 +534,10 @@ function countsSql(names, withExtBytes) {
 }
 
 /**
- * 存储报告（护栏第一步）：各表行数 + fav_spaces 行数/字节 + external_goods 行数/字节 + fav-cold 对象数，
- * 写进 `settings.storage_report`。**一次只花 4~5 次 D1/R2 调用**（原来是 21 张表逐个 COUNT ≈ 25 次）。
+ * 存储报告（护栏第一步）：各表行数 + fav_spaces 行数/字节 + external_goods 行数/字节 + fav-cold 对象数
+ * + `bindingsByVariant`（v7.41 · LG-08：按类型聚合的绑定数 `[{ variantId, count }]`，降序 LIMIT 20；
+ *   表不存在/查询失败为 null），写进 `settings.storage_report`。
+ * 正常 5 次 D1/R2 调用，v7.41 起 +1（bindingsByVariant）= 6（原来是 21 张表逐个 COUNT ≈ 25 次）。
  *
  * @param {object} env Workers 环境
  * @param {object|null} meter 调用次数预算
@@ -583,8 +585,25 @@ async function writeStorageReport(env, meter) {
       } catch (eC) { favCold = null; }
     }
 
+    /* v7.41（LG-08）：按类型（variant）聚合绑定数 ——「每类型绑定数」（原 S-15：report 明细里没有它，
+       无上限类型被灌到硬顶时后台只能在绑定清单里翻）。字段：report.bindingsByVariant = [{ variantId:number, count:number }]，
+       按 count 降序、LIMIT 20（热点类型优先）；resource_bindings 是懒建表（ensureBindingsTable）——不存在/查询失败
+       一律给 null，绝不让整份报告失败。counts 来自 sqlite_master 枚举，表在才会去查（省一次必然报错的调用）。 */
+    let bindingsByVariant = null;
+    if (counts.resource_bindings > 0) {
+      spend(1);
+      try {
+        const br = await env.DB.prepare(
+          'SELECT variant_id AS variantId, COUNT(*) AS count FROM resource_bindings GROUP BY variant_id ORDER BY count DESC, variant_id ASC LIMIT 20'
+        ).all();
+        bindingsByVariant = ((br && br.results) || []).map((x) => ({ variantId: Number(x.variantId) || 0, count: Number(x.count) || 0 }));
+      } catch (eB) { bindingsByVariant = null; }
+    }
+
     /* v7.8：北京时间统一走 _utils.js 的 bjNow() */
-    const report = { at: bjNow(), tables: counts, fav: fav, ext: ext, favCold: favCold };
+    /* v7.41（LG-08）：report 新增 `bindingsByVariant` = [{ variantId, count }]（按绑定数降序、LIMIT 20）——
+       字段说明见上方。多花 1 次 D1 查询（仅当 resource_bindings 表存在时），预算 cost 同步 5 → 6。 */
+    const report = { at: bjNow(), tables: counts, fav: fav, ext: ext, favCold: favCold, bindingsByVariant: bindingsByVariant };
     report.estBytes = estimateD1Bytes(report);
 
     spend(1);
@@ -749,9 +768,16 @@ export async function runFavStorageGuard(env, report, meter) {
   if (!env || !env.DB) return out;
   const spend = function (n) { if (meter) meter.spend(n == null ? 1 : n); };
   try {
-    /* 阈值可被 env 覆盖（本地测试把 500MB 的 70%/85% 缩成几百字节才测得动） */
-    const warnBytes = Number(env.FAV_WARN_BYTES) || Math.round(D1_FREE_TOTAL * 0.70);
-    const critBytes = Number(env.FAV_ARCHIVE_BYTES) || Math.round(D1_FREE_TOTAL * 0.85);
+    /* 阈值可被 env 覆盖（本地测试把 500MB 的 70%/85% 缩成几百字节才测得动）
+       v7.41（LG-07）：归档/严重线 = `env.FAV_ARCHIVE_BYTES`，**默认保持现行为 = D1_FREE_TOTAL 的 85%**
+       （500MB × 0.85 = 425MB）。冷归档的目标桶就是 `env.IMAGE_BUCKET` 本身（见 archiveColdSpaces），
+       **但线上这只桶是 KV（免费 1GB）还是 R2（免费 10GB）至今未确认**（v7.41 报告 §3.4 / §11.1 第 7 项）：
+         · 若确认是 R2（10GB）：建议把 env.FAV_ARCHIVE_BYTES 调到按桶容量算的线（如 5GB 的 85%），本函数与
+           save.js 的 85% 软水位都不用改代码；冷归档对象仍写同一只桶。
+         · 若确认是 KV（1GB）：D1 水位 425MB 时 KV 仍有富余，默认值可用；但 KV 写入/列举额度更紧，别调大。
+       只认正数：env 写错/写 0 一律回落默认，不会把阈值变成 0 导致天天报严重。 */
+    const warnBytes = Number(env.FAV_WARN_BYTES) > 0 ? Number(env.FAV_WARN_BYTES) : Math.round(D1_FREE_TOTAL * 0.70);
+    const critBytes = Number(env.FAV_ARCHIVE_BYTES) > 0 ? Number(env.FAV_ARCHIVE_BYTES) : Math.round(D1_FREE_TOTAL * 0.85);
 
     let rep = report || null;
     if (!rep) {
@@ -853,7 +879,15 @@ async function saveCursor(env, key, next, meter) {
   } catch (e) { console.error('清理游标写入失败（下次会重扫同一段）:', e && e.message); }
 }
 
-/* 1) 简单表 9 张（一次 batch）+ uploads 台账（单独一条） */
+/* 1) 简单表 9 张（一次 batch）+ uploads 台账（单独一条）
+   v7.41（LG-06）：**每条 DELETE 都上 LIMIT 1000**（原来 9 条都是无 LIMIT 的整表 DELETE，积压大时可能撞 D1
+   单语句执行上限）。写法用 `WHERE rowid IN (SELECT rowid FROM t WHERE <col> < ... LIMIT 1000)` ——
+   SQLite 默认编译不带 SQLITE_ENABLE_UPDATE_DELETE_LIMIT，`DELETE ... LIMIT` 会语法错，这种写法哪儿都能跑。
+   删除行数 === 1000 ⇒ 这张表这一片「可能还没删完」→ 本轮 slice 不算完成（ctx.failed=true，断点仍停在
+   simple 片，下一轮触发接着删；其它表这轮大概率已经删到 0 行，重复跑不花额外代价）。
+   只有整轮所有片都成功才会写 `last_cleanup_date`（口径不变：部分完成不算今天已清）。 */
+const SIMPLE_DELETE_LIMIT = 1000;
+
 async function sliceSimple(env, ctx) {
   const meter = ctx.meter;
   const summary = ctx.summary;
@@ -870,15 +904,21 @@ async function sliceSimple(env, ctx) {
   const names = [];
   for (const t of SIMPLE_TABLES) {
     if (!exist.has(t.name)) continue;
-    stmts.push(env.DB.prepare('DELETE FROM ' + t.name + ' WHERE ' + t.dateCol + ' < ' + expiredExpr()));
+    /* v7.41（LG-06）：加 LIMIT 1000（子查询取 rowid，兼容所有 SQLite 编译选项） */
+    stmts.push(env.DB.prepare(
+      'DELETE FROM ' + t.name + ' WHERE rowid IN (SELECT rowid FROM ' + t.name + ' WHERE ' + t.dateCol + ' < ' + expiredExpr() + ' LIMIT ' + SIMPLE_DELETE_LIMIT + ')'
+    ));
     names.push(t.name);
   }
+  const pending = [];   /* 本轮撞到 1000 行上限、还没删完的表（下一轮从同片继续） */
   if (stmts.length) {
     try {
       /* v7.22（S-05）：9 条 DELETE 合成**一次 batch**（1 次调用）—— 原来 9 张表逐个 run = 9 次 */
       const res = await batched(env, stmts, meter);
       for (let i = 0; i < names.length; i++) {
-        summary.deleted[names[i]] = Number((res && res[i] && res[i].meta && res[i].meta.changes) || 0);
+        const n = Number((res && res[i] && res[i].meta && res[i].meta.changes) || 0);
+        summary.deleted[names[i]] = n;
+        if (n >= SIMPLE_DELETE_LIMIT) pending.push(names[i]);
       }
     } catch (e) {
       ctx.failed = true;
@@ -888,18 +928,30 @@ async function sliceSimple(env, ctx) {
   }
 
   /* uploads 台账（v7.22 · Q5：60 天）。表可能不存在（没上传过/老库）→ 单独一条 try/catch，
-     绝不塞进上面的 batch（那样一条 no such table 会把 9 张表一起回滚掉）。 */
+     绝不塞进上面的 batch（那样一条 no such table 会把 9 张表一起回滚掉）。
+     v7.41（LG-06）：同样上 LIMIT 1000 + 撞上限记 pending（与上面 9 张表同一口径）。 */
   meter.spend(1);
   if (exist.has('uploads')) {
     try {
-      const r = await env.DB.prepare('DELETE FROM uploads WHERE created_at < ' + expiredExpr()).run();
-      summary.deleted.uploads = Number((r && r.meta && r.meta.changes) || 0);
+      const r = await env.DB.prepare(
+        'DELETE FROM uploads WHERE rowid IN (SELECT rowid FROM uploads WHERE created_at < ' + expiredExpr() + ' LIMIT ' + SIMPLE_DELETE_LIMIT + ')'
+      ).run();
+      const n = Number((r && r.meta && r.meta.changes) || 0);
+      summary.deleted.uploads = n;
+      if (n >= SIMPLE_DELETE_LIMIT) pending.push('uploads');
     } catch (e) {
       summary.deleted.uploads = -1;
       summary.errors.push('uploads: ' + ((e && e.message) || ''));
     }
   } else {
     summary.deleted.uploads = 0;
+  }
+
+  /* v7.41（LG-06）：有表撞到 1000 行上限 → 这一片还没做完：不算完成、不推进断点（cleanup_progress.idx 仍停在 simple），
+     下一次触发（10 分钟进程内节流后）继续删同一片，直到全部表 < 1000 行才继续后面的片。 */
+  if (pending.length) {
+    ctx.failed = true;
+    summary.errors.push('simple: 单次上限 ' + SIMPLE_DELETE_LIMIT + ' 行，' + pending.join('/') + ' 仍有到期行，下一轮继续');
   }
 }
 
@@ -1308,7 +1360,8 @@ const DAILY_SLICES = [
   { name: 'reclaim', cost: () => 2, run: sliceReclaim },
   { name: 'archive', cost: () => 1 + ARCHIVE_PER_RUN + 1, run: sliceArchive },
   { name: 'coldSweep', cost: () => 1 + 1 + 1 + COLD_DELETE_MAX + 1, run: sliceColdSweep },
-  { name: 'report', cost: () => 1 + 1 + 1 + 1 + 1, run: sliceReport },
+  /* v7.41（LG-08）：writeStorageReport 多了一次 bindingsByVariant 查询 → 5 → 6 */
+  { name: 'report', cost: () => 6, run: sliceReport },
   { name: 'guard', cost: () => 4, run: sliceGuard },
   { name: 'products', cost: (env) => 1 + 1 + (hasBatch(env) ? 1 : 3) + 2 + BUILD_CONTENT_OPS + MEDIA_DELETE_MAX + 1, run: sliceProducts },
   { name: 'accounts', cost: (env) => 1 + (hasBatch(env) ? 3 : 6), run: sliceAccounts },

@@ -96,13 +96,13 @@ body{background:var(--grad-brand);min-height:100vh;min-height:100dvh;display:fle
 .err-actions .btn{gap:6px}
 .btn{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 32px;background:#fff; /* v7.23（Q2 2A / C-14）：原 padding:12px 32px 实测 45 高，是全站唯一 45 档；与全站 36 档统一（字号 16/圆角 10 不变） */color:#1976D2;border-radius: 10px; text-decoration:none;font-size:16px; /* v293（用户 10-04 02:14）：017错误页按钮圆角999→10px→跟全站普通按钮统一 */font-weight:600;transition:transform var(--dur-switch) ease, box-shadow var(--dur-switch) ease, background var(--dur-switch) ease, color var(--dur-switch) ease; /* R231 条1：all 收窄为显式属性（error 页并入全站口径） */}
 .btn:hover{transform:translateY(-1px);filter:brightness(1.06);box-shadow: var(--shadow-pop);} /* R231 条7：放大式并入微亮+浮起 */
-.btn:active{transform:scale(0.94);} /* R231 条7：按下缩下去（全站统一） */
+.btn:active{transform:scale(0.96);} /* R231 条7：按下缩下去（全站统一 0.96 · VIS-02） */
 .err-actions{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;} /* v400 条10：底部跳转键弹性布局+统一间距（原各键内联 margin-left:14px） */
 /* v333 修：下面这条原本用 JS 的 // 注释，CSS 遇 // 会丢弃到下一个分号，连 text-decoration 一起吞掉（错误页 logo 少了这行样式） */
 /* v310（用户 10-05 14:25）：差异→统一口径。A1+A4 logo 边框+阴影统一 */
 .logo{display:block;width:100px;height:100px;border-radius:50%;margin:0 auto 24px;opacity:0;overflow:hidden; /* R33：logo下方24px与大标题下方24px对称 */background:var(--bg-light);box-sizing:border-box;border:3px solid var(--card-bg); /* v450：底色接令牌（原靠 onload 写死 #e2e5e9，深色下永远浅灰） */box-shadow:var(--avatar-shadow);text-decoration:none;cursor:pointer;transition:transform var(--dur-pop) ease,box-shadow var(--dur-pop) ease,opacity var(--dur-logo) ease;} /* R53：logo 无链接但特效全保留（与导航页 logo 同款 hover/active） */
 .logo:hover{box-shadow:0 0 0 3px rgba(255,255,255,0.45);}
-.logo:active{transform:scale(0.94);opacity:0.8;}
+.logo:active{transform:scale(0.96);opacity:0.8;}
 .logo img{width:100%;height:100%;object-fit:cover;}
 img[src^="data:image/svg+xml"]{display:block;width:100%;height:100%;object-fit:contain!important;object-position:center;background:var(--bg-light,#f5f5f5)!important;} /* v450：占位底灰接令牌（原写死 #f5f5f5，深色下永远是浅灰块） */
 html,body{overscroll-behavior:none;}@media (hover:hover) and (pointer:fine){html,body{overscroll-behavior:auto;}}
@@ -121,6 +121,18 @@ html,body{overscroll-behavior:none;}@media (hover:hover) and (pointer:fine){html
  /* v7.40：手机与电脑按钮同尺寸（高度/内距/字号继承基样式） */
 }
  /* v394-37：logoFadeIn 已迁 motion.css 唯一源 */
+/* v7.41（MD-06）：横屏（max-height:480 且 landscape）压缩间距/图标，404 与 500 首屏必有出口键：
+   只缩间距与 logo（36×36），字号/按钮尺寸（112×36）与其余 10 视口一律不变；.err-actions 贴底兜底。 */
+@media (max-height:480px) and (orientation:landscape){
+ body{padding-top:10px;padding-bottom:10px;}
+ .logo{width:36px;height:36px;margin-bottom:6px;border-width:2px;}
+ .code{margin-bottom:6px;}
+ .title{margin-bottom:6px;}
+ .desc{margin-bottom:8px;line-height:1.5;}
+ .err-reasons{margin:2px 0;}
+ .err-reasons li{margin:0;}
+ .err-actions{gap:10px;position:sticky;bottom:0;}
+}
 </style>
 </head>
 <body><a class="skip-link" href="#mainContent">跳到主要内容</a>

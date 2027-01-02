@@ -262,11 +262,8 @@ if (document.getElementById('kfMask')) return;
 var m = document.createElement('div');
 m.className = 'kf-mask';
 m.id = 'kfMask';
-m.setAttribute('role', 'dialog');
-m.setAttribute('aria-modal', 'true');
-m.setAttribute('aria-labelledby', 'kfTitle');
 m.innerHTML =
-'<div class="kf-box">' +
+'<div class="kf-box" role="dialog" aria-modal="true" aria-labelledby="kfTitle" tabindex="-1">' +
 '<button class="kf-x" id="kfCloseX" data-x="1" type="button" aria-label="关闭"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
 '<div class="kf-title" id="kfTitle">咨询客服</div>' +
 '<div class="kf-qr"><img id="kfQrImg" alt="码图" /></div>' +
@@ -448,11 +445,8 @@ if (!m) {
 m = document.createElement('div');
 m.id = 'kfFallback';
 m.className = 'kf-mask';
-m.setAttribute('role', 'dialog');
-m.setAttribute('aria-modal', 'true');
-m.setAttribute('aria-labelledby', 'kfFbTitle');
 m.innerHTML =
-'<div class="kf-box">' +
+'<div class="kf-box" role="dialog" aria-modal="true" aria-labelledby="kfFbTitle" tabindex="-1">' +
 '<button class="kf-jump" type="button" data-u="" onclick="var u=this.getAttribute(\'data-u\');if(u){var n=Date.now();if(n-(window.__kfJumpAt||0)<1200)return;window.__kfJumpAt=n;window.open(u,\'_blank\');}">咨询客服</button>' +
 '<div class="kf-title" id="kfFbTitle">咨询客服</div>' +
 '<div class="kf-qr"><img id="kfFallbackImg" alt="客服码图" /></div>' +
@@ -734,12 +728,11 @@ try { __shareCopy(url || ''); __shareToast(window.T('copied')); } catch (e0) { i
 try {
 var mask = document.createElement('div');
 mask.className = 'share-mask open';
-mask.setAttribute('role', 'dialog');
 mask.style.cssText = 'position:fixed;inset:0;background:var(--overlay-modal, rgba(0,0,0,0.76));z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;visibility:visible;opacity:1;';
 mask.innerHTML =
-'<div class="wn-dlgbox" style="background:var(--card-bg);border-radius:var(--r-l,12px);position:relative;padding:24px;width:100%;max-width:var(--modal-w-sm,480px);text-align:center;box-shadow:var(--shadow-modal);animation:modalIn var(--dur-slow) var(--spring,ease);">' +
+'<div class="wn-dlgbox" role="dialog" aria-modal="true" aria-labelledby="wnShareTitle" tabindex="-1" style="background:var(--card-bg);border-radius:var(--r-l,12px);position:relative;padding:24px;width:100%;max-width:var(--modal-w-sm,480px);text-align:center;box-shadow:var(--shadow-modal);animation:modalIn var(--dur-slow) var(--spring,ease);">' +
 '<button class="modal-close-x" data-share-x type="button" aria-label="关闭" style="position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;border:none;background:var(--danger-bg,#fdecea);color:var(--red-strong,#c62828);font-size:16px; /* v356 条4：×键纳入全站红系 */cursor:pointer;line-height:1;transition:transform var(--dur-fast) var(--ease-press), opacity var(--dur-fast) var(--ease-press);"><svg class="wn-ico" width="16" height="16" aria-hidden="true"><use href="#wn-ico-x"/></svg></button>' +
-'<div data-share-title style="font-size:18px;font-weight:600;color:var(--text);margin-bottom:10px;letter-spacing:1px;padding:0 34px;"></div>' +
+'<div data-share-title id="wnShareTitle" style="font-size:18px;font-weight:600;color:var(--text);margin-bottom:10px;letter-spacing:1px;padding:0 34px;"></div>' +
 '<div data-share-tip style="font-size: 14px;color:var(--gray-mid);margin-bottom:10px;">复制成功</div>' +
 '<div data-share-url style="font-size:14px;color:var(--blue1);word-break:break-all;overflow-wrap:anywhere;background:var(--gray-bg);border-radius:8px;padding:10px 12px;margin-bottom:18px;line-height:1.5;"></div>' +
 '<button data-share-ok type="button" class="wn-dlgok">确定</button>' +
@@ -770,6 +763,7 @@ _sbox.style.setProperty('display', 'block', 'important');
 _sbox.style.setProperty('visibility', 'visible', 'important');
 _sbox.style.setProperty('opacity', '1', 'important');
 _sbox.style.setProperty('transform', 'none', 'important');
+try { _sbox.focus({ preventScroll: true }); } catch (eF2) { if (window.__silent) window.__silent(eF2); }
 }
 } catch (eF1) {}
 try { if (window.__raiseMask) window.__raiseMask(mask); } catch (eRM) { if (window.__silent) window.__silent(eRM); }
@@ -5495,4 +5489,122 @@ var mo = new MutationObserver(sched);
 mo.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'style', 'class'] });
 } catch (e4) {}
 setTimeout(syncAll, 600); setTimeout(syncAll, 1600);
+})();
+(function () {
+if (window.__wnFieldError) return;
+var seq = 0;
+function __wnResolveEl(v) {
+if (v && v.nodeType === 1) return v;
+if (typeof v === 'string' && v) { try { return document.querySelector(v); } catch (e) { return null; } }
+return null;
+}
+function __wnCtlOf(el) {
+if (!el || !el.matches) return null;
+try { return el.matches('input,textarea,select') ? el : el.querySelector('input,textarea,select'); } catch (e) { return null; }
+}
+function __wnFieldError(target, msg, opts) {
+opts = opts || {};
+var input = __wnResolveEl(target);
+if (!input) return null;
+var ctl = __wnCtlOf(input);
+var old = input.__wnFieldErr || null;
+var text = (msg === null || msg === undefined) ? '' : String(msg);
+if (!text) {
+if (old) {
+try { if (old.parentNode) old.parentNode.removeChild(old); } catch (e0) {}
+input.__wnFieldErr = null;
+}
+if (ctl) {
+try { ctl.classList.remove('is-error'); } catch (e1) {}
+ctl.removeAttribute('aria-invalid');
+var d0 = ctl.getAttribute('aria-describedby') || '';
+if (old && old.id) {
+var left = d0.split(/\s+/).filter(function (x) { return x && x !== old.id; });
+if (left.length) ctl.setAttribute('aria-describedby', left.join(' ')); else ctl.removeAttribute('aria-describedby');
+}
+}
+return null;
+}
+var node = old;
+if (!node) {
+node = document.createElement('div');
+node.className = 'wn-field-error';
+node.id = opts.id || ('wnFe' + (++seq));
+var anchor = opts.after ? __wnResolveEl(opts.after) : input;
+if (!anchor || !anchor.parentNode) anchor = input;
+try { anchor.parentNode.insertBefore(node, anchor.nextSibling); } catch (e2) { if (window.__silent) window.__silent(e2); }
+input.__wnFieldErr = node;
+}
+node.setAttribute('role', 'alert');
+node.textContent = text;
+if (ctl) {
+try { ctl.classList.add('is-error'); } catch (e3) {}
+ctl.setAttribute('aria-invalid', 'true');
+var d = ctl.getAttribute('aria-describedby') || '';
+if ((' ' + d + ' ').indexOf(' ' + node.id + ' ') < 0) ctl.setAttribute('aria-describedby', (d ? d + ' ' : '') + node.id);
+}
+return node;
+}
+function __wnAlertClear(host) {
+var h = __wnResolveEl(host);
+if (!h) return false;
+var el = h.__wnAlertEl || null;
+if (el) { try { if (el.parentNode) el.parentNode.removeChild(el); } catch (e0) {} }
+h.__wnAlertEl = null;
+return !!el;
+}
+function __wnAlert(host, opts) {
+var h = __wnResolveEl(host);
+if (!h) return null;
+if (typeof opts === 'string') opts = { text: opts };
+opts = opts || {};
+var tones = { error: 1, warn: 1, ok: 1, info: 1 };
+var tone = tones[opts.tone] ? opts.tone : (opts.tone === 'success' ? 'ok' : 'error');
+var el = h.__wnAlertEl || null;
+var fresh = !el || !el.parentNode;
+if (fresh) {
+el = document.createElement('div');
+el.className = 'wn-alert';
+}
+el.setAttribute('data-tone', tone);
+el.setAttribute('role', (tone === 'error' || tone === 'warn') ? 'alert' : 'status');
+el.setAttribute('aria-live', (tone === 'error' || tone === 'warn') ? 'assertive' : 'polite');
+if (opts.id) el.id = opts.id;
+while (el.firstChild) el.removeChild(el.firstChild);
+var body = document.createElement('div');
+body.className = 'wn-alert-body';
+if (opts.title) {
+var t = document.createElement('div');
+t.className = 'wn-alert-title';
+t.textContent = String(opts.title);
+body.appendChild(t);
+}
+var tx = document.createElement('div');
+tx.className = 'wn-alert-text';
+tx.textContent = (opts.text === null || opts.text === undefined) ? '' : String(opts.text);
+body.appendChild(tx);
+el.appendChild(body);
+if (opts.action && opts.action.label) {
+var b = document.createElement('button');
+b.type = 'button'; b.className = 'wn-alert-act';
+b.textContent = String(opts.action.label);
+if (typeof opts.action.onClick === 'function') b.addEventListener('click', opts.action.onClick);
+el.appendChild(b);
+}
+if (opts.dismissible) {
+var x = document.createElement('button');
+x.type = 'button'; x.className = 'wn-alert-x'; x.setAttribute('aria-label', '关闭');
+x.innerHTML = '<svg width="14" height="14" aria-hidden="true"><use href="#wn-ico-x"/></svg>';
+x.addEventListener('click', function () { __wnAlertClear(h); });
+el.appendChild(x);
+}
+h.__wnAlertEl = el;
+if (fresh) {
+if (opts.prepend === false) h.appendChild(el); else h.insertBefore(el, h.firstChild);
+}
+return el;
+}
+window.__wnFieldError = __wnFieldError;
+window.__wnAlert = __wnAlert;
+window.__wnAlertClear = __wnAlertClear;
 })();

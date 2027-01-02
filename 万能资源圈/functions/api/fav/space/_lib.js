@@ -15,7 +15,7 @@
  *   调用方：`init.js`（restore:true，取回并写回 D1 自愈）、`share.js`（restore:false，只读不写回）
  */
 
-import { getCookie, bjNow as _bjNow } from '../../../_utils.js';
+import { getCookie, bjNow as _bjNow, bjToday as _bjToday } from '../../../_utils.js';
 
 /* ── 匿名身份 ─────────────────────────────────────────────────────────────── */
 export const GID_COOKIE = 'wnzyq_gid';
@@ -103,11 +103,16 @@ export const SPACE_BUDGET = {
   maxBytes: 350 * 1024 * 1024,       /* data 总字节硬上限（367,001,600 B） */
   cacheMs: 60 * 1000,                /* 结果缓存时长 */
   recheckEvery: 25,                  /* 期间又新建了多少行就强制重查 */
+  /* v7.41（LG-01）：85% 软水位 —— 到线就**只拦新建**（已有行的更新照旧放行），并写 storage_alert 让后台出红点 */
+  softRatio: 0.85,
 };
 let __spaceBudget = { at: 0, rows: 0, bytes: 0, created: 0 };
 
-/** 新建 fav_spaces 行之前调用：超限则返回 `ok:false`（调用方拒写 507/429）。
- *  @returns {Promise<{ok:boolean, rows:number, bytes:number, maxRows:number, maxBytes:number}>} */
+/** 新建 fav_spaces 行之前调用：不可新建（硬上限或 85% 软水位）则返回 `ok:false`（调用方拒新建 507）。
+ *  v7.41（LG-01）：返回体新增 rowsPct / bytesPct（0~1）/ hardOk / nearLimit（true = 已到 85% 软水位线，
+ *  调用方据此写 settings.storage_alert）。
+ *  @returns {Promise<{ok:boolean, rows:number, bytes:number, maxRows:number, maxBytes:number,
+ *    rowsPct:number, bytesPct:number, hardOk:boolean, nearLimit:boolean}>} */
 export async function checkNewSpaceBudget(env) {
   const maxRows = Number(env && env.FAV_SPACE_MAX_ROWS) || SPACE_BUDGET.maxRows;
   const maxBytes = Number(env && env.FAV_SPACE_MAX_BYTES) || SPACE_BUDGET.maxBytes;
@@ -120,17 +125,155 @@ export async function checkNewSpaceBudget(env) {
     } catch (e) {
       console.error('收藏空间容量检查失败（按放行处理）:', e && e.message);
       __spaceBudget = { at: now, rows: 0, bytes: 0, created: 0 };
-      return { ok: true, rows: 0, bytes: 0, maxRows: maxRows, maxBytes: maxBytes };
+      return { ok: true, rows: 0, bytes: 0, maxRows: maxRows, maxBytes: maxBytes, rowsPct: 0, bytesPct: 0, hardOk: true, nearLimit: false };
     }
   }
   const rows = __spaceBudget.rows + __spaceBudget.created;
   const bytes = __spaceBudget.bytes;
-  return { ok: (rows < maxRows) && (bytes < maxBytes), rows: rows, bytes: bytes, maxRows: maxRows, maxBytes: maxBytes };
+  const rowsPct = maxRows > 0 ? rows / maxRows : 0;
+  const bytesPct = maxBytes > 0 ? bytes / maxBytes : 0;
+  const hardOk = (rows < maxRows) && (bytes < maxBytes);
+  /* v7.41（LG-01）：85% 软水位 —— 到线即拒新建（比硬上限更早踩刹车，给清理/扩容留余量） */
+  const nearLimit = rowsPct >= SPACE_BUDGET.softRatio || bytesPct >= SPACE_BUDGET.softRatio;
+  return {
+    ok: hardOk && !nearLimit, rows: rows, bytes: bytes, maxRows: maxRows, maxBytes: maxBytes,
+    rowsPct: rowsPct, bytesPct: bytesPct, hardOk: hardOk, nearLimit: nearLimit,
+  };
 }
 
 /** 成功新建了一行 fav_spaces 之后调用（让缓存的余量记账跟着走）。 */
 export function noteNewSpaceCreated() {
   __spaceBudget.created += 1;
+}
+
+/* ── 每 IP 每日新建配额（v7.41 · LG-01）────────────────────────────────────────
+ * 背景：gid 仍不签名（签名排后，见 v7.41 报告 §九 #21），伪造 cookie 就能新建行，
+ *   总量护栏（checkNewSpaceBudget）只能兜底不能限速。这里先补一道「每 IP 每天最多新建 N 行」。
+ * 口径：
+ *   · **只数新建行**（第一次 save 时 INSERT 成功才算 1 次）；已有空间的保存一次都不查配额。
+ *   · 默认 20 行/天/IP，env.FAV_NEW_CAP 可调（正整数才生效）。
+ *   · 计数存 settings 一个键（`fav_new_quota`）：{"d":"YYYY-MM-DD(北京)","c":{"<ip>":n}}，
+ *     跨天自动清零（读到的 d 不是今天就当空）；单键最多记 500 个 IP，超出后对新 IP 直接放行不记账
+ *     （宁可让极端多的 IP 绕过配额，也不能把 settings 撑大 / 殃及正常用户）。
+ *   · 读 / 写 / 解析任何一步失败 = **放行**（配额是防滥用的护栏，不能因为 D1 抖动把正常用户拒在门外）。
+ *   · ⚠ 新增 settings 键 `fav_new_quota` 不在 _utils.js 的 VOLATILE_SETTING_KEYS 里 ——
+ *     建议后续由 `_utils.js` 维护人把它加进去（否则每次计数变化后台版本串会变一次；前台只用
+ *     PUBLIC_SETTING_KEYS 白名单，不受影响）。 */
+export const NEW_SPACE_QUOTA = { perIpPerDay: 20, key: 'fav_new_quota', maxIps: 500 };
+
+/** 取客户端 IP（与 _utils.rateLimit 同口径；拿不到返回空串 → 调用方放行） */
+export function clientIpOf(request) {
+  try {
+    const h = request && request.headers;
+    if (!h) return '';
+    const ip = String(h.get('CF-Connecting-IP') || (h.get('X-Forwarded-For') || '').split(',')[0] || h.get('X-Real-IP') || '').trim();
+    return ip.slice(0, 64);
+  } catch (e) { return ''; }
+}
+
+function quotaLimitOf(env) {
+  const n = Number(env && env.FAV_NEW_CAP);
+  if (Number.isFinite(n) && n >= 1) return Math.floor(n);
+  return NEW_SPACE_QUOTA.perIpPerDay;
+}
+
+/**
+ * 新建行之前查「本 IP 今天还能不能新建」。返回的对象要原样传给 bumpNewSpaceQuota（成功插入后记账）。
+ * @returns {Promise<{ok:boolean, ip:string, day:string, limit:number, used:number, state:object|null}>}
+ */
+export async function readNewSpaceQuota(env, request) {
+  const ip = clientIpOf(request);
+  const limit = quotaLimitOf(env);
+  const day = _bjToday();
+  const q = { ok: true, ip: ip, day: day, limit: limit, used: 0, state: null };
+  if (!ip) return q; /* 拿不到 IP（本地/内部调用）→ 放行 */
+  try {
+    const row = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(NEW_SPACE_QUOTA.key).first();
+    let st = null;
+    try { st = row && row.value ? JSON.parse(row.value) : null; } catch (eJ) { st = null; }
+    const counts = (st && st.d === day && st.c && typeof st.c === 'object') ? st.c : {};
+    q.state = { d: day, c: counts };
+    q.used = Number(counts[ip]) || 0;
+    q.ok = q.used < limit;
+  } catch (e) {
+    console.error('新建空间配额读取失败（按放行处理）:', e && e.message);
+    q.ok = true; q.state = null;
+  }
+  return q;
+}
+
+/** 成功新建一行之后记账（读改写失败只记日志、不抛；不阻断保存）。 */
+export async function bumpNewSpaceQuota(env, q) {
+  if (!q || !q.ip || !q.state) return false;
+  const st = q.state;
+  const counts = st.c || {};
+  if (!Object.prototype.hasOwnProperty.call(counts, q.ip) && Object.keys(counts).length >= NEW_SPACE_QUOTA.maxIps) return false;
+  counts[q.ip] = (Number(counts[q.ip]) || 0) + 1;
+  try {
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .bind(NEW_SPACE_QUOTA.key, JSON.stringify({ d: q.day, c: counts })).run();
+    return true;
+  } catch (e) {
+    console.error('新建空间配额写入失败（不阻断保存）:', e && e.message);
+    return false;
+  }
+}
+
+let __budgetAlertAt = 0;
+const BUDGET_ALERT_GAP_MS = 10 * 60 * 1000;
+
+/**
+ * v7.41（LG-01）：新建行被 85% 软水位 / 硬上限拦下时，把水位快照写进 `settings.storage_alert`
+ * （与 _cleanup.js 的 runFavStorageGuard 同一个键，后台「系统体检」弹窗直接读它出红点）。
+ *   · 保留上一份快照里的 tables / favCold 等字段，只升级水位相关字段（level 直接置 crit）；
+ *   · 进程内 10 分钟节流（多 isolate 各自节流，最坏多写几次，量级可忽略）；
+ *   · 任何失败只记日志 —— 告警写不进去也不能影响「拒新建」这个主决策。
+ * @returns {Promise<boolean>} 真的写了 = true
+ */
+export async function noteFavSpaceAlert(env, budget) {
+  if (!env || !env.DB || !budget) return false;
+  if (Date.now() - __budgetAlertAt < BUDGET_ALERT_GAP_MS) return false;
+  __budgetAlertAt = Date.now();
+  try {
+    let prev = null;
+    try {
+      const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'storage_alert'").first();
+      try { prev = row && row.value ? JSON.parse(row.value) : null; } catch (eJ) { prev = null; }
+    } catch (eR) { prev = null; }
+    const D1_TOTAL = 500 * 1024 * 1024; /* 与 _cleanup.js 的 D1_FREE_TOTAL 同值（不 import _cleanup.js，避免循环依赖） */
+    const favBytes = Math.max(Number(budget.bytes) || 0, Number(prev && prev.favBytes) || 0);
+    const d1Bytes = Math.max(Number(prev && prev.d1Bytes) || 0, favBytes);
+    const payload = {
+      at: _bjNow(),
+      level: 'crit',
+      d1Bytes: d1Bytes,
+      pct: Math.round(d1Bytes / D1_TOTAL * 1000) / 10,
+      favBytes: favBytes,
+      favRows: Number(budget.rows) || 0,
+      warnBytes: Number(prev && prev.warnBytes) || Math.round(D1_TOTAL * 0.70),
+      critBytes: Number(prev && prev.critBytes) || Math.round(D1_TOTAL * 0.85),
+      archiveBytes: Number(prev && prev.archiveBytes) || Math.round(D1_TOTAL * 0.85),
+      archived: 0,
+      favCold: (prev && prev.favCold) || null,
+      tables: (prev && prev.tables) || {},
+      /* 来源标记：这次是 fav_spaces 自己的护栏（分母 FAV_SPACE_MAX_ROWS/MAX_BYTES，默认 5 万行/350MB）
+         在 save 时触发的 85% 软水位，不是每日清理里 runFavStorageGuard 按 500MB 算的 D1 水位快照 */
+      source: 'fav-space-save',
+      favBudget: {
+        rows: Number(budget.rows) || 0, bytes: Number(budget.bytes) || 0,
+        maxRows: Number(budget.maxRows) || 0, maxBytes: Number(budget.maxBytes) || 0,
+        rowsPct: Math.round((Number(budget.rowsPct) || 0) * 1000) / 10,
+        bytesPct: Math.round((Number(budget.bytesPct) || 0) * 1000) / 10,
+        nearLimit: !!budget.nearLimit, hardOk: !!budget.hardOk,
+      },
+    };
+    await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('storage_alert', ?)")
+      .bind(JSON.stringify(payload)).run();
+    return true;
+  } catch (e) {
+    console.error('fav_spaces 水位告警写入 storage_alert 失败（不阻断保存）:', e && e.message);
+    return false;
+  }
 }
 
 /* ── 建表 ─────────────────────────────────────────────────────────────────── */

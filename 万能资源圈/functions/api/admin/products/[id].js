@@ -5,8 +5,8 @@
  * 均需登录
  */
 
-import { json, normScheduleTime, requireAuth, requirePerm, ensureAdminUsers, readJSON, cleanProduct, cleanVariant, clearPublicCache, ensureSoftDelete, ensureProductColumns, ensureUpdatedBy, ensureVariantColumns, audit, checkContactUrl } from '../../../_utils.js';
-import { catAllowed, visibleCode, parsePerms } from '../../../_perms.js';
+import { json, normScheduleTime, requireAuth, requirePerm, ensureAdminUsers, readJSON, cleanProduct, cleanVariant, clearPublicCache, ensureSoftDelete, ensureProductColumns, ensureUpdatedBy, ensureVariantColumns, audit, checkContactUrl, toFlag, toCid, checkSchedule } from '../../../_utils.js';
+import { catAllowed, maskVariant, parsePerms } from '../../../_perms.js';
 import { PRODUCT_TITLE_MAX, categoryExists, lengthLimitMsg, checkPrice, checkSort } from '../../../_validate.js';
 
 /* #116 范围锁：资源是否在当前身份的授权分类内 */
@@ -37,11 +37,9 @@ export async function onRequestGet(context) {
 
   const perms = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
   const product = cleanProduct(row);
-  product.variants = (vrows || []).map(v => {
-    const cv = cleanVariant(v);
-    cv.resourceCode = visibleCode(cv.resourceCode, auth.role, perms, row.created_by, auth.username, row.cid); /* #116 信息锁 */
-    return cv;
-  });
+  /* v7.41（ADV-02）：原来这里只对 cv.resourceCode 调 visibleCode —— 漏清 resourceContent，
+     无 info.view 的只读子账号在详情接口能读到专属内容明文。改调 _perms.maskVariant（与列表/首屏/类型列表同一份判定）。 */
+  product.variants = (vrows || []).map(v => maskVariant(cleanVariant(v), auth, { perms, createdBy: row.created_by, cid: row.cid }));
   return json({ ok: true, product });
 }
 
@@ -75,6 +73,17 @@ export async function onRequestPut(context) {
       const __ALLOW = ['price', 'is_online', 'is_hidden', 'cid', 'updated_at'];
       const __bad = Object.keys(b || {}).filter((k) => __ALLOW.indexOf(k) === -1);
       if (__bad.length) return json({ ok: false, msg: '该功能未开放' }, 403);
+    }
+  }
+
+  /* v7.41（ADV-03）：is_online / is_hidden 入参统一 toFlag —— 字符串 "0"/"false" 必须是假（原来 `b.is_online ? 1 : 0`
+     把 "0" 当真 → 写 0 得 1）；既非真值写法也非假值写法（如 "abc"、2）一律 400「数据失效」，不静默归一。
+     放在权限门之后、所有分支之前：后面 FIELD_MAP 与状态变更判定（stChg）拿到的都是已归一的 0/1。 */
+  for (const __fk of ['is_online', 'is_hidden']) {
+    if (Object.prototype.hasOwnProperty.call(b, __fk)) {
+      const __fv = toFlag(b[__fk]);
+      if (__fv < 0) return json({ ok: false, msg: '数据失效', key: __fk }, 400);
+      b[__fk] = __fv;
     }
   }
 
@@ -153,7 +162,14 @@ export async function onRequestPut(context) {
   const myPerms = typeof auth.perms === 'string' ? parsePerms(auth.perms) : null;
   /* v587（第 2 条）：改成【传什么更新什么】之后，没传 cid 就不能拿 0 去比——否则会被当成"挪到未分类"而误拒。 */
   const cidGiven = (b.cid !== undefined && b.cid !== null);
-  const newCid = cidGiven ? (Number(b.cid) || 0) : Number(currentRow.cid);
+  /* v7.41（ADV-04）：cid 不再 `Number(b.cid) || 0` 静默归一 —— 空/null → 0；非整数字符串（如 "abc"）400「数据失效」，
+     与 cid=99999 / -1 同口径（POST /api/admin/products 同改）。 */
+  let newCid = Number(currentRow.cid) || 0;
+  if (cidGiven) {
+    const _cidR = toCid(b.cid);
+    if (!_cidR.ok) return json({ ok: false, msg: '数据失效' }, 400);
+    newCid = _cidR.value;
+  }
   /* DEF-02：写 products.cid 前校验目标分类存在且未删（cid=0 放行）。传了 cid 就校验，
      即使是同一个值——避免把失效分类继续写回库。 */
   if (cidGiven && !(await categoryExists(env, newCid))) {
@@ -210,9 +226,40 @@ export async function onRequestPut(context) {
     b.sort = _s.value;
   }
 
+  /* ===== v7.41（ADV-05）：定时上下架时间严格校验（与 POST 同一份 checkSchedule）=====
+     本次提交的字段必须合法（YYYY-MM-DDTHH:MM 真实日期），否则 400；两端同时在时要求 off > on。
+     只提交一端时，另一端取库里现值参与 off>on 比较 —— 但若库里那端是历史脏值（格式本就不合法），
+     不参与比较也不拦保存（口径：只拦新写、不迁移/不清算历史脏值）。 */
+  {
+    const _hasOn = Object.prototype.hasOwnProperty.call(b, 'schedule_on');
+    const _hasOff = Object.prototype.hasOwnProperty.call(b, 'schedule_off');
+    if (_hasOn || _hasOff) {
+      let _effOn = '', _effOff = '';
+      if (_hasOn) {
+        const _rOn = checkSchedule(b.schedule_on, '');
+        if (!_rOn.ok) return json({ ok: false, msg: '数据失效', key: 'schedule_on' }, 400);
+        _effOn = _rOn.on || '';
+      }
+      if (_hasOff) {
+        const _rOff = checkSchedule('', b.schedule_off);
+        if (!_rOff.ok) return json({ ok: false, msg: '数据失效', key: 'schedule_off' }, 400);
+        _effOff = _rOff.off || '';
+      }
+      if (!_hasOn || !_hasOff) {
+        const _cr = await env.DB.prepare('SELECT schedule_on, schedule_off FROM products WHERE id = ?').bind(id).first();
+        if (!_hasOn) { const _r = checkSchedule(_cr && _cr.schedule_on, ''); _effOn = _r.ok ? (_r.on || '') : ''; }
+        if (!_hasOff) { const _r = checkSchedule('', (_cr && _cr.schedule_off) || ''); _effOff = _r.ok ? (_r.off || '') : ''; }
+      }
+      const _cmp = checkSchedule(_effOn, _effOff);
+      if (!_cmp.ok) return json({ ok: false, msg: '数据失效', key: _cmp.key }, 400);
+      if (_hasOn) b.schedule_on = _effOn;
+      if (_hasOff) b.schedule_off = _effOff;
+    }
+  }
+
   /* body 键 → [数据库列, 取值转换] */
   const FIELD_MAP = {
-    cid: ['cid', function (v) { return Number(v) || 0; }],
+    cid: ['cid', function (v) { return Number(v) || 0; }], /* v7.41（ADV-04）：已过 toCid 校验，这里只数值化 */
     title: ['title', function (v) { return String(v || '').trim(); }],
     desc: ['"desc"', function (v) { return String(v || ''); }],
     detail: ['detail', function (v) { return String(v || ''); }],
@@ -233,9 +280,9 @@ export async function onRequestPut(context) {
     contactSub: ['contact_sub', function (v) { return String(v || '').trim().slice(0, 24); }],
     contactBtn: ['contact_btn', function (v) { return String(v || '').trim().slice(0, 8); }],
     price: ['price', function (v) { return Math.max(0, Number(v) || 0); }], /* v633：同 POST，负数落到 0 */
-    is_online: ['is_online', function (v) { return v ? 1 : 0; }],
-    is_hidden: ['is_hidden', function (v) { return v ? 1 : 0; }],
-    schedule_on: ['schedule_on', normScheduleTime],
+    is_online: ['is_online', function (v) { return v ? 1 : 0; }], /* v7.41（ADV-03）：b 已在上面过 toFlag（值只会是 0/1） */
+    is_hidden: ['is_hidden', function (v) { return v ? 1 : 0; }], /* v7.41（ADV-03）：同上 */
+    schedule_on: ['schedule_on', normScheduleTime], /* v7.41（ADV-05）：b 已在上面过 checkSchedule（值只会是合法串或 ''） */
     schedule_off: ['schedule_off', normScheduleTime],
     sort: ['sort', function (v) { return Number(v) || 0; }],
   };

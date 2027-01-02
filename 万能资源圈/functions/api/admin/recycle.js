@@ -227,13 +227,53 @@ export async function onRequestPost(context) {
     const crow = await env.DB.prepare('SELECT id FROM categories WHERE id = ?').bind(id).first();
     if (!crow) return json({ ok: false, msg: '数据失效' }, 404);
     if (op === 'restore') {
-      await env.DB.prepare('UPDATE categories SET deleted_at = NULL WHERE id = ?').bind(id).run();
+      /* v7.41（ADV-08）：恢复父分类必须连带恢复「同批被级联软删」的子分类 ——
+         删父类时 categories/[id].js 用同一次 UPDATE 把父+子一起置 deleted_at 并写同一个 deleted_batch。
+         这里按批次恢复子分类；本列上线前被删的历史数据（deleted_batch 为 NULL）按
+         「parent_id 匹配 + deleted_at 与父类完全相同（同一条 UPDATE 的产物）」兜底；
+         手工单独删的子类 deleted_at / 批次都不同，不会被误恢复。 */
+      const _root = await env.DB.prepare('SELECT id, deleted_at, deleted_batch FROM categories WHERE id = ?').bind(id).first();
+      const _rootBatch = (_root && _root.deleted_batch) ? String(_root.deleted_batch) : '';
+      const _rootDelAt = (_root && _root.deleted_at) ? String(_root.deleted_at) : '';
+      let _kidIds = [];
+      try {
+        let _kids = { results: [] };
+        if (_rootBatch) {
+          _kids = await env.DB.prepare(
+            'SELECT id FROM categories WHERE parent_id = ? AND deleted_at IS NOT NULL AND deleted_batch = ?'
+          ).bind(id, _rootBatch).all();
+        } else if (_rootDelAt) {
+          _kids = await env.DB.prepare(
+            'SELECT id FROM categories WHERE parent_id = ? AND deleted_at IS NOT NULL AND deleted_batch IS NULL AND deleted_at = ?'
+          ).bind(id, _rootDelAt).all();
+        }
+        _kidIds = ((_kids && _kids.results) || []).map((r) => Number(r.id)).filter((n) => n > 0);
+      } catch (eKid) { _kidIds = []; /* 子类查询失败不拦父类恢复（按旧行为只恢复父类） */ }
+      await env.DB.prepare('UPDATE categories SET deleted_at = NULL, deleted_batch = NULL WHERE id = ?').bind(id).run();
+      if (_kidIds.length) {
+        const _kph = _kidIds.map(() => '?').join(',');
+        await env.DB.prepare(
+          'UPDATE categories SET deleted_at = NULL, deleted_batch = NULL WHERE id IN (' + _kph + ') AND parent_id = ?'
+        ).bind(..._kidIds, id).run();
+      }
       /* v7.12（L-02）：恢复分类 = 恢复到删除前 —— 把「因删这个分类被改成 cid=0 的资源」回填回来
-         （只回填**仍然 cid=0** 的；期间被人改到别的分类的不覆盖）。名单来自删除时记的映射表。 */
+         （只回填**仍然 cid=0** 的；期间被人改到别的分类的不覆盖）。名单来自删除时记的映射表。
+         v7.41（ADV-08）：子分类同样有各自的资源名单，一并回填。 */
       const _rs = await restoreCatProducts(env, id);
-      try { const { audit } = await import('../../_utils.js'); await audit(env, request, '回收站恢复分类', '#' + id + (_rs.restored ? '（回填 ' + _rs.restored + ' 个资源）' : '')); } catch (eA2) {}
+      let _kidProdRestored = 0;
+      for (const _kid of _kidIds) {
+        try { const _kr = await restoreCatProducts(env, _kid); _kidProdRestored += Number((_kr && _kr.restored) || 0); } catch (eKr) {}
+      }
+      try {
+        const { audit } = await import('../../_utils.js');
+        await audit(env, request, '回收站恢复分类', '#' + id
+          + (_kidIds.length ? '（连带恢复 ' + _kidIds.length + ' 个子分类）' : '')
+          + (_rs.restored ? '（回填 ' + _rs.restored + ' 个资源）' : '')
+          + (_kidProdRestored ? '（子分类回填 ' + _kidProdRestored + ' 个资源）' : ''));
+      } catch (eA2) {}
       await clearPublicCache(request);
-      return json({ ok: true, restored: _rs.restored });
+      /* 兼容旧字段：restored 仍是本分类回填的资源数；新增 restoredChildren / childProductsRestored 告知连带结果 */
+      return json({ ok: true, restored: _rs.restored, restoredChildren: _kidIds.length, childProductsRestored: _kidProdRestored });
     } else if (op === 'purge') {
       /* v789（数据一致性洞3·彻底删同理）：彻底删分类前，把它相关的**父子链路与资源归属**一并处理干净，
          否则会留下两类孤儿：① 子分类的 parent_id 指向已物理不存在的分类（列表查不到、却仍能当父级被选中）；

@@ -609,9 +609,8 @@ if (old) old.remove();
 var mask = document.createElement('div');
 mask.className = 'modal-mask'; mask.id = 'importMask';
 mask.setAttribute('data-stash-node', '1');
-mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-label="批量导入"><button class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16"><use href="#wn-ico-x"/></svg></button>' +
-'<h2 class="modal-title">批量导入</h2><div class="form" id="impBody">' +
-'<p class="imp-lead">先导入分类，再导资源</p>' +
+mask.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="impTitle"><button class="modal-close-x" data-x="1" aria-label="关闭"><svg class="wn-ico" width="16" height="16"><use href="#wn-ico-x"/></svg></button>' +
+'<h2 class="modal-title" id="impTitle">批量导入</h2><div class="form" id="impBody">' +
 '<button type="button" class="export-btn imp-tpl-btn" id="impTpl">下载模板</button>' +
 '<div class="upfield imp-up" id="impUpField">' +
 '<div class="upfield-pv" id="impUpPv" aria-hidden="true"></div>' +
@@ -1190,7 +1189,7 @@ function close() { m.classList.remove('open'); setTimeout(function () { m.remove
 m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-x]')) close(); });
 m.querySelector('#usAskOk').addEventListener('click', function () {
 var v = m.querySelector('#usAskInput') ? m.querySelector('#usAskInput').value : '';
-if (opts.input && !String(v).trim()) { if (window.showToast) window.showToast('请先填写内容', 'error'); return; }
+if (opts.input && !String(v).trim()) { if (window.showToast) window.showToast('请先填写', 'error'); return; }
 var btn = this; if (window.__btnBusy) window.__btnBusy(btn);
 onOk(String(v).trim(), function () { close(); }, function () { if (window.__btnIdle) window.__btnIdle(btn); });
 });
@@ -2530,7 +2529,7 @@ var dh = byDay.slice(0, 10).map(function (x) { var _d = String(x.day || '').slic
 box.innerHTML =
 '<div class="logs-d-head"><b>操作日报・' + RANGE_TXT[days] + '</b>' +
 '<span>共 ' + sm.total + ' 条・' + people.length + ' 人参与</span>' +
-(who ? '<button type="button" class="row-btn" id="logsWhoClear">只看【' + esc(who) + '】</button>' : '') +
+(who ? '<button type="button" class="row-btn" id="logsWhoClear">只看 ' + esc(who) + '</button>' : '') +
 '</div>' +
 (people.length ? '<div class="logs-d-people">' + ph + '</div>' : '') +
 (acts.length ? '<div class="logs-d-line"><span class="ldl-t">做什么</span>' + ah + '</div>' : '') +

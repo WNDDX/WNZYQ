@@ -35,9 +35,13 @@ const CACHE_TTL = 20;
         不能只算 contact 那几项，否则"改了别的设置不生效"会换个地方再犯。
      ③ 指纹只读 settings（12 行小查询）。命中缓存时 D1 从 0 次变 1 次，但
         O(资源数) 的那几个 COUNT(*) 仍然只在冷路径跑 —— v631U 的成本大头没动。 */
-function cacheKeyFor(url, fp) {
-  /* 用 origin 拼键；?s=<指纹> 是"设置版本维度的键"，不是每客户端一个键 */
-  return new Request(new URL('/__cf_home_cache_v631u?s=' + encodeURIComponent(fp || '0'), url.origin).toString(), { method: 'GET' });
+/* v7.41（ADV-01）：缓存键改回【固定裸键】—— 原来把 settings 指纹拼进键（`/__cf_home_cache_v631u?s=<指纹>`），
+   而清理端 _utils.clearPublicCache 删的是裸键（Cache API 没有前缀/通配删除，键对不上永远删不到）→
+   后台任何写操作后首页最长 ~18.5s 仍是旧数据（与列表/详情/RSS/sitemap 的立即生效不一致，违反规范 §37.5「清理键≡写入键」）。
+   现在：键固定 = 裸键（与 clearPublicCache 删的完全一致），settings 指纹改存响应头 X-Home-Set-Fp，
+   读缓存时比对指纹 —— 指纹不匹配（设置变了）当 miss 重算并覆盖写回。命中率与 TTL(20s) 均不变。 */
+function cacheKeyFor(url) {
+  return new Request(new URL('/__cf_home_cache_v631u', url.origin).toString(), { method: 'GET' });
 }
 
 /* 读一次 settings 并整理成【要下发的形状】：白名单过滤 + 公告软删过滤 + 缺键补出厂值。
@@ -70,8 +74,12 @@ function settingsFingerprint(settings) {
 
 async function readFullCache(url, fp) {
   try {
-    const hit = await caches.default.match(cacheKeyFor(url, fp));
-    return hit || null;
+    const hit = await caches.default.match(cacheKeyFor(url));
+    if (!hit) return null;
+    /* v7.41（ADV-01）：设置指纹校验保留 —— 缓存体里带的 settings 变了（指纹不匹配）就当未命中，走下面重算 */
+    const hitFp = hit.headers.get('X-Home-Set-Fp') || '';
+    if (hitFp !== fp) return null;
+    return hit;
   } catch (e) { return null; }
 }
 
@@ -213,7 +221,8 @@ export async function onRequestGet(context) {
   const res = json(payload, 200, { 'Cache-Control': 'public, max-age=' + CACHE_TTL, 'X-Home-Cache': 'miss', 'X-Home-Set-Fp': settingsFp }, request);
   /* v631U：写边缘缓存（waitUntil，不拖慢响应）。只缓存成功构造的完整数据，
      【unchanged】那条在更上面就返回了，不会进这里。
-     v807：键带 settings 指纹（settingsFp）——设置一改，下一个请求必然落到新键上，不会再读到旧 settings。 */
-  try { context.waitUntil(caches.default.put(cacheKeyFor(url, settingsFp), res.clone())); } catch (e) {}
+     v807：payload.settings 随设置指纹（X-Home-Set-Fp 头）一起缓存。
+     v7.41（ADV-01）：键固定为裸键（cacheKeyFor(url)），清缓存删的就是它 → 写后下一次读必 miss。 */
+  try { context.waitUntil(caches.default.put(cacheKeyFor(url), res.clone())); } catch (e) {}
   return res;
 }

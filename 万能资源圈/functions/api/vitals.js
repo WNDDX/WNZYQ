@@ -27,6 +27,16 @@ const RATE_PER_MIN = 30;
 const MAX_LCP = 120000, MAX_CLS = 10, MAX_INP = 120000, MAX_TTFB = 120000, MAX_FCP = 120000;
 const MAX_BODY_BYTES = 4 * 1024; /* v7.22（S-11）：正常一条 ~150B，4KB 足够 */
 
+/* v7.41（LG-02）：采样率 —— 默认 1/5（0.2），可用 env.VITALS_SAMPLE_RATE 调（0~1；1=全收，0=全丢）。
+   RUM 只要趋势样本；采样丢弃不报错（返回 ok:true + skipped:'sample'，前端 sendBeacon 不关心回包）。 */
+function sampleRate(env) {
+  const raw = env && env.VITALS_SAMPLE_RATE;
+  if (raw === undefined || raw === null || raw === '') return 0.2;
+  const n = Number(raw);
+  if (!isFinite(n)) return 0.2;
+  return Math.max(0, Math.min(1, n));
+}
+
 function cut(s, n) { return String(s == null ? '' : s).slice(0, n); }
 
 /* v7.22（S-11）：有上限地读 JSON —— 先看 content-length，再按文本长度卡一次；超限交给调用方回 413。 */
@@ -63,6 +73,8 @@ export async function onRequestPost(context) {
     if (!rateLimit(request, 'vitals', 60)) return json({ ok: true, skipped: 'rate' });
     const rd = await readBoundedJson(request, MAX_BODY_BYTES);
     if (rd.tooBig) return json({ ok: false, msg: '超出限制' }, 413); /* v7.22（S-11）：超大 body 直接拒 */
+    /* v7.41（LG-02）：1/5 采样（放在 413 之后：超大包仍然先被 413 拒，不因采样漏回 200） */
+    if (Math.random() >= sampleRate(env)) return json({ ok: true, skipped: 'sample' });
     const body = rd.data || {};
 
     const lcp = num(body.lcp, MAX_LCP);

@@ -5,7 +5,7 @@
  * body: { productId, name, desc, img, video, contactUrl, sort, resourceCode, resourceContent, isHidden }
  */
 import { clearPublicCache, json, requireAuth, requirePerm, productScopeOk, readJSON, cleanVariant, ensureVariantColumns, ensureBindingsTable, ensureCodeIssuesTable } from '../../_utils.js';
-import { visibleCode, parsePerms } from '../../_perms.js';
+import { maskVariant, parsePerms } from '../../_perms.js';
 import { checkPrice, checkSort, checkBindLimit, failBody } from '../../_validate.js';
 
 export async function onRequestGet(context) {
@@ -46,8 +46,9 @@ export async function onRequestGet(context) {
     const item = Object.assign(cleanVariant(v), {
       bindings: bindMap[v.id] || 0,
     });
-    item.resourceCode = visibleCode(item.resourceCode, auth.role, perms, sc.createdBy, auth.username, sc.cid); /* #116 信息锁 */
-    list.push(item);
+    /* v7.41（ADV-02）：原来这里只打码 resourceCode，漏清 resourceContent ——
+       改调 _perms.maskVariant（与资源列表/详情/首屏同一份判定：无 info.view 或码不可见 → 内容一并清空、hasContent=false） */
+    list.push(maskVariant(item, auth, { perms, createdBy: sc.createdBy, cid: sc.cid }));
   }
   return json({ ok: true, list });
 }

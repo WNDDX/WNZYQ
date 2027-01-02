@@ -705,6 +705,8 @@ export async function clearPublicCache(request) {
       /* v7.22（S-18）：热度排序接口 300 秒边缘缓存（键=去掉查询串的 origin+pathname） */
       '/api/shop/hot',
       '/__cf_home_cache_v631u', /* v633：首页缓存用的是这个固定键，原来只删 /api/shop/home 删不到，公告/资源改了首页要等 20 秒 */
+      /* v7.41（ADV-01）：首页缓存键已改回【裸键】（不再带 ?s= 设置指纹）—— 清理键与写入键从此逐字节一致；
+         设置指纹改存响应头 X-Home-Set-Fp 并在 home.js 读时比对（指纹不符当 miss 重算）。这里不许再改回带参键。 */
       '/api/stats/count', /* v348 条29：前台【一共多少资源】也一并清，改完立刻是新数字 */
       /* v633：站点地图与订阅源也一起清——原来删掉分类后 sitemap 仍挂旧 cid，搜索引擎去抓空页 */
       '/sitemap.xml',
@@ -1016,6 +1018,68 @@ export function normScheduleTime(v) {
   return raw.length > 16 ? raw.slice(0, 16) : raw;
 }
 
+/* ===== v7.41（ADV-05）：定时上下架时间的服务端严格校验（唯一源） =====
+   背景（报告 ADV-05 / 规范 §37.5）：normScheduleTime 原来只 trim/替换/截前 16 位，
+   `"abc"`、`"2026-13-45T99:99"`、on>off 全部 200 原样落库 → 永不触发且污染数据。
+   口径：非空必须是合法 `YYYY-MM-DDTHH:MM`（真实日期，月/日/时/分在范围内，2 月 30 日这类要拒），
+   否则 400；两端同在时要求 `off > on`（相等也拒）。只拦新写，不迁移历史脏值。
+   两处写入口（POST /api/admin/products、PUT /api/admin/products/:id）与 Excel 批量导入（同走 POST）共用本函数。
+   ⚠ 导出走文件末尾的 `export { … }` 具名列表：spec-metrics 的「_utils.js 导出数」按
+     `export function|const` 声明计数（拍死 72），新增能力别再往声明式导出上加（会红 --check）。 */
+function normScheduleStrict(v) {
+  const raw = String(v == null ? '' : v).trim().replace(' ', 'T');
+  if (!raw) return { ok: true, value: null };
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(raw);
+  if (!m) return { ok: false };
+  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]), hh = Number(m[4]), mi = Number(m[5]);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || hh > 23 || mi > 59) return { ok: false };
+  const dt = new Date(Date.UTC(y, mo - 1, d, hh, mi));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d
+    || dt.getUTCHours() !== hh || dt.getUTCMinutes() !== mi) return { ok: false };
+  return { ok: true, value: raw };
+}
+/* 返回 { ok, on, off, key }：on/off 为规范化后的 'YYYY-MM-DDTHH:MM' 或 null；
+   不合法时 ok=false、key 指出是哪一端（'schedule_on' / 'schedule_off'）。
+   只传一端时另一端传 '' 即可（单端校验）；比较 `off > on` 可走同格式字符串比较（补零后字典序 == 时间序）。 */
+function checkSchedule(onRaw, offRaw) {
+  const a = normScheduleStrict(onRaw);
+  if (!a.ok) return { ok: false, key: 'schedule_on' };
+  const b = normScheduleStrict(offRaw);
+  if (!b.ok) return { ok: false, key: 'schedule_off' };
+  if (a.value && b.value && b.value <= a.value) return { ok: false, key: 'schedule_off' };
+  return { ok: true, on: a.value, off: b.value };
+}
+
+/* ===== v7.41（ADV-03）：布尔开关入参统一判定（唯一源） =====
+   true/1/'1' → 1；false/0/'0'/''/null/undefined → 0；其余 → -1（调用方回 400「数据失效」）。
+   原来 `b.is_online ? 1 : 0` 把字符串 "0" 当真 → 写 0 得 1（被上架的同时被隐藏）。
+   POST/PUT/状态变更判定/Excel 导入（同走 POST）共用。 */
+function toFlag(v) {
+  if (v === true || v === 1) return 1;
+  if (v === false || v === 0 || v === null || v === undefined) return 0;
+  if (typeof v === 'string') {
+    const s = v.trim();
+    if (s === '1') return 1;
+    if (s === '0' || s === '') return 0;
+  }
+  return -1;
+}
+
+/* ===== v7.41（ADV-04）：cid 入参统一解析（唯一源） =====
+   空 / null / undefined / '' / '0' / 0 → 0（未分类，合法）；
+   其余必须是「非负整数」（数字或纯数字/可数值化成整数的字符串），否则 ok=false → 调用方 400「数据失效」。
+   原来 `Number(b.cid) || 0` 把 "abc" 静默归 0（与 cid=99999 / -1 的 400 口径不一致）。 */
+function toCid(v) {
+  if (v === null || v === undefined) return { ok: true, value: 0 };
+  if (typeof v === 'boolean') return { ok: false };
+  const s = typeof v === 'string' ? v.trim() : v;
+  if (s === '') return { ok: true, value: 0 };
+  const n = Number(s);
+  if (!isFinite(n) || !Number.isInteger(n) || n < 0) return { ok: false };
+  return { ok: true, value: n };
+}
+export { normScheduleStrict, checkSchedule, toFlag, toCid };
+
 export function rateLimit(request, tag, maxPerMin) {
   try {
     /* v440 复检修正：限流键改 IP 优先——原键取管理员 Cookie，子账号/访客全部挤进同一个 'anon' 共享桶
@@ -1055,6 +1119,11 @@ export async function ensureSoftDelete(env) {
     /* v441b：#116 创建者列兜底（线上已验证有，此处幂等保险） */
     if (!ccols.includes('created_by')) {
       try { await env.DB.prepare("ALTER TABLE categories ADD COLUMN created_by TEXT NOT NULL DEFAULT ''").run(); } catch (e) {}
+    }
+    /* v7.41（ADV-08）：分类软删批次号 —— 删父类连带子类时同一批写同一个 deleted_batch，
+       回收站恢复父类时按批次连带恢复子类（手工单独删的子类批次不同，不会被误恢复）。 */
+    if (!ccols.includes('deleted_batch')) {
+      try { await env.DB.prepare('ALTER TABLE categories ADD COLUMN deleted_batch TEXT').run(); } catch (e) {}
     }
     /* v631U（有备无患）：老库也要把这两个索引补上——install.js 只对新库生效。
        v738：先查 sqlite_master 一次看两个索引在不在，缺哪个建哪个（原来无条件两条 CREATE INDEX）。 */
@@ -1566,7 +1635,9 @@ function compactDigits(v) {
    内层子查询负责排序，外层 GROUP_CONCAT 汇总；分类和设置表都很小，代价可忽略。 */
 function buildVersionSql(withThumb, publicOnly) {
   const keyList = publicOnly ? PUBLIC_SETTING_KEYS : VOLATILE_SETTING_KEYS;
-  const keyCond = (publicOnly ? 'key IN (' : 'key NOT IN (')
+  /* v7.41（LG-02）：新增的 err_day_<YYYYMMDD>（/api/error 每日计数）是会随每次上报递增的内部键，
+     绝不能进版本串（否则后台每次错误上报都顶翻全员版本号 → 白重拉全量）。公开模式本来只认白名单，天然不含它。 */
+  const keyCond = (publicOnly ? 'key IN (' : "key NOT LIKE 'err_day_%' AND key NOT IN (")
     + keyList.map((k) => "'" + String(k).replace(/'/g, "''") + "'").join(',') + ')';
   return `SELECT
          (SELECT COUNT(*) FROM products WHERE deleted_at IS NULL) AS pn,

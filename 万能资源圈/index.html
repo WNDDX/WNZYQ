@@ -113,7 +113,7 @@ body{
  transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease; /* v400 条9：0.12s 散数改统一快档令牌 */
 }
 .logo-box:hover { box-shadow: 0 0 0 3px rgba(255,255,255,0.45); }
-.logo-box:active { transform: scale(0.94) !important; opacity: 0.8 !important; } /* R163：!important 压过 logoFadeIn forwards 填充（动画优先级高于普通声明，按压反馈此前被钉死的 scale(1) 遮蔽） */
+.logo-box:active { transform: scale(0.96) !important; opacity: 0.8 !important; } /* R163：!important 压过 logoFadeIn forwards 填充（动画优先级高于普通声明，按压反馈此前被钉死的 scale(1) 遮蔽） */
 .logo-img{
  width: 100%;
  height: 100%;
@@ -185,7 +185,7 @@ body{
 .btn-blue{background-color:#1976D2} /* v806 回退：交流群聊恢复原蓝（老板：其他颜色不用动）。本页唯一一处颜色字面量，属【回到原状】不是新引入；color-literals.cjs 只扫 assets/*.css、不含本文件，故守门计数不受影响。 */
 .btn-cyan{background-color: var(--brand-cyan);} /* 公众号讯入口键（客服绿见 .btn-green） */
 @media (hover:hover){ .btn-item:hover{ transform: translateY(-2px); filter: brightness(1.06); } }
-.btn-item:active{ transform: scale(0.94); filter: brightness(0.94); transition-duration: var(--dur-tap); } /* v336 条147：按压反馈 */ /* v336 条72：手机点完不粘住 */
+.btn-item:active{ transform: scale(0.96); filter: brightness(0.94); transition-duration: var(--dur-tap); } /* v336 条147：按压反馈 */ /* v336 条72：手机点完不粘住 */
 .icon-svg{
  width: 44px;
  height: 44px;
@@ -230,6 +230,13 @@ html,body{overscroll-behavior:none;}@media (hover:hover) and (pointer:fine){html
  .btn-item { font-size: 18px; }
 }
 .page-title { font-size: 26px; } /* v405 条2：桌面档 36→26，与错误页标题观感一致（老板拍板按小的那版为主） */
+/* v7.41（MD-03）：320 加压档不破版（四键 320×568 首屏完整，scrollHeight ≤ 568）——只缩间距，不缩字号/不缩按钮（§37.1） */
+@media (max-width: 340px) {
+ body { padding-top: 12px; padding-bottom: 12px; }
+ .logo-wrap { margin-bottom: 16px; }
+ .page-title { margin-bottom: 16px; }
+ .btn-item { margin-bottom: 8px; }
+}
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 </style>
  <!-- R55：搜索引擎收录策略 -->
@@ -254,6 +261,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
  </div>
  </div>
  <h1 class="page-title" data-brand-title="导航" style="margin-top:0;text-shadow:0 1px 6px rgba(21,80,150,0.45);">万能资源圈・导航</h1>
+ <h2 class="sr-only">导航入口</h2>
 
  <button class="btn-item btn-orange" onclick="openResource()">
  <!-- R232（用户 09-22 11:18）：条9 老板验收不通过，恢复原填充图标（v230 原文逐字符还原）；v327 用户拍板：恢复原四色按钮 -->

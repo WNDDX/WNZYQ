@@ -76,7 +76,9 @@ const MAX_BYTES = 5 * 1024 * 1024;
    261KB 的旧版本，改了半天线上还是原样（这个坑不写在这儿下次一定踩）。 */
 /* v702：把 701 升到 702。原因是 701 上线后第一次请求撞上回退分支，把 267KB 的原图
    按 30 天锁进了缓存键 `_cv=701` 里；不换版本号的话所有人还得继续吃那张大图 30 天。 */
-const CACHE_VERSION = '702';
+/* v7.41（LG-07）：缓存键结构改了（完整 URL → 白名单参数 {u,w,q}_cv），顺带 702 → 703：
+   旧的整 URL 键直接失效、不再被命中（反正新键天然不同，这里只是让版本号自证「键口径」已变）。 */
+const CACHE_VERSION = '703';
 
 /* 已知图床的【同 URL 加参数即缩图】规则表。
    加新宿主的前提：亲手 curl 过【加参数后尺寸/字节确实变小、且不是 404】，并把数据写进注释。 */
@@ -298,14 +300,28 @@ export async function onRequestGet(context) {
   let origin = '';
   try { origin = new URL(u).origin + '/'; } catch (e) { return new Response('bad url', { status: 400 }); }
 
-  /* v701：请求 URL 里带了 w/q 就按它来（默认 q=82、w=0 不改尺寸）。
-     cacheKey 用的就是这个带 w/q 的 request.url，所以不同 q/w 各自缓存，不会串。 */
+  /* v701：请求 URL 里带了 w/q 就按它来（默认 q=82、w=0 不改尺寸）。 */
   const wantW = intParam(sp.get('w'), DEFAULT_WIDTH, 0, MAX_WIDTH);
   const wantQ = intParam(sp.get('q'), DEFAULT_QUALITY, 1, 100);
 
-  /* 缓存键：原始请求 URL（已含调用方的 w/q）+ 版本号。
-     加版本号是为了让旧版本写进去的条目立刻失效，不用等 30 天过期。 */
+  /* v7.41（LG-07 · 原 S-17）：缓存键**收敛到白名单参数**，不再直接拿完整请求 URL 当键。
+     改前键 = `request.url` + `_cv`：只要在 u/w/q 后面随便加 `&x=随机串`（整条 ≤1500 字符即可），
+     每次都是一个新缓存键 → 一个开放接口能把边缘缓存刷成任意条目的「缓存键占用/放大回源」。
+     改后键 = 本站 path + **只影响回源结果的三个参数**（固定顺序 u → w → q → _cv）：
+       · u   —— 上游图片地址，取规范形式（new URL(u).href：主机小写、默认端口/转义归一）；
+                u 自己的查询串**必须保留**（很多图床靠 query 选图/尺寸，剥掉会取错图）。
+       · w/q —— 已经过 intParam 解析并夹到合法区间的**整数**（w=480.0 / w=0480 / w=99999 都归到同一个键）。
+       · 其余请求参数（含 h / fmt：本路由目前**不消费**它们、不影响返回字节）一律**不进键**、被忽略 ——
+         只认真正改变响应内容的输入，未知参数刷不出新键。若将来真的支持 fmt/h，必须同步加进这里并按
+         白名单枚举/区间归一，否则会重新打开刷键口子。 */
+  let canonU = u;
+  try { canonU = new URL(u).href; } catch (e) { canonU = u; }
   const keyUrl = new URL(request.url);
+  keyUrl.search = '';   /* 丢掉原始 query（未知参数不参与键） */
+  keyUrl.hash = '';
+  keyUrl.searchParams.set('u', canonU);
+  keyUrl.searchParams.set('w', String(wantW));
+  keyUrl.searchParams.set('q', String(wantQ));
   keyUrl.searchParams.set('_cv', CACHE_VERSION);
   const cacheKey = new Request(keyUrl.toString(), request);
   const cache = caches.default;

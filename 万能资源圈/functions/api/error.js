@@ -14,12 +14,31 @@
  * ⑤ 不存完整 UA，只存前 200 字；不存明文 IP，存哈希前 16 位（够定位"同一台设备"，又不留 PII）。
  * ⑥ 失败一律返回 ok:true —— 前端是 sendBeacon，返回 500 只会让浏览器重试。
  */
-import { json, rateLimit } from '../_utils.js';
+import { bjToday, json, rateLimit } from '../_utils.js';
 
 const KINDS = ['js', 'promise', 'resource', 'custom'];
 const DEDUP_MIN = 30;      // 同一条错误 30 分钟内合并
 const RATE_PER_MIN = 8;    // 单 IP 每分钟最多新增
 const MAX_BODY_BYTES = 16 * 1024;  // v7.22（S-11）：单次上报体上限（正常一条 1~3KB）
+const ERR_DAILY_CAP = 2000; /* v7.41（LG-02）：全站每日新增错误行上限（默认 2000/天，可用 env.ERR_DAILY_CAP 调） */
+
+/* v7.41（LG-02）：全站日增上限 —— 写前把 settings(err_day_<YYYYMMDD>) 原子自增，超过阈值直接丢弃并 warn。
+   背景（报告 LG-02）：单条已封顶（16KB/413）＋单 IP 8 条/分，但换 IP / 换 isolate 可持续灌新行（保留 60 天）。
+   口径：
+     · 只有【真要 INSERT 新行】才计数 —— 30 分钟合并（cnt+1）不新增行，不占配额；
+     · 日期按北京时间（bjToday，全站「一天」唯一口径），键 err_day_YYYYMMDD（version SQL 已排除 err_day_% 前缀）；
+     · 先 INSERT ... ON CONFLICT DO NOTHING 保证行在，再 UPDATE +1（SQLite 单条 UPDATE 原子），再读值判 n <= cap；
+     · 计数器本身失败（库只读/表异常）→ 降级放行（不因计数器挂掉丢真实报错）。 */
+async function bumpErrDayCounter(env, cap) {
+  const key = 'err_day_' + bjToday().replace(/-/g, '');
+  try {
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, '0') ON CONFLICT(key) DO NOTHING").bind(key).run();
+    await env.DB.prepare("UPDATE settings SET value = CAST(COALESCE(value,'0') AS INTEGER) + 1 WHERE key = ?").bind(key).run();
+    const row = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first();
+    const n = Number(row && row.value) || 0;
+    return n <= cap;
+  } catch (e) { return true; }
+}
 
 function cut(s, n) { return String(s == null ? '' : s).slice(0, n); }
 
@@ -98,6 +117,17 @@ export async function onRequestPost(context) {
         return json({ ok: true, merged: true });
       }
     } catch (e) {}
+
+    /* v7.41（LG-02）：全站日增上限（阈值默认 2000/天，env.ERR_DAILY_CAP 可覆盖）—— 超限直接丢弃并 warn */
+    {
+      const _capRaw = Number(env && env.ERR_DAILY_CAP);
+      const _cap = (isFinite(_capRaw) && _capRaw > 0) ? Math.floor(_capRaw) : ERR_DAILY_CAP;
+      const _okCap = await bumpErrDayCounter(env, _cap);
+      if (!_okCap) {
+        console.warn('[error] 全站今日错误上报已达上限 ' + _cap + '（err_day_* 计数），本条丢弃');
+        return json({ ok: true, skipped: 'cap' });
+      }
+    }
 
     await env.DB.prepare(
       'INSERT INTO client_errors (kind, msg, stack, page, ua, ip_hash) VALUES (?,?,?,?,?,?)'

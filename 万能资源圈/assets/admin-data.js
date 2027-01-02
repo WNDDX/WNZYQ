@@ -3026,7 +3026,7 @@ var html = '';
 var MAX = 200;
 for (var i = 0; i < rows.length && i < MAX; i++) {
 var r0 = rows[i];
-html += '<div>' + __esc(__bjTime(r0.at)) + ' · ' + __esc(r0.action || '') + '</div>';
+html += '<div>' + __esc(__bjTime(r0.at)) + '・' + __esc(r0.action || '') + '</div>';
 }
 
 listEl.innerHTML = html;

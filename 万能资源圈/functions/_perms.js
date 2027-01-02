@@ -125,9 +125,51 @@ export function visibleCode(code, role, perms, createdBy, meUsername, productCat
   return '●●●●'; /* 掩码 */
 }
 
+/* ===== 信息锁：单条类型（变体）统一打码（唯一源 · v7.41 ADV-02） =====
+   背景（报告 ADV-02 / 规范 §37.5）：受 info.view 锁的字段原来三处各写一份 ——
+     列表/首屏/导出走 maskProductList（code 与 content 一并清空、hasContent=false）；
+     而 GET /api/admin/products/:id 与 GET /api/admin/variants?product_id= 只对 resourceCode 调 visibleCode，
+     漏清 resourceContent 与 hasContent → 无 info.view 的只读子账号能读到专属内容明文。
+   口径（与原来 maskProductList 逐条一致，并补掉「码为空但有内容」的口子）：
+     · 无 info.view → resourceCode / resourceContent 清空、hasContent=false；
+     · 有 info.view 但码不可见（codeScope 不覆盖 / 非本人创建）→ 码打 ●●●●、内容一并清空、hasContent=false；
+     · 有 info.view 且码可解 → 原样保留（码与内容都可见）。
+   auth：登录态（role / perms / username）；ctx：{ createdBy, cid, perms? }（资源侧属性）。
+   返回同一对象（就地改写）。所有后台读路径必须调本函数，不许再各自只改一行 resourceCode。
+   ⚠ 用 `export { maskVariant }` 具名导出：spec-metrics 按 `export function|const` 声明计数（_perms.js 拍死 11）。 */
+function maskVariant(v, auth, ctx) {
+  if (!v) return v;
+  if (auth && auth.role === 'super') return v;
+  const c = ctx || {};
+  const perms = c.perms || parsePerms(typeof (auth && auth.perms) === 'string'
+    ? auth.perms
+    : JSON.stringify((auth && auth.perms) || {}));
+  const canInfo = !!(perms && perms.info && perms.info.view);
+  if (!canInfo) {
+    v.resourceCode = '';
+    v.resourceContent = '';
+    v.hasContent = false;
+    return v;
+  }
+  const raw = String(v.resourceCode || '');
+  /* 用占位探针问「这一行对当前账号是否可见」：码为空（有内容无码的旧数据）也照样按 codeScope 判，不能漏 */
+  const probe = raw || '\u0001';
+  const shown = visibleCode(probe, auth.role, perms, c.createdBy, auth.username, c.cid);
+  if (shown === probe) {
+    if (raw) v.resourceCode = raw;
+    return v;
+  }
+  v.resourceCode = raw ? shown : '';
+  v.resourceContent = '';
+  v.hasContent = false;
+  return v;
+}
+export { maskVariant };
+
 /* ===== 信息锁：整份资源列表统一打码（唯一源） ===== */
 /* v7xx（权限审计 H1）：后台资源列表（products.js）与首屏聚合（dashboard.js）必须走**同一份**打码规则。
    两处各写一份必然漂移——dashboard 当初就是漏了这一步，把别人的明文资源码直发给了只有「数据统计」权限的账号。
+   v7.41（ADV-02）：单条变体的打码逻辑再收敛到 maskVariant（本函数与详情/类型列表共用同一份判定）。
    auth: requirePerm 返回的登录态（role/perms/username）；
    list: cleanProduct() 之后的资源数组（含 variants）；
    返回同一批对象（就地改写）：非本人可见的码 → '●●●●'，专属内容一并清空。 */
@@ -135,18 +177,10 @@ export function maskProductList(auth, list) {
   if (!auth || !Array.isArray(list)) return list || [];
   if (auth.role === 'super') return list;
   const perms = parsePerms(typeof auth.perms === 'string' ? auth.perms : JSON.stringify(auth.perms || {}));
-  const canInfo = !!(perms.info && perms.info.view);
   return list.map((p) => {
     p.code = visibleCode(p.code, auth.role, perms, p.created_by, auth.username, p.cid);
     if (Array.isArray(p.variants)) {
-      p.variants = p.variants.map((v) => {
-        if (!canInfo) { v.resourceCode = ''; v.resourceContent = ''; v.hasContent = false; return v; }
-        const raw = String(v.resourceCode || '');
-        if (!raw) return v;
-        const shown = visibleCode(raw, auth.role, perms, p.created_by, auth.username, p.cid);
-        if (shown !== raw) { v.resourceCode = shown; v.resourceContent = ''; v.hasContent = false; }
-        return v;
-      });
+      p.variants = p.variants.map((v) => maskVariant(v, auth, { perms, createdBy: p.created_by, cid: p.cid }));
     }
     return p;
   });

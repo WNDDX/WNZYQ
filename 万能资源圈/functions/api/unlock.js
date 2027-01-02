@@ -35,7 +35,7 @@
  *
  * 统计：resource_unlock 埋点仍由前台在内容渲染成功后统一上报（口径不变），本接口不写 stats。
  */
-import { corsHeaders, ensureBindingsTable, ensureCodeIssuesTable, ensureSoftDelete, ensureVariantColumns, getCookie, getSetting, json, randomToken, readJSON, RETENTION_DAYS } from '../_utils.js';
+import { corsHeaders, ensureBindingsTable, ensureCodeIssuesTable, ensureSoftDelete, ensureVariantColumns, getCookie, getSetting, json, randomToken, readJSON, RETENTION_DAYS, bjToday } from '../_utils.js';
 
 // 设备 Cookie 名与有效期（10 年，等效永久设备标识）
 const DEVICE_COOKIE = 'wnzyq_device';
@@ -60,6 +60,80 @@ function unlimBindCap(env) {
   const n = Number(env && env.UNLIM_BIND_CAP);
   if (isFinite(n) && n >= 1) return Math.floor(n);
   return UNLIM_BIND_CAP_DEFAULT;
+}
+
+/* ===== v7.41（LG-08 · 原 S-15）：撞硬顶不再静默 —— 每个类型每天最多写一条告警 =====
+   背景：上一轮只加了硬顶（到 5000 条拒绝新绑定），但撞顶时只回 409「超出限制」，后台没有任何痕迹，
+   运维看不到「哪个类型已经顶到 5000 了」。
+   口径：
+     · 写进 `client_errors`（kind='custom'，msg 以「【告警】」开头）—— 后台「信息中心 → 前端报错」页
+       本来就在读这张表，告警直接可见（与 healthcheck.js / _cleanup.js 的告警同一约定，不用改前端）。
+     · 限频：**同一类型（variant_id）每天（北京时间日期）最多 1 条**，状态存 settings 一个键
+       `bind_cap_alert_day`：{"d":"YYYY-MM-DD","ids":["<variantId>",...]}（只留最近 200 个 id）；
+       同类型今天已经告过 → 直接跳过（一次 D1 读，不写）。
+     · 告警失败（表不存在/库抖动）只记日志，绝不影响 409 响应本身（拒绑定的决策不变）。
+     · ⚠ 新增 settings 键 `bind_cap_alert_day` 不在 _utils.js 的 VOLATILE_SETTING_KEYS 里，建议后续由
+       `_utils.js` 维护人补进去（否则每次写它会让后台版本串变一次；前台只用 PUBLIC_SETTING_KEYS 白名单，不受影响）。 */
+const BIND_ALERT_KEY = 'bind_cap_alert_day';
+const BIND_ALERT_MAX_IDS = 200;
+
+/** client_errors 是懒建表（见 api/error.js / cron/healthcheck.js），撞顶前确保它在（每个 isolate 只建一次） */
+let __ceTableOk = false;
+async function ensureClientErrorsTable(env) {
+  if (__ceTableOk) return;
+  try {
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS client_errors (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      last_at TEXT NOT NULL DEFAULT (datetime('now')),
+      kind TEXT NOT NULL DEFAULT 'js',
+      msg TEXT NOT NULL,
+      stack TEXT NOT NULL DEFAULT '',
+      page TEXT NOT NULL DEFAULT '',
+      ua TEXT NOT NULL DEFAULT '',
+      ip_hash TEXT NOT NULL DEFAULT '',
+      cnt INTEGER NOT NULL DEFAULT 1
+    )`).run();
+    __ceTableOk = true;
+  } catch (e) { /* 建不了就算了，下面插入失败只记日志 */ }
+}
+
+/**
+ * 无上限类型撞硬顶时写一条告警（同类型每天最多 1 条）。
+ * @returns {Promise<boolean>} 真的写了一条 = true（今天已告过/写失败 = false）
+ */
+async function recordBindCapAlert(env, variantId, productId, bindCount, cap) {
+  if (!env || !env.DB) return false;
+  const today = bjToday();
+  const vid = String(variantId);
+  let ids = [];
+  try {
+    const row = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(BIND_ALERT_KEY).first();
+    if (row && row.value) {
+      const o = JSON.parse(row.value);
+      if (o && o.d === today && Array.isArray(o.ids)) ids = o.ids.map(String);
+    }
+  } catch (eR) { ids = []; /* 读不到按今天还没告过处理 */ }
+  if (ids.indexOf(vid) !== -1) return false;
+
+  await ensureClientErrorsTable(env);
+  const msg = ('【告警】无上限类型绑定数已达硬顶（类型#' + variantId + '，资源#' + productId + '）：当时已绑 '
+    + (Number(bindCount) || 0) + ' / 上限 ' + cap + '，已拒绝新设备绑定（UNLIM_BIND_CAP 可调）').slice(0, 300);
+  try {
+    await env.DB.prepare(
+      "INSERT INTO client_errors (kind, msg, stack, page, ua, ip_hash, cnt) VALUES ('custom', ?, '', '/api/unlock', 'system', '', 1)"
+    ).bind(msg).run();
+  } catch (eI) {
+    console.error('无上限类型撞顶告警写入失败（不影响 409）:', eI && eI.message);
+    return false;
+  }
+  ids.push(vid);
+  if (ids.length > BIND_ALERT_MAX_IDS) ids = ids.slice(-BIND_ALERT_MAX_IDS);
+  try {
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .bind(BIND_ALERT_KEY, JSON.stringify({ d: today, ids: ids })).run();
+  } catch (eW) { /* 限频记账失败：最坏是同一天多写一两条告警，可接受 */ }
+  return true;
 }
 
 /* v439 #98：资源码爆破防护——同设备连续输错 10 次 → 锁 15 分钟（输对立即清零；内存口径，重启清零可接受） */
@@ -302,6 +376,9 @@ export async function onRequestPost(context) {
       bindCount = Number(cnt && cnt.n) || 0;
     } catch (e) { bindCount = 0; }
     if (bindCount >= cap) {
+      /* v7.41（LG-08）：撞硬顶时写一次告警（client_errors kind='custom'，同类型每天 ≤1 条）——
+         写失败/限频命中都不影响下面的 409 响应 */
+      try { await recordBindCapAlert(env, variantId, productId, bindCount, cap); } catch (eA) { console.error('撞顶告警异常（不影响 409）:', eA && eA.message); }
       /* 409 = 业务冲突（与【已满】同口径；响应体仍是 {ok:false,msg} 兼容前端） */
       return json({ ok: false, msg: '超出限制' }, 409, extraHeaders);
     }

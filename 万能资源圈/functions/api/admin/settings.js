@@ -69,7 +69,12 @@ export async function onRequestGet(context) {
 
   const { results } = await env.DB.prepare('SELECT key, value FROM settings').all();
   const obj = {};
-  for (const r of results) obj[r.key] = r.value;
+  for (const r of results) {
+    /* v7.41（LG-02）：err_day_<YYYYMMDD> 是 /api/error 的全站日增计数内部键（settings 表里存放），
+       不是业务设置项 —— 不下发给后台设置面板（否则会混进"设置"对象里被误当可保存项回写）。 */
+    if (/^err_day_/.test(String(r.key || ''))) continue;
+    obj[r.key] = r.value;
+  }
   /* v8xx：跟公开接口用同一份兜底（_utils.fillSettingDefaults，唯一源）。
      为什么后台读也要补：这里回填的是【输入框】，老板看到什么就会存什么。
        · 老库根本没有这批新键（v8xx 的 6 个文案键 + v8xx-2 的 3 个按键文字键）→ 不补的话输入框是空的，老板那一行什么都没动就点【保存】，
@@ -318,6 +323,48 @@ export async function onRequestPut(context) {
   /* v354：保存前记下旧值——保存完成后把"旧有新无"的上传文件自动追删（后端核对全库引用，绝不误删） */
   let __oldSettings = '';
   try { const { results } = await env.DB.prepare('SELECT value FROM settings').all(); for (const r of (results || [])) __oldSettings += (r.value || '') + '\n'; } catch (e) {}
+
+  /* ===== v7.41（ADV-07）：公告范围锁「整包拒绝」预检（必须放在下面范围合并之前）=====
+     背景（报告 ADV-07 / 规范 §37.5）：annScope 只有 1 条的子账号，同一包里既改范围内又改范围外 →
+     下面的合并逻辑把范围外那条「原样保留」= 静默丢弃，却仍回 200「保存成功」；
+     而只改范围外时（因数组里少了别的公告）是 403 操作受限 → 同一越权意图两种响应。
+     口径：请求包里**任一**变更落在 annScope 之外（改/删/隐/恢复范围外条目，或新增一个范围外的新 id）→ **整包 403**，
+     响应与「只改范围外」一致（msg 操作受限 / need:ann.del）；范围内正常保存仍是 200。
+     「变更」判定：对范围外条目做规范化签名（键排序，值字符串化）比对 —— 前端整包回传时未改动的条目签名必然相等，
+     只有真被改过（含 hidden / deleted / sort 等任一字段）才算越权。合成默认公告（id 非数字如 'def'，原本就不在库里）
+     不算新增，维持旧口径（合并不收、不据此 403，避免 UI 在无默认公告时误拦范围内保存）。 */
+  if (auth.role !== 'super' && b && ('announcements' in b)) {
+    let _scopeDenied = false;
+    try {
+      const _sp = parsePerms(typeof auth.perms === 'string' ? auth.perms : JSON.stringify(auth.perms || {}));
+      if (Array.isArray(_sp.annScope)) {
+        const _allowed = new Set(_sp.annScope.map(String));
+        const _curRow = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind('announcements').first();
+        let _curArr = []; try { _curArr = JSON.parse((_curRow && _curRow.value) || '[]') || []; } catch (eS0) { _curArr = []; }
+        if (!Array.isArray(_curArr)) _curArr = [];
+        let _inArr = []; try { _inArr = JSON.parse(String(b.announcements || '[]')) || []; } catch (eS1) { _inArr = []; }
+        if (!Array.isArray(_inArr)) _inArr = [];
+        const _inMap = new Map(_inArr.map((x) => [String(x && x.id), x]));
+        const _curMap = new Map(_curArr.map((x) => [String(x && x.id), x]));
+        const _sig = (o) => {
+          if (!o || typeof o !== 'object') return String(o);
+          const ks = Object.keys(o).filter((k) => o[k] !== undefined).sort();
+          return JSON.stringify(ks.map((k) => [k, o[k] == null ? null : String(o[k])]));
+        };
+        _curArr.forEach((a) => {
+          const id = String(a && a.id);
+          if (_allowed.has(id)) return; /* 范围内：改/删都允许（粗细由上面 ann.* diff 锁与合并逻辑管） */
+          if (!_inMap.has(id)) { _scopeDenied = true; return; } /* 想删范围外的 */
+          if (_sig(_inMap.get(id)) !== _sig(a)) _scopeDenied = true; /* 想改范围外的 */
+        });
+        _inMap.forEach((v, id) => {
+          if (_curMap.has(id)) return;
+          if (/^\d+$/.test(id) && Number(id) > 0) _scopeDenied = true; /* 新增：新 id 结构上不可能落在授权范围里 */
+        });
+      }
+    } catch (eScope) { _scopeDenied = false; }
+    if (_scopeDenied) return json({ ok: false, msg: '操作受限', need: 'ann.del' }, 403);
+  }
 
   /* v454：公告范围锁——子账号只能在授权的公告 id 上改/删，范围外的公告原样保留（老板：可以只让他改某一个公告）
      v7xx（权限审计 H3-A：公告范围锁可绕过）：

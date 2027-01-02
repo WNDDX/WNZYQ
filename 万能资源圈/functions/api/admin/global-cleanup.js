@@ -107,6 +107,12 @@ export async function onRequestPost(context) {
      ② 真正删除前仍然核对引用（被任何内容引用的文件一律不删）+ 24 小时新上传保护期。 */
   const _b = await readJSON(request);
   const dryRun = !!(_b && _b.dryRun);
+  /* v7.41（LG-05 · 原 S-09 ③）：`legacy` 选项 —— 非正规式命名的历史遗留 key 默认**只统计**（计入返回的
+     `legacyCount`，不进候选、不删，对旧调用完全兼容）；显式传 `legacy:true` 才纳入候选，纳入后照走
+     「引用核对（buildContentText）→ 24h 台账保护 → 单次删除上限 DELETE_MAX(12)」全部现有约束。
+     ⚠ 例外：`fav-cold/` 前缀是收藏冷归档正文（`_cleanup.js` archiveColdSpaces 写的 `fav-cold/<gid>.json`），
+       不是用户上传件，**永不算 legacy 上传**、不进候选（只由冷归档还原 / 行删除 / coldSweep 片处理）。 */
+  const legacy = !!(_b && _b.legacy);
 
   const bucket = env.IMAGE_BUCKET;
   if (!bucket) return json({ ok: false, msg: '操作异常' }, 400);
@@ -116,9 +122,13 @@ export async function onRequestPost(context) {
      上一次还在跑（并发请求，缓存还没写）就给一个安全占位。两种情况前端都按【静默忽略】处理，不弹错。 */
   if (dryRun) {
     if (__dryRunAt && (Date.now() - __dryRunAt) < DRY_RUN_MIN_MS) {
-      return json(__dryRunCache
-        ? Object.assign({}, __dryRunCache, { throttled: true })
-        : { ok: true, dryRun: true, throttled: true, scanned: 0, count: 0, remain: 0, bytes: 0, sample: [], msg: '数据未变' });
+      /* v7.41（LG-05）：缓存里这份的 legacy 选项与本次不同（比如刚选了 legacy 又点普通预扫）→ 不复用，重扫一遍 */
+      const sameOpt = __dryRunCache && (!!__dryRunCache.legacyUsed === legacy);
+      if (!__dryRunCache || sameOpt) {
+        return json(__dryRunCache
+          ? Object.assign({}, __dryRunCache, { throttled: true })
+          : { ok: true, dryRun: true, throttled: true, scanned: 0, count: 0, remain: 0, bytes: 0, sample: [], legacyCount: 0, msg: '数据未变' });
+      }
     }
     /* 先占时间戳再干活：并发的第二笔请求走上面的分支，不会同时跑两份重活 */
     __dryRunAt = Date.now();
@@ -179,17 +189,23 @@ export async function onRequestPost(context) {
     }
   } catch (e) { __dryRunAt = 0; return json({ ok: false, msg: '加载异常' }, 500); }
 
-  const cand = keys.filter(function (k) { return RE.test(k); });
+  const regular = keys.filter(function (k) { return RE.test(k); });
+  /* v7.41（LG-05）：非正规式命名的历史遗留 key（含 fav-cold/ 冷归档对象的单独排除，见上） */
+  const legacyAll = keys.filter(function (k) { return !RE.test(k); });
+  const legacyPool = legacyAll.filter(function (k) { return k.indexOf('fav-cold/') !== 0; });
+  const legacyCount = legacyPool.length;
+  /* 默认（legacy 未开）：候选 = 正规式 key（与改前完全一致）；显式 legacy:true：并入 legacyPool */
+  const cand = legacy ? regular.concat(legacyPool) : regular;
   if (!cand.length) {
     /* v687：空结果也算一次有效预扫 —— 进缓存，5 秒内重复点直接复用，不再白跑一遍【列仓 + 拉全库文本】 */
     if (dryRun) {
-      const empty = { ok: true, dryRun: true, scanned: 0, count: 0, remain: 0, bytes: 0, sample: [], truncated: hasMore, nextCursor: nextCursor };
+      const empty = { ok: true, dryRun: true, scanned: 0, count: 0, remain: 0, bytes: 0, sample: [], legacyCount: legacyCount, legacyUsed: legacy, truncated: hasMore, nextCursor: nextCursor };
       __dryRunCache = empty;
       return json(empty);
     }
     /* 真删：这一段没候选 → 游标前进（翻到末尾时 nextCursor 已是空串 = 下一轮从头开始） */
     await writeCursor(env, nextCursor);
-    return json({ ok: true, scanned: 0, deleted: 0, remain: 0, truncated: hasMore, nextCursor: nextCursor });
+    return json({ ok: true, scanned: 0, deleted: 0, remain: 0, legacyCount: legacyCount, legacyUsed: legacy, truncated: hasMore, nextCursor: nextCursor });
   }
 
   /* 引用核对：一次拉全库内容（buildContentText 内部约 4~5 次 D1 查询） */
@@ -250,7 +266,7 @@ export async function onRequestPost(context) {
     for (const k of confirmed) { const b = sizeOf[k]; if (typeof b === 'number') bytes += b; }
     /* v687：契约统一 —— 预扫也带 `remain`（= 候选总数，因为一个都没删），前端不用再来回分辨分支语义。
        v7.22：预扫**不写游标**（零副作用），只把 truncated/nextCursor 回给调用方自己翻页。 */
-    const payload = { ok: true, dryRun: true, scanned: cand.length, count: confirmed.length, remain: confirmed.length, bytes: bytes, sample: confirmed.slice(0, 5), stale: (toDelete.length - confirmed.length), truncated: hasMore, nextCursor: nextCursor };
+    const payload = { ok: true, dryRun: true, scanned: cand.length, count: confirmed.length, remain: confirmed.length, bytes: bytes, sample: confirmed.slice(0, 5), stale: (toDelete.length - confirmed.length), legacyCount: legacyCount, legacyUsed: legacy, truncated: hasMore, nextCursor: nextCursor };
     __dryRunCache = payload; /* 给 5 秒进程内节流复用（见文件头 __dryRunAt） */
     return json(payload);
   }
@@ -335,7 +351,7 @@ export async function onRequestPost(context) {
   }
   /* v687：`remain` = 本次扫出的候选总数 − 本次实际删除数。
      v7.22：补 `truncated` / `nextCursor`（桶里还有下一页没扫到）与 `limit`（单次删除上限）。 */
-  return json({ ok: true, scanned: cand.length, deleted: deleted, remain: remain, failed: failed.length, failedSample: failed.slice(0, 3), verified: verified, truncated: hasMore, nextCursor: nextCursor, limit: DELETE_MAX });
+  return json({ ok: true, scanned: cand.length, deleted: deleted, remain: remain, failed: failed.length, failedSample: failed.slice(0, 3), verified: verified, legacyCount: legacyCount, legacyUsed: legacy, truncated: hasMore, nextCursor: nextCursor, limit: DELETE_MAX });
 }
 
 export async function onRequestOptions() {

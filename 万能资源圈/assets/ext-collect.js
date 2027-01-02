@@ -350,7 +350,7 @@ S.pfFail = !okPf; S.goodsFail = !okGoods;
 if (okPf) {
 S.platforms = r[0].platforms || [];
 S.me = r[0].me || null;
-if (!S.platforms.length) S.hint = '请先添加平台';
+if (!S.platforms.length) S.hint = '请先添加';
 else if (S.curPf && !S.platforms.some(function (p) { return Number(p.id) === Number(S.curPf); })) S.curPf = 0;
 }
 if (okGoods) applyGoods(r[1]);
@@ -686,7 +686,7 @@ var p = S.platforms.filter(function (x) { return Number(x.id) === pid; })[0];
 if (!p) return;
 if (act === 'gopf') {
 var u = p.login_url || p.mall_url;
-if (!u) { toast('请先填写地址', 'error'); return; }
+if (!u) { toast('请先填写', 'error'); return; }
 window.open(u, '_blank', 'noopener');
 } else if (act === 'runpf') {
 S.curPf = pid; S.page = 1;
@@ -753,8 +753,8 @@ function runCollect() {
 if (S.busy) return;
 if (!S.curPf) return collectAll();
 var p = S.platforms.filter(function (x) { return Number(x.id) === Number(S.curPf); })[0];
-if (!p) { toast('请先选择平台', 'error'); return; }
-if (!p.mall_url) { toast('请先填写商城地址', 'error'); return; }
+if (!p) { toast('请先选择', 'error'); return; }
+if (!p.mall_url) { toast('请先填写', 'error'); return; }
 S.busy = true; S.hint = '正在采集'; render();
 var __t0 = Date.now();
 var __tick = setInterval(function () {
@@ -794,7 +794,7 @@ render();
 }
 function collectAll() {
 var list = S.platforms.filter(function (x) { return String(x.mall_url || '').trim(); });
-if (!list.length) { toast('请先添加平台', 'error'); return; }
+if (!list.length) { toast('请先添加', 'error'); return; }
 S.busy = true;
 var btn = S.mask && S.mask.querySelector('#extcRun');
 if (btn) { if (window.__btnBusy) window.__btnBusy(btn); }
@@ -831,9 +831,9 @@ step();
 }
 function openPlatform() {
 var p = S.platforms.filter(function (x) { return Number(x.id) === Number(S.curPf); })[0];
-if (!p) { toast('请先选择平台', 'error'); return; }
+if (!p) { toast('请先选择', 'error'); return; }
 var u = p.login_url || p.mall_url;
-if (!u) { toast('请先填写地址', 'error'); return; }
+if (!u) { toast('请先填写', 'error'); return; }
 window.open(u, '_blank', 'noopener');
 }
 function goEdit(g, detailHtml) {
@@ -892,7 +892,7 @@ goEdit(g, html);
 }
 function useBatch(ids) {
 ids = (ids || []).filter(Boolean);
-if (!ids.length) { toast('请先选择资源', 'error'); return; }
+if (!ids.length) { toast('请先选择', 'error'); return; }
 var todo = ids.filter(function (x) { var g0 = goodById(Number(x)); return !!g0 && g0.status !== 'used'; });
 if (!todo.length) { toast('数据未变', 'info'); return; }
 var g = goodById(Number(todo[0]));
@@ -962,7 +962,7 @@ var pfId = Number(m.querySelector('#paPf').value) || 0;
 var tip = m.querySelector('#paTip');
 if (tab === 'link') {
 var url = m.querySelector('#paUrl').value.trim();
-if (!/^https?:\/\//i.test(url)) { toast('请先填写网址', 'error'); return; }
+if (!/^https?:\/\//i.test(url)) { toast('请先填写', 'error'); return; }
 if (window.__btnBusy) window.__btnBusy(btn);
 tip.textContent = '正在采集';
 api('admin/external', { method: 'POST', body: { op: 'find.one', url: url } }).then(function (r) {
@@ -979,7 +979,7 @@ else toast((r2 && r2.msg) || '保存失败', 'error');
 });
 } else {
 var got2 = P.lastClip;
-if (!got2 || (!got2.title && !got2.media.length)) { tip.textContent = '请先粘贴内容'; return; }
+if (!got2 || (!got2.title && !got2.media.length)) { tip.textContent = '请先粘贴'; return; }
 if (window.__btnBusy) window.__btnBusy(btn);
 api('admin/external', { method: 'POST', body: { op: 'goods.add', platform_id: pfId, title: got2.title || '未命名资源', cover: got2.media[0] || '', src_url: '', media: got2.media.slice(1) } }).then(function (r2) {
 idleBtn();
@@ -1213,7 +1213,7 @@ try { if (window.__decorateBtn) window.__decorateBtn(pb, 'check', 3); } catch (e
 pb.addEventListener('click', function () {
 var tip = m.querySelector('#epProbeTip');
 var u = m.querySelector('#epMall').value.trim();
-if (!/^https?:\/\//i.test(u)) { tip.textContent = '请先填写商城地址'; tip.className = 'extc-probe-tip is-bad'; return; }
+if (!/^https?:\/\//i.test(u)) { tip.textContent = '请先填写'; tip.className = 'extc-probe-tip is-bad'; return; }
 if (window.__btnBusy) window.__btnBusy(pb);
 tip.textContent = '正在检查'; tip.className = 'extc-probe-tip';
 api('admin/external', { method: 'POST', body: { op: 'probe', url: u } }).then(function (r) {
@@ -1241,13 +1241,13 @@ auto_hide: m.querySelector('#epAutoHide') && m.querySelector('#epAutoHide').chec
 note: ed ? ed.innerHTML.slice(0, 20000) : ''
 };
 if (!body.name) {
-toast('请先填写名称', 'error');
+toast('请先填写', 'error');
 var __nm = m.querySelector('#epName');
 if (__nm) { try { __nm.focus({ preventScroll: true }); } catch (eF) { try { __nm.focus(); } catch (eF2) {} } }
 return;
 }
 if (body.mall_url && !/^https?:\/\//i.test(body.mall_url)) {
-toast('请先填写网址', 'error');
+toast('请先填写', 'error');
 var __ml = m.querySelector('#epMall');
 if (__ml) { try { __ml.focus({ preventScroll: true }); } catch (eM) { try { __ml.focus(); } catch (eM2) {} } }
 return;
@@ -1414,8 +1414,8 @@ copyText(nm, '复制成功', '数据失效');
 { label: '复制链接', fn: function () {
 var el = row.querySelector('.extc-plink');
 var u = el ? String(el.textContent || '').trim() : '';
-if (!u || /^未填写商城地址/.test(u)) { toast('请先填写商城地址', 'info'); return; }
-copyText(u, '复制成功', '请先填写商城地址');
+if (!u || /^未填写商城地址/.test(u)) { toast('请先填写', 'info'); return; }
+copyText(u, '复制成功', '请先填写');
 } }
 ],
 [

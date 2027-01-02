@@ -557,7 +557,7 @@ _segs.forEach(function (sg, si) {
 if (si) {
 var _dot = document.createElement('span');
 _dot.className = 'p-dot';
-_dot.textContent = '·';
+_dot.textContent = '・';
 s.appendChild(_dot);
 }
 var _el = document.createElement('span');
@@ -571,7 +571,7 @@ info.appendChild(t);
 info.appendChild(s);
 var curStatus = (p.is_online && !p.is_hidden) ? 'online' : 'offline';
 var statusBtn = document.createElement('button');
-statusBtn.className = 'row-btn status-btn status-' + (curStatus === 'online' ? 'online' : 'hidden');
+statusBtn.className = 'row-btn status-btn is-primary status-' + (curStatus === 'online' ? 'online' : 'hidden');
 statusBtn.textContent = curStatus === 'online' ? '上架' : '下架';
 statusBtn.setAttribute('data-perm', 'products.online');
 statusBtn.title = '切换';
@@ -739,9 +739,9 @@ _cpPanel.classList.add('open');
 renderCodePanel(p.variants);
 }
 });
+ops.appendChild(statusBtn);
 ops.appendChild(codePicker);
 ops.appendChild(copyBtn);
-ops.appendChild(statusBtn);
 ops.appendChild(editBtn);
 ops.appendChild(delBtn);
 row.appendChild(cb);

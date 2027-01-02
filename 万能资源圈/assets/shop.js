@@ -2101,6 +2101,8 @@ var body = document.createElement('div');
 body.className = 'card-body';
 var title = document.createElement('div');
 title.className = 'card-title';
+title.setAttribute('role', 'heading');
+title.setAttribute('aria-level', '3');
 var __kw = (searchInput && searchInput.value || '').trim();
 if (__kw) title.innerHTML = hlTitle(p.title || '', __kw);
 else title.textContent = p.title || '';
@@ -7115,6 +7117,7 @@ if (!(_firstH > 0)) _firstH = pills[0].offsetHeight || 0;
 lineH = Math.ceil(_firstH + 20);
 var multi = tabs.scrollWidth > tabs.clientWidth + 2;
 }
+try { var __tw = tabs.parentNode; if (__tw && __tw.classList) __tw.classList.toggle('has-fold', !!multi); } catch (eTW) {}
 fold.hidden = !multi;
 if (!multi) {
 tabs.classList.remove('is-open', 'is-clipped');

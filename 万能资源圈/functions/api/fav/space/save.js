@@ -5,7 +5,8 @@
  * 200：{ ok:true, updated_at }
  * 401：{ ok:false, code:'NO_SPACE', msg:'数据失效' }   ← 没有合法 gid cookie（前端收到后先 init 再重传一次）
  * 400：{ ok:false, msg:'超出限制' | '数据失效' | '暂无内容' }
- * 507：{ ok:false, msg:'超出限制' }   ← **只有新建行**会被拦（v7.22）
+ * 429：{ ok:false, msg:'超出限制' }   ← **只有新建行**会撞「每 IP 每日新建配额」（v7.41 · LG-01；与限流同口径）
+ * 507：{ ok:false, msg:'超出限制' }   ← **只有新建行**会被拦（v7.22；v7.41 起到 85% 软水位也拦新建）
  *
  * ⚠ v7.6 起「库里没有这一行」不再返回 401：init 不再建空行（懒建行），第一次收藏的人本来就还没有行，
  *    这里 INSERT OR IGNORE 现补一行即可。**只有"连合法 gid cookie 都没有"才是 401**。
@@ -26,6 +27,7 @@ import { json, readJSON, rateLimit } from '../../../_utils.js';
 import {
   ensureFavSpaceTables, readGid, bjNow, cleanSpaceData, spaceExists,
   checkNewSpaceBudget, noteNewSpaceCreated, linkCapFor, deleteFavColdObject,
+  readNewSpaceQuota, bumpNewSpaceQuota, noteFavSpaceAlert,
 } from './_lib.js';
 
 /* D1 单条 SQL 的绑定参数上限是 100 → 每批 90 个码（留余量） */
@@ -140,8 +142,16 @@ export async function onRequestPost(context) {
   try { exists = await spaceExists(env, gid); } catch (e) { exists = false; }
 
   if (!exists) {
+    /* v7.41（LG-01）：新建行先过「每 IP 每日新建配额」（默认 20/天，env.FAV_NEW_CAP 可调；读改写失败按放行处理）。
+       与现有限流错误同口径：429 + '超出限制'。已有行的更新（exists=true）完全不查配额、不受影响。 */
+    const quota = await readNewSpaceQuota(env, request);
+    if (!quota.ok) return json({ ok: false, msg: '超出限制' }, 429);
+
     const budget = await checkNewSpaceBudget(env);
     if (!budget.ok) {
+      /* v7.41（LG-01）：硬上限或用满 85% 软水位 → 只拦新建，顺手写 settings.storage_alert（后台系统体检出红点）。
+         告警写入自带 10 分钟进程内节流 + 失败吞掉：绝不影响「拒新建」这个主决策。 */
+      try { await noteFavSpaceAlert(env, budget); } catch (eA) { /* 告警失败不影响返回 */ }
       /* 507 Insufficient Storage：容量护栏挡下新建行。文案与前端无关（前端只关心 401/NO_SPACE）。 */
       return json({ ok: false, msg: '超出限制' }, 507);
     }
@@ -149,8 +159,11 @@ export async function onRequestPost(context) {
       const ins = await env.DB.prepare(
         'INSERT OR IGNORE INTO fav_spaces (id, data, created_at, updated_at, last_seen_at) VALUES (?, ?, ?, ?, ?)'
       ).bind(gid, dataJson, now, now, now).run();
-      /* 真的插进去一行才记账（并发两次只有一次 changes=1） */
-      if (Number((ins && ins.meta && ins.meta.changes) || 0) > 0) noteNewSpaceCreated();
+      /* 真的插进去一行才记账（并发两次只有一次 changes=1）；配额只在真新建时 +1（被拒/并发输掉的不消耗名额） */
+      if (Number((ins && ins.meta && ins.meta.changes) || 0) > 0) {
+        noteNewSpaceCreated();
+        try { await bumpNewSpaceQuota(env, quota); } catch (eQ) { /* 配额记账失败不阻断保存 */ }
+      }
     } catch (e) {
       console.error('fav_spaces 新建失败:', e && e.message);
       return json({ ok: false, msg: '保存失败' }, 500);

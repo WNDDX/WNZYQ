@@ -145,6 +145,15 @@ export async function onRequestPost(context) {
         .catch(function (eA) { console.error('登录触发自动采集失败（不影响登录）:', eA && eA.message); });
       if (context.waitUntil) context.waitUntil(jobA);
     } catch (eAC) { console.error('自动采集挂载失败（不影响登录）:', eAC && eAC.message); }
+    /* v7.41（LG-03）：**健康自检的触发冗余** —— `functions/api/cron/healthcheck.js` 原来全仓没有任何调用点
+       （Pages 不支持 Cron、仓库无外部定时器）→ settings.alert_state 的 lastCheckAt 大概率为空。
+       现在登录成功也顺带跑一次（waitUntil 后台跑、失败绝不影响登录；settings.alert_state.at 24 小时内查过就跳过，
+       另有 10 分钟进程内节流）。外部定时器见 .github/workflows/healthcheck.yml（每天 UTC 01:00）。 */
+    try {
+      const jobH = maybeDailyHealth(context)
+        .catch(function (eH) { console.error('登录触发健康自检失败（不影响登录）:', eH && eH.message); });
+      if (context.waitUntil) context.waitUntil(jobH);
+    } catch (eHC) { console.error('健康自检挂载失败（不影响登录）:', eHC && eHC.message); }
     return json({ ok: true, username: row.username }, 200, { 'Set-Cookie': cookie });
   } catch (e) {
     // R27：错误细节只进服务端日志，对外返回通用提示（与 _middleware.js 全局错误策略对齐，避免泄露内部信息）
@@ -157,6 +166,49 @@ export async function onRequestPost(context) {
       return json({ ok: false, code: 'DB_BUSY', msg: '系统维护' }, 503, { 'Retry-After': '600' });
     }
     return json({ ok: false, msg: '操作异常' }, 500);
+  }
+}
+
+/**
+ * v7.41（LG-03）：登录后顺带跑一次健康自检（节流 24 小时）。
+ *
+ * 为什么在这：`functions/api/cron/healthcheck.js` 之前**没有任何自动触发**（Pages 无 Cron、代码无调用点、
+ *   仓库无外部定时器），settings.alert_state 的 lastCheckAt 大概率为空 → 后台存储/告警数据是死的。
+ *   每日清理已有先例（见上 maybeDailyCleanup），这里按同一模式补上。
+ * 节流：读 settings.alert_state.at（healthcheck 每次真检查都会写 STATE_KEY='alert_state'，就是后台
+ *   `op=status` 返回的 lastCheckAt）——24 小时内查过就直接跳过；另有模块级 10 分钟进程内节流。
+ * 复用而不是自写：直接调用 healthcheck.js 导出的 onRequestGet（同进程函数调用，**不发起对自己的 HTTP 请求**，
+ *   不会出现「healthcheck 打自己 / 再触发登录」的死循环；它内部那次 fetch 是它本来就要打的 /api/health）。
+ *   · 构造一个 GET /api/cron/healthcheck 的合成 Request：若部署配了 env.CRON_KEY，就把它带上（?key= 与 X-Cron-Key
+ *     双带，走 healthcheck.js 里已有的外部口令校验）；登录请求本身没有会话 cookie，healthcheck 那边按匿名分支处理。
+ *   · 不抛错：任何异常只记日志，绝不影响登录。
+ */
+const HEALTH_GAP_MS = 24 * 3600 * 1000;
+let __healthTryAt = 0;
+async function maybeDailyHealth(context) {
+  const { env, request } = context || {};
+  if (!env || !env.DB) return { skipped: 'no-db' };
+  if (Date.now() - __healthTryAt < 10 * 60 * 1000) return { skipped: 'throttle' };
+  __healthTryAt = Date.now();
+  try {
+    const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'alert_state'").first();
+    let at = 0;
+    try { at = Number((JSON.parse((row && row.value) || '{}') || {}).at) || 0; } catch (eJ) { at = 0; }
+    if (at && (Date.now() - at) < HEALTH_GAP_MS) return { skipped: 'recent', lastCheckAt: at };
+    const mod = await import('../cron/healthcheck.js');
+    let origin = 'https://wnzyq.pages.dev';
+    try { origin = new URL(request.url).origin; } catch (eU) { /* 用默认线上域名 */ }
+    const key = (env.CRON_KEY == null) ? '' : String(env.CRON_KEY);
+    const url = origin + '/api/cron/healthcheck' + (key ? ('?key=' + encodeURIComponent(key)) : '');
+    const headers = { 'Cache-Control': 'no-cache' };
+    if (key) headers['X-Cron-Key'] = key;
+    const synth = new Request(url, { method: 'GET', headers: headers });
+    const res = await mod.onRequestGet({ env: env, request: synth, waitUntil: context.waitUntil });
+    try { if (res && typeof res.text === 'function') await res.text(); } catch (eT) { /* 丢弃响应体 */ }
+    return { ok: true, status: res ? res.status : 0 };
+  } catch (e) {
+    console.error('登录顺带健康自检失败（不影响登录）:', e && e.message ? e.message : e);
+    return { ok: false };
   }
 }
 

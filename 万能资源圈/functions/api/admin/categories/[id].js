@@ -133,14 +133,19 @@ export async function onRequestDelete(context) {
   /* v7.12（L-02：恢复分类回填资源归属）：在把 cid 改 0 之前，先把「哪些资源因为删这些分类被挪走」
      记进 category_restore_map（cat_id, product_id）。回收站恢复分类时按这份名单回写 cid。
      ⚠ 必须在 UPDATE products 之前 snapshot —— 放同一次 batch 里、插在两条 UPDATE 之前。 */
+  /* v7.41（ADV-08）：这一批被连带软删的分类（父 + 子）共写一个 deleted_batch 批次号，
+     回收站恢复父分类时按同一批次把子分类一起恢复（原来只有 deleted_at，恢复端无从区分「同批级联删」
+     与「后来手工单独删」，只恢复了父类 → 子类滞留回收站 60 天后被彻底清）。
+     列由 ensureSoftDelete 幂等补（老库首次访问自动 ALTER）。 */
+  const _delBatch = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   const mapPlan = await buildCatProductMapStmts(env, ids);
   const delStmts = mapPlan.stmts.concat([
     env.DB.prepare(
       `UPDATE products SET cid = 0, updated_at = datetime('now') WHERE cid IN (${placeholders}) AND deleted_at IS NULL`
     ).bind(...ids),
     env.DB.prepare(
-      `UPDATE categories SET deleted_at = datetime('now') WHERE id IN (${placeholders})`
-    ).bind(...ids),
+      `UPDATE categories SET deleted_at = datetime('now'), deleted_batch = ? WHERE id IN (${placeholders})`
+    ).bind(_delBatch, ...ids),
   ]);
   let movedProducts = 0;
   const updIdx = mapPlan.stmts.length; /* 更新 products 那条语句在 delStmts 里的位置（前面有 N 条映射插入） */
