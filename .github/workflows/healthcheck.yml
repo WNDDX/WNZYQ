@@ -1,0 +1,63 @@
+# v7.41（LG-03）：健康自检 + 每日保留期清理的外部定时触发（GitHub Actions）
+#
+# 为什么放在这里：Cloudflare **Pages 不支持 Cron Triggers**（只有 Workers 有 scheduled 事件），
+# 而 `functions/api/cron/healthcheck.js` 在此之前**全仓没有任何调用点** → settings.alert_state
+# 的 `lastCheckAt` 一直是空的、体检弹窗读到的是死数据。本工作流就是它的定时调用方：
+#   · 每天 UTC 01:00（= 北京时间 09:00）跑一次；也可在 Actions 页面手动 workflow_dispatch。
+#   · 步骤 ① 打 `/api/cron/healthcheck`：不写 op（匿名触发口），只做只读自检 + 写 settings.alert_state
+#     （healthcheck.js 261-265 行：线上配了环境变量 `CRON_KEY` 时，非管理员必须带 `?key=` 或
+#      `X-Cron-Key` 头 —— 所以口令走仓库 Secrets `CRON_KEY`；线上没配 CRON_KEY 时 `?key=` 为空也能触发）。
+#   · 步骤 ② 顺带打 `/api/cleanup`：**它的口令不是 `?key=`，而是请求头 `x-cleanup-token`**
+#     （= Cloudflare 环境变量 `CLEANUP_TOKEN`，见 functions/api/cleanup.js 开头）。为此头值走仓库
+#     Secrets `CLEANUP_TOKEN`；未配置/不匹配时接口回 401，本步骤只打 warning 不让整个工作流变红
+#     （每日清理还有 `maybeDailyCleanup` 的访问/登录顺带触发兜底，见 functions/_cleanup.js）。
+#
+# 需要在 GitHub 仓库 → Settings → Secrets and variables → Actions 配：
+#   · CRON_KEY      —— 与 Cloudflare Pages 环境变量 CRON_KEY 同值（可选；线上没配可不建）
+#   · CLEANUP_TOKEN —— 与 Cloudflare Pages 环境变量 CLEANUP_TOKEN 同值（可选；不配则步骤 ② 跳过）
+# 站点地址固定为线上主域 https://wnzyq.pages.dev（部署域名变了改这里）。
+name: healthcheck
+
+on:
+  schedule:
+    # UTC 01:00 = 北京时间 09:00，每天一次
+    - cron: '0 1 * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: wnzyq-healthcheck
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 健康自检（/api/cron/healthcheck）
+        run: |
+          set -u
+          code=$(curl -sS --max-time 30 -o /tmp/healthcheck.json -w "%{http_code}" \
+            -H "Cache-Control: no-cache" \
+            "https://wnzyq.pages.dev/api/cron/healthcheck?key=${{ secrets.CRON_KEY }}" || echo 000)
+          echo "healthcheck HTTP $code"
+          cat /tmp/healthcheck.json 2>/dev/null; echo
+          # 200 才算成功（401 = CRON_KEY 不匹配；5xx/000 = 站点或接口挂了，必须让工作流变红）
+          test "$code" = "200"
+          # 匿名触发口只回 { ok, ready, msg: 正常/服务异常 }；ready=false 视为失败并标红，便于 GitHub 邮件提醒
+          node -e "const r=JSON.parse(require('fs').readFileSync('/tmp/healthcheck.json','utf8'));if(r.ready!==true){console.error('健康检查异常:',r.msg||'');process.exit(1)}console.log('健康检查正常');"
+
+      - name: 每日保留期清理（/api/cleanup，请求头 x-cleanup-token）
+        # 口令未配置/不匹配（401）时只告警不失败；清理还有登录/访问顺带触发兜底
+        continue-on-error: true
+        run: |
+          set -u
+          code=$(curl -sS --max-time 60 -o /tmp/cleanup.json -w "%{http_code}" \
+            -H "x-cleanup-token: ${{ secrets.CLEANUP_TOKEN }}" \
+            "https://wnzyq.pages.dev/api/cleanup" || echo 000)
+          echo "cleanup HTTP $code"
+          head -c 2000 /tmp/cleanup.json 2>/dev/null; echo
+          if [ "$code" = "401" ] || [ "$code" = "403" ]; then
+            echo "::warning::/api/cleanup 拒绝访问（HTTP $code）—— 请检查仓库 Secrets CLEANUP_TOKEN 与 Cloudflare 环境变量是否一致"
+            exit 0
+          fi
+          test "$code" = "200"
